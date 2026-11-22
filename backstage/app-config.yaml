@@ -284,6 +284,7 @@ platform:
       - quickActions
       - standingRequests
       - pendingApprovals
+      - awaitingCleanup
       - ownedResources
       - recentlyVisited
       - favouriteTemplates

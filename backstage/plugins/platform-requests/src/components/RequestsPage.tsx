@@ -1,3 +1,5 @@
+import WarningOutlinedIcon from '@material-ui/icons/WarningOutlined';
+import { CleanupWarning } from './CleanupWarning';
 import { useEffect, useState } from 'react';
 import {
   discoveryApiRef,
@@ -48,13 +50,20 @@ export function stateBadge(
   s: RequestState,
   ownerGroup?: string,
   inputGroup?: string,
+  cleanup = false,
+  cleanupSubmitted = true,
 ) {
   // ownerGroup is copied from the catalog Template's spec.owner at creation.
   // inputGroup comes from the suspended WorkflowTemplate's approver annotation.
   const approverTeam = teamName(ownerGroup);
   const inputTeam = teamName(inputGroup ?? ownerGroup);
+  const cleanupLabel = cleanupSubmitted
+    ? 'Pending platform admin approval'
+    : 'Awaiting DELETE request';
   const label: Record<RequestState, string> = {
-    PENDING_APPROVAL: `Pending Approval by ${approverTeam}`,
+    PENDING_APPROVAL: cleanup
+      ? cleanupLabel
+      : `Pending Approval by ${approverTeam}`,
     APPROVED: 'Approved',
     IN_PROGRESS: 'In progress',
     SUCCEEDED: 'Succeeded',
@@ -92,12 +101,16 @@ export function stateBadge(
   );
 }
 
-type Tab = 'mine' | 'approval' | 'all';
+type Tab = 'mine' | 'approval' | 'all' | 'cleanup';
+
+export const inRequestTab = (request: Request, tab: Tab) =>
+  tab === 'cleanup' ? Boolean(request.cleanupKey) : !request.cleanupKey;
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'mine', label: 'My requests' },
   { id: 'approval', label: 'For approval' },
   { id: 'all', label: 'All requests' },
+  { id: 'cleanup', label: 'Cleanup' },
 ];
 
 // What each tab fetches. `approval` is what is waiting on the caller: requests
@@ -111,6 +124,7 @@ const FETCH: Record<
   mine: { mine: true },
   approval: { scope: 'actionable' },
   all: { scope: 'approval' },
+  cleanup: {},
 };
 
 const STATES: RequestState[] = [
@@ -175,7 +189,8 @@ export function replayTemplate(entity: Entity): ReplayTemplate | undefined {
   const input = step.input;
   const resourceType =
     entity.metadata.annotations?.['platform.io/resource-type'] ??
-    (typeof input.resourceType === 'string' && !parameterPath(input.resourceType)
+    (typeof input.resourceType === 'string' &&
+    !parameterPath(input.resourceType)
       ? input.resourceType
       : entity.metadata.name);
   const mappings = new Map<string, string>();
@@ -225,6 +240,9 @@ export function startOverData(request: Request, template?: ReplayTemplate) {
   return data;
 }
 
+const requesterOf = (r: Request) =>
+  r.cleanupKey ? r.resourceRequester : r.requester;
+
 export function RequestsPage() {
   const api = useApi(requestsApiRef);
   const catalog = useApi(catalogApiRef);
@@ -232,7 +250,8 @@ export function RequestsPage() {
   const fetchApi = useApi(fetchApiRef);
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab');
-  const tab: Tab = TABS.some(t => t.id === requestedTab)
+  const tabs = TABS;
+  const tab: Tab = tabs.some(t => t.id === requestedTab)
     ? (requestedTab as Tab)
     : 'mine';
   const [rows, setRows] = useState<Request[]>();
@@ -247,12 +266,27 @@ export function RequestsPage() {
   const [sort, setSort] = useState<'newest' | 'oldest'>('newest');
 
   useEffect(() => {
+    let live = true;
     setRows(undefined);
     setError(undefined);
-    api
-      .list(FETCH[tab])
-      .then(setRows)
-      .catch(e => setError(String(e)));
+    const load = () =>
+      api
+        .list(FETCH[tab])
+        .then(requests => {
+          if (live) {
+            setRows(requests);
+            setError(undefined);
+          }
+        })
+        .catch(e => {
+          if (live) setError(String(e));
+        });
+    load();
+    const timer = window.setInterval(load, 15000);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+    };
   }, [api, tab]);
 
   // Resolve the same resource-type annotation the backend uses to find a
@@ -288,12 +322,16 @@ export function RequestsPage() {
 
   // Fed from `rows`, not `displayed`: the filter reads titles, so looking them
   // up from the filtered set would make the two circular.
-  const titles = useResourceTitles((rows ?? []).map(r => r.resourceName));
+  const titles = useResourceTitles(
+    (rows ?? []).flatMap(r => r.resourceNames ?? [r.resourceName]),
+  );
   const requesterNames = useUserDisplayNames(
-    (rows ?? []).map(r => r.requester),
+    (rows ?? []).flatMap(r => (requesterOf(r) ? [requesterOf(r)!] : [])),
   );
 
   const displayed = (rows ?? [])
+    .filter(r => !r.parentCleanupId)
+    .filter(r => inRequestTab(r, tab))
     .filter(
       r =>
         !stateFilterEnabled || stateFilter === 'ALL' || r.state === stateFilter,
@@ -310,10 +348,19 @@ export function RequestsPage() {
       // call, which is a worse trade for the common case.
       return (
         r.resourceType.toLowerCase().includes(q) ||
+        !!r.cleanupOrigin?.workflowName.toLowerCase().includes(q) ||
+        (r.cleanupKey &&
+          (r.resourceOwnerRefs ?? []).some(ref =>
+            ref.toLowerCase().includes(q),
+          )) ||
         r.resourceName.toLowerCase().includes(q) ||
         (titles.get(r.resourceName)?.toLowerCase().includes(q) ?? false) ||
-        r.requester.toLowerCase().includes(q) ||
-        (requesterNames.get(r.requester)?.toLowerCase().includes(q) ?? false)
+        (requesterOf(r)?.toLowerCase().includes(q) ?? false) ||
+        (requesterNames
+          .get(requesterOf(r) ?? '')
+          ?.toLowerCase()
+          .includes(q) ??
+          false)
       );
     })
     .sort((a, b) => (sort === 'newest' ? b.id - a.id : a.id - b.id));
@@ -321,6 +368,7 @@ export function RequestsPage() {
   const EMPTY_MESSAGE: Record<string, string> = {
     mine: "You haven't made any requests yet.",
     approval: 'Nothing awaiting your approval.',
+    cleanup: 'No cleanup requests in your scope.',
   };
   const empty = EMPTY_MESSAGE[tab] ?? 'No requests in your scope.';
 
@@ -328,20 +376,31 @@ export function RequestsPage() {
     <Page>
       <PageHeader title="Requests" subtitle="Resource requests + approvals" />
       <div className="sc-tabs">
-        {TABS.map(t => (
+        {tabs.map(t => (
           <button
             key={t.id}
             type="button"
-            className={`sc-tab${tab === t.id ? ' active' : ''}`}
+            className={`sc-tab${t.id === 'cleanup' ? ' sc-tab-cleanup' : ''}${
+              tab === t.id ? ' active' : ''
+            }`}
+            aria-label={t.id === 'cleanup' ? 'Cleanup' : undefined}
             onClick={() =>
               setSearchParams(t.id === 'mine' ? {} : { tab: t.id })
             }
           >
+            {t.id === 'cleanup' && (
+              <WarningOutlinedIcon aria-hidden="true" fontSize="small" />
+            )}{' '}
             {t.label}
           </button>
         ))}
       </div>
 
+      {tab === 'cleanup' && (
+        <>
+          <CleanupWarning />
+        </>
+      )}
       <div className="sc-toolbar">
         <input
           className="sc-input"
@@ -384,7 +443,7 @@ export function RequestsPage() {
                 <th>Kind</th>
                 <th>Type</th>
                 <th>Resource</th>
-                <th>Requester</th>
+                <th>{tab === 'cleanup' ? 'Project owner' : 'Requester'}</th>
                 <th>Created</th>
                 <th>State</th>
                 <th aria-label="Actions" />
@@ -407,8 +466,15 @@ export function RequestsPage() {
                       ? `${r.resourceNames.length} resources`
                       : titleOf(r.resourceName, titles)}
                   </td>
-                  <td title={r.requester}>
-                    {requesterNames.get(r.requester) ?? r.requester}
+                  <td title={requesterOf(r)}>
+                    {r.cleanupKey
+                      ? (r.cleanupRequestGroup
+                          ? teamName(r.cleanupRequestGroup)
+                          : r.resourceOwnerRefs?.map(teamName).join(', ')) ||
+                        'Not recorded'
+                      : requesterNames.get(requesterOf(r) ?? '') ??
+                        requesterOf(r) ??
+                        'Unknown'}
                   </td>
                   <td className="sc-muted">{formatTs(r.createdAt)}</td>
                   <td>
@@ -416,6 +482,8 @@ export function RequestsPage() {
                       r.state,
                       r.ownerGroup,
                       r.suspendedNodes?.[0]?.approverGroup,
+                      !!r.cleanupKey,
+                      !!r.cleanupRequestedAt,
                     )}
                   </td>
                   <td className="sc-table-action">
@@ -424,16 +492,18 @@ export function RequestsPage() {
                         r,
                         replayTemplates?.get(r.resourceType) ?? [],
                       );
-                      if (!replay) {
+                      if (!replay || r.cleanupKey) {
+                        let unavailable = 'Loading template…';
+                        if (replayTemplates) {
+                          unavailable = r.cleanupKey
+                            ? 'Cleanup requests are imported from the registry'
+                            : 'Template unavailable';
+                        }
                         return (
                           <span
                             className="sc-icon-link sc-icon-link-disabled"
                             aria-label={`Start over request #${r.id} unavailable`}
-                            title={
-                              replayTemplates
-                                ? 'Template unavailable'
-                                : 'Loading template…'
-                            }
+                            title={unavailable}
                           >
                             <ReplayIcon fontSize="small" />
                           </span>
@@ -452,7 +522,9 @@ export function RequestsPage() {
                             let data = startOverData(r, replay);
                             if (r.scaffolderTaskId) {
                               try {
-                                const base = await discovery.getBaseUrl('scaffolder');
+                                const base = await discovery.getBaseUrl(
+                                  'scaffolder',
+                                );
                                 const response = await fetchApi.fetch(
                                   `${base}/v2/tasks/${encodeURIComponent(
                                     r.scaffolderTaskId,
@@ -460,7 +532,9 @@ export function RequestsPage() {
                                 );
                                 if (response.ok) {
                                   const task = (await response.json()) as {
-                                    spec?: { parameters?: Record<string, unknown> };
+                                    spec?: {
+                                      parameters?: Record<string, unknown>;
+                                    };
                                   };
                                   data = task.spec?.parameters ?? data;
                                 }
@@ -468,7 +542,9 @@ export function RequestsPage() {
                                 // Older/removed tasks still use request.params.
                               }
                             }
-                            window.location.assign(startOverPath(replay.path, data));
+                            window.location.assign(
+                              startOverPath(replay.path, data),
+                            );
                           }}
                         >
                           <ReplayIcon fontSize="small" />

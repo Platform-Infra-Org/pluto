@@ -1,3 +1,4 @@
+import { createCleanupBatchController } from './cleanupBatch';
 import {
   mockCredentials,
   mockErrorHandler,
@@ -15,7 +16,12 @@ import {
   BackstageCredentials,
   RootConfigService,
 } from '@backstage/backend-plugin-api';
-import { createRouter, MayDeleteLookup, PrincipalResolver } from './router';
+import {
+  createRouter,
+  MayDeleteLookup,
+  PrincipalResolver,
+  RouterOptions,
+} from './router';
 import { RequestsStore } from './store';
 import { Cipher, createCipher } from './crypto';
 import { ArgoClient } from './argo';
@@ -43,14 +49,297 @@ const SINGLE_DELETE_BODY = {
 };
 
 describe('createRouter', () => {
+  it('one approval dispatches three root DELETE requests with inherited approval and refuses separate child approval', async () => {
+    const dispatch = jest.fn<Promise<void>, [PlatformRequest]>();
+    const { app, store } = await makeApp({
+      result: AuthorizeResult.ALLOW,
+      principalResolver: async () => ({ isAdmin: true, groups: [] }),
+      submitWorkflow: dispatch,
+    });
+    const controller = createCleanupBatchController({
+      store,
+      resolveResource: async () => ({ data: {} }),
+      submitWorkflow: async child => {
+        await store.setWorkflow(child.id, {
+          name: `delete-${child.resourceName}`,
+          namespace: 'argo',
+        });
+      },
+      reconcileChild: async () => ({
+        state: 'IN_PROGRESS',
+        changed: false,
+        reason: 'moved-to-in-progress',
+      }),
+    });
+    dispatch.mockImplementation(parent => controller.start(parent));
+    const targets = ['vm1', 'vm2', 'orphan-a'].map((name, index) => ({
+      resourceName: name,
+      resourceType: index === 2 ? 'dns-a-record' : 'linux-vm',
+      resourceOwnerRefs: [],
+      argoSubmit: {
+        workflowTemplate: index === 2 ? 'delete-dns' : 'delete-vm',
+      },
+    }));
+    const parent = await store.create({
+      kind: 'DELETE',
+      cleanupKey: 'batch/test',
+      resourceType: 'cleanup-batch',
+      resourceName: 'vm1, vm2, orphan-a',
+      resourceNames: targets.map(t => t.resourceName),
+      cleanupTargets: targets,
+      requester: 'cleanup-registry:argo-workflows/cleanup-registry',
+    });
+    expect(
+      (await store.list()).filter(r => r.state === 'PENDING_APPROVAL'),
+    ).toHaveLength(1);
+    expect(
+      (await request(app).post(`/requests/${parent.id}/approve`).send({}))
+        .status,
+    ).toBe(409);
+    await request(app).post(`/requests/${parent.id}/request-delete`).send({});
+    const response = await request(app)
+      .post(`/requests/${parent.id}/approve`)
+      .send({});
+    expect(response.status).toBe(200);
+    expect(response.body.state).toBe('IN_PROGRESS');
+    expect(response.body.cleanupChildren).toHaveLength(3);
+    for (const child of response.body.cleanupChildren) {
+      expect(child.state).toBe('IN_PROGRESS');
+      expect(child.approvals).toHaveLength(1);
+      expect(
+        (await request(app).post(`/requests/${child.id}/approve`).send({}))
+          .status,
+      ).toBe(400);
+    }
+    expect(
+      (await request(app).post(`/requests/${parent.id}/approve`).send({}))
+        .status,
+    ).toBe(409);
+    expect(await store.list()).toHaveLength(4);
+  });
+
+  it('project member submits even if not the CREATE requester, and only an admin approves', async () => {
+    const submit = jest.fn<Promise<void>, [PlatformRequest]>(async () => {});
+    const { app, store } = await makeApp({
+      result: AuthorizeResult.ALLOW,
+      principalResolver: async credentials => {
+        const principal = credentials.principal as {
+          type: string;
+          userEntityRef?: string;
+        };
+        return {
+          isAdmin:
+            principal.type === 'user' &&
+            principal.userEntityRef === 'user:default/admin',
+          groups: ['group:default/payments'],
+        };
+      },
+      submitWorkflow: submit,
+    });
+    const row = await store.create({
+      ...SINGLE_DELETE_BODY,
+      cleanupKey: 'two-actor/key',
+      resourceOwnerRefs: ['group:default/payments'],
+      requester: 'cleanup-registry:argo-workflows/cleanup-registry',
+      resourceRequester: 'alice',
+    });
+    const alice = mockCredentials.user.header('user:default/alice');
+    const admin = mockCredentials.user.header('user:default/admin');
+    expect(
+      (
+        await request(app)
+          .post(`/requests/${row.id}/approve`)
+          .set('Authorization', admin)
+          .send({})
+      ).status,
+    ).toBe(409);
+    const sent = await request(app)
+      .post(`/requests/${row.id}/request-delete`)
+      .set('Authorization', alice)
+      .send({});
+    expect(sent.status).toBe(200);
+    expect(sent.body.cleanupRequestedBy).toBe('alice');
+    expect(sent.body.state).toBe('PENDING_APPROVAL');
+    expect(submit).not.toHaveBeenCalled();
+    expect(
+      (
+        await request(app)
+          .post(`/requests/${row.id}/approve`)
+          .set('Authorization', alice)
+          .send({})
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await request(app)
+          .post(`/requests/${row.id}/approve`)
+          .set('Authorization', admin)
+          .send({})
+      ).status,
+    ).toBe(200);
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+
+  it('cannot submit or approve changed or unavailable registry snapshots', async () => {
+    const verify = jest
+      .fn<Promise<void>, [PlatformRequest]>()
+      .mockRejectedValue(new Error('Changed'));
+    const submit = jest.fn<Promise<void>, [PlatformRequest]>(async () => {});
+    const { app, store } = await makeApp({
+      result: AuthorizeResult.ALLOW,
+      principalResolver: async () => ({ isAdmin: true, groups: [] }),
+      submitWorkflow: submit,
+      cleanupRegistry: {
+        verify,
+        sync: async () => {},
+        status: () => ({
+          enabled: true,
+          namespace: 'argo-workflows',
+          configMap: 'cleanup-registry',
+          entries: [],
+        }),
+      },
+    });
+    const row = await store.create({
+      ...SINGLE_DELETE_BODY,
+      cleanupKey: 'canonical/snapshot',
+      cleanupPayloadHash: 'sha256',
+      cleanupRegistryEntry: 'entry',
+      requester: 'importer',
+    });
+    expect(
+      (await request(app).post(`/requests/${row.id}/request-delete`).send({}))
+        .status,
+    ).toBe(400);
+    expect((await store.get(row.id))?.cleanupRequestedAt).toBeUndefined();
+    verify.mockResolvedValue(undefined);
+    expect(
+      (await request(app).post(`/requests/${row.id}/request-delete`).send({}))
+        .status,
+    ).toBe(200);
+    verify.mockRejectedValue(new Error('Removed'));
+    expect(
+      (await request(app).post(`/requests/${row.id}/approve`).send({})).status,
+    ).toBe(400);
+    expect((await store.get(row.id))?.approvals).toEqual([]);
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it('restricts registry diagnostics to admins', async () => {
+    const regular = await makeApp({
+      result: AuthorizeResult.ALLOW,
+      principalResolver: async () => ({ isAdmin: false, groups: [] }),
+    });
+    expect((await request(regular.app).get('/cleanup/status')).status).toBe(
+      403,
+    );
+    const admin = await makeApp({
+      result: AuthorizeResult.ALLOW,
+      principalResolver: async () => ({ isAdmin: true, groups: [] }),
+    });
+    const response = await request(admin.app).get('/cleanup/status');
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ enabled: false, entries: [] });
+  });
+
+  it.each([
+    { actor: 'user:default/bob', groups: [], visible: false },
+    {
+      actor: 'user:default/member',
+      groups: ['group:default/cloudcore'],
+      visible: true,
+    },
+    {
+      actor: 'user:default/member',
+      groups: ['group:default/service'],
+      visible: false,
+    },
+    { actor: 'user:default/alice', groups: [], visible: false },
+  ])(
+    'cleanup visibility follows project ownership rather than CREATE requester or Template: $actor $groups',
+    async ({ actor, groups, visible }) => {
+      const submit = jest.fn<Promise<void>, [PlatformRequest]>(async () => {});
+      const { app, store } = await makeApp({
+        result: AuthorizeResult.ALLOW,
+        principalResolver: async () => ({ isAdmin: false, groups }),
+        submitWorkflow: submit,
+      });
+      const row = await store.create({
+        kind: 'DELETE',
+        resourceName: 'parent',
+        resourceType: 'vm',
+        cleanupKey: 'synced/parent',
+        requester: 'cleanup-registry:argo-workflows/cleanup-registry',
+        resourceRequester: 'alice',
+        ownerGroup: 'group:default/service',
+        resourceOwnerRefs: ['user:default/bob', 'group:default/cloudcore'],
+      });
+      const auth = mockCredentials.user.header(actor);
+      for (const query of ['', '?mine=1', '?scope=approval']) {
+        const list = await request(app)
+          .get(`/requests${query}`)
+          .set('Authorization', auth);
+        expect(list.body.some((r: PlatformRequest) => r.id === row.id)).toBe(
+          visible && query !== '?mine=1',
+        );
+      }
+      expect(
+        (
+          await request(app)
+            .get(`/requests/${row.id}`)
+            .set('Authorization', auth)
+        ).status,
+      ).toBe(visible ? 200 : 404);
+      expect(
+        (
+          await request(app)
+            .get('/requests?scope=actionable')
+            .set('Authorization', auth)
+        ).body,
+      ).toEqual([]);
+      const sent = await request(app)
+        .post(`/requests/${row.id}/request-delete`)
+        .set('Authorization', auth)
+        .send({ resourceRequester: 'attacker' });
+      expect(sent.status).toBe(visible ? 200 : 404);
+      const stored = (await store.get(row.id))!;
+      expect(!!stored.cleanupRequestedAt).toBe(visible);
+      expect(stored.resourceRequester).toBe('alice');
+      expect(stored.state).toBe('PENDING_APPROVAL');
+      expect(stored.approvals).toEqual([]);
+      expect(
+        (
+          await request(app)
+            .post(`/requests/${row.id}/approve`)
+            .set('Authorization', auth)
+            .send({})
+        ).status,
+      ).toBe(visible ? 403 : 404);
+      expect(submit).not.toHaveBeenCalled();
+    },
+  );
+
   const databases = TestDatabases.create({ disableDocker: true });
 
   async function makeApp(opts: {
     result: AuthorizeResult.ALLOW | AuthorizeResult.DENY;
+    cleanupRegistry?: RouterOptions['cleanupRegistry'];
     principalResolver?: PrincipalResolver;
     adminLookup?: (userRef: string) => Promise<boolean>;
     mayDeleteLookup?: MayDeleteLookup;
+    cleanupOwnerResolver?: (
+      name: string,
+      type: string,
+    ) => Promise<string | undefined>;
+    cleanupProvenanceResolver?: (
+      name: string,
+      type: string,
+    ) => Promise<{ sourceRequestId?: number; resourceRequester?: string }>;
     ownerResolver?: (resourceType: string) => Promise<string | undefined>;
+    verbConfigResolver?: (
+      resourceType: string,
+      kind: string,
+    ) => Promise<{ argoSubmit?: unknown } | undefined>;
     submitWorkflow?: jest.Mock<Promise<void>, [PlatformRequest]>;
     cipher?: Cipher;
     secretsEnabled?: boolean;
@@ -71,10 +360,14 @@ describe('createRouter', () => {
       httpAuth: mockServices.httpAuth(),
       permissions: mockServices.permissions({ result: opts.result }),
       store,
+      cleanupRegistry: opts.cleanupRegistry,
       principalResolver: opts.principalResolver,
       adminLookup: opts.adminLookup,
       mayDeleteLookup: opts.mayDeleteLookup,
+      cleanupOwnerResolver: opts.cleanupOwnerResolver,
+      cleanupProvenanceResolver: opts.cleanupProvenanceResolver,
       ownerResolver: opts.ownerResolver,
+      verbConfigResolver: opts.verbConfigResolver,
       submitWorkflow: opts.submitWorkflow,
       cipher: opts.cipher,
       secretsEnabled: opts.secretsEnabled,
@@ -94,6 +387,327 @@ describe('createRouter', () => {
 
   // Act as a user other than the default requester (`user:default/mock`).
   const asAdmin = mockCredentials.user.header('user:default/admin');
+
+  it.each([
+    { groups: ['group:default/domain'], admin: false, teams: [] },
+    { groups: ['group:default/cloudcore'], admin: false, teams: [] },
+    { groups: ['group:default/dba'], admin: false, teams: [] },
+    {
+      groups: ['group:default/domain', 'group:default/dba'],
+      admin: false,
+      teams: [],
+    },
+    { groups: [], admin: true, teams: ['domain', 'cloudcore', 'dba'] },
+    { groups: ['group:default/clients'], admin: false, teams: [] },
+  ])(
+    'restricts cleanup lists to admins rather than owner teams: %p',
+    async ({ groups, admin, teams }) => {
+      const { app, store } = await makeApp({
+        result: AuthorizeResult.ALLOW,
+        principalResolver: async () => ({ isAdmin: admin, groups }),
+      });
+      for (const team of ['domain', 'cloudcore', 'dba']) {
+        await store.create({
+          ...SINGLE_DELETE_BODY,
+          requester: 'importer',
+          cleanupKey: `lab/${team}`,
+          ownerGroup: `group:default/${team}`,
+        });
+      }
+      for (const query of [
+        '',
+        '?mine=1',
+        '?scope=approval',
+        '?scope=actionable',
+      ]) {
+        const res = await request(app).get(`/requests${query}`);
+        expect(res.status).toBe(200);
+        expect(res.body.map((r: PlatformRequest) => r.ownerGroup)).toEqual(
+          query === '?mine=1' || query === '?scope=actionable'
+            ? []
+            : teams.map(team => `group:default/${team}`),
+        );
+      }
+    },
+  );
+
+  it.each([
+    ['get', ''],
+    ['get', '/workflow'],
+    ['post', '/approve'],
+    ['post', '/reject'],
+    ['post', '/refresh'],
+    ['post', '/resume'],
+    ['post', '/stop'],
+    ['delete', ''],
+  ] as const)(
+    'blocks unrelated users on cleanup %s %s',
+    async (method, suffix) => {
+      const submitWorkflow = jest.fn<Promise<void>, [PlatformRequest]>();
+      const { app, store } = await makeApp({
+        result: AuthorizeResult.ALLOW,
+        principalResolver: async () => ({ isAdmin: false, groups: [] }),
+        submitWorkflow,
+      });
+      const row = await store.create({
+        ...SINGLE_DELETE_BODY,
+        requester: 'importer',
+        cleanupKey: 'lab/domain',
+        ownerGroup: 'group:default/domain',
+      });
+      const res = await request(app)
+        [method](`/requests/${row.id}${suffix}`)
+        .send({});
+      expect(res.status).toBe(404);
+      expect(submitWorkflow).not.toHaveBeenCalled();
+      expect((await store.get(row.id))?.approvals).toEqual([]);
+    },
+  );
+
+  it.each([false, true])(
+    'project owners can submit but only admins approve (admin=%s)',
+    async isAdmin => {
+      const submit = jest.fn<Promise<void>, [PlatformRequest]>(async () => {});
+      const { app, store } = await makeApp({
+        result: AuthorizeResult.ALLOW,
+        principalResolver: async () => ({
+          isAdmin,
+          groups: ['group:default/payments'],
+        }),
+        submitWorkflow: submit,
+      });
+      const row = await store.create({
+        ...SINGLE_DELETE_BODY,
+        requester: 'importer',
+        resourceRequester: 'mock',
+        cleanupKey: 'mine/key',
+        resourceOwnerRefs: ['group:default/payments'],
+        ownerGroup: 'group:default/domain',
+      });
+      expect((await request(app).get(`/requests/${row.id}`)).status).toBe(200);
+      expect(
+        (await request(app).post(`/requests/${row.id}/approve`).send({}))
+          .status,
+      ).toBe(isAdmin ? 409 : 403);
+      const first = await request(app)
+        .post(`/requests/${row.id}/request-delete`)
+        .send({});
+      expect(first.status).toBe(200);
+      const second = await request(app)
+        .post(`/requests/${row.id}/request-delete`)
+        .send({});
+      expect(second.body.cleanupRequestedAt).toBe(
+        first.body.cleanupRequestedAt,
+      );
+      expect(submit).not.toHaveBeenCalled();
+      const result = await request(app)
+        .post(`/requests/${row.id}/approve`)
+        .send({});
+      expect(result.status).toBe(isAdmin ? 200 : 403);
+      expect((await store.get(row.id))?.state).toBe(
+        isAdmin ? 'IN_PROGRESS' : 'PENDING_APPROVAL',
+      );
+      expect(submit).toHaveBeenCalledTimes(isAdmin ? 1 : 0);
+    },
+  );
+
+  it('lets a platform admin approve cleanup requested by someone else', async () => {
+    const submitWorkflow = jest
+      .fn<Promise<void>, [PlatformRequest]>()
+      .mockResolvedValue(undefined);
+    const { app, store } = await makeApp({
+      result: AuthorizeResult.ALLOW,
+      principalResolver: async () => ({ isAdmin: true, groups: [] }),
+      submitWorkflow,
+    });
+    const row = await store.create({
+      ...SINGLE_DELETE_BODY,
+      requester: 'someone-else',
+      cleanupKey: 'admin/key',
+      ownerGroup: 'group:default/domain',
+    });
+    await request(app).post(`/requests/${row.id}/request-delete`).send({});
+    const res = await request(app).post(`/requests/${row.id}/approve`).send({});
+    expect(res.status).toBe(200);
+    expect(res.body.state).toBe('IN_PROGRESS');
+    expect(submitWorkflow).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses only server-resolved original-requester identity from CREATE history', async () => {
+    const { app } = await makeApp({
+      result: AuthorizeResult.ALLOW,
+      adminLookup: async () => true,
+      cleanupOwnerResolver: async () => 'group:default/platform-admins',
+      cleanupProvenanceResolver: async () => ({
+        sourceRequestId: 50,
+        resourceRequester: 'casey',
+      }),
+      verbConfigResolver: async () => ({
+        argoSubmit: { workflowTemplate: 'cleanup-lab' },
+      }),
+    });
+    const res = await request(app)
+      .post('/requests')
+      .send({
+        ...SINGLE_DELETE_BODY,
+        cleanupKey: 'reverse/key',
+        resourceRequester: 'attacker',
+        sourceRequestId: 999,
+      });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({
+      requester: 'mock',
+      resourceRequester: 'casey',
+      sourceRequestId: 50,
+    });
+  });
+
+  it('project members see and submit cleanup without any original CREATE history', async () => {
+    const { app, store } = await makeApp({
+      result: AuthorizeResult.ALLOW,
+      principalResolver: async () => ({
+        isAdmin: false,
+        groups: ['group:default/payments'],
+      }),
+    });
+    const row = await store.create({
+      ...SINGLE_DELETE_BODY,
+      requester: 'cleanup-registry:argo-workflows/cleanup-registry',
+      cleanupKey: 'no-provenance',
+      ownerGroup: 'group:default/domain',
+      resourceOwnerRefs: ['group:default/payments'],
+    });
+    expect((await request(app).get(`/requests/${row.id}`)).status).toBe(200);
+    expect(
+      (await request(app).post(`/requests/${row.id}/request-delete`).send({}))
+        .status,
+    ).toBe(200);
+    expect(
+      (await request(app).post(`/requests/${row.id}/approve`).send({})).status,
+    ).toBe(403);
+  });
+
+  it('uses the Resource owner instead of the Template owner for cleanup', async () => {
+    const { app } = await makeApp({
+      result: AuthorizeResult.ALLOW,
+      adminLookup: async () => true,
+      ownerResolver: async () => 'group:default/template-team',
+      cleanupOwnerResolver: async () => 'group:default/domain',
+      verbConfigResolver: async () => ({
+        argoSubmit: { workflowTemplate: 'cleanup-lab' },
+      }),
+    });
+    const res = await request(app)
+      .post('/requests')
+      .send({ ...SINGLE_DELETE_BODY, cleanupKey: 'lab/key' });
+    expect(res.status).toBe(201);
+    expect(res.body.ownerGroup).toBe('group:default/domain');
+  });
+
+  it('imports cleanup once and submits only after approval', async () => {
+    const submitWorkflow = jest
+      .fn<Promise<void>, [PlatformRequest]>()
+      .mockResolvedValue(undefined);
+    const { app, store } = await makeApp({
+      result: AuthorizeResult.ALLOW,
+      adminLookup: async () => true,
+      principalResolver: async () => ({
+        isAdmin: true,
+        groups: ['group:default/owners-payments'],
+      }),
+      ownerResolver: async () => 'group:default/owners-payments',
+      cleanupOwnerResolver: async () => 'group:default/owners-payments',
+      verbConfigResolver: async () => ({
+        argoSubmit: { workflowTemplate: 'cleanup-lab' },
+      }),
+      submitWorkflow,
+    });
+    const body = {
+      ...SINGLE_DELETE_BODY,
+      cleanupKey: 'lab/argo/cleanup-registry/key',
+      params: { 'resource-key': 'key', 'state-json': { $: 'bucket-a' } },
+    };
+    const first = await request(app).post('/requests').send(body);
+    const second = await request(app).post('/requests').send(body);
+    expect(first.status).toBe(201);
+    expect(second.body.id).toBe(first.body.id);
+    expect(first.body).toMatchObject({
+      cleanupKey: body.cleanupKey,
+      state: 'PENDING_APPROVAL',
+      params: body.params,
+      argoSubmit: { workflowTemplate: 'cleanup-lab' },
+    });
+    expect(await store.list()).toHaveLength(1);
+    expect(submitWorkflow).not.toHaveBeenCalled();
+    await request(app)
+      .post(`/requests/${first.body.id}/request-delete`)
+      .send({});
+    const approved = await request(app)
+      .post(`/requests/${first.body.id}/approve`)
+      .send({});
+    expect(approved.status).toBe(200);
+    expect(submitWorkflow).toHaveBeenCalledTimes(1);
+    const other = await request(app)
+      .post('/requests')
+      .send({
+        ...body,
+        cleanupKey: 'lab/argo/cleanup-registry/other',
+      });
+    const rejected = await request(app)
+      .post(`/requests/${other.body.id}/reject`)
+      .send({});
+    expect(rejected.status).toBe(200);
+    expect(rejected.body.state).toBe('REJECTED');
+    expect(submitWorkflow).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses cleanup imports by non-admins', async () => {
+    const { app } = await makeApp({
+      result: AuthorizeResult.ALLOW,
+      adminLookup: async () => false,
+    });
+    const result = await request(app)
+      .post('/requests')
+      .send({
+        ...SINGLE_DELETE_BODY,
+        cleanupKey: 'lab/key',
+      });
+    expect(result.status).toBe(403);
+  });
+
+  it('refuses cleanup without a configured DELETE workflow', async () => {
+    const { app } = await makeApp({
+      result: AuthorizeResult.ALLOW,
+      adminLookup: async () => true,
+      cleanupOwnerResolver: async () => 'group:default/domain',
+    });
+    const result = await request(app)
+      .post('/requests')
+      .send({
+        ...SINGLE_DELETE_BODY,
+        cleanupKey: 'lab/key',
+      });
+    expect(result.status).toBe(400);
+  });
+
+  it.each([
+    { kind: 'CREATE' },
+    { argoSubmit: { workflowTemplate: 'untrusted' } },
+    { resourceNames: ['bucket-a'] },
+  ])('refuses invalid cleanup input %p', async extra => {
+    const { app } = await makeApp({
+      result: AuthorizeResult.ALLOW,
+      adminLookup: async () => true,
+    });
+    const result = await request(app)
+      .post('/requests')
+      .send({
+        ...SINGLE_DELETE_BODY,
+        cleanupKey: 'lab/key',
+        ...extra,
+      });
+    expect(result.status).toBe(400);
+  });
 
   it('creates a request (201, PENDING_APPROVAL, requester = actor)', async () => {
     const { app } = await makeApp({ result: AuthorizeResult.ALLOW });
@@ -407,13 +1021,11 @@ describe('createRouter', () => {
 
     it('keeps resourceName untouched for a single-resource request', async () => {
       const { app } = await makeApp({ result: AuthorizeResult.ALLOW });
-      const res = await request(app)
-        .post('/requests')
-        .send({
-          kind: 'DELETE',
-          resourceType: 'git-resource',
-          resourceName: 'bucket-a',
-        });
+      const res = await request(app).post('/requests').send({
+        kind: 'DELETE',
+        resourceType: 'git-resource',
+        resourceName: 'bucket-a',
+      });
       expect(res.status).toBe(201);
       expect(res.body.resourceName).toBe('bucket-a');
       expect(res.body.resourceNames).toBeUndefined();
@@ -450,7 +1062,9 @@ describe('createRouter', () => {
       const enc = await store.getSecretEnc(res.body.id);
       expect(enc).toBeDefined();
       expect(enc).not.toContain('super-secret-value');
-      expect(JSON.parse(cipher.decrypt(enc!))).toEqual({ apiKey: 'super-secret-value' });
+      expect(JSON.parse(cipher.decrypt(enc!))).toEqual({
+        apiKey: 'super-secret-value',
+      });
     });
 
     it('rejects a request with a required provided value missing (400)', async () => {
@@ -574,7 +1188,11 @@ describe('createRouter', () => {
       reconcileRequest.mockImplementation(async r => {
         await store.setState(r.id, 'IN_PROGRESS');
         await store.setWorkflow(r.id, { name: 'wf-2', phase: 'Running' });
-        return { state: 'IN_PROGRESS', changed: true, reason: 'moved-to-in-progress' };
+        return {
+          state: 'IN_PROGRESS',
+          changed: true,
+          reason: 'moved-to-in-progress',
+        };
       });
       const id = await seedFailed(app, store);
 
@@ -627,7 +1245,10 @@ describe('createRouter', () => {
 
       const res = await request(app).post(`/requests/${id}/refresh`).send({});
       expect(res.status).toBe(200);
-      expect(res.body).toMatchObject({ changed: false, reason: 'workflow-gone' });
+      expect(res.body).toMatchObject({
+        changed: false,
+        reason: 'workflow-gone',
+      });
       expect(res.body.request.state).toBe('FAILED');
       // Nothing moved, so the reason it failed must still be on screen.
       expect(res.body.request.error).toBe('main step exited with code 1');
@@ -648,7 +1269,10 @@ describe('createRouter', () => {
       const id = await seedFailed(app, store);
       const res = await request(app).post(`/requests/${id}/refresh`).send({});
       expect(res.status).toBe(200);
-      expect(res.body).toMatchObject({ changed: false, reason: 'still-failed' });
+      expect(res.body).toMatchObject({
+        changed: false,
+        reason: 'still-failed',
+      });
       expect(res.body.request.state).toBe('FAILED');
     });
 
@@ -700,9 +1324,9 @@ describe('createRouter', () => {
       const urls = fetchMock.mock.calls.map(c => String(c[0]));
       // Vacuously true if nothing was called at all, so prove it did talk to Argo.
       expect(urls.length).toBeGreaterThan(0);
-      expect(urls.every(u => !u.includes('/retry') && !u.includes('/resubmit'))).toBe(
-        true,
-      );
+      expect(
+        urls.every(u => !u.includes('/retry') && !u.includes('/resubmit')),
+      ).toBe(true);
     });
 
     it('returns no failure reason when a re-check finds the workflow succeeded', async () => {
@@ -719,7 +1343,11 @@ describe('createRouter', () => {
       });
       reconcileRequest.mockImplementation(async r => {
         await store.setState(r.id, 'SUCCEEDED');
-        return { state: 'SUCCEEDED', changed: true, reason: 'moved-to-succeeded' };
+        return {
+          state: 'SUCCEEDED',
+          changed: true,
+          reason: 'moved-to-succeeded',
+        };
       });
       const id = await seedFailed(app, store);
 
@@ -792,14 +1420,21 @@ describe('createRouter', () => {
       const res = await resume(app, id, 'node-plain');
       expect(res.status).toBe(200);
       expect(res.body.resumed).toBe(true);
-      expect(resumeNode).toHaveBeenCalledWith('wf-1', 'node-plain', expect.anything());
+      expect(resumeNode).toHaveBeenCalledWith(
+        'wf-1',
+        'node-plain',
+        expect.anything(),
+      );
     });
 
     it('DENIES the owning team a step that names another team', async () => {
-      const { app, id, resumeNode } = await seedSuspended([gate('schema', DBA)], {
-        isAdmin: false,
-        groups: [OWNER],
-      });
+      const { app, id, resumeNode } = await seedSuspended(
+        [gate('schema', DBA)],
+        {
+          isAdmin: false,
+          groups: [OWNER],
+        },
+      );
       const res = await resume(app, id, 'node-schema');
       expect(res.status).toBe(403);
       // The stall has to name the team to chase, or it is a mystery.
@@ -808,10 +1443,13 @@ describe('createRouter', () => {
     });
 
     it('lets a member of the named group resume it', async () => {
-      const { app, id, resumeNode } = await seedSuspended([gate('schema', DBA)], {
-        isAdmin: false,
-        groups: [DBA],
-      });
+      const { app, id, resumeNode } = await seedSuspended(
+        [gate('schema', DBA)],
+        {
+          isAdmin: false,
+          groups: [DBA],
+        },
+      );
       expect((await resume(app, id, 'node-schema')).status).toBe(200);
       expect(resumeNode).toHaveBeenCalled();
     });
@@ -830,50 +1468,53 @@ describe('createRouter', () => {
           .body.id as number;
 
         // The gate team: its step is waiting on it; the pending request is not.
-        expect(ids(await request(app).get('/requests?scope=actionable'))).toEqual(
+        expect(
+          ids(await request(app).get('/requests?scope=actionable')),
+        ).toEqual([id]);
+        expect(ids(await request(app).get('/requests?scope=approval'))).toEqual(
           [id],
         );
-        expect(ids(await request(app).get('/requests?scope=approval'))).toEqual([
-          id,
-        ]);
 
         // The owning team: approves the pending one, cannot answer either gate.
         principal.groups = [OWNER];
-        expect(ids(await request(app).get('/requests?scope=actionable'))).toEqual(
-          [pending],
-        );
+        expect(
+          ids(await request(app).get('/requests?scope=actionable')),
+        ).toEqual([pending]);
 
         // An unrelated team sees neither the owner's approval nor another
         // team's workflow input in its actionable queue.
         principal.groups = ['group:default/clients'];
-        expect(ids(await request(app).get('/requests?scope=actionable'))).toEqual(
-          [],
-        );
+        expect(
+          ids(await request(app).get('/requests?scope=actionable')),
+        ).toEqual([]);
 
         // Answered: off the gate team's queue (schema is DBA's), still in its
         // lists.
         principal.groups = [FINANCE];
         expect((await resume(app, id, 'node-cost')).status).toBe(200);
-        expect(ids(await request(app).get('/requests?scope=actionable'))).toEqual(
-          [],
+        expect(
+          ids(await request(app).get('/requests?scope=actionable')),
+        ).toEqual([]);
+        expect(ids(await request(app).get('/requests?scope=approval'))).toEqual(
+          [id],
         );
-        expect(ids(await request(app).get('/requests?scope=approval'))).toEqual([
-          id,
-        ]);
         expect(
           ids(
             await request(app)
               .get('/requests')
-              .set('Authorization', mockCredentials.user.header('user:default/pat')),
+              .set(
+                'Authorization',
+                mockCredentials.user.header('user:default/pat'),
+              ),
           ),
         ).toEqual([id]);
 
         // An admin's queue is both waiting states, whole.
         principal.isAdmin = true;
         principal.groups = [];
-        expect(ids(await request(app).get('/requests?scope=actionable'))).toEqual(
-          [id, pending],
-        );
+        expect(
+          ids(await request(app).get('/requests?scope=actionable')),
+        ).toEqual([id, pending]);
       });
 
       it('leaves a gate it has not seen for the poll to cache and announce', async () => {
@@ -975,7 +1616,10 @@ describe('createRouter', () => {
         // Finance owns a gate, which is not the same as owning the request.
         const res = await request(app)
           .post(`/requests/${id}/stop`)
-          .set('authorization', mockCredentials.user.header('user:default/other'))
+          .set(
+            'authorization',
+            mockCredentials.user.header('user:default/other'),
+          )
           .send({});
         expect(res.status).toBe(403);
         expect(stopWorkflow).not.toHaveBeenCalled();
@@ -1009,14 +1653,18 @@ describe('createRouter', () => {
           isAdmin: false,
           groups: [OWNER, DBA, FINANCE],
         });
-        expect((await resume(denied.app, denied.id, 'node-broken')).status).toBe(403);
+        expect(
+          (await resume(denied.app, denied.id, 'node-broken')).status,
+        ).toBe(403);
         expect(denied.resumeNode).not.toHaveBeenCalled();
 
         const admin = await seedSuspended([gate('broken', group)], {
           isAdmin: true,
           groups: [],
         });
-        expect((await resume(admin.app, admin.id, 'node-broken')).status).toBe(200);
+        expect((await resume(admin.app, admin.id, 'node-broken')).status).toBe(
+          200,
+        );
       }
     });
 
@@ -1028,8 +1676,12 @@ describe('createRouter', () => {
         isAdmin: false,
         groups: [FINANCE],
       });
-      expect((await resume(finance.app, finance.id, 'node-cost')).status).toBe(200);
-      expect((await resume(finance.app, finance.id, 'node-schema')).status).toBe(403);
+      expect((await resume(finance.app, finance.id, 'node-cost')).status).toBe(
+        200,
+      );
+      expect(
+        (await resume(finance.app, finance.id, 'node-schema')).status,
+      ).toBe(403);
 
       const dba = await seedSuspended(nodes, { isAdmin: false, groups: [DBA] });
       expect((await resume(dba.app, dba.id, 'node-schema')).status).toBe(200);
@@ -1179,7 +1831,9 @@ describe('createRouter', () => {
     it('serves the sets when explicitly enabled', async () => {
       const { app } = await makeApp({
         result: AuthorizeResult.ALLOW,
-        config: mockServices.rootConfig({ data: { platform: { demoOptions: true } } }),
+        config: mockServices.rootConfig({
+          data: { platform: { demoOptions: true } },
+        }),
       });
       const res = await request(app).get('/options/regions');
       expect(res.status).toBe(200);
@@ -1193,14 +1847,18 @@ describe('createRouter', () => {
     it('serves the coordinate tree the cascading select reads', async () => {
       const { app } = await makeApp({
         result: AuthorizeResult.ALLOW,
-        config: mockServices.rootConfig({ data: { platform: { demoOptions: true } } }),
+        config: mockServices.rootConfig({
+          data: { platform: { demoOptions: true } },
+        }),
       });
       const res = await request(app).get('/options/coordinate-tree');
       expect(res.status).toBe(200);
       // Shape matters more than the values: nested objects to the island, with
       // the environments as a leaf array. That is what walkTree expects.
       expect(Object.keys(res.body.coordinates)).toEqual(['aurora', 'borealis']);
-      expect(res.body.coordinates.borealis.lab['eu-west'].cork).toEqual(['sandbox']);
+      expect(res.body.coordinates.borealis.lab['eu-west'].cork).toEqual([
+        'sandbox',
+      ]);
     });
   });
 
@@ -1234,7 +1892,9 @@ describe('createRouter', () => {
         result: AuthorizeResult.ALLOW,
         principalResolver: async () => ({ isAdmin: false, groups: [] }),
       });
-      const res = await request(app).put('/maintenance').send({ enabled: true });
+      const res = await request(app)
+        .put('/maintenance')
+        .send({ enabled: true });
       expect(res.status).toBe(403);
       expect((await request(app).get('/maintenance').send()).body).toEqual({
         enabled: false,
@@ -1344,7 +2004,11 @@ describe('createRouter', () => {
     };
 
     it('accepts a bulk delete where every name is service-owned', async () => {
-      const { app } = await makeApp({ result: AuthorizeResult.ALLOW, adminLookup, mayDeleteLookup });
+      const { app } = await makeApp({
+        result: AuthorizeResult.ALLOW,
+        adminLookup,
+        mayDeleteLookup,
+      });
       const res = await request(app)
         .post('/requests')
         .set('Authorization', mockCredentials.service.header())
@@ -1355,7 +2019,11 @@ describe('createRouter', () => {
     it('accepts a bulk delete from a direct owner', async () => {
       // Owners may bulk delete, same as service-owners — one rule for seeing and
       // selecting, so there is no asymmetry to explain.
-      const { app } = await makeApp({ result: AuthorizeResult.ALLOW, adminLookup, mayDeleteLookup });
+      const { app } = await makeApp({
+        result: AuthorizeResult.ALLOW,
+        adminLookup,
+        mayDeleteLookup,
+      });
       const res = await request(app)
         .post('/requests')
         .set('Authorization', mockCredentials.service.header())
@@ -1366,17 +2034,25 @@ describe('createRouter', () => {
     it('refuses the whole request when one name is not service-owned', async () => {
       // Partial success on a Git-writing destructive action is the outcome that
       // is hardest to notice and hardest to undo.
-      const { app, store } = await makeApp({ result: AuthorizeResult.ALLOW, adminLookup, mayDeleteLookup });
+      const { app, store } = await makeApp({
+        result: AuthorizeResult.ALLOW,
+        adminLookup,
+        mayDeleteLookup,
+      });
       const res = await request(app)
         .post('/requests')
         .set('Authorization', mockCredentials.service.header())
         .send({ ...BULK_DELETE_BODY, requester: 'other' });
       expect(res.status).toBe(403);
-      expect(await store.list()).toHaveLength(0);   // nothing submitted
+      expect(await store.list()).toHaveLength(0); // nothing submitted
     });
 
     it('names the offending resources in the refusal', async () => {
-      const { app } = await makeApp({ result: AuthorizeResult.ALLOW, adminLookup, mayDeleteLookup });
+      const { app } = await makeApp({
+        result: AuthorizeResult.ALLOW,
+        adminLookup,
+        mayDeleteLookup,
+      });
       const res = await request(app)
         .post('/requests')
         .set('Authorization', mockCredentials.service.header())
@@ -1390,7 +2066,11 @@ describe('createRouter', () => {
     });
 
     it('lets an admin bulk delete regardless of service ownership', async () => {
-      const { app } = await makeApp({ result: AuthorizeResult.ALLOW, adminLookup, mayDeleteLookup });
+      const { app } = await makeApp({
+        result: AuthorizeResult.ALLOW,
+        adminLookup,
+        mayDeleteLookup,
+      });
       const res = await request(app)
         .post('/requests')
         .set('Authorization', mockCredentials.service.header())
@@ -1400,7 +2080,11 @@ describe('createRouter', () => {
 
     it('leaves a single-resource DELETE alone', async () => {
       // This plan does not change who may delete one resource.
-      const { app } = await makeApp({ result: AuthorizeResult.ALLOW, adminLookup, mayDeleteLookup });
+      const { app } = await makeApp({
+        result: AuthorizeResult.ALLOW,
+        adminLookup,
+        mayDeleteLookup,
+      });
       const res = await request(app)
         .post('/requests')
         .set('Authorization', mockCredentials.service.header())
@@ -1478,5 +2162,4 @@ describe('createRouter', () => {
       expect(res.status).toBe(404);
     });
   });
-
 });

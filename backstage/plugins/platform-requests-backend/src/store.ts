@@ -5,6 +5,8 @@ import {
 import { Knex } from 'knex';
 import {
   Approval,
+  CleanupTarget,
+  CleanupOrigin,
   ApprovalPolicy,
   ArgoSubmitSpec,
   NewRequest,
@@ -21,6 +23,17 @@ const migrationsDir = resolvePackagePath(
 );
 
 type RequestRow = {
+  cleanup_request_group: string | null;
+  cleanup_origin: string | null;
+  cleanup_registry_entry: string | null;
+  cleanup_payload_hash: string | null;
+  cleanup_requested_at: string | null;
+  cleanup_requested_by: string | null;
+  cleanup_targets: string | null;
+  parent_cleanup_id: number | null;
+  cleanup_key: string | null;
+  source_request_id: number | null;
+  resource_requester: string | null;
   id: number;
   kind: string;
   resource_type: string;
@@ -74,35 +87,104 @@ export class RequestsStore {
     input: NewRequest & {
       requester: string;
       ownerGroup?: string;
+      cleanupRequestGroup?: string;
+      cleanupOrigin?: CleanupOrigin;
+      cleanupRegistryEntry?: string;
+      cleanupPayloadHash?: string;
+      cleanupTargets?: CleanupTarget[];
+      parentCleanupId?: number;
+      resourceOwnerRefs?: string[];
+      sourceRequestId?: number;
+      resourceRequester?: string;
       /** Envelope-encrypted provided secret values (never plaintext). */
       secretEnc?: string;
     },
   ): Promise<Request> {
     const now = new Date().toISOString();
-    const [row] = await this.db('platform_requests')
-      .insert({
-        kind: input.kind,
-        resource_type: input.resourceType,
-        resource_name: input.resourceName!,
-        resource_names: input.resourceNames
-          ? JSON.stringify(input.resourceNames)
-          : null,
-        params: JSON.stringify(input.params ?? {}),
-        scaffolder_task_id: input.scaffolderTaskId ?? null,
-        state: 'PENDING_APPROVAL',
-        policy: JSON.stringify(input.policy ?? { mode: 'SINGLE' }),
-        requester: input.requester,
-        owner_group: input.ownerGroup ?? null,
-        argo_submit: input.argoSubmit ? JSON.stringify(input.argoSubmit) : null,
-        result_output: input.resultOutput ?? null,
-        secret_spec: input.secretSpec ? JSON.stringify(input.secretSpec) : null,
-        secret_enc: input.secretEnc ?? null,
-        created_at: now,
-        updated_at: now,
-      })
-      .returning('id');
+    const inserted = this.db('platform_requests').insert({
+      cleanup_key: input.cleanupKey ?? null,
+      cleanup_request_group: input.cleanupRequestGroup ?? null,
+      cleanup_origin: input.cleanupOrigin
+        ? JSON.stringify(input.cleanupOrigin)
+        : null,
+      cleanup_registry_entry: input.cleanupRegistryEntry ?? null,
+      cleanup_payload_hash: input.cleanupPayloadHash ?? null,
+      cleanup_targets: input.cleanupTargets
+        ? JSON.stringify(input.cleanupTargets)
+        : null,
+      parent_cleanup_id: input.parentCleanupId ?? null,
+      source_request_id: input.sourceRequestId ?? null,
+      resource_requester: input.resourceRequester ?? null,
+      kind: input.kind,
+      resource_type: input.resourceType,
+      resource_name: input.resourceName!,
+      resource_names: input.resourceNames
+        ? JSON.stringify(input.resourceNames)
+        : null,
+      params: JSON.stringify(input.params ?? {}),
+      scaffolder_task_id: input.scaffolderTaskId ?? null,
+      state: 'PENDING_APPROVAL',
+      policy: JSON.stringify(input.policy ?? { mode: 'SINGLE' }),
+      requester: input.requester,
+      owner_group: input.ownerGroup ?? null,
+      argo_submit: input.argoSubmit ? JSON.stringify(input.argoSubmit) : null,
+      result_output: input.resultOutput ?? null,
+      secret_spec: input.secretSpec ? JSON.stringify(input.secretSpec) : null,
+      secret_enc: input.secretEnc ?? null,
+      created_at: now,
+      updated_at: now,
+    });
+    // The unique key makes concurrent registry scans idempotent too.
+    const [row] = await (input.cleanupKey
+      ? inserted.onConflict('cleanup_key').ignore()
+      : inserted
+    ).returning('id');
+    if (!row && input.cleanupKey) {
+      const existing = await this.db<RequestRow>('platform_requests')
+        .where({ cleanup_key: input.cleanupKey })
+        .first();
+      // Enrich an untouched pending import once; never rewrite approved provenance or payload.
+      if (input.sourceRequestId && input.resourceRequester) {
+        await this.db('platform_requests')
+          .where({ id: existing!.id, state: 'PENDING_APPROVAL' })
+          .whereNull('source_request_id')
+          .whereNotExists(
+            this.db('platform_approvals')
+              .select('id')
+              .whereRaw('request_id = platform_requests.id'),
+          )
+          .update({
+            source_request_id: input.sourceRequestId,
+            resource_requester: input.resourceRequester,
+          });
+      }
+      return (await this.get(existing!.id))!;
+    }
 
     const id = typeof row === 'object' ? (row as { id: number }).id : row;
+    if (input.cleanupTargets?.length) {
+      await this.db('platform_request_cleanup_roots')
+        .insert(
+          input.cleanupTargets.map(target => ({
+            request_id: id,
+            resource_name: target.resourceName,
+          })),
+        )
+        .onConflict(['request_id', 'resource_name'])
+        .ignore();
+    }
+    if (input.cleanupKey && input.resourceOwnerRefs?.length) {
+      await this.db('platform_request_cleanup_owners')
+        .insert(
+          [...new Set(input.resourceOwnerRefs)].map(ref => ({
+            request_id: id,
+            owner_ref: ref,
+            user_actor: ref.startsWith('user:') ? ref.split('/').pop() : null,
+          })),
+        )
+        .onConflict(['request_id', 'owner_ref'])
+        .ignore();
+    }
     return (await this.get(id))!;
   }
 
@@ -114,7 +196,48 @@ export class RequestsStore {
     const approvals = await this.db<ApprovalRow>('platform_approvals')
       .where({ request_id: id })
       .orderBy('id', 'asc');
-    return assemble(row, approvals);
+    const owners = row.cleanup_key
+      ? await this.db('platform_request_cleanup_owners')
+          .where({ request_id: id })
+          .select('owner_ref')
+      : [];
+    const childRows = row.cleanup_targets
+      ? await this.db<RequestRow>('platform_requests')
+          .where('parent_cleanup_id', id)
+          .orderBy('id')
+      : [];
+    const assembled = assemble(row, approvals);
+    let projectOwners = owners.map(owner => owner.owner_ref as string);
+    if (assembled.cleanupTargets) {
+      projectOwners = [
+        ...new Set(
+          assembled.cleanupTargets.flatMap(target => target.resourceOwnerRefs),
+        ),
+      ];
+    } else if (row.parent_cleanup_id) {
+      const parent = await this.db<RequestRow>('platform_requests')
+        .where({ id: row.parent_cleanup_id })
+        .first('cleanup_targets');
+      const targets: CleanupTarget[] = parent?.cleanup_targets
+        ? JSON.parse(parent.cleanup_targets)
+        : [];
+      projectOwners =
+        targets.find(target => target.resourceName === row.resource_name)
+          ?.resourceOwnerRefs ?? [];
+    } else if (row.cleanup_key?.startsWith('cleanup-child:')) {
+      projectOwners = []; // A removed parent can no longer verify a historical child owner snapshot.
+    }
+    return {
+      ...assembled,
+      resourceOwnerRefs: projectOwners,
+      ...(row.cleanup_targets
+        ? {
+            cleanupChildren: await Promise.all(
+              childRows.map(child => this.get(child.id) as Promise<Request>),
+            ),
+          }
+        : {}),
+    };
   }
 
   async list(filter?: {
@@ -134,6 +257,13 @@ export class RequestsStore {
     const teamScope = (b: Knex.QueryBuilder, groups: string[]) =>
       b
         .whereIn('owner_group', groups)
+        .orWhereIn('cleanup_request_group', groups)
+        .orWhereIn(
+          'id',
+          this.db('platform_request_cleanup_owners')
+            .select('request_id')
+            .whereIn('owner_ref', groups),
+        )
         .orWhereIn(
           'id',
           this.db('platform_request_gate_groups')
@@ -142,7 +272,18 @@ export class RequestsStore {
         );
     let q = this.db<RequestRow>('platform_requests');
     if (filter?.state) q = q.where('state', filter.state);
-    if (filter?.requester) q = q.where('requester', filter.requester);
+    if (filter?.requester)
+      q = q.where(b =>
+        b
+          .where('requester', filter.requester!)
+          .orWhere('resource_requester', filter.requester!)
+          .orWhereIn(
+            'id',
+            this.db('platform_request_cleanup_owners')
+              .select('request_id')
+              .where('user_actor', filter.requester!),
+          ),
+      );
     if (filter?.ownerGroups) {
       const groups = filter.ownerGroups;
       q = q.where(b => teamScope(b, groups));
@@ -150,12 +291,178 @@ export class RequestsStore {
     if (filter?.visibleTo) {
       const { requester, ownerGroups } = filter.visibleTo;
       q = q.where(b =>
-        b.where('requester', requester).orWhere(t => teamScope(t, ownerGroups)),
+        b
+          .where('requester', requester)
+          .orWhere('resource_requester', requester)
+          .orWhereIn(
+            'id',
+            this.db('platform_request_cleanup_owners')
+              .select('request_id')
+              .where('user_actor', requester),
+          )
+          .orWhere(t => teamScope(t, ownerGroups)),
       );
     }
     const rows = await q.orderBy('id', 'asc');
     // ponytail: N+1 to join approvals; fine at this scale, batch if it grows.
     return Promise.all(rows.map(r => this.get(r.id) as Promise<Request>));
+  }
+
+  async creationByWorkflow(
+    name: string,
+    namespace: string,
+  ): Promise<Request | undefined> {
+    const rows = await this.db<RequestRow>('platform_requests').where({
+      kind: 'CREATE',
+      workflow_name: name,
+      workflow_namespace: namespace,
+    });
+    return rows.length === 1 ? this.get(rows[0].id) : undefined;
+  }
+
+  async cleanupRequest(key: string): Promise<Request | undefined> {
+    const row = await this.db('platform_requests')
+      .where('cleanup_key', key)
+      .first();
+    return row ? this.get(row.id) : undefined;
+  }
+
+  async activeDeletion(name: string): Promise<Request | undefined> {
+    const row = await this.db('platform_requests')
+      .where({ kind: 'DELETE' })
+      .where(b =>
+        b
+          .where('resource_name', name)
+          .orWhereIn(
+            'id',
+            this.db('platform_request_cleanup_roots')
+              .select('request_id')
+              .where('resource_name', name),
+          ),
+      )
+      .whereIn('state', [
+        'PENDING_APPROVAL',
+        'APPROVED',
+        'IN_PROGRESS',
+        'AWAITING_INPUT',
+      ])
+      .first();
+    return row ? this.get(row.id) : undefined;
+  }
+
+  /** Upgrade metadata only when an old snapshot has never been submitted or approved. */
+  async adoptCleanupRequestGroup(
+    id: number,
+    group: string,
+    hash: string,
+  ): Promise<boolean> {
+    return !!(await this.db('platform_requests')
+      .where({ id, state: 'PENDING_APPROVAL' })
+      .whereNull('cleanup_request_group')
+      .whereNull('cleanup_requested_at')
+      .whereNotExists(
+        this.db('platform_approvals')
+          .select('id')
+          .whereRaw('request_id = platform_requests.id'),
+      )
+      .update({ cleanup_request_group: group, cleanup_payload_hash: hash }));
+  }
+
+  /** Refresh project ownership only; target IDs and DELETE configuration stay unchanged. */
+  async refreshCleanupProjects(
+    id: number,
+    owners: Record<string, string[]>,
+  ): Promise<void> {
+    await this.db.transaction(async trx => {
+      const row = await trx<RequestRow>('platform_requests')
+        .where({ id, state: 'PENDING_APPROVAL' })
+        .first();
+      if (!row?.cleanup_targets) return;
+      const targets: CleanupTarget[] = JSON.parse(row.cleanup_targets);
+      for (const target of targets)
+        target.resourceOwnerRefs = owners[target.resourceName] ?? [];
+      await trx('platform_requests')
+        .where({ id, state: 'PENDING_APPROVAL' })
+        .update({ cleanup_targets: JSON.stringify(targets) });
+      await trx('platform_request_cleanup_owners')
+        .where('request_id', id)
+        .del();
+      const refs = [
+        ...new Set(targets.flatMap(target => target.resourceOwnerRefs)),
+      ];
+      if (refs.length)
+        await trx('platform_request_cleanup_owners').insert(
+          refs.map(ref => ({
+            request_id: id,
+            owner_ref: ref,
+            user_actor: null,
+          })),
+        );
+    });
+  }
+
+  /** Backfill legacy single-root ownership from the catalog, not its Template. */
+  async setCleanupOwners(id: number, refs: string[]): Promise<void> {
+    await this.db.transaction(async trx => {
+      await trx('platform_request_cleanup_owners')
+        .where('request_id', id)
+        .del();
+      if (refs.length)
+        await trx('platform_request_cleanup_owners').insert(
+          [...new Set(refs)].map(ref => ({
+            request_id: id,
+            owner_ref: ref,
+            user_actor: ref.startsWith('user:') ? ref.split('/').pop() : null,
+          })),
+        );
+    });
+  }
+
+  /** Submitting cleanup records intent, never approves or starts a workflow. */
+  async requestCleanup(id: number, actor: string): Promise<boolean> {
+    return !!(await this.db('platform_requests')
+      .where({ id, state: 'PENDING_APPROVAL' })
+      .whereNotNull('cleanup_key')
+      .whereNull('parent_cleanup_id')
+      .whereNull('cleanup_requested_at')
+      .update({
+        cleanup_requested_at: new Date().toISOString(),
+        cleanup_requested_by: actor,
+        updated_at: new Date().toISOString(),
+      }));
+  }
+
+  /** Atomically inherit approval once; repeated batch dispatch cannot submit twice. */
+  async authorizeCleanupChild(id: number, parent: Request): Promise<boolean> {
+    return this.db.transaction(async trx => {
+      const changed = await trx('platform_requests')
+        .where({ id, parent_cleanup_id: parent.id, state: 'PENDING_APPROVAL' })
+        .update({ state: 'APPROVED', updated_at: new Date().toISOString() });
+      if (!changed) return false;
+      if (parent.approvals.length)
+        await trx('platform_approvals').insert(
+          parent.approvals.map(approval => ({
+            request_id: id,
+            approver: approval.approver,
+            decision: approval.decision,
+            note: `Inherited from cleanup #${parent.id}${
+              approval.note ? `: ${approval.note}` : ''
+            }`,
+            created_at: approval.at,
+          })),
+        );
+      return true;
+    });
+  }
+
+  /** Candidate history for reverse lookup; payloads and names are verified by the resolver. */
+  async creationRequests(resourceType: string): Promise<Request[]> {
+    const rows = await this.db<RequestRow>('platform_requests').where({
+      kind: 'CREATE',
+      state: 'SUCCEEDED',
+      resource_type: resourceType,
+    });
+    return rows.map(row => assemble(row, []));
   }
 
   async addApproval(id: number, approval: Approval): Promise<void> {
@@ -204,7 +511,8 @@ export class RequestsStore {
       updated_at: new Date().toISOString(),
     };
     if (patch.name !== undefined) update.workflow_name = patch.name;
-    if (patch.namespace !== undefined) update.workflow_namespace = patch.namespace;
+    if (patch.namespace !== undefined)
+      update.workflow_namespace = patch.namespace;
     if (patch.phase !== undefined) update.workflow_phase = patch.phase;
     if (patch.error !== undefined) update.error = patch.error;
     if (patch.suspendedNodes !== undefined) {
@@ -348,6 +656,21 @@ export class RequestsStore {
 
 function assemble(row: RequestRow, approvals: ApprovalRow[]): Request {
   return {
+    cleanupRequestGroup: row.cleanup_request_group ?? undefined,
+    cleanupOrigin: row.cleanup_origin
+      ? JSON.parse(row.cleanup_origin)
+      : undefined,
+    cleanupRegistryEntry: row.cleanup_registry_entry ?? undefined,
+    cleanupPayloadHash: row.cleanup_payload_hash ?? undefined,
+    cleanupRequestedAt: row.cleanup_requested_at ?? undefined,
+    cleanupRequestedBy: row.cleanup_requested_by ?? undefined,
+    cleanupTargets: row.cleanup_targets
+      ? JSON.parse(row.cleanup_targets)
+      : undefined,
+    parentCleanupId: row.parent_cleanup_id ?? undefined,
+    cleanupKey: row.cleanup_key ?? undefined,
+    sourceRequestId: row.source_request_id ?? undefined,
+    resourceRequester: row.resource_requester ?? undefined,
     id: row.id,
     kind: row.kind as RequestKind,
     resourceType: row.resource_type,

@@ -26,6 +26,7 @@ import {
   useUserDisplayNames,
 } from '../useResourceTitles';
 import { stateBadge } from './RequestsPage';
+import { AwaitingCleanup } from './AwaitingCleanup';
 import { RecentlyVisited } from './HomeVisits';
 import { FavouriteTemplates } from './HomeFavourites';
 
@@ -34,6 +35,7 @@ type Section =
   | 'ownedResources'
   | 'standingRequests'
   | 'pendingApprovals'
+  | 'awaitingCleanup'
   | 'recentlyVisited'
   | 'favouriteTemplates'
   | 'pluto';
@@ -209,7 +211,9 @@ function OwnedResources({ max }: { max: number }) {
                   </td>
                   <td className="sc-muted">{r.type}</td>
                   <td className="sc-muted">{displayEntityRef(r.owner)}</td>
-                  <td className="sc-muted">{formatResourceDate(r.createdAt)}</td>
+                  <td className="sc-muted">
+                    {formatResourceDate(r.createdAt)}
+                  </td>
                   <td className="sc-muted">{r.description ?? '—'}</td>
                 </tr>
               ))}
@@ -223,9 +227,9 @@ function OwnedResources({ max }: { max: number }) {
 
 function useTemplateTitles(): ReadonlyMap<string, string> {
   const catalog = useApi(catalogApiRef);
-  const [templateTitles, setTemplateTitles] = useState<ReadonlyMap<string, string>>(
-    new Map(),
-  );
+  const [templateTitles, setTemplateTitles] = useState<
+    ReadonlyMap<string, string>
+  >(new Map());
 
   useEffect(() => {
     let live = true;
@@ -267,7 +271,9 @@ function StandingRequests({
   useEffect(() => {
     requests
       .list({ mine: true })
-      .then(rs => setRows(rs.filter(r => !isTerminal(r.state))));
+      .then(rs =>
+        setRows(rs.filter(r => !r.cleanupKey && !isTerminal(r.state))),
+      );
   }, [requests]);
 
   // One call per card, over the rows this card actually shows.
@@ -338,7 +344,9 @@ function PendingApprovals({
   useEffect(() => {
     // What is waiting on this user: requests they may approve and suspend
     // steps they may answer (admin: all).
-    requests.list({ scope: 'actionable' }).then(setRows);
+    requests
+      .list({ scope: 'actionable' })
+      .then(rs => setRows(rs.filter(r => !r.cleanupKey)));
   }, [requests]);
 
   // One call per card, over the rows this card actually shows.
@@ -434,6 +442,7 @@ export function HomePage() {
     'quickActions',
     'standingRequests',
     'pendingApprovals',
+    'awaitingCleanup',
     'ownedResources',
     'recentlyVisited',
     'favouriteTemplates',
@@ -443,7 +452,16 @@ export function HomePage() {
 
   return (
     <Page>
-      <PageHeader title={title} subtitle={subtitle} actions={<TourButton />} />
+      <PageHeader
+        title={title}
+        subtitle={subtitle}
+        actions={
+          <div className="sc-home-header-actions">
+            {sections.includes('awaitingCleanup') && <AwaitingCleanup />}
+            <TourButton />
+          </div>
+        }
+      />
       <div className="sc-grid-2 sc-home-grid">
         {sections.map(s => {
           switch (s) {
@@ -467,6 +485,8 @@ export function HomePage() {
                   templateTitles={templateTitles}
                 />
               );
+            case 'awaitingCleanup':
+              return null;
             case 'recentlyVisited':
               // 5, not maxItems: a longer list stops being "recent".
               return <RecentlyVisited key={s} max={5} />;

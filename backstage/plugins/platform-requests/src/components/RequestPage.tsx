@@ -1,3 +1,4 @@
+import { CleanupWarning, CleanupRelationships } from './CleanupWarning';
 import { useCallback, useEffect, useState } from 'react';
 import {
   useApi,
@@ -26,10 +27,13 @@ import {
 } from '@internal/plugin-platform-ui';
 import {
   Request,
+  mayAccessCleanup,
   isTerminal,
   isDeletable,
   approvalProgress,
-  catalogPath, actorIdOf } from '@internal/plugin-platform-common';
+  catalogPath,
+  actorIdOf,
+} from '@internal/plugin-platform-common';
 import { RefreshResult, requestsApiRef } from '../api';
 import { requestRouteRef } from '../routes';
 import { useCatalogNamespace } from '../useCatalogNamespace';
@@ -132,7 +136,10 @@ export function RequestPage() {
   useTabActivity(request?.state === 'IN_PROGRESS');
 
   const load = useCallback(() => {
-    api.get(Number(id)).then(setRequest).catch(e => setError(String(e)));
+    api
+      .get(Number(id))
+      .then(setRequest)
+      .catch(e => setError(String(e)));
   }, [api, id]);
   useEffect(load, [load]);
 
@@ -148,14 +155,12 @@ export function RequestPage() {
   }, [load, request]);
 
   useEffect(() => {
-    identity
-      .getBackstageIdentity()
-      .then(i => {
-        setMyGroups(i.ownershipEntityRefs);
-        // Normalised the same way the router stores it — a raw entityRef would
-        // never match and would deny the requester their own Stop button.
-        setMe(actorIdOf(i.userEntityRef));
-      });
+    identity.getBackstageIdentity().then(i => {
+      setMyGroups(i.ownershipEntityRefs);
+      // Normalised the same way the router stores it — a raw entityRef would
+      // never match and would deny the requester their own Stop button.
+      setMe(actorIdOf(i.userEntityRef));
+    });
   }, [identity]);
 
   const decide = async (decision: 'approve' | 'reject') => {
@@ -167,6 +172,18 @@ export function RequestPage() {
         : api.reject(Number(id), note || undefined));
       setRequest(updated);
       setNote('');
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const requestCleanup = async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      setRequest(await api.requestCleanup(Number(id)));
     } catch (e) {
       setError(String(e));
     } finally {
@@ -253,6 +270,12 @@ export function RequestPage() {
   }
 
   const pending = request.state === 'PENDING_APPROVAL';
+  const approvalTeam = request.cleanupKey
+    ? 'Platform admins'
+    : request.ownerGroup?.split('/').pop() ?? '— (admin only)';
+  const pendingHint = request.cleanupKey
+    ? 'Cleanup requires platform admin approval.'
+    : 'Waiting on the owning service team or an admin.';
   // Undefined whenever the Argo UI is not configured or the request has no
   // workflow yet — both render the name as the plain text it always was.
   const workflowUrl = argoWorkflowUrl(
@@ -263,7 +286,11 @@ export function RequestPage() {
   // Only an admin, or a member of the owning service team, may decide it.
   const isAdmin = myGroups.some(g => adminGroups.includes(g));
   const canApprove =
-    isAdmin || (!!request.ownerGroup && myGroups.includes(request.ownerGroup));
+    !request.parentCleanupId &&
+    (request.cleanupKey
+      ? isAdmin
+      : isAdmin ||
+        (!!request.ownerGroup && myGroups.includes(request.ownerGroup)));
 
   return (
     <Page>
@@ -277,8 +304,16 @@ export function RequestPage() {
           request.state,
           request.ownerGroup,
           request.suspendedNodes?.[0]?.approverGroup,
+          !!request.cleanupKey,
+          !!request.cleanupRequestedAt,
         )}
       />
+      {request.cleanupKey && (
+        <>
+          <CleanupWarning />
+          <CleanupRelationships request={request} />
+        </>
+      )}
       {request.state === 'SUCCEEDED' && resultRefs.length > 0 && (
         <div className="sc-notice" style={{ marginBottom: 12 }}>
           {/* One ref reads as a sentence; several need the count up front and
@@ -334,7 +369,16 @@ export function RequestPage() {
           live={!isTerminal(request.state)}
         />
       )}
-      <div className="sc-grid" style={{ gridTemplateColumns: '1.4fr 1fr' }}>
+      <div
+        className={`sc-grid${
+          request.cleanupKey ? ' sc-cleanup-request-grid' : ''
+        }`}
+        style={{
+          gridTemplateColumns: request.cleanupKey
+            ? 'minmax(0, 1fr)'
+            : '1.4fr 1fr',
+        }}
+      >
         <Card>
           <CardHeader title="Details" />
           <CardBody>
@@ -364,16 +408,14 @@ export function RequestPage() {
                   </span>
                 )}
               </dd>
-              <dt>Requester</dt>
-              <dd title={request.requester}>
-                {requesterNames.get(request.requester) ?? request.requester}
+              <dt>{request.cleanupKey ? 'Request source' : 'Requester'}</dt>
+              <dd title={request.cleanupKey ? undefined : request.requester}>
+                {request.cleanupKey
+                  ? 'Cleanup registry'
+                  : requesterNames.get(request.requester) ?? request.requester}
               </dd>
-              <dt>Owner team</dt>
-              <dd>
-                {request.ownerGroup
-                  ? request.ownerGroup.split('/').pop()
-                  : '— (admin only)'}
-              </dd>
+              <dt>{request.cleanupKey ? 'Approval team' : 'Owner team'}</dt>
+              <dd>{approvalTeam}</dd>
               <dt>Policy</dt>
               <dd>{JSON.stringify(request.policy)}</dd>
               <dt>Workflow</dt>
@@ -383,7 +425,7 @@ export function RequestPage() {
                     {request.workflowName}
                   </Link>
                 ) : (
-                  (request.workflowName ?? '—')
+                  request.workflowName ?? '—'
                 )}
               </dd>
               <dt>Phase</dt>
@@ -392,6 +434,82 @@ export function RequestPage() {
               <dd>{formatTs(request.createdAt)}</dd>
               <dt>Updated</dt>
               <dd>{formatTs(request.updatedAt)}</dd>
+              {request.cleanupKey && (
+                <>
+                  <dt>DELETE payload source</dt>
+                  <dd>
+                    {request.cleanupPayloadHash
+                      ? 'Cleanup registry snapshot'
+                      : 'Linked Git data (legacy)'}
+                  </dd>
+                  {request.cleanupOrigin && (
+                    <>
+                      <dt>Origin workflow</dt>
+                      <dd>
+                        {argoWorkflowUrl(
+                          argoUiUrl,
+                          request.cleanupOrigin.namespace,
+                          request.cleanupOrigin.workflowName,
+                        ) ? (
+                          <Link
+                            className="sc-link"
+                            to={
+                              argoWorkflowUrl(
+                                argoUiUrl,
+                                request.cleanupOrigin.namespace,
+                                request.cleanupOrigin.workflowName,
+                              )!
+                            }
+                          >
+                            {request.cleanupOrigin.workflowName}
+                          </Link>
+                        ) : (
+                          request.cleanupOrigin.workflowName
+                        )}
+                      </dd>
+                      <dt>Registry entry</dt>
+                      <dd>{request.cleanupRegistryEntry}</dd>
+                    </>
+                  )}
+                  <dt>Original CREATE requester (history)</dt>
+                  <dd>
+                    {request.resourceRequester ??
+                      'Not linked to an original Pluto CREATE request'}
+                  </dd>
+                  <dt>Original CREATE request</dt>
+                  <dd>
+                    {request.sourceRequestId ? (
+                      <Link
+                        to={`/requests/${request.sourceRequestId}`}
+                        className="sc-link"
+                      >
+                        #{request.sourceRequestId}
+                      </Link>
+                    ) : (
+                      'Not linked'
+                    )}
+                  </dd>
+                  <dt>Owner / requesting group</dt>
+                  <dd>
+                    {request.cleanupRequestGroup ??
+                      'Legacy entry — project ownership applies'}
+                  </dd>
+                  <dt>Project owners</dt>
+                  <dd>
+                    {request.resourceOwnerRefs?.join(', ') || 'Not recorded'}
+                  </dd>
+                  <dt>DELETE requested by</dt>
+                  <dd>{request.cleanupRequestedBy ?? 'Not requested'}</dd>
+                  {request.cleanupRequestedAt && (
+                    <>
+                      <dt>DELETE requested at</dt>
+                      <dd>{formatTs(request.cleanupRequestedAt)}</dd>
+                    </>
+                  )}
+                  <dt>Cleanup registry key</dt>
+                  <dd>{request.cleanupKey}</dd>
+                </>
+              )}
               <dt>Params</dt>
               <dd>
                 {/* The tree rather than a stringified one-liner: a template
@@ -405,6 +523,82 @@ export function RequestPage() {
           </CardBody>
         </Card>
 
+        {request.cleanupTargets && (
+          <Card>
+            <CardHeader
+              title="Cleanup deletions"
+              description="One approval authorizes all root DELETE requests. Each root handles its own children."
+            />
+            <CardBody>
+              <table className="sc-table">
+                <thead>
+                  <tr>
+                    <th>Root resource</th>
+                    <th>Type</th>
+                    <th>DELETE request</th>
+                    <th>State</th>
+                    <th>DELETE payload</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {request.cleanupTargets.map(target => {
+                    const child = request.cleanupChildren?.find(
+                      row => row.resourceName === target.resourceName,
+                    );
+                    return (
+                      <tr key={target.resourceName}>
+                        <td>{titleOf(target.resourceName, titles)}</td>
+                        <td>{target.resourceType}</td>
+                        <td>
+                          {child ? (
+                            <Link
+                              to={`/requests/${child.id}`}
+                              className="sc-link"
+                            >
+                              #{child.id}
+                            </Link>
+                          ) : (
+                            'Created after approval'
+                          )}
+                        </td>
+                        <td>
+                          {child
+                            ? stateBadge(child.state, child.ownerGroup)
+                            : 'Awaiting cleanup approval'}
+                        </td>
+                        <td>
+                          {target.requestJson !== undefined ? (
+                            <details>
+                              <summary>Review captured payload</summary>
+                              <JsonTree data={target.requestJson} />
+                            </details>
+                          ) : (
+                            'Linked Git data (legacy)'
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </CardBody>
+          </Card>
+        )}
+        {request.parentCleanupId && (
+          <Card>
+            <CardHeader title="Cleanup approval" />
+            <CardBody>
+              Authorized by{' '}
+              <Link
+                to={`/requests/${request.parentCleanupId}`}
+                className="sc-link"
+              >
+                cleanup #{request.parentCleanupId}
+              </Link>
+              . No separate approval is required.
+            </CardBody>
+          </Card>
+        )}
         <Card>
           <CardHeader title="Approvals" />
           <CardBody>
@@ -413,11 +607,7 @@ export function RequestPage() {
               <EmptyState
                 sprite={HOURGLASS}
                 title="No decisions"
-                hint={
-                  pending
-                    ? 'Waiting on the owning service team or an admin.'
-                    : 'This request was never decided.'
-                }
+                hint={pending ? pendingHint : 'This request was never decided.'}
               />
             )}
             {request.approvals.map((a, i) => (
@@ -427,30 +617,57 @@ export function RequestPage() {
                 <span className="sc-muted"> · {formatTs(a.at)}</span>
               </div>
             ))}
-            {pending && canApprove && (
-              <div style={{ marginTop: 14 }}>
-                <Input
-                  placeholder="Note (optional)"
-                  value={note}
-                  onChange={e => setNote(e.target.value)}
-                />
-                <div className="sc-row" style={{ marginTop: 10 }}>
-                  <Button disabled={busy} onClick={() => decide('approve')}>
-                    Approve
-                  </Button>
+            {pending &&
+              request.cleanupKey &&
+              !request.parentCleanupId &&
+              !request.cleanupRequestedAt &&
+              mayAccessCleanup(request, myGroups, me, isAdmin) && (
+                <div style={{ marginTop: 14 }}>
+                  <p>
+                    Request DELETE to send this cleanup to platform admins for
+                    approval.
+                  </p>
                   <Button
-                    variant="outline"
+                    variant="destructive"
                     disabled={busy}
-                    onClick={() => decide('reject')}
+                    onClick={requestCleanup}
                   >
-                    Reject
+                    Request DELETE
                   </Button>
                 </div>
-              </div>
-            )}
+              )}
+            {pending &&
+              canApprove &&
+              (!request.cleanupKey || !!request.cleanupRequestedAt) && (
+                <div style={{ marginTop: 14 }}>
+                  <Input
+                    placeholder="Note (optional)"
+                    value={note}
+                    onChange={e => setNote(e.target.value)}
+                  />
+                  <div className="sc-row" style={{ marginTop: 10 }}>
+                    <Button
+                      variant={request.cleanupKey ? 'destructive' : 'primary'}
+                      disabled={busy}
+                      onClick={() => decide('approve')}
+                    >
+                      Approve
+                    </Button>
+                    <Button
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => decide('reject')}
+                    >
+                      Reject
+                    </Button>
+                  </div>
+                </div>
+              )}
             {pending && !canApprove && (
               <div className="sc-muted" style={{ marginTop: 10 }}>
-                Only the owning service team or an admin can decide this request.
+                {request.cleanupKey
+                  ? 'Only platform admins can approve cleanup. The owning project can submit a DELETE request.'
+                  : 'Only the owning service team or an admin can decide this request.'}
               </div>
             )}
             {!pending && isTerminal(request.state) && (
@@ -477,8 +694,12 @@ export function RequestPage() {
                 requestId={request.id}
                 nodes={request.suspendedNodes ?? []}
                 isAdmin={isAdmin}
-                groups={myGroups}
-                ownerGroup={request.ownerGroup}
+                groups={request.cleanupKey && !isAdmin ? [] : myGroups}
+                ownerGroup={
+                  request.cleanupKey && !isAdmin
+                    ? undefined
+                    : request.ownerGroup
+                }
                 onResumed={load}
               />
             </div>
@@ -515,17 +736,24 @@ export function RequestPage() {
                       onChange={setWorkflowDirection}
                       id="workflow-dir"
                     />
-                    {!isTerminal(request.state) && (
-                      <StopWorkflowButton
-                        requestId={request.id}
-                        isAdmin={isAdmin}
-                        groups={myGroups}
-                        actor={me}
-                        requester={request.requester}
-                        ownerGroup={request.ownerGroup}
-                        onStopped={load}
-                      />
-                    )}
+                    {!isTerminal(request.state) &&
+                      (!request.cleanupKey || isAdmin) && (
+                        <StopWorkflowButton
+                          requestId={request.id}
+                          isAdmin={isAdmin}
+                          groups={
+                            request.cleanupKey && !isAdmin ? [] : myGroups
+                          }
+                          actor={me}
+                          requester={request.requester}
+                          ownerGroup={
+                            request.cleanupKey && !isAdmin
+                              ? undefined
+                              : request.ownerGroup
+                          }
+                          onStopped={load}
+                        />
+                      )}
                   </div>
                 }
               />

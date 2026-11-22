@@ -1,0 +1,25 @@
+# Production example: replace the service-account name/namespace with Pluto's.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: pluto-cleanup-registry-reader
+  namespace: argo-workflows
+rules:
+  - apiGroups: ['']
+    resources: [configmaps]
+    resourceNames: [cleanup-registry]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: pluto-cleanup-registry-reader
+  namespace: argo-workflows
+subjects:
+  - kind: ServiceAccount
+    name: pluto
+    namespace: pluto
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: pluto-cleanup-registry-reader

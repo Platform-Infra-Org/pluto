@@ -59,6 +59,7 @@ export interface Config {
         | 'ownedResources'
         | 'standingRequests'
         | 'pendingApprovals'
+        | 'awaitingCleanup'
         | 'recentlyVisited'
         | 'favouriteTemplates'
         | 'pluto'
