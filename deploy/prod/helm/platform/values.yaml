@@ -150,9 +150,7 @@ argo:
 # -- Platform behaviour ------------------------------------------------------
 platform:
   rbac:
-    adminGroups:
-      - group:default/platform-admins
-      - group:default/platform_platform-admins
+    adminGroups: [group:default/platform-admins]
     auditorGroups: [group:default/platform-auditors]
   secrets:
     enabled: true

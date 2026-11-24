@@ -1,7 +1,6 @@
 import { ReactNode } from 'react';
 import { SidebarPage } from '@backstage/core-components';
 import { MaintenanceGate } from './MaintenanceGate';
-import { SignOutButton } from './SignOutButton';
 
 /**
  * The app shell: nav plus content, content alone gated by maintenance mode.
@@ -26,9 +25,6 @@ export function AppLayoutContent({
         Skip to content
       </a>
       {nav}
-      <div className="sc sc-app-topbar">
-        <SignOutButton />
-      </div>
       <div id="platform-page-content" tabIndex={-1}>
         <MaintenanceGate>{content}</MaintenanceGate>
       </div>

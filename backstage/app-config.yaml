@@ -274,7 +274,6 @@ platform:
   rbac:
     adminGroups:
       - group:default/platform-admins
-      - group:default/platform_platform-admins
     auditorGroups:
       - group:default/platform-auditors
   # Requests-focused homepage. All keys are optional.

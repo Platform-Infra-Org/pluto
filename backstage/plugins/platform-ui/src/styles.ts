@@ -1929,6 +1929,14 @@ a.sc-home-request-link {
 .sc-nav-toggle:focus-visible {
   outline: var(--sc-border-w) solid hsl(var(--sc-ring)); outline-offset: 2px; }
 .sc-nav-list { display: flex; flex-direction: column; gap: 2px; }
+.sc-nav-footer { display: flex; justify-content: flex-end; margin-top: auto; padding-top: 12px; border-top: 1px solid hsl(var(--sc-border) / .45); }
+.sc-nav-sign-out { display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--sc-radius-sm);
+  color: hsl(var(--sc-fg) / .85); background: none; box-shadow: none; cursor: pointer; line-height: 0; }
+.sc-nav-sign-out svg { width: 100%; height: 100%; flex: 0 0 auto; }
+.sc-nav-sign-out:hover { transform: translateY(-2px); }
+.sc-nav-sign-out:focus-visible { outline: var(--sc-border-w) solid hsl(var(--sc-ring)); outline-offset: 2px; }
+.sc-nav.collapsed .sc-nav-sign-out { justify-content: center; padding-inline: 0; }
 .sc-nav-item { position: relative; display: flex; align-items: center; gap: 11px; padding: 8px 10px; border-radius: var(--sc-radius);
   text-decoration: none; font-size: 14px; font-weight: 500; transition: background .12s, color .12s; white-space: nowrap; }
 .sc-nav-item.sc-nav-request .sc-nav-tx { color: hsl(var(--sc-fg)); font-weight: 650; }
@@ -1987,6 +1995,10 @@ a.sc-home-request-link {
   .sc-nav .sc-nav-list { flex-direction: row; overflow-x: auto; padding: 4px; }
   .sc-nav.sc .sc-nav-item { flex: 0 0 auto; min-height: 44px; padding: 8px 10px; }
   .sc-nav.sc .sc-nav-tx { display: block; }
+  .sc-nav-footer { position: fixed; right: 12px; bottom: 12px; z-index: 1501; margin: 0; padding: 0; border: 0; }
+  .sc-nav-sign-out { width: 26px; height: 26px; padding: 0; }
+  .sc-picker-float { left: 12px; right: auto; bottom: 12px; max-width: calc(100vw - 120px); }
+  #platform-page-content { padding-bottom: 72px; }
 }
 
 /* color scheme picker */
@@ -2010,12 +2022,12 @@ a.sc-home-request-link {
     var(--sc-shadow); }
 /* Only the floating instance is pinned to the corner; in the flow it is a
    shelf like any other block, which is how the sign-in card carries one. */
-/* Docked at the bottom of the sidebar. The shelf is 190px and the nav is
+/* Docked above the sidebar footer. The shelf is 190px and the nav is
    resizable from 180px (68px collapsed), so it has to fold rather than
    overhang: CustomNav writes the live width onto --sc-nav-w, so the shelf
    re-flows with the same drag that resizes the nav. z-index 1500 against the
    nav's 1200 puts it above the nav rather than clipped by it. */
-.sc-picker-float { position: fixed; left: 8px; bottom: 14px; z-index: 1500;
+.sc-picker-float { position: fixed; left: 8px; bottom: 74px; z-index: 1500;
   cursor: grab; touch-action: none;
   max-width: calc(var(--sc-nav-w) - 16px);
   flex-wrap: wrap; justify-content: center; }
@@ -2591,24 +2603,6 @@ h1, h2, h3, h4, h5, h6,
 .sc-input, .sc-select { border-width: var(--sc-border-w); box-shadow: none;
   border-radius: var(--sc-radius-sm); }
 
-/* Persistent app-shell action, styled with the same tokens in every scheme. */
-.sc-topbar-action {
-  position: relative;
-  width: 48px;
-  height: 48px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: hsl(var(--sc-fg));
-  background: hsl(var(--sc-surface));
-  border: var(--sc-border-w) solid hsl(var(--sc-fg) / .75);
-  border-radius: 50%;
-  box-shadow: var(--sc-shadow);
-  text-decoration: none;
-  padding: 0;
-  font: inherit;
-  cursor: pointer;
-}
 .sc-skip-link {
   position: fixed;
   inset: 8px auto auto 8px;
@@ -2620,51 +2614,6 @@ h1, h2, h3, h4, h5, h6,
 }
 .sc-skip-link:not(:focus) { clip-path: inset(50%); }
 .sc-skip-link:focus-visible { outline: 2px solid hsl(var(--sc-ring)); }
-.sc-app-topbar {
-  position: fixed;
-  right: 24px;
-  bottom: 14px;
-  z-index: 1501;
-  min-height: 0;
-  padding: 0;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  background: transparent;
-  border: 0;
-}
-#platform-page-content { padding-bottom: 72px; }
-.sc-topbar-action:hover,
-.sc-topbar-action:focus-visible {
-  color: hsl(var(--sc-primary));
-  background: hsl(var(--sc-accent));
-  outline: var(--sc-border-w) solid hsl(var(--sc-ring));
-  outline-offset: 2px;
-}
-.sc-topbar-action svg { font-size: 28px; }
-.sc-topbar-count {
-  position: absolute;
-  top: -7px;
-  right: -7px;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 5px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  background: hsl(var(--sc-destructive));
-  border: 2px solid hsl(var(--sc-bg));
-  border-radius: 999px;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1;
-}
-@media (max-width: 600px) {
-  .sc-app-topbar { right: 12px; bottom: 14px; }
-  .sc-app-topbar .sc-topbar-action { width: 44px; height: 44px; }
-}
 
 /* The resize handle: a 6px hit area straddling the nav's right edge, showing a
    2px accent line on hover/focus. Wider than it looks, because a 2px target is

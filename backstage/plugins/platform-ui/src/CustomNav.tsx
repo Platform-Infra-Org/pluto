@@ -11,7 +11,12 @@ import {
   useState,
 } from 'react';
 import { Link } from '@backstage/core-components';
-import { useApi, configApiRef } from '@backstage/core-plugin-api';
+import {
+  useApi,
+  configApiRef,
+  identityApiRef,
+} from '@backstage/core-plugin-api';
+import ExitToAppIcon from '@material-ui/icons/ExitToApp';
 import { NavContentBlueprint } from '@backstage/plugin-app-react';
 import { PlatformMark } from './components';
 import { screenName, Flavour } from './flavour';
@@ -138,6 +143,7 @@ function CustomNav({ navItems }: { navItems: any }) {
   // from an effect and mutating it re-injects CSS, which never re-renders this
   // component — the labels would stay literal whatever the config said.
   const config = useApi(configApiRef);
+  const identityApi = useApi(identityApiRef);
   const isAdmin = useIsAdmin();
   const grafanaConfigured = isGrafanaConfigured(config);
   const flavour: Flavour =
@@ -204,6 +210,17 @@ function CustomNav({ navItems }: { navItems: any }) {
         {bag.take('page:platform-requests/resources')}
         {bag.rest({ sortBy: 'title' })}
       </nav>
+      <div className="sc-nav-footer">
+        <button
+          type="button"
+          className="sc-nav-sign-out"
+          aria-label="Sign out"
+          title="Sign out"
+          onClick={() => identityApi.signOut()}
+        >
+          <ExitToAppIcon aria-hidden="true" />
+        </button>
+      </div>
       {!collapsed && (
         <div
           className="sc-nav-resize"
