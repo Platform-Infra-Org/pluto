@@ -6,7 +6,7 @@ import {
   useStarredEntities,
 } from '@backstage/plugin-catalog-react';
 import { parseEntityRef } from '@backstage/catalog-model';
-import { Card, EmptyState, LAUREL } from '@internal/plugin-platform-ui';
+import { Card } from '@internal/plugin-platform-ui';
 import { useCatalogNamespace } from '../useCatalogNamespace';
 
 interface Favourite {
@@ -40,7 +40,12 @@ export function FavouriteTemplates({ max }: { max: number }) {
     catalog
       .getEntitiesByRefs({
         entityRefs: refs,
-        fields: ['kind', 'metadata.name', 'metadata.namespace', 'metadata.title'],
+        fields: [
+          'kind',
+          'metadata.name',
+          'metadata.namespace',
+          'metadata.title',
+        ],
       })
       .then(({ items }) => {
         setRows(
@@ -57,7 +62,8 @@ export function FavouriteTemplates({ max }: { max: number }) {
                 // The entity's own namespace first; the configured one only
                 // when metadata omits it, so a deployment that moved off
                 // `default` does not still get `default` here.
-                namespace: e.metadata.namespace ?? namespace ?? defaultNamespace,
+                namespace:
+                  e.metadata.namespace ?? namespace ?? defaultNamespace,
               },
             ];
           }),
@@ -66,37 +72,25 @@ export function FavouriteTemplates({ max }: { max: number }) {
       .catch(() => setRows([]));
   }, [catalog, starredEntities, defaultNamespace]);
 
+  if (!rows?.length) return null;
+
   return (
-    <Card>
+    <Card className="sc-request-favourite-card">
       <div className="sc-card-h">
-        <div className="sc-card-title">Favourite templates</div>
+        <h2 className="sc-card-title">Favourite request templates</h2>
       </div>
-      {!rows && <div className="sc-card-b sc-muted">Loading…</div>}
-      {rows && rows.length === 0 && (
-        <div className="sc-card-b">
-          {/* This is the one card that has to teach its own feature: nobody
-              has starred anything until they know the star is there. */}
-          <EmptyState
-            sprite={LAUREL}
-            title="No favourites"
-            hint="Star a template on the Create page and it appears here."
-          />
-        </div>
-      )}
-      {rows && rows.length > 0 && (
-        <div className="sc-card-b sc-grid" style={{ gap: 8 }}>
-          {rows.slice(0, max).map(f => (
+      <ul className="sc-card-b sc-request-favourite-list">
+        {rows.slice(0, max).map(f => (
+          <li key={f.ref}>
             <Link
-              key={f.ref}
               to={`/create/templates/${f.namespace}/${f.name}`}
               className="sc-action"
             >
               <span className="sc-action-l">{f.title}</span>
-              <span className="sc-action-h sc-muted">{f.name}</span>
             </Link>
-          ))}
-        </div>
-      )}
+          </li>
+        ))}
+      </ul>
     </Card>
   );
 }

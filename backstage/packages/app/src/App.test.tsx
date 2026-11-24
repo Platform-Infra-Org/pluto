@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import App from './App';
 
 describe('App', () => {
@@ -118,6 +118,7 @@ describe('App', () => {
           data: {
             app: {
               title: 'Test',
+              packages: { include: ['@backstage/plugin-scaffolder'] },
               extensions: [
                 { 'page:catalog': { config: { path: '/catalog' } } },
                 {
@@ -163,20 +164,44 @@ describe('App', () => {
     // resulting DOM with the top-level `screen`/`waitFor`, which are
     // `@testing-library/dom` re-exports with no React coupling of their own.
     jest.resetModules();
-    const ReactDOMClient = require('react-dom/client') as
-      typeof import('react-dom/client');
+    const ReactDOMClient =
+      require('react-dom/client') as typeof import('react-dom/client');
     const FreshApp = (require('./App') as typeof import('./App')).default;
+    // Jest has no frontend bundler to discover the scaffolder package.
+    const scaffolder =
+      require('@backstage/plugin-scaffolder/alpha') as typeof import('@backstage/plugin-scaffolder/alpha');
+    Object.assign(window, {
+      '__@backstage/discovered__': {
+        modules: [
+          { name: '@backstage/plugin-scaffolder', default: scaffolder.default },
+        ],
+      },
+    });
 
     const container = document.createElement('div');
     document.body.appendChild(container);
     ReactDOMClient.createRoot(container).render(FreshApp.createRoot());
 
+    const sidebar = await screen.findByRole(
+      'complementary',
+      { name: /main/i },
+      { timeout: 8000 },
+    );
+    Reflect.deleteProperty(window, '__@backstage/discovered__');
+    const navigation = within(sidebar).getByRole('navigation', {
+      name: 'Main',
+    });
     expect(
-      await screen.findByRole(
-        'complementary',
-        { name: /main/i },
-        { timeout: 8000 },
-      ),
-    ).toBeInTheDocument();
+      within(navigation)
+        .getAllByRole('link')
+        .slice(0, 3)
+        .map(link => link.getAttribute('href')),
+    ).toEqual(['/', '/requests', '/resources']);
+    expect(
+      within(navigation).queryByRole('link', { name: 'New Request' }),
+    ).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Skip to content' }),
+    ).toHaveAttribute('href', '#platform-page-content');
   }, 10000);
 });

@@ -1,5 +1,10 @@
 import { Link } from '@backstage/core-components';
-import { Card, EmptyState, SCROLL, useVisits } from '@internal/plugin-platform-ui';
+import {
+  Card,
+  EmptyState,
+  SCROLL,
+  useVisits,
+} from '@internal/plugin-platform-ui';
 
 /**
  * Where you have been lately.
@@ -11,7 +16,16 @@ import { Card, EmptyState, SCROLL, useVisits } from '@internal/plugin-platform-u
  */
 export function RecentlyVisited({ max }: { max: number }) {
   const visits = useVisits();
-  const shown = visits.slice(0, max);
+  const shown = visits
+    .filter(visit => {
+      const [pathname] = visit.path.split(/[?#]/, 1);
+      return (
+        pathname !== '/create' &&
+        pathname !== '/create/templates' &&
+        !pathname.startsWith('/create/templates/')
+      );
+    })
+    .slice(0, max);
 
   return (
     <Card>

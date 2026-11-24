@@ -274,21 +274,19 @@ platform:
   rbac:
     adminGroups:
       - group:default/platform-admins
+      - group:default/platform_platform-admins
     auditorGroups:
       - group:default/platform-auditors
-  # Home / landing page. All keys optional; omit to show both sections.
+  # Requests-focused homepage. All keys are optional.
   home:
-    title: Welcome to Platform
-    subtitle: Your resources and open requests at a glance
+    title: Welcome to Pluto
+    subtitle: Start and track infrastructure requests, or review requests that need your input.
     sections:
       - quickActions
+      - awaitingCleanup
       - standingRequests
       - pendingApprovals
-      - awaitingCleanup
-      - ownedResources
-      - recentlyVisited
       - favouriteTemplates
-      - pluto
     maxItems: 8
   # An existing Grafana dashboard, embedded on /dashboard and on request pages
   # (scoped to that request's own time window). See

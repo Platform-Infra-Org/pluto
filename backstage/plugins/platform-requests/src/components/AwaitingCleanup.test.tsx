@@ -87,7 +87,7 @@ it.each([
   async (_role, groups) => {
     const api = setup({ groups });
     const link = await screen.findByRole('link', {
-      name: 'Awaiting cleanup (1) — open cleanup',
+      name: 'Review cleanup requests',
     });
     expect(link).toHaveAttribute('href', '/requests?tab=cleanup');
     expect(screen.queryByRole('button')).not.toBeInTheDocument();

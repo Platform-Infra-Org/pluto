@@ -1,5 +1,4 @@
-import Tooltip from '@material-ui/core/Tooltip';
-import WarningOutlinedIcon from '@material-ui/icons/WarningOutlined';
+import WarningIcon from '@material-ui/icons/Warning';
 import { useEffect, useMemo, useState } from 'react';
 import {
   configApiRef,
@@ -68,39 +67,38 @@ export function AwaitingCleanup() {
     };
   }, [api, identity, adminGroups]);
 
-  if (!error && !rows?.length) return null;
-  const label = error
-    ? 'Cleanup status unavailable — open cleanup'
-    : `Awaiting cleanup (${rows!.length}) — open cleanup`;
-  const explanation = (
-    <div style={{ padding: 4, fontSize: 13, lineHeight: 1.6 }}>
-      <div lang="he" dir="rtl">
-        {error
-          ? 'לא ניתן לטעון את מצב הניקוי. יש לפתוח את עמוד הניקוי כדי לבדוק את הפרטים.'
-          : 'משאבים יתומים עלולים להישאר לאחר שתהליך היצירה נכשל או נעצר באמצע. לחצו לצפייה בבקשות הניקוי של הצוות ולבדיקת המשאבים לפני בקשת מחיקה.'}
-      </div>
-      <div
-        lang="en"
-        dir="ltr"
-        style={{ marginTop: 8, textAlign: 'right', fontWeight: 600 }}
-      >
-        Admin approval is required.
-      </div>
-    </div>
-  );
+  const count = rows?.length ?? 0;
+  if (!error && count === 0) return null;
+
+  const title = error
+    ? 'Cleanup status unavailable'
+    : `${count.toLocaleString()} cleanup ${
+        count === 1 ? 'request' : 'requests'
+      } pending approval`;
+
   return (
-    <Tooltip title={explanation} arrow placement="bottom" enterTouchDelay={0}>
+    <section
+      className="sc-home-cleanup-area"
+      aria-labelledby="home-cleanup-title"
+    >
+      <WarningIcon
+        className="sc-home-cleanup-icon"
+        aria-hidden="true"
+      />
+      <div className="sc-home-cleanup-copy">
+        <h2 id="home-cleanup-title">{title}</h2>
+        <p>
+          {error
+            ? 'Open the cleanup queue to check the latest requests.'
+            : 'Review promptly. Resources from failed or stopped requests may still exist. A platform admin must approve cleanup.'}
+        </p>
+      </div>
       <Link
         to="/requests?tab=cleanup"
-        className="sc-cleanup-shortcut"
-        aria-label={label}
+        className="sc-btn sc-btn-outline sc-home-cleanup-link"
       >
-        <WarningOutlinedIcon aria-hidden="true" />
-        <span>Awaiting cleanup</span>
-        <span className="sc-cleanup-shortcut-count" aria-hidden="true">
-          {error ? '!' : rows!.length}
-        </span>
+        Review cleanup requests
       </Link>
-    </Tooltip>
+    </section>
   );
 }

@@ -79,6 +79,11 @@ objectClass: groupOfNames
 cn: platform-admins
 member: uid=admin,ou=people,dc=platform,dc=local
 
+dn: cn=PLATFORM_platform-admins,ou=groups,dc=platform,dc=local
+objectClass: groupOfNames
+cn: PLATFORM_platform-admins
+member: uid=admin,ou=people,dc=platform,dc=local
+
 dn: cn=platform-auditors,ou=groups,dc=platform,dc=local
 objectClass: groupOfNames
 cn: platform-auditors

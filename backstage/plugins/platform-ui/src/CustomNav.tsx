@@ -27,8 +27,7 @@ export function useCurrentPath(): string {
     const update = () => setPath(window.location.pathname);
     window.addEventListener('popstate', update);
     const { pushState, replaceState } = window.history;
-    const wrap =
-      (fn: typeof pushState) =>
+    const wrap = (fn: typeof pushState) =>
       function (this: History, ...args: Parameters<typeof pushState>) {
         const r = fn.apply(this, args);
         update();
@@ -93,7 +92,9 @@ function CustomNav({ navItems }: { navItems: any }) {
     // The docked colour picker hides while the rail is collapsed. An attribute
     // rather than a CSS sibling selector: the nav and the picker mount from
     // different trees, so they are never siblings in the DOM.
-    document.documentElement.dataset.navCollapsed = collapsed ? 'true' : 'false';
+    document.documentElement.dataset.navCollapsed = collapsed
+      ? 'true'
+      : 'false';
     try {
       localStorage.setItem('platform-nav-collapsed', collapsed ? '1' : '0');
       localStorage.setItem('platform-nav-w', String(width));
@@ -147,35 +148,39 @@ function CustomNav({ navItems }: { navItems: any }) {
     // Some routes are never offered here, and some only to admins — see
     // navVisibility.ts for which, and why.
     if (!navItemVisible(item.href, isAdmin, grafanaConfigured)) return null;
-    const active = isActive(pathname, item.href);
+    const primary = item.href === '/requests';
+    const active =
+      isActive(pathname, item.href) ||
+      (primary && isActive(pathname, '/create'));
     const label = screenName(item.title, flavour);
+    const current = pathname === item.href ? 'page' : 'location';
     return (
       <Link
         to={item.href}
         title={label}
-        className={`sc-nav-item${active ? ' active' : ''}`}
+        aria-label={label}
+        aria-current={active ? current : undefined}
+        className={`sc-nav-item${primary ? ' sc-nav-request' : ''}${
+          active ? ' active' : ''
+        }`}
       >
-        {/* Icon first, so every row's icon starts on the same left edge as the
-            brand mark above them. The cursor trails the label instead of
-            leading it — as the first child it inset every icon by its own 12px
-            plus the row gap, which is what knocked them off the logo's line. */}
-        <span className="sc-nav-ic">{item.icon}</span>
-        <span className="sc-nav-tx">{label}</span>
-        {/* Non-breaking space when inactive so rows never shift horizontally. */}
-        <span className="sc-nav-cursor" aria-hidden="true">
-          {active ? '\u25B6' : '\u00A0'}
+        <span className="sc-nav-ic" aria-hidden="true">
+          {item.icon}
         </span>
+        <span className="sc-nav-tx">{label}</span>
       </Link>
     );
   });
 
   return (
     <aside
-      className={`sc sc-nav${collapsed ? ' collapsed' : ''}${dragging ? ' dragging' : ''}`}
       aria-label="Main"
+      className={`sc sc-nav${collapsed ? ' collapsed' : ''}${
+        dragging ? ' dragging' : ''
+      }`}
     >
       <div className="sc-nav-top">
-        <Link to="/" className="sc-nav-brand">
+        <Link to="/" className="sc-nav-brand" aria-label="Platform home">
           <span className="sc-nav-mark">
             <PlatformMark />
           </span>
@@ -184,16 +189,19 @@ function CustomNav({ navItems }: { navItems: any }) {
         <button
           type="button"
           className="sc-nav-toggle"
-          aria-label="Toggle sidebar"
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-expanded={!collapsed}
+          aria-controls="platform-navigation"
           title="Toggle sidebar"
           onClick={() => setCollapsed(c => !c)}
         >
           {collapsed ? '»' : '«'}
         </button>
       </div>
-      <nav className="sc-nav-list">
-        {/* Home pinned first; everything else follows, alphabetically. */}
+      <nav className="sc-nav-list" id="platform-navigation" aria-label="Main">
         {bag.take('page:platform-requests/home')}
+        {bag.take('page:platform-requests/requests')}
+        {bag.take('page:platform-requests/resources')}
         {bag.rest({ sortBy: 'title' })}
       </nav>
       {!collapsed && (
@@ -221,5 +229,7 @@ function CustomNav({ navItems }: { navItems: any }) {
 
 export const navContent = NavContentBlueprint.make({
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  params: { component: ({ navItems }: any) => <CustomNav navItems={navItems} /> },
+  params: {
+    component: ({ navItems }: any) => <CustomNav navItems={navItems} />,
+  },
 });

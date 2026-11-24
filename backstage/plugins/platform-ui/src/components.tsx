@@ -4,6 +4,8 @@ import {
   ReactNode,
   SelectHTMLAttributes,
   TextareaHTMLAttributes,
+  useEffect,
+  useId,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { configApiRef, useApi } from '@backstage/core-plugin-api';
@@ -355,6 +357,15 @@ export function Dialog({
   children: ReactNode;
   footer?: ReactNode;
 }) {
+  const titleId = useId();
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
   if (!open || typeof document === 'undefined') return null;
   // Portal to <body> so the overlay escapes any ancestor stacking context
   // (e.g. the React Flow graph card) instead of rendering behind it.
@@ -364,10 +375,12 @@ export function Dialog({
     <div className="sc sc-overlay" role="presentation" onClick={onClose}>
       <div
         className="sc-dialog"
-        role="presentation"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
         onClick={e => e.stopPropagation()}
       >
-        <div className="sc-dialog-h">{title}</div>
+        <div id={titleId} className="sc-dialog-h">{title}</div>
         <div className="sc-dialog-b">{children}</div>
         {footer && <div className="sc-dialog-f">{footer}</div>}
       </div>

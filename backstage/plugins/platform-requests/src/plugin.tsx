@@ -8,11 +8,13 @@ import {
 import AssignmentIcon from '@material-ui/icons/Assignment';
 import DashboardIcon from '@material-ui/icons/Dashboard';
 import HomeIcon from '@material-ui/icons/Home';
+import StorageIcon from '@material-ui/icons/Storage';
 import { requestsApiRef, RequestsClient } from './api';
 import {
   rootRouteRef,
   homeRouteRef,
   requestRouteRef,
+  resourcesRouteRef,
   dashboardRouteRef,
 } from './routes';
 
@@ -32,6 +34,7 @@ const homePage = PageBlueprint.make({
   params: {
     path: '/',
     title: 'Home',
+    noHeader: true,
     icon: <HomeIcon />,
     routeRef: homeRouteRef,
     loader: () => import('./components/HomePage').then(m => <m.HomePage />),
@@ -43,10 +46,24 @@ const requestsPage = PageBlueprint.make({
   params: {
     path: '/requests',
     title: 'Requests',
+    noHeader: true,
     icon: <AssignmentIcon />,
     routeRef: rootRouteRef,
     loader: () =>
       import('./components/RequestsPage').then(m => <m.RequestsPage />),
+  },
+});
+
+const resourcesPage = PageBlueprint.make({
+  name: 'resources',
+  params: {
+    path: '/resources',
+    title: 'Resources',
+    noHeader: true,
+    icon: <StorageIcon />,
+    routeRef: resourcesRouteRef,
+    loader: () =>
+      import('./components/ResourcesPage').then(m => <m.ResourcesPage />),
   },
 });
 
@@ -74,6 +91,13 @@ const dashboardPage = PageBlueprint.make({
 
 export default createFrontendPlugin({
   pluginId: 'platform-requests',
-  extensions: [requestsApi, homePage, requestsPage, requestPage, dashboardPage],
+  extensions: [
+    requestsApi,
+    homePage,
+    requestsPage,
+    resourcesPage,
+    requestPage,
+    dashboardPage,
+  ],
   routes: { root: rootRouteRef },
 });

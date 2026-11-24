@@ -16,6 +16,7 @@ import {
   CardBody,
   Button,
   Input,
+  Dialog,
   useTabActivity,
   EmptyState,
   JsonTree,
@@ -129,6 +130,8 @@ export function RequestPage() {
   // deliberate clicks rather than a modal — the confirmation reads in place,
   // beside the record it is about to destroy.
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmCleanupApproval, setConfirmCleanupApproval] = useState(false);
+  const [cleanupReviewConfirmed, setCleanupReviewConfirmed] = useState(false);
   const navigate = useNavigate();
 
   // While this request's workflow runs, the tab says so — the page is worth
@@ -171,6 +174,9 @@ export function RequestPage() {
         ? api.approve(Number(id), note || undefined)
         : api.reject(Number(id), note || undefined));
       setRequest(updated);
+      if (decision === 'approve' && request?.cleanupKey) {
+        setConfirmCleanupApproval(false);
+      }
       setNote('');
     } catch (e) {
       setError(String(e));
@@ -263,6 +269,9 @@ export function RequestPage() {
   if (!request) {
     return (
       <Page>
+        <Link className="sc-link sc-request-back" to="/requests">
+          Back to requests
+        </Link>
         <PageHeader title={`Request #${id}`} />
         <div className="sc-muted">{error ?? 'Loading…'}</div>
       </Page>
@@ -291,22 +300,64 @@ export function RequestPage() {
       ? isAdmin
       : isAdmin ||
         (!!request.ownerGroup && myGroups.includes(request.ownerGroup)));
+  const canRequestCleanup =
+    pending &&
+    !!request.cleanupKey &&
+    !request.parentCleanupId &&
+    !request.cleanupRequestedAt &&
+    mayAccessCleanup(request, myGroups, me, isAdmin);
+  const canApproveCleanup =
+    pending &&
+    !!request.cleanupKey &&
+    !!request.cleanupRequestedAt &&
+    canApprove;
 
   return (
     <Page>
+      <Link
+        className="sc-link sc-request-back"
+        to={request.cleanupKey ? '/requests?tab=cleanup' : '/requests'}
+      >
+        Back to requests
+      </Link>
       <PageHeader
         title={`Request #${request.id}`}
         subtitle={`${request.kind} · ${request.resourceType}/${titleOf(
           request.resourceName,
           titles,
         )}`}
-        actions={stateBadge(
-          request.state,
-          request.ownerGroup,
-          request.suspendedNodes?.[0]?.approverGroup,
-          !!request.cleanupKey,
-          !!request.cleanupRequestedAt,
-        )}
+        actions={
+          <div className="sc-request-head-actions">
+            {stateBadge(
+              request.state,
+              request.ownerGroup,
+              request.suspendedNodes?.[0]?.approverGroup,
+              !!request.cleanupKey,
+              !!request.cleanupRequestedAt,
+            )}
+            {canRequestCleanup && (
+              <Button
+                variant="destructive"
+                disabled={busy}
+                onClick={requestCleanup}
+              >
+                Request DELETE
+              </Button>
+            )}
+            {canApproveCleanup && (
+              <Button
+                variant="destructive"
+                disabled={busy}
+                onClick={() => {
+                  setCleanupReviewConfirmed(false);
+                  setConfirmCleanupApproval(true);
+                }}
+              >
+                Approve DELETE
+              </Button>
+            )}
+          </div>
+        }
       />
       {request.cleanupKey && (
         <>
@@ -530,57 +581,64 @@ export function RequestPage() {
               description="One approval authorizes all root DELETE requests. Each root handles its own children."
             />
             <CardBody>
-              <table className="sc-table">
-                <thead>
-                  <tr>
-                    <th>Root resource</th>
-                    <th>Type</th>
-                    <th>DELETE request</th>
-                    <th>State</th>
-                    <th>DELETE payload</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {request.cleanupTargets.map(target => {
-                    const child = request.cleanupChildren?.find(
-                      row => row.resourceName === target.resourceName,
-                    );
-                    return (
-                      <tr key={target.resourceName}>
-                        <td>{titleOf(target.resourceName, titles)}</td>
-                        <td>{target.resourceType}</td>
-                        <td>
-                          {child ? (
-                            <Link
-                              to={`/requests/${child.id}`}
-                              className="sc-link"
-                            >
-                              #{child.id}
-                            </Link>
-                          ) : (
-                            'Created after approval'
-                          )}
-                        </td>
-                        <td>
-                          {child
-                            ? stateBadge(child.state, child.ownerGroup)
-                            : 'Awaiting cleanup approval'}
-                        </td>
-                        <td>
-                          {target.requestJson !== undefined ? (
-                            <details>
-                              <summary>Review captured payload</summary>
-                              <JsonTree data={target.requestJson} />
-                            </details>
-                          ) : (
-                            'Linked Git data (legacy)'
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+              <div className="sc-table-wrap" id="cleanup-review">
+                <table className="sc-table">
+                  <thead>
+                    <tr>
+                      <th>Root resource</th>
+                      <th>Type</th>
+                      <th>DELETE request</th>
+                      <th>State</th>
+                      <th>DELETE payload</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {request.cleanupTargets.map(target => {
+                      const child = request.cleanupChildren?.find(
+                        row => row.resourceName === target.resourceName,
+                      );
+                      return (
+                        <tr
+                          key={target.resourceName}
+                          id={`cleanup-target-${encodeURIComponent(
+                            target.resourceName,
+                          )}`}
+                        >
+                          <td>{titleOf(target.resourceName, titles)}</td>
+                          <td>{target.resourceType}</td>
+                          <td>
+                            {child ? (
+                              <Link
+                                to={`/requests/${child.id}`}
+                                className="sc-link"
+                              >
+                                #{child.id}
+                              </Link>
+                            ) : (
+                              'Created after approval'
+                            )}
+                          </td>
+                          <td>
+                            {child
+                              ? stateBadge(child.state, child.ownerGroup)
+                              : 'Awaiting cleanup approval'}
+                          </td>
+                          <td>
+                            {target.requestJson !== undefined ? (
+                              <details>
+                                <summary>Review captured payload</summary>
+                                <JsonTree data={target.requestJson} />
+                              </details>
+                            ) : (
+                              'Linked Git data (legacy)'
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </CardBody>
           </Card>
         )}
@@ -624,21 +682,14 @@ export function RequestPage() {
               mayAccessCleanup(request, myGroups, me, isAdmin) && (
                 <div style={{ marginTop: 14 }}>
                   <p>
-                    Request DELETE to send this cleanup to platform admins for
-                    approval.
+                    Use <b>Request DELETE</b> above to send this cleanup to
+                    platform admins for approval.
                   </p>
-                  <Button
-                    variant="destructive"
-                    disabled={busy}
-                    onClick={requestCleanup}
-                  >
-                    Request DELETE
-                  </Button>
                 </div>
               )}
             {pending &&
               canApprove &&
-              (!request.cleanupKey || !!request.cleanupRequestedAt) && (
+              !request.cleanupKey && (
                 <div style={{ marginTop: 14 }}>
                   <Input
                     placeholder="Note (optional)"
@@ -647,7 +698,7 @@ export function RequestPage() {
                   />
                   <div className="sc-row" style={{ marginTop: 10 }}>
                     <Button
-                      variant={request.cleanupKey ? 'destructive' : 'primary'}
+                      variant="primary"
                       disabled={busy}
                       onClick={() => decide('approve')}
                     >
@@ -663,6 +714,26 @@ export function RequestPage() {
                   </div>
                 </div>
               )}
+            {pending && canApproveCleanup && (
+              <div style={{ marginTop: 14 }}>
+                <Input
+                  placeholder="Note (optional)"
+                  value={note}
+                  onChange={e => setNote(e.target.value)}
+                />
+                <p className="sc-muted">
+                  Review the DELETE roots and captured payloads above, then use
+                  <b> Approve DELETE</b> at the top of the page.
+                </p>
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => decide('reject')}
+                >
+                  Reject cleanup
+                </Button>
+              </div>
+            )}
             {pending && !canApprove && (
               <div className="sc-muted" style={{ marginTop: 10 }}>
                 {request.cleanupKey
@@ -848,6 +919,66 @@ export function RequestPage() {
           </div>
         )}
       </div>
+      <Dialog
+        open={confirmCleanupApproval}
+        onClose={() => setConfirmCleanupApproval(false)}
+        title="Confirm cleanup DELETE"
+        footer={
+          <>
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => setConfirmCleanupApproval(false)}
+            >
+              Go back to review
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={busy || !cleanupReviewConfirmed}
+              onClick={() => decide('approve')}
+            >
+              {busy ? 'Approving…' : 'DELETE'}
+            </Button>
+          </>
+        }
+      >
+        <p>
+          By pressing <b>DELETE</b>, you approve deletion of the resources below
+          and start their DELETE workflows. Confirm that you reviewed each
+          resource and its captured payload.
+        </p>
+        {request.cleanupTargets?.length ? (
+          <ul className="sc-cleanup-confirm-list">
+            {request.cleanupTargets.map(target => (
+              <li key={target.resourceName}>
+                <div>
+                  <bdi>{titleOf(target.resourceName, titles)}</bdi>
+                  <span className="sc-muted">{target.resourceType}</span>
+                </div>
+                <Link
+                  to={`#cleanup-target-${encodeURIComponent(
+                    target.resourceName,
+                  )}`}
+                  className="sc-link"
+                  onClick={() => setConfirmCleanupApproval(false)}
+                >
+                  Review resource and payload
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="sc-muted">Review the cleanup details before deleting.</p>
+        )}
+        <label className="sc-cleanup-confirm-check">
+          <input
+            type="checkbox"
+            checked={cleanupReviewConfirmed}
+            onChange={event => setCleanupReviewConfirmed(event.target.checked)}
+          />
+          <span>I reviewed the resources and their DELETE payloads.</span>
+        </label>
+      </Dialog>
     </Page>
   );
 }

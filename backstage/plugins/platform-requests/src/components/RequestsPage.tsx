@@ -1,7 +1,12 @@
+/* eslint-disable jsx-a11y/no-noninteractive-tabindex -- Named scroll regions need keyboard access. */
+/* eslint-disable jsx-a11y/no-redundant-roles, jsx-a11y/no-interactive-element-to-noninteractive-role --
+   Explicit table roles preserve semantics when responsive CSS turns rows into grids. */
+import AddIcon from '@material-ui/icons/Add';
 import WarningOutlinedIcon from '@material-ui/icons/WarningOutlined';
 import { CleanupWarning } from './CleanupWarning';
 import { useEffect, useState } from 'react';
 import {
+  configApiRef,
   discoveryApiRef,
   fetchApiRef,
   useApi,
@@ -19,8 +24,10 @@ import {
   STATE_SPRITES,
 } from '@internal/plugin-platform-ui';
 import { Request, RequestState } from '@internal/plugin-platform-common';
-import { Entity } from '@backstage/catalog-model';
+import { Entity, parseEntityRef } from '@backstage/catalog-model';
 import { requestsApiRef } from '../api';
+import { FavouriteTemplates } from './HomeFavourites';
+import { parseResultRefs } from '../resultRefs';
 import {
   titleOf,
   useResourceTitles,
@@ -52,6 +59,7 @@ export function stateBadge(
   inputGroup?: string,
   cleanup = false,
   cleanupSubmitted = true,
+  compact = false,
 ) {
   // ownerGroup is copied from the catalog Template's spec.owner at creation.
   // inputGroup comes from the suspended WorkflowTemplate's approver annotation.
@@ -86,6 +94,31 @@ export function stateBadge(
     AWAITING_INPUT: 'warning',
     EXPIRED: 'muted',
   };
+  if (compact) {
+    let status = label[s];
+    let team: string | undefined;
+    if (!cleanup && s === 'PENDING_APPROVAL') {
+      status = 'Pending approval';
+      team = approverTeam;
+    }
+    if (!cleanup && s === 'AWAITING_INPUT') {
+      status = 'Awaiting input';
+      team = inputTeam;
+    }
+    return (
+      <div className="sc-queue-status">
+        <Badge tone={tone[s]} dot>
+          {status}
+        </Badge>
+        {team && (
+          <span className="sc-queue-status-team" title={team}>
+            With <bdi>{team}</bdi>
+          </span>
+        )}
+      </div>
+    );
+  }
+
   const sprite = STATE_SPRITES[s];
   if (!sprite) return <Badge>{s}</Badge>;
   return (
@@ -101,10 +134,46 @@ export function stateBadge(
   );
 }
 
+export function RequestQueueStatus({ request }: { request: Request }) {
+  return stateBadge(
+    request.state,
+    request.ownerGroup,
+    request.suspendedNodes?.[0]?.approverGroup,
+    Boolean(request.cleanupKey),
+    Boolean(request.cleanupRequestedAt),
+    true,
+  );
+}
+
 type Tab = 'mine' | 'approval' | 'all' | 'cleanup';
 
 export const inRequestTab = (request: Request, tab: Tab) =>
   tab === 'cleanup' ? Boolean(request.cleanupKey) : !request.cleanupKey;
+
+function requestQueuePath(tab: Tab, resource?: string) {
+  const params = new URLSearchParams();
+  if (tab !== 'mine') params.set('tab', tab);
+  if (resource) params.set('resource', resource);
+  return params.size ? `/requests?${params.toString()}` : '/requests';
+}
+
+export function matchesResource(request: Request, resource: string) {
+  const target = resource.toLowerCase();
+  if (
+    request.resourceName.toLowerCase() === target ||
+    request.resourceNames?.some(name => name.toLowerCase() === target)
+  ) {
+    return true;
+  }
+  return parseResultRefs(request.resultRef).some(ref => {
+    try {
+      const { kind, name } = parseEntityRef(ref, { defaultKind: 'resource' });
+      return kind.toLowerCase() === 'resource' && name.toLowerCase() === target;
+    } catch {
+      return false;
+    }
+  });
+}
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'mine', label: 'My requests' },
@@ -245,11 +314,17 @@ const requesterOf = (r: Request) =>
 
 export function RequestsPage() {
   const api = useApi(requestsApiRef);
+  const config = useApi(configApiRef);
+  const showFavourites =
+    config
+      .getOptionalStringArray('platform.home.sections')
+      ?.includes('favouriteTemplates') ?? true;
   const catalog = useApi(catalogApiRef);
   const discovery = useApi(discoveryApiRef);
   const fetchApi = useApi(fetchApiRef);
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab');
+  const resource = searchParams.get('resource')?.trim();
   const tabs = TABS;
   const tab: Tab = tabs.some(t => t.id === requestedTab)
     ? (requestedTab as Tab)
@@ -271,7 +346,7 @@ export function RequestsPage() {
     setError(undefined);
     const load = () =>
       api
-        .list(FETCH[tab])
+        .list(resource && tab === 'all' ? {} : FETCH[tab])
         .then(requests => {
           if (live) {
             setRows(requests);
@@ -287,7 +362,7 @@ export function RequestsPage() {
       live = false;
       window.clearInterval(timer);
     };
-  }, [api, tab]);
+  }, [api, resource, tab]);
 
   // Resolve the same resource-type annotation the backend uses to find a
   // request's owning Template. This keeps Start Over generic when the Template
@@ -332,6 +407,7 @@ export function RequestsPage() {
   const displayed = (rows ?? [])
     .filter(r => !r.parentCleanupId)
     .filter(r => inRequestTab(r, tab))
+    .filter(r => !resource || matchesResource(r, resource))
     .filter(
       r =>
         !stateFilterEnabled || stateFilter === 'ALL' || r.state === stateFilter,
@@ -374,36 +450,57 @@ export function RequestsPage() {
 
   return (
     <Page>
-      <PageHeader title="Requests" subtitle="Resource requests + approvals" />
-      <div className="sc-tabs">
+      <PageHeader
+        title="Requests"
+        subtitle="Track your requests and review the ones that need your input."
+        actions={
+          <Link
+            to="/create"
+            className="sc-btn sc-btn-primary sc-request-create"
+          >
+            <AddIcon aria-hidden="true" fontSize="small" />
+            Create a request
+          </Link>
+        }
+      />
+      <nav className="sc-tabs sc-request-queues" aria-label="Request queues">
         {tabs.map(t => (
-          <button
+          <Link
             key={t.id}
-            type="button"
+            to={requestQueuePath(t.id, resource)}
             className={`sc-tab${t.id === 'cleanup' ? ' sc-tab-cleanup' : ''}${
               tab === t.id ? ' active' : ''
             }`}
-            aria-label={t.id === 'cleanup' ? 'Cleanup' : undefined}
-            onClick={() =>
-              setSearchParams(t.id === 'mine' ? {} : { tab: t.id })
-            }
+            aria-current={tab === t.id ? 'page' : undefined}
           >
             {t.id === 'cleanup' && (
               <WarningOutlinedIcon aria-hidden="true" fontSize="small" />
             )}{' '}
             {t.label}
-          </button>
+          </Link>
         ))}
-      </div>
+      </nav>
 
       {tab === 'cleanup' && (
         <>
           <CleanupWarning />
         </>
       )}
+      {resource && (
+        <div className="sc-request-resource-filter">
+          <span>
+            Showing requests for <bdi>{resource}</bdi>
+          </span>
+          <Link to={requestQueuePath(tab)} className="sc-link">
+            Clear resource filter
+          </Link>
+        </div>
+      )}
       <div className="sc-toolbar">
         <input
           className="sc-input"
+          type="search"
+          aria-label="Search requests"
           placeholder="Search resource, type, requester…"
           value={search}
           onChange={e => setSearch(e.target.value)}
@@ -411,6 +508,7 @@ export function RequestsPage() {
         {stateFilterEnabled && (
           <select
             className="sc-select"
+            aria-label="Request state"
             value={stateFilter}
             onChange={e =>
               setStateFilter(e.target.value as 'ALL' | RequestState)
@@ -426,6 +524,7 @@ export function RequestsPage() {
         )}
         <select
           className="sc-select"
+          aria-label="Sort requests"
           value={sort}
           onChange={e => setSort(e.target.value as 'newest' | 'oldest')}
         >
@@ -435,38 +534,80 @@ export function RequestsPage() {
       </div>
 
       <Card>
-        <div className="sc-table-wrap">
-          <table className="sc-table">
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Kind</th>
-                <th>Type</th>
-                <th>Resource</th>
-                <th>{tab === 'cleanup' ? 'Project owner' : 'Requester'}</th>
-                <th>Created</th>
-                <th>State</th>
-                <th aria-label="Actions" />
+        <div
+          className="sc-table-wrap sc-request-table"
+          tabIndex={0}
+          role="region"
+          aria-label="Request results"
+        >
+          <table className="sc-table sc-request-results" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">
+                  ID
+                </th>
+                <th role="columnheader" scope="col">
+                  Resource
+                </th>
+                <th role="columnheader" scope="col">
+                  State
+                </th>
+                <th role="columnheader" scope="col">
+                  Kind
+                </th>
+                <th role="columnheader" scope="col">
+                  Type
+                </th>
+                <th role="columnheader" scope="col">
+                  {tab === 'cleanup' ? 'Project owner' : 'Requester'}
+                </th>
+                <th role="columnheader" scope="col">
+                  Created
+                </th>
+                <th role="columnheader" scope="col">
+                  Action
+                </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {displayed.map(r => (
-                <tr key={r.id}>
-                  <td>
-                    <Link to={`/requests/${r.id}`} className="sc-link">
+                <tr
+                  key={r.id}
+                  role="row"
+                  className={r.cleanupKey ? 'sc-request-cleanup-row' : undefined}
+                >
+                  <td role="cell" className="sc-request-result-id">
+                    <Link
+                      to={`/requests/${r.id}`}
+                      className="sc-link"
+                      aria-label={`Open request #${r.id}`}
+                    >
                       #{r.id}
                     </Link>
                   </td>
-                  <td>{r.kind}</td>
-                  <td>{r.resourceType}</td>
-                  {/* The tooltip keeps the name reachable: it is the row's only
-                    remaining exposure of the addressable id. */}
-                  <td title={r.resourceName}>
+                  <td
+                    role="cell"
+                    className="sc-request-result-name"
+                    title={r.resourceName}
+                  >
                     {r.resourceNames
                       ? `${r.resourceNames.length} resources`
                       : titleOf(r.resourceName, titles)}
                   </td>
-                  <td title={requesterOf(r)}>
+                  <td role="cell" className="sc-request-result-status">
+                    <RequestQueueStatus request={r} />
+                  </td>
+                  <td role="cell" className="sc-request-result-meta">
+                    {r.kind}
+                  </td>
+                  <td role="cell" className="sc-request-result-meta">
+                    {r.resourceType}
+                  </td>
+                  <td
+                    role="cell"
+                    className="sc-request-result-meta"
+                    title={requesterOf(r)}
+                  >
                     {r.cleanupKey
                       ? (r.cleanupRequestGroup
                           ? teamName(r.cleanupRequestGroup)
@@ -476,18 +617,22 @@ export function RequestsPage() {
                         requesterOf(r) ??
                         'Unknown'}
                   </td>
-                  <td className="sc-muted">{formatTs(r.createdAt)}</td>
-                  <td>
-                    {stateBadge(
-                      r.state,
-                      r.ownerGroup,
-                      r.suspendedNodes?.[0]?.approverGroup,
-                      !!r.cleanupKey,
-                      !!r.cleanupRequestedAt,
-                    )}
+                  <td role="cell" className="sc-request-result-meta sc-muted">
+                    {formatTs(r.createdAt)}
                   </td>
-                  <td className="sc-table-action">
+                  <td role="cell" className="sc-table-action">
                     {(() => {
+                      if (r.cleanupKey) {
+                        return (
+                          <Link
+                            to={`/requests/${r.id}#cleanup-review`}
+                            className="sc-btn sc-btn-outline sc-btn-sm sc-cleanup-review-shortcut"
+                            aria-label={`Review cleanup request #${r.id}`}
+                          >
+                            Review
+                          </Link>
+                        );
+                      }
                       const replay = replayForRequest(
                         r,
                         replayTemplates?.get(r.resourceType) ?? [],
@@ -557,14 +702,29 @@ export function RequestsPage() {
             </tbody>
           </table>
         </div>
-        {error && <div className="sc-card-b sc-muted">{error}</div>}
-        {rows && displayed.length === 0 && (
-          <div className="sc-card-b sc-muted">
-            {rows.length === 0 ? empty : 'No requests match the filter.'}
+        {error && (
+          <div role="status" className="sc-card-b sc-muted">
+            Couldn’t refresh requests. Pluto will try again shortly.
           </div>
         )}
-        {!rows && !error && <div className="sc-card-b sc-muted">Loading…</div>}
+        {rows && displayed.length === 0 && (
+          <div className="sc-card-b sc-muted">
+            {rows.length === 0 && !resource
+              ? empty
+              : 'No requests match the filter.'}
+          </div>
+        )}
+        {!rows && !error && (
+          <div role="status" className="sc-card-b sc-muted">
+            Loading…
+          </div>
+        )}
       </Card>
+      {showFavourites && tab === 'mine' && (
+        <div className="sc-request-favourites">
+          <FavouriteTemplates max={6} />
+        </div>
+      )}
     </Page>
   );
 }

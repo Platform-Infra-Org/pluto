@@ -41,10 +41,33 @@ export interface Config {
     /** Home / landing page configuration. */
     home?: {
       /**
-       * Heading shown at the top of the home page.
+       * Fallback heading when a signed-in display name is unavailable.
        * @visibility frontend
        */
       title?: string;
+      /**
+       * Link to the deployment's existing project membership request flow.
+       * @visibility frontend
+       */
+      joinProjectUrl?: string;
+      /**
+       * Top-level template parameter to prefill with the signed-in user.
+       * Applies to local Scaffolder URLs only.
+       * @visibility frontend
+       * @default member
+       */
+      joinProjectUserField?: string;
+      /**
+       * Send a catalog user entity reference or just its username.
+       * @visibility frontend
+       * @default entityRef
+       */
+      joinProjectUserValue?: 'entityRef' | 'username';
+      /**
+       * Link to the deployment's existing project creation request flow.
+       * @visibility frontend
+       */
+      createProjectUrl?: string;
       /**
        * Sub-heading under the title.
        * @visibility frontend

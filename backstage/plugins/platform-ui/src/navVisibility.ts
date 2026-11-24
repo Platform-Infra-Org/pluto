@@ -12,7 +12,8 @@
  * the page has no picker for one — Backstage expects you to arrive from an
  * entity. The relations card links to it with the root already set.
  */
-export const HIDDEN_NAV_HREFS = ['/catalog-graph'];
+// The request template route is reached through the action on Requests.
+export const HIDDEN_NAV_HREFS = ['/catalog-graph', '/create'];
 
 /**
  * Routes offered to platform admins only (`platform.rbac.adminGroups`).
