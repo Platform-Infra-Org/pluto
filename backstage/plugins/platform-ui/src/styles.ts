@@ -1908,10 +1908,13 @@ a.sc-home-request-link {
 .sc-kv dd { margin: 0; color: hsl(var(--sc-fg)); min-width: 0; overflow-wrap: anywhere; }
 
 /* dialog */
-.sc-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 1600;
+.sc-overlay { position: fixed; inset: 0; z-index: 1600;
   display: flex; align-items: center; justify-content: center; }
+.sc-overlay-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0;
+  border: 0; background: rgba(0,0,0,.5); cursor: default; }
+.sc-overlay-backdrop:focus-visible { outline: 2px solid hsl(var(--sc-ring)); outline-offset: -4px; }
 .sc-dialog { background: hsl(var(--sc-card)); color: hsl(var(--sc-fg));
-  border: var(--sc-border-w) solid hsl(var(--sc-border)); border-radius: var(--sc-radius);
+  position: relative; z-index: 1; border: var(--sc-border-w) solid hsl(var(--sc-border)); border-radius: var(--sc-radius);
   width: min(480px, 92vw); max-height: 88vh; overflow: auto; box-shadow: var(--sc-shadow); }
 .sc-dialog-h { padding: 20px 22px 0; font-size: 17px; font-weight: 600; }
 .sc-dialog-b { padding: 16px 22px; }

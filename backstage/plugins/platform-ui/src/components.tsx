@@ -370,15 +370,20 @@ export function Dialog({
   // Portal to <body> so the overlay escapes any ancestor stacking context
   // (e.g. the React Flow graph card) instead of rendering behind it.
   return createPortal(
-    // Backdrop click closes; the dialog itself swallows the click. Both are
-    // presentational — Escape and the footer buttons are the keyboard paths.
-    <div className="sc sc-overlay" role="presentation" onClick={onClose}>
+    // The backdrop is a real button so pointer and keyboard users can dismiss
+    // the dialog; Escape remains available for keyboard users as well.
+    <div className="sc sc-overlay">
+      <button
+        type="button"
+        className="sc-overlay-backdrop"
+        aria-label="Close dialog"
+        onClick={onClose}
+      />
       <div
         className="sc-dialog"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        onClick={e => e.stopPropagation()}
       >
         <div id={titleId} className="sc-dialog-h">{title}</div>
         <div className="sc-dialog-b">{children}</div>
