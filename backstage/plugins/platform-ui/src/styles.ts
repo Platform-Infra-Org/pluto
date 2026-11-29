@@ -1582,6 +1582,24 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
 .sc-link:hover { text-decoration: underline; }
 .sc-muted { color: hsl(var(--sc-muted-fg)); }
 .sc-row { display: flex; align-items: center; gap: 8px; }
+.sc-catalog-picker-mode { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 0 0 8px; font-size: 13px; }
+.sc-catalog-picker-mode__switch { display: inline-flex; align-items: center; gap: 8px; padding: 2px 0; border: 0; background: transparent; color: hsl(var(--sc-fg)); font: inherit; font-weight: 600; cursor: pointer; }
+.sc-catalog-picker-mode__switch:focus-visible { outline: var(--sc-border-w) solid hsl(var(--sc-ring)); outline-offset: 3px; border-radius: 4px; }
+.sc-catalog-picker-mode__track { display: inline-flex; align-items: center; width: 34px; height: 20px; padding: 2px; border: 1px solid hsl(var(--sc-input)); border-radius: 999px; background: hsl(var(--sc-muted)); transition: background-color 120ms ease; }
+.sc-catalog-picker-mode__switch[aria-checked="true"] .sc-catalog-picker-mode__track { background: hsl(var(--sc-primary)); border-color: hsl(var(--sc-primary)); }
+.sc-catalog-picker-mode__thumb { width: 14px; height: 14px; border-radius: 50%; background: hsl(var(--sc-card)); transform: translateX(0); transition: transform 120ms ease; }
+.sc-catalog-picker-mode__switch[aria-checked="true"] .sc-catalog-picker-mode__thumb { transform: translateX(14px); }
+@media (prefers-reduced-motion: reduce) {
+  .sc-catalog-picker-mode__track,
+  .sc-catalog-picker-mode__thumb { transition: none; }
+}
+.sc-catalog-picker-mode { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 0 0 8px; font-size: 13px; }
+.sc-catalog-picker-mode__switch { display: inline-flex; align-items: center; gap: 8px; padding: 2px 0; border: 0; background: transparent; color: hsl(var(--sc-fg)); font: inherit; font-weight: 600; cursor: pointer; }
+.sc-catalog-picker-mode__switch:focus-visible { outline: var(--sc-border-w) solid hsl(var(--sc-ring)); outline-offset: 3px; border-radius: 4px; }
+.sc-catalog-picker-mode__track { display: inline-flex; align-items: center; width: 34px; height: 20px; padding: 2px; border: 1px solid hsl(var(--sc-input)); border-radius: 999px; background: hsl(var(--sc-muted)); transition: background-color 120ms ease; }
+.sc-catalog-picker-mode__switch[aria-checked="true"] .sc-catalog-picker-mode__track { background: hsl(var(--sc-primary)); border-color: hsl(var(--sc-primary)); }
+.sc-catalog-picker-mode__thumb { width: 14px; height: 14px; border-radius: 50%; background: hsl(var(--sc-card)); transform: translateX(0); transition: transform 120ms ease; }
+.sc-catalog-picker-mode__switch[aria-checked="true"] .sc-catalog-picker-mode__thumb { transform: translateX(14px); }
 /* The graph filters put a bare <input type="checkbox"> in a .sc-row, which
    renders the OS's own blue tick beside nine themed potions. accent-color is
    the whole fix — repainting the box by hand costs an appearance: none and a

@@ -53,6 +53,7 @@ export type { Leaf, DeepMergeResult } from './deepEdits';
 export { DynamicSelect, toChoiceOptions } from './DynamicSelect';
 export type { DynamicSelectProps, ChoiceOption, Fetcher } from './DynamicSelect';
 export { platformScaffolderFieldsModule } from './DynamicSelectField';
+export { identityOption } from './CatalogIdentityField';
 export { GrafanaFrame } from './GrafanaFrame';
 export {
   isGrafanaConfigured,
