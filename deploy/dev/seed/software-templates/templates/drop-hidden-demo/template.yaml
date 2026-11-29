@@ -1,0 +1,65 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: drop-hidden-demo
+  title: Drop hidden values (demo)
+  description: >
+    Two identical VM lists. Only the first uses `ui:field: PlatformDropHidden`.
+    Tick "Static IP", type an IP, untick it, then compare the Review page and
+    the task log. Creates nothing and calls nothing — it only logs the payload.
+  tags:
+    - platform
+    - demo
+spec:
+  owner: group:default/checkout
+  type: demo
+  parameters:
+    - title: VMs
+      properties:
+        items:
+          title: With PlatformDropHidden
+          type: array
+          ui:field: PlatformDropHidden # ← the only line a template adds
+          items: &vm
+            type: object
+            required: [cpu, netmask]
+            properties:
+              cpu: { type: number, title: CPU, default: 2 }
+              netmask: { type: number, title: Netmask, default: 24 }
+              is_ip_static:
+                type: boolean
+                title: Static IP
+                default: false # gives every VM the key, so a branch is always active
+              disks:
+                type: array
+                title: Disks
+                items:
+                  type: object
+                  properties:
+                    size_gb: { type: number, title: Size (GB), default: 80 }
+            dependencies:
+              is_ip_static:
+                oneOf:
+                  - properties:
+                      is_ip_static: { const: false }
+                      network_address: { type: string, title: Network address }
+                  - properties:
+                      is_ip_static: { const: true }
+                      ip_address: { type: string, title: IP address }
+                      default_gateway: { type: string, title: Default gateway }
+        items_plain:
+          title: Without it (today's behaviour)
+          type: array
+          items: *vm
+  steps:
+    # The same expression the real templates put in http:backstage:request's body.
+    - id: with-field
+      name: Payload — with PlatformDropHidden
+      action: debug:log
+      input:
+        message: items=${{ parameters.items | dump }}
+    - id: without-field
+      name: Payload — without it
+      action: debug:log
+      input:
+        message: items=${{ parameters.items_plain | dump }}
