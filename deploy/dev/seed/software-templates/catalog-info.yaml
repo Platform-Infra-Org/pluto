@@ -18,3 +18,4 @@ spec:
     - ./templates/retryable-demo/template.yaml
     - ./templates/review-gate/template.yaml
     - ./templates/team-gates/template.yaml
+    - ./templates/drop-hidden-demo/template.yaml

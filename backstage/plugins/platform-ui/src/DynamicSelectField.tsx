@@ -18,6 +18,7 @@ import {
   catalogGroupFormField,
   catalogUserFormField,
 } from './CatalogIdentityField';
+import { dropHiddenFormField } from './DropHiddenField';
 
 interface UiOptions {
   /** Direct URL (used as-is; fetchApi still injects the Backstage user token). */
@@ -270,5 +271,6 @@ export const platformScaffolderFieldsModule = createFrontendModule({
     fileFormField,
     catalogUserFormField,
     catalogGroupFormField,
+    dropHiddenFormField,
   ],
 });
