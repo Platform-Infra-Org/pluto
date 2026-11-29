@@ -14,6 +14,7 @@ import { secretFormField } from './SecretField';
 import { pickPath, walkTree } from './coordinateTree';
 import { subscribeTree } from './treeStore';
 import { fileFormField } from './FileField';
+import { dropHiddenFormField } from './DropHiddenField';
 
 interface UiOptions {
   /** Direct URL (used as-is; fetchApi still injects the Backstage user token). */
@@ -257,8 +258,13 @@ const dynamicSelectFormField = FormFieldBlueprint.make({
   },
 });
 
-/** Registers the DynamicSelect + Secret + File scaffolder fields. Add to `features`. */
+/** Registers the DynamicSelect + Secret + File + DropHidden scaffolder fields. Add to `features`. */
 export const platformScaffolderFieldsModule = createFrontendModule({
   pluginId: 'scaffolder',
-  extensions: [dynamicSelectFormField, secretFormField, fileFormField],
+  extensions: [
+    dynamicSelectFormField,
+    secretFormField,
+    fileFormField,
+    dropHiddenFormField,
+  ],
 });
