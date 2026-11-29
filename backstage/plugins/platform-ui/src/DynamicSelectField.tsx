@@ -14,6 +14,10 @@ import { secretFormField } from './SecretField';
 import { pickPath, walkTree } from './coordinateTree';
 import { subscribeTree } from './treeStore';
 import { fileFormField } from './FileField';
+import {
+  catalogGroupFormField,
+  catalogUserFormField,
+} from './CatalogIdentityField';
 
 interface UiOptions {
   /** Direct URL (used as-is; fetchApi still injects the Backstage user token). */
@@ -257,8 +261,14 @@ const dynamicSelectFormField = FormFieldBlueprint.make({
   },
 });
 
-/** Registers the DynamicSelect + Secret + File scaffolder fields. Add to `features`. */
+/** Registers Pluto's custom Scaffolder fields. Add to `features`. */
 export const platformScaffolderFieldsModule = createFrontendModule({
   pluginId: 'scaffolder',
-  extensions: [dynamicSelectFormField, secretFormField, fileFormField],
+  extensions: [
+    dynamicSelectFormField,
+    secretFormField,
+    fileFormField,
+    catalogUserFormField,
+    catalogGroupFormField,
+  ],
 });
