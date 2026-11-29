@@ -12,14 +12,27 @@ describe('input label geometry', () => {
   const label = overrides.MuiInputLabel;
   const outline = overrides.MuiOutlinedInput;
 
-  it('insets only the standard variant on the create route', () => {
-    // The boxed field this 10px aligns with (styles.ts, padding 3px
-    // var(--sc-field-x)) is standard-variant and exists on that route alone.
+  it('pins only the standard-variant label above the box on the create route', () => {
+    // MUI floats this label: empty, it sat inside the boxed field (styles.ts)
+    // as a 19px placeholder; filled, it jumped onto the top border. Pinned,
+    // it sits over the box like .sc-label over our own fields, in both
+    // states, and never moves.
     const keys = Object.keys(label.formControl);
     expect(keys).toHaveLength(1);
     const selector = keys[0];
     expect(selector).toContain('.sc-route-create');
-    expect(label.formControl[selector].left).toBe('var(--sc-field-x)');
+    expect(label.formControl[selector]).toEqual({
+      left: 0,
+      transform: 'none',
+      transition: 'none',
+    });
+  });
+
+  it('makes room above the box for the pinned label', () => {
+    // 21px label line + the 6px .sc-label gap, in place of MUI's 16px.
+    expect(overrides.MuiInput.formControl).toEqual({
+      '.sc-route-create label + &': { marginTop: '27px' },
+    });
   });
 
   it('excludes outlined and filled labels from that inset', () => {

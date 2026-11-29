@@ -222,6 +222,15 @@ describe('SHADCN_CSS', () => {
     );
   });
 
+  it("sets a plain template field's label as the micro-label", () => {
+    // Same size, weight and tracking as .sc-label over DynamicSelect and the
+    // other custom fields, so one form does not carry two label styles. The
+    // !important answers the global chrome rule (weight 400, tracking 0).
+    expect(SHADCN_CSS).toMatch(
+      /\.sc-route-create \[class\*="MuiInputLabel-formControl"\]:not\(\[class\*="MuiInputLabel-outlined"\]\):not\(\[class\*="MuiInputLabel-filled"\]\) \{[^}]*font-size: 14px;[^}]*line-height: 21px;[^}]*font-weight: 600 !important;[^}]*letter-spacing: 0\.04em !important;/,
+    );
+  });
+
   it('gives every title one face', () => {
     // The h1 that says "Welcome to Platform" and a card's own title are the
     // same kind of object; they were drifting apart by which stylesheet reached

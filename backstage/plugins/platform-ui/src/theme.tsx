@@ -283,9 +283,25 @@ function makeTheme(mode: 'light' | 'dark', t: Tone) {
           // it. Matched by substring because MUI v4 suffixes its class names
           // (MuiInputLabel-outlined-234), the same reason styles.ts uses
           // [class*=] throughout.
+          //
+          // On that route the label is pinned *above* the box, in both the
+          // empty and the filled state, the way .sc-label sits over our own
+          // fields (DynamicSelect, PlatformSecret, PlatformFile). MUI's
+          // floating label was built for an underline, not a box: empty, it
+          // sat inside the box as an oversized placeholder; filled, it jumped
+          // onto the top border. Pinned, the two field kinds read as one form,
+          // and a number input holding text the browser rejects (value "")
+          // can no longer drop its label back over that text. `transform` and
+          // `transition` beat both MUI positions — this selector outranks
+          // `.MuiInputLabel-shrink` — so nothing moves at all, which also
+          // satisfies the steps()-only motion rule. Room for the label is made
+          // on MuiInput below; its type is set in styles.ts, where the global
+          // `!important` label rule can be answered.
           '.sc-route-create &:not([class*="MuiInputLabel-outlined"]):not([class*="MuiInputLabel-filled"])':
             {
-              left: 'var(--sc-field-x)',
+              left: 0,
+              transform: 'none',
+              transition: 'none',
             },
         },
         shrink: {
@@ -306,6 +322,18 @@ function makeTheme(mode: 'light' | 'dark', t: Tone) {
             paddingInlineEnd: '0',
             transform: 'translate(14px, -7px) scale(0.75)',
           },
+        },
+      },
+    },
+    MuiInput: {
+      styleOverrides: {
+        // Room for the pinned create-route label above (MuiInputLabel
+        // formControl): its 21px line plus the 6px gap .sc-label leaves under
+        // itself, replacing MUI's 16px, which was sized for a label that
+        // shrinks onto an underline. Same route and same standard-variant-only
+        // reach as the label rule — an outlined field has no `label + Input`.
+        formControl: {
+          '.sc-route-create label + &': { marginTop: '27px' },
         },
       },
     },

@@ -1072,6 +1072,20 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
 .sc-route-create [class*="MuiInput-underline"]::after {
   display: none !important;
 }
+/* A plain template field's label is set as the .sc-label over our own fields
+   (DynamicSelect and the rest) instead of the chrome rule above, which made it
+   a 19px placeholder. Type only — theme.tsx pins where it sits. The weight and
+   tracking answer the global !important label rule; colour leaves focus and
+   error to that rule and to MUI. Standard variant only, as in theme.tsx. */
+.sc-route-create [class*="MuiInputLabel-formControl"]:not([class*="MuiInputLabel-outlined"]):not([class*="MuiInputLabel-filled"]) {
+  font-size: 14px;
+  line-height: 21px;
+  font-weight: 600 !important;
+  letter-spacing: 0.04em !important;
+}
+.sc-route-create [class*="MuiInputLabel-formControl"]:not([class*="MuiInputLabel-outlined"]):not([class*="MuiInputLabel-filled"]):not(.Mui-focused):not(.Mui-error) {
+  color: hsl(var(--sc-fg));
+}
 .sc-route-create [class*="MuiInput-root"].Mui-focused {
   border-color: hsl(var(--sc-ring));
   box-shadow: 0 0 0 3px hsl(var(--sc-ring) / .25);
