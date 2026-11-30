@@ -7,6 +7,38 @@ files a request and submits an Argo workflow.
 
 Add `templates/<name>/template.yaml` to the software-templates repo. The minimum:
 
+### Catalog user and group selectors
+
+For fields that should show a friendly Catalog display name but submit only the
+entity's short name, use Pluto's `CatalogUserPicker` or `CatalogGroupPicker`:
+
+```yaml
+parameters:
+  - title: Project membership
+    properties:
+      member:
+        type: string
+        title: User to add
+        ui:field: CatalogUserPicker
+        ui:options:
+          showCatalogOnlyToggle: true
+      group:
+        type: string
+        title: Platform project
+        ui:field: CatalogGroupPicker
+        ui:options:
+          showCatalogOnlyToggle: true
+```
+
+Both fields display `spec.profile.displayName` or the catalog title (falling
+back to the entity name), while their form values are simple names such as
+`gaia` or `platform`. Both selectors only include entities from the `default`
+namespace. With `showCatalogOnlyToggle: true`, each field has a switch that is
+on by default and restricts entry to catalog choices; switching it off allows
+manual text. Forward those values from the template's submit step in the usual
+way, for example
+`params.member: ${{ parameters.member }}`.
+
 ```yaml
 apiVersion: scaffolder.backstage.io/v1beta3
 kind: Template

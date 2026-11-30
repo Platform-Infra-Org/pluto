@@ -222,6 +222,34 @@ describe('SHADCN_CSS', () => {
     );
   });
 
+  it("sets a plain template field's label as the micro-label", () => {
+    // Same size, weight and tracking as .sc-label over DynamicSelect and the
+    // other custom fields, so one form does not carry two label styles. The
+    // !important answers the global chrome rule (weight 400, tracking 0).
+    expect(SHADCN_CSS).toMatch(
+      /\.sc-route-create \[class\*="MuiInputLabel-formControl"\]:not\(\[class\*="MuiInputLabel-filled"\]\) \{[^}]*font-size: 14px;[^}]*line-height: 21px;[^}]*font-weight: 600 !important;[^}]*letter-spacing: 0\.04em !important;/,
+    );
+  });
+
+  it('shows a placeholder under a pinned label at rest', () => {
+    // MUI's own rule hides it with !important while the label is unshrunk.
+    expect(SHADCN_CSS).toMatch(
+      /\.sc-route-create label\[data-shrink="false"\] \+ \[class\*="MuiInputBase-formControl"\] \[class\*="MuiInputBase-input"\]::placeholder \{\s*opacity: 0\.5 !important;/,
+    );
+  });
+
+  it("keeps a stepper's number out of the icon font", () => {
+    // MuiStepIcon is an SvgIcon, so the icon-font rule reached its digit and
+    // the browser drew it in a fallback serif. The exemption must come after
+    // that rule, at the 12px MUI centres the digit for.
+    const iconRule = SHADCN_CSS.indexOf('[class*="MuiSvgIcon-root"] * {');
+    const stepRule = SHADCN_CSS.search(
+      /\[class\*="MuiStepIcon-text"\] \{\s*font-family: var\(--sc-font-ui\) !important;\s*font-size: 12px !important;/,
+    );
+    expect(iconRule).toBeGreaterThan(-1);
+    expect(stepRule).toBeGreaterThan(iconRule);
+  });
+
   it('gives every title one face', () => {
     // The h1 that says "Welcome to Platform" and a card's own title are the
     // same kind of object; they were drifting apart by which stylesheet reached
