@@ -1,0 +1,272 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: ui-test-bench
+  title: UI test bench (demo)
+  description: >
+    Every kind of field a template can draw, on four steps, for checking the
+    form's look and behaviour in one place. Creates nothing and calls nothing —
+    the only step logs what was entered (secrets excluded).
+  tags:
+    - platform
+    - demo
+spec:
+  owner: group:default/checkout
+  type: demo
+  parameters:
+    # ── 1. Text ────────────────────────────────────────────────────────────
+    - title: Text inputs
+      required: [requiredText]
+      properties:
+        plainText:
+          type: string
+          title: Plain text
+        requiredText:
+          type: string
+          title: Required text
+          description: Leave empty and press Next to see the required error.
+        withDefault:
+          type: string
+          title: With a default
+          default: prefilled value
+        withPlaceholder:
+          type: string
+          title: With a placeholder
+          ui:placeholder: e.g. my-service
+        withHelp:
+          type: string
+          title: With help text
+          ui:help: This is ui:help, shown under the field.
+        longTitle:
+          type: string
+          title: A field whose title is deliberately long enough to wrap onto a second line on narrower screens
+        pattern:
+          type: string
+          title: Lowercase and dashes only
+          pattern: '^[a-z0-9-]*$'
+          description: Type "Hello World" to see a pattern error.
+        lengthLimited:
+          type: string
+          title: 3 to 8 characters
+          minLength: 3
+          maxLength: 8
+        email:
+          type: string
+          title: Email
+          format: email
+        url:
+          type: string
+          title: URL
+          format: uri
+        withExamples:
+          type: string
+          title: With suggestions (examples)
+          examples: [alpha, bravo, charlie]
+        password:
+          type: string
+          title: Password widget
+          ui:widget: password
+        multiline:
+          type: string
+          title: Multi-line text
+          ui:widget: textarea
+          ui:options: { rows: 4 }
+        readonly:
+          type: string
+          title: Read-only
+          default: you cannot edit this
+          ui:readonly: true
+        disabled:
+          type: string
+          title: Disabled
+          default: disabled field
+          ui:disabled: true
+
+    # ── 2. Numbers, dates, choices ─────────────────────────────────────────
+    - title: Numbers and choices
+      properties:
+        number:
+          type: number
+          title: Number
+          default: 2.5
+        integer:
+          type: integer
+          title: Integer 1–64
+          minimum: 1
+          maximum: 64
+          default: 4
+        stepped:
+          type: number
+          title: Multiple of 0.5
+          multipleOf: 0.5
+        updown:
+          type: integer
+          title: Up/down widget
+          ui:widget: updown
+          default: 10
+        range:
+          type: integer
+          title: Range slider
+          minimum: 0
+          maximum: 100
+          default: 40
+          ui:widget: range
+        date:
+          type: string
+          title: Date
+          format: date
+        dateTime:
+          type: string
+          title: Date and time
+          format: date-time
+        enumSelect:
+          type: string
+          title: Dropdown (enum)
+          enum: [small, medium, large]
+          default: medium
+        enumWithTitles:
+          type: string
+          title: Dropdown with display names
+          oneOf:
+            - { const: eu-west-1, title: Europe (Ireland) }
+            - { const: us-east-1, title: US East (Virginia) }
+            - { const: il-central-1, title: Israel (Tel Aviv) }
+        radio:
+          type: string
+          title: Radio buttons
+          enum: [daily, weekly, monthly]
+          ui:widget: radio
+        checkbox:
+          type: boolean
+          title: Checkbox
+          default: false
+        booleanRadio:
+          type: boolean
+          title: Yes/no as radio
+          ui:widget: radio
+        multiCheck:
+          type: array
+          title: Multiple choice (checkboxes)
+          uniqueItems: true
+          items:
+            type: string
+            enum: [logs, metrics, traces]
+          ui:widget: checkboxes
+
+    # ── 3. Lists, groups, conditionals ─────────────────────────────────────
+    - title: Lists and conditionals
+      properties:
+        tags:
+          type: array
+          title: List of strings
+          items: { type: string, title: Tag }
+          default: [team-a]
+        owner:
+          type: object
+          title: Grouped fields (object)
+          properties:
+            name: { type: string, title: Contact name }
+            phone: { type: string, title: Phone }
+        vms:
+          type: array
+          title: VMs (PlatformDropHidden)
+          minItems: 1
+          ui:field: PlatformDropHidden
+          items:
+            type: object
+            required: [cpu, netmask]
+            properties:
+              cpu: { type: integer, title: CPU, default: 2 }
+              netmask: { type: integer, title: Netmask, default: 24 }
+              is_ip_static: { type: boolean, title: Static IP, default: false }
+              disks:
+                type: array
+                title: Disks
+                items:
+                  type: object
+                  required: [size_gb]
+                  properties:
+                    size_gb: { type: integer, title: Size (GB), default: 80 }
+            dependencies:
+              is_ip_static:
+                oneOf:
+                  - properties:
+                      is_ip_static: { const: false }
+                      network_address: { type: string, title: Network address }
+                  - properties:
+                      is_ip_static: { const: true }
+                      ip_address: { type: string, title: IP address }
+                      default_gateway: { type: string, title: Default gateway }
+        mode:
+          type: string
+          title: Conditional section
+          enum: [simple, advanced]
+          default: simple
+      dependencies:
+        mode:
+          oneOf:
+            - properties:
+                mode: { const: simple }
+            - properties:
+                mode: { const: advanced }
+                advancedSetting:
+                  type: string
+                  title: Only shown in advanced mode
+
+    # ── 4. Pluto's own fields and Backstage pickers ───────────────────────
+    - title: Custom fields and pickers
+      properties:
+        dynamicSelect:
+          type: string
+          title: DynamicSelect (options from an API)
+          ui:field: DynamicSelect
+          ui:options: { proxyPath: /demo-options/regions }
+        space:
+          type: string
+          title: Cascading — space
+          ui:field: DynamicSelect
+          ui:options: { proxyPath: /demo-options/coordinate-tree, treePath: coordinates }
+        network:
+          type: string
+          title: Cascading — network
+          ui:field: DynamicSelect
+          ui:options: { proxyPath: /demo-options/coordinate-tree, treePath: coordinates, dependsOn: [space] }
+        secret:
+          type: string
+          title: PlatformSecret (never logged)
+          ui:field: PlatformSecret
+        file:
+          type: string
+          title: PlatformFile
+          ui:field: PlatformFile
+          ui:options: { accept: .yaml,.yml,.json }
+          description: Needs S3 configured to actually upload.
+        catalogUser:
+          type: string
+          title: CatalogUserPicker
+          ui:field: CatalogUserPicker
+          ui:options: { showCatalogOnlyToggle: true }
+        catalogGroup:
+          type: string
+          title: CatalogGroupPicker
+          ui:field: CatalogGroupPicker
+          ui:options: { showCatalogOnlyToggle: true }
+        ownerPicker:
+          type: string
+          title: OwnerPicker (Backstage, outlined)
+          ui:field: OwnerPicker
+          ui:options:
+            catalogFilter: { kind: Group }
+        entityPicker:
+          type: string
+          title: EntityPicker (Backstage, outlined)
+          ui:field: EntityPicker
+          ui:options:
+            catalogFilter: { kind: User }
+
+  steps:
+    - id: log
+      name: Log what was entered
+      action: debug:log
+      input:
+        message: ${{ parameters | dump }}
