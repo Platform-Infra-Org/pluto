@@ -1095,6 +1095,14 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
 .sc-route-create [class*="MuiInputLabel-formControl"]:not([class*="MuiInputLabel-outlined"]):not([class*="MuiInputLabel-filled"]):not(.Mui-focused):not(.Mui-error) {
   color: hsl(var(--sc-fg));
 }
+/* MUI hides a placeholder (opacity 0, !important) while its label is
+   unshrunk, because the label would be sitting on top of it. Pinned above the
+   box, it no longer is, so the placeholder shows at rest as it does on focus.
+   Standard variant only: [class*="MuiInput-formControl"] never matches an
+   outlined root, whose label still sits in the box. */
+.sc-route-create label[data-shrink="false"] + [class*="MuiInput-formControl"] [class*="MuiInputBase-input"]::placeholder {
+  opacity: 0.5 !important;
+}
 .sc-route-create [class*="MuiInput-root"].Mui-focused {
   border-color: hsl(var(--sc-ring));
   box-shadow: 0 0 0 3px hsl(var(--sc-ring) / .25);

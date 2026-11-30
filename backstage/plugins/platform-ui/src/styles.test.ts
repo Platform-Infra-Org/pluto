@@ -231,6 +231,13 @@ describe('SHADCN_CSS', () => {
     );
   });
 
+  it('shows a placeholder under a pinned label at rest', () => {
+    // MUI's own rule hides it with !important while the label is unshrunk.
+    expect(SHADCN_CSS).toMatch(
+      /\.sc-route-create label\[data-shrink="false"\] \+ \[class\*="MuiInput-formControl"\] \[class\*="MuiInputBase-input"\]::placeholder \{\s*opacity: 0\.5 !important;/,
+    );
+  });
+
   it("keeps a stepper's number out of the icon font", () => {
     // MuiStepIcon is an SvgIcon, so the icon-font rule reached its digit and
     // the browser drew it in a fallback serif. The exemption must come after
