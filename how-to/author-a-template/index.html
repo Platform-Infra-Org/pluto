@@ -386,6 +386,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#catalog-user-and-group-selectors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Catalog user and group selectors
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#spectype-is-the-create-page-category" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1408,6 +1419,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#catalog-user-and-group-selectors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Catalog user and group selectors
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#spectype-is-the-create-page-category" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1533,6 +1555,47 @@
 files a request and submits an Argo workflow.</p>
 <h2 id="1-create-the-template-file">1. Create the template file<a class="headerlink" href="#1-create-the-template-file" title="Permanent link">&para;</a></h2>
 <p>Add <code>templates/&lt;name&gt;/template.yaml</code> to the software-templates repo. The minimum:</p>
+<h3 id="catalog-user-and-group-selectors">Catalog user and group selectors<a class="headerlink" href="#catalog-user-and-group-selectors" title="Permanent link">&para;</a></h3>
+<p>For fields that should show a friendly Catalog display name but submit only the
+entity's short name, use Pluto's <code>CatalogUserPicker</code> or <code>CatalogGroupPicker</code>:</p>
+<div class="language-yaml highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"> 1</span>
+<span class="normal"> 2</span>
+<span class="normal"> 3</span>
+<span class="normal"> 4</span>
+<span class="normal"> 5</span>
+<span class="normal"> 6</span>
+<span class="normal"> 7</span>
+<span class="normal"> 8</span>
+<span class="normal"> 9</span>
+<span class="normal">10</span>
+<span class="normal">11</span>
+<span class="normal">12</span>
+<span class="normal">13</span>
+<span class="normal">14</span>
+<span class="normal">15</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nt">parameters</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">title</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Project membership</span>
+<span class="w">    </span><span class="nt">properties</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">member</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">string</span>
+<span class="w">        </span><span class="nt">title</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">User to add</span>
+<span class="w">        </span><span class="nt">ui:field</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CatalogUserPicker</span>
+<span class="w">        </span><span class="nt">ui:options</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">showCatalogOnlyToggle</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">      </span><span class="nt">group</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">string</span>
+<span class="w">        </span><span class="nt">title</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Platform project</span>
+<span class="w">        </span><span class="nt">ui:field</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CatalogGroupPicker</span>
+<span class="w">        </span><span class="nt">ui:options</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">showCatalogOnlyToggle</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</code></pre></div></td></tr></table></div>
+<p>Both fields display <code>spec.profile.displayName</code> or the catalog title (falling
+back to the entity name), while their form values are simple names such as
+<code>gaia</code> or <code>platform</code>. Both selectors only include entities from the <code>default</code>
+namespace. With <code>showCatalogOnlyToggle: true</code>, each field has a switch that is
+on by default and restricts entry to catalog choices; switching it off allows
+manual text. Forward those values from the template's submit step in the usual
+way, for example
+<code>params.member: ${{ parameters.member }}</code>.</p>
 <div class="language-yaml highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"> 1</span>
 <span class="normal"> 2</span>
 <span class="normal"> 3</span>
