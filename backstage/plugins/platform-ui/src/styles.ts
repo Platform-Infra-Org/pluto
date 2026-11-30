@@ -1085,22 +1085,21 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
    (DynamicSelect and the rest) instead of the chrome rule above, which made it
    a 19px placeholder. Type only — theme.tsx pins where it sits. The weight and
    tracking answer the global !important label rule; colour leaves focus and
-   error to that rule and to MUI. Standard variant only, as in theme.tsx. */
-.sc-route-create [class*="MuiInputLabel-formControl"]:not([class*="MuiInputLabel-outlined"]):not([class*="MuiInputLabel-filled"]) {
+   error to that rule and to MUI. Standard and outlined (the pickers) alike,
+   as in theme.tsx. */
+.sc-route-create [class*="MuiInputLabel-formControl"]:not([class*="MuiInputLabel-filled"]) {
   font-size: 14px;
   line-height: 21px;
   font-weight: 600 !important;
   letter-spacing: 0.04em !important;
 }
-.sc-route-create [class*="MuiInputLabel-formControl"]:not([class*="MuiInputLabel-outlined"]):not([class*="MuiInputLabel-filled"]):not(.Mui-focused):not(.Mui-error) {
+.sc-route-create [class*="MuiInputLabel-formControl"]:not([class*="MuiInputLabel-filled"]):not(.Mui-focused):not(.Mui-error) {
   color: hsl(var(--sc-fg));
 }
 /* MUI hides a placeholder (opacity 0, !important) while its label is
    unshrunk, because the label would be sitting on top of it. Pinned above the
-   box, it no longer is, so the placeholder shows at rest as it does on focus.
-   Standard variant only: [class*="MuiInput-formControl"] never matches an
-   outlined root, whose label still sits in the box. */
-.sc-route-create label[data-shrink="false"] + [class*="MuiInput-formControl"] [class*="MuiInputBase-input"]::placeholder {
+   box, it no longer is, so the placeholder shows at rest as it does on focus. */
+.sc-route-create label[data-shrink="false"] + [class*="MuiInputBase-formControl"] [class*="MuiInputBase-input"]::placeholder {
   opacity: 0.5 !important;
 }
 .sc-route-create [class*="MuiInput-root"].Mui-focused {

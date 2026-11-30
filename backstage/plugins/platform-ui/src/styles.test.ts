@@ -227,14 +227,14 @@ describe('SHADCN_CSS', () => {
     // other custom fields, so one form does not carry two label styles. The
     // !important answers the global chrome rule (weight 400, tracking 0).
     expect(SHADCN_CSS).toMatch(
-      /\.sc-route-create \[class\*="MuiInputLabel-formControl"\]:not\(\[class\*="MuiInputLabel-outlined"\]\):not\(\[class\*="MuiInputLabel-filled"\]\) \{[^}]*font-size: 14px;[^}]*line-height: 21px;[^}]*font-weight: 600 !important;[^}]*letter-spacing: 0\.04em !important;/,
+      /\.sc-route-create \[class\*="MuiInputLabel-formControl"\]:not\(\[class\*="MuiInputLabel-filled"\]\) \{[^}]*font-size: 14px;[^}]*line-height: 21px;[^}]*font-weight: 600 !important;[^}]*letter-spacing: 0\.04em !important;/,
     );
   });
 
   it('shows a placeholder under a pinned label at rest', () => {
     // MUI's own rule hides it with !important while the label is unshrunk.
     expect(SHADCN_CSS).toMatch(
-      /\.sc-route-create label\[data-shrink="false"\] \+ \[class\*="MuiInput-formControl"\] \[class\*="MuiInputBase-input"\]::placeholder \{\s*opacity: 0\.5 !important;/,
+      /\.sc-route-create label\[data-shrink="false"\] \+ \[class\*="MuiInputBase-formControl"\] \[class\*="MuiInputBase-input"\]::placeholder \{\s*opacity: 0\.5 !important;/,
     );
   });
 

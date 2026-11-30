@@ -291,18 +291,26 @@ function makeTheme(mode: 'light' | 'dark', t: Tone) {
           // sat inside the box as an oversized placeholder; filled, it jumped
           // onto the top border. Pinned, the two field kinds read as one form,
           // and a number input holding text the browser rejects (value "")
-          // can no longer drop its label back over that text. `transform` and
-          // `transition` beat both MUI positions — this selector outranks
-          // `.MuiInputLabel-shrink` — so nothing moves at all, which also
-          // satisfies the steps()-only motion rule. Room for the label is made
-          // on MuiInput below; its type is set in styles.ts, where the global
-          // `!important` label rule can be answered.
-          '.sc-route-create &:not([class*="MuiInputLabel-outlined"]):not([class*="MuiInputLabel-filled"])':
-            {
-              left: 0,
-              transform: 'none',
-              transition: 'none',
-            },
+          // can no longer drop its label back over that text.
+          //
+          // It is taken out of absolute positioning and put in the flow, so
+          // the box starts under however many lines the label wraps to — a
+          // fixed gap sized for one line let a long title's second line sit
+          // on the box. `transform` and `transition` beat both MUI positions
+          // (this selector outranks `.MuiInputLabel-shrink` and the outlined
+          // shrink below), so nothing moves, which also satisfies the
+          // steps()-only motion rule. Both variants: the pickers (outlined)
+          // pin the same way, and MuiOutlinedInput drops the notch cut for a
+          // label that no longer sits in the border. Its type is set in
+          // styles.ts, where the global `!important` label rule can be
+          // answered.
+          '.sc-route-create &:not([class*="MuiInputLabel-filled"])': {
+            position: 'relative',
+            left: 0,
+            transform: 'none',
+            transition: 'none',
+            marginBottom: '6px',
+          },
         },
         shrink: {
           paddingInlineEnd: '4px',
@@ -327,13 +335,12 @@ function makeTheme(mode: 'light' | 'dark', t: Tone) {
     },
     MuiInput: {
       styleOverrides: {
-        // Room for the pinned create-route label above (MuiInputLabel
-        // formControl): its 21px line plus the 6px gap .sc-label leaves under
-        // itself, replacing MUI's 16px, which was sized for a label that
-        // shrinks onto an underline. Same route and same standard-variant-only
-        // reach as the label rule — an outlined field has no `label + Input`.
+        // MUI reserves 16px above a standard input for a label that shrinks
+        // onto its underline. The create-route label is in the flow now
+        // (MuiInputLabel formControl) and brings its own height and 6px gap,
+        // so the reservation would only add space.
         formControl: {
-          '.sc-route-create label + &': { marginTop: '27px' },
+          '.sc-route-create label + &': { marginTop: 0 },
         },
       },
     },
@@ -355,6 +362,10 @@ function makeTheme(mode: 'light' | 'dark', t: Tone) {
             letterSpacing: 0,
             fontWeight: 400,
           },
+          // On the create route the label is pinned above the box
+          // (MuiInputLabel formControl), so there is nothing to cut a notch
+          // for: without this the border opens a label-wide gap on focus.
+          '.sc-route-create & legend': { display: 'none' },
         },
       },
     },
