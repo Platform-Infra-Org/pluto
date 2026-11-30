@@ -231,6 +231,18 @@ describe('SHADCN_CSS', () => {
     );
   });
 
+  it("keeps a stepper's number out of the icon font", () => {
+    // MuiStepIcon is an SvgIcon, so the icon-font rule reached its digit and
+    // the browser drew it in a fallback serif. The exemption must come after
+    // that rule, at the 12px MUI centres the digit for.
+    const iconRule = SHADCN_CSS.indexOf('[class*="MuiSvgIcon-root"] * {');
+    const stepRule = SHADCN_CSS.search(
+      /\[class\*="MuiStepIcon-text"\] \{\s*font-family: var\(--sc-font-ui\) !important;\s*font-size: 12px !important;/,
+    );
+    expect(iconRule).toBeGreaterThan(-1);
+    expect(stepRule).toBeGreaterThan(iconRule);
+  });
+
   it('gives every title one face', () => {
     // The h1 that says "Welcome to Platform" and a card's own title are the
     // same kind of object; they were drifting apart by which stylesheet reached

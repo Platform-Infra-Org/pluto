@@ -383,6 +383,15 @@ body { font-optical-sizing: auto; }
   font-family: 'Material Icons' !important;
 }
 [class*="MuiSvgIcon-root"] { font-family: inherit !important; }
+/* ...except a stepper's number. MuiStepIcon is an SvgIcon whose <text> is a
+   digit, not a glyph lookup: the rule above handed it the icon font, which has
+   no digits, so it fell back to the browser's serif. Its 12px is what MUI's
+   y=16 baseline in the 24px circle is drawn for; the inherited 14.6px sat the
+   digit high. Declared after the icon rule, which it must outrank. */
+[class*="MuiStepIcon-text"] {
+  font-family: var(--sc-font-ui) !important;
+  font-size: 12px !important;
+}
 
 /* ===== Native Backstage pages wear the same 8-bit chrome =====
    Catalog, scaffolder, search and settings are built from MUI components we
