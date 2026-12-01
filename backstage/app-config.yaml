@@ -35,6 +35,12 @@ app:
   packages: all
 
   extensions:
+    - api:app/app-language:
+        config:
+          defaultLanguage: he
+          availableLanguages:
+            - he
+            - en
     # Our Home page owns `/`; the catalog index moves to its default /catalog.
     - page:catalog:
         config:
@@ -44,6 +50,139 @@ app:
     - catalog-filter:catalog/kind:
         config:
           initialFilter: resource
+    # Group templates by their second tag (department/category), then their
+    # first tag (operation). Template tags follow: operation, category, resource.
+    - sub-page:scaffolder/templates:
+        config:
+          groups:
+            - title: VM / Create
+              filter:
+                $all:
+                  - metadata.tags:
+                      $contains: vm
+                  - metadata.tags:
+                      $contains: create
+                  - metadata.tags:
+                      $contains:
+                        $all:
+                          - $not: create
+                          - $not: delete
+                          - $not: vm
+                          - $not: db
+                          - $not: ad
+                          - $not: general
+            - title: VM / Delete
+              filter:
+                $all:
+                  - metadata.tags:
+                      $contains: vm
+                  - metadata.tags:
+                      $contains: delete
+                  - metadata.tags:
+                      $contains:
+                        $all:
+                          - $not: create
+                          - $not: delete
+                          - $not: vm
+                          - $not: db
+                          - $not: ad
+                          - $not: general
+            - title: DB / Create
+              filter:
+                $all:
+                  - metadata.tags:
+                      $contains: db
+                  - metadata.tags:
+                      $contains: create
+                  - metadata.tags:
+                      $contains:
+                        $all:
+                          - $not: create
+                          - $not: delete
+                          - $not: vm
+                          - $not: db
+                          - $not: ad
+                          - $not: general
+            - title: DB / Delete
+              filter:
+                $all:
+                  - metadata.tags:
+                      $contains: db
+                  - metadata.tags:
+                      $contains: delete
+                  - metadata.tags:
+                      $contains:
+                        $all:
+                          - $not: create
+                          - $not: delete
+                          - $not: vm
+                          - $not: db
+                          - $not: ad
+                          - $not: general
+            - title: AD / Create
+              filter:
+                $all:
+                  - metadata.tags:
+                      $contains: ad
+                  - metadata.tags:
+                      $contains: create
+                  - metadata.tags:
+                      $contains:
+                        $all:
+                          - $not: create
+                          - $not: delete
+                          - $not: vm
+                          - $not: db
+                          - $not: ad
+                          - $not: general
+            - title: AD / Delete
+              filter:
+                $all:
+                  - metadata.tags:
+                      $contains: ad
+                  - metadata.tags:
+                      $contains: delete
+                  - metadata.tags:
+                      $contains:
+                        $all:
+                          - $not: create
+                          - $not: delete
+                          - $not: vm
+                          - $not: db
+                          - $not: ad
+                          - $not: general
+            - title: General / Create
+              filter:
+                $all:
+                  - metadata.tags:
+                      $contains: general
+                  - metadata.tags:
+                      $contains: create
+                  - metadata.tags:
+                      $contains:
+                        $all:
+                          - $not: create
+                          - $not: delete
+                          - $not: vm
+                          - $not: db
+                          - $not: ad
+                          - $not: general
+            - title: General / Delete
+              filter:
+                $all:
+                  - metadata.tags:
+                      $contains: general
+                  - metadata.tags:
+                      $contains: delete
+                  - metadata.tags:
+                      $contains:
+                        $all:
+                          - $not: create
+                          - $not: delete
+                          - $not: vm
+                          - $not: db
+                          - $not: ad
+                          - $not: general
     # Disable the stock Backstage themes so the platform theme is the default.
     - theme:app/light: false
     - theme:app/dark: false

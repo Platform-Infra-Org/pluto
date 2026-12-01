@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useApi } from '@backstage/core-plugin-api';
-import { Button, Dialog, Input } from '@internal/plugin-platform-ui';
+import { Button, Dialog, Input, usePlutoLanguage } from '@internal/plugin-platform-ui';
 import { mayStopWorkflow } from '@internal/plugin-platform-common';
 import { requestsApiRef } from '../api';
 
@@ -46,6 +46,7 @@ export function StopWorkflowButton({
   ownerGroup?: string;
   onStopped: () => void;
 }) {
+  const { t } = usePlutoLanguage();
   const api = useApi(requestsApiRef);
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState('');
@@ -87,30 +88,28 @@ export function StopWorkflowButton({
         disabled={busy}
         onClick={() => setOpen(true)}
       >
-        Stop workflow
+        {t('Stop workflow')}
       </Button>
       <Dialog
         open={open}
         onClose={() => setOpen(false)}
-        title="Stop this workflow?"
+        title={t('Stop this workflow?')}
         footer={
           <>
             <Button variant="outline" onClick={() => setOpen(false)}>
-              Cancel
+              {t('Cancel')}
             </Button>
             <Button className="sc-btn-danger" disabled={busy} onClick={stop}>
-              {busy ? 'Working…' : 'Stop workflow'}
+              {busy ? t('Working…') : t('Stop workflow')}
             </Button>
           </>
         }
       >
         <p>
-          This ends the run rather than any one step. The workflow's own exit
-          handlers still run, so what it already created is cleaned up, and the
-          request lands in FAILED.
+          {t('This ends the run rather than any one step. The workflow’s own exit handlers still run, so what it already created is cleaned up, and the request lands in FAILED.')}
         </p>
         <Input
-          placeholder="Reason (optional)"
+          placeholder={t('Reason (optional)')}
           value={note}
           onChange={e => setNote(e.target.value)}
         />

@@ -8,7 +8,7 @@ import { CatalogIdentityField, identityOption } from './CatalogIdentityField';
 const entity = (value: Record<string, unknown>) => value as Entity;
 
 describe('identityOption', () => {
-  it('shows the user display name and submits only the short entity name', () => {
+  it('shows the user entity name and submits only that short name', () => {
     expect(
       identityOption(
         entity({
@@ -17,7 +17,7 @@ describe('identityOption', () => {
           spec: { profile: { displayName: 'גאיה כהן' } },
         }),
       ),
-    ).toEqual({ label: 'גאיה כהן', value: 'gaia' });
+    ).toEqual({ label: 'gaia', value: 'gaia' });
   });
 
   it('uses a catalog title for groups, without exposing their entity ref', () => {
@@ -34,6 +34,23 @@ describe('identityOption', () => {
         }),
       ),
     ).toEqual({ label: 'Platform Engineering', value: 'platform' });
+  });
+
+  it('allows a template to choose a different visible field', () => {
+    const user = entity({
+      kind: 'User',
+      metadata: { namespace: 'default', name: 'gaia' },
+      spec: { profile: { displayName: 'גאיה כהן' } },
+    });
+
+    expect(identityOption(user, 'spec.profile.displayName')).toEqual({
+      label: 'גאיה כהן',
+      value: 'gaia',
+    });
+    expect(identityOption(user, 'entityRef')).toEqual({
+      label: 'user:default/gaia',
+      value: 'gaia',
+    });
   });
 
   it('falls back to the simple name when no display name or title exists', () => {
@@ -83,9 +100,9 @@ describe('CatalogIdentityField catalog-only switch', () => {
 
     expect(toggle).toHaveAttribute('aria-checked', 'true');
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-    expect(await screen.findByRole('option', { name: 'גאיה כהן' })).toHaveValue(
-      'gaia',
-    );
+    expect(
+      await screen.findByRole('option', { name: 'gaia' }),
+    ).toHaveValue('gaia');
     expect(catalog.getEntities).toHaveBeenCalledWith({
       filter: { kind: 'User', 'metadata.namespace': 'default' },
     });

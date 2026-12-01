@@ -10,7 +10,12 @@ import { parseEntityRef } from '@backstage/catalog-model';
 import { Link } from '@backstage/core-components';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
 import { Request, isTerminal } from '@internal/plugin-platform-common';
-import { Page, Card, PlutoMark } from '@internal/plugin-platform-ui';
+import {
+  Page,
+  Card,
+  PlutoMark,
+  usePlutoLanguage,
+} from '@internal/plugin-platform-ui';
 import { requestsApiRef } from '../api';
 import { OwnedResources } from './ResourcesPage';
 import {
@@ -114,17 +119,25 @@ function PlatformProjects({
   joinUrl: string;
   createUrl: string;
 }) {
+  const { isHebrew, t } = usePlutoLanguage();
   const projects = user?.projects;
   return (
-    <section className="sc-home-projects" aria-label="Platform projects">
+    <section
+      className="sc-home-projects"
+      aria-label={isHebrew ? 'פרויקטי פלטפורמה' : 'Platform projects'}
+    >
       <div aria-live="polite">
-        {!user && <p>Loading your platform projects…</p>}
+        {!user && <p>{t('Loading your platform projects…')}</p>}
         {user && !projects && (
           <p>
-            Couldn’t load your platform projects. Refresh the page to try again.
+            {t(
+              'Couldn’t load your platform projects. Refresh the page to try again.',
+            )}
           </p>
         )}
-        {projects?.length === 0 && <h2>Not part of a platform project yet</h2>}
+        {projects?.length === 0 && (
+          <h2>{t('Not part of a platform project yet')}</h2>
+        )}
         {!!projects?.length && (
           <ul className="sc-home-project-list">
             {projects.map(project => (
@@ -139,37 +152,62 @@ function PlatformProjects({
       </div>
       {projects && (
         <details className="sc-project-membership">
-          <summary>How project membership works</summary>
-          <div className="sc-project-membership-copy" lang="he" dir="rtl">
-            <p>
-              <strong>אילו פרויקטים מופיעים כאן?</strong> ב־
-              <bdi dir="ltr" translate="no">
-                Pluto
-              </bdi>{' '}
-              מוצגים הפרויקטים לפי החברות שלך בקבוצות{' '}
-              <bdi dir="ltr" translate="no">
-                Active Directory
-              </bdi>{' '}
-              ששמן מתחיל ב־
-              <bdi dir="ltr" translate="no">
-                <code>PLATFORM_</code>
-              </bdi>
-              .
-            </p>
-            <p>
-              <strong>מה החברות מאפשרת?</strong> החברות בקבוצות עוזרת לקבוע
-              לאילו משאבים ובקשות בפרויקט יש לך גישה.
-            </p>
+          <summary>{t('How project membership works')}</summary>
+          <div
+            className="sc-project-membership-copy"
+            lang={isHebrew ? 'he' : 'en'}
+            dir={isHebrew ? 'rtl' : 'ltr'}
+          >
+            {isHebrew ? (
+              <>
+                <p>
+                  <strong>אילו פרויקטים מופיעים כאן?</strong> ב־
+                  <bdi dir="ltr" translate="no">
+                    Pluto
+                  </bdi>{' '}
+                  מוצגים הפרויקטים לפי החברות שלך בקבוצות{' '}
+                  <bdi dir="ltr" translate="no">
+                    Active Directory
+                  </bdi>{' '}
+                  ששמן מתחיל ב־
+                  <bdi dir="ltr" translate="no">
+                    <code>PLATFORM_</code>
+                  </bdi>
+                  .
+                </p>
+                <p>
+                  <strong>מה החברות מאפשרת?</strong> החברות בקבוצות עוזרת לקבוע
+                  לאילו משאבים ובקשות בפרויקט יש לך גישה.
+                </p>
+              </>
+            ) : (
+              <>
+                <p>
+                  <strong>Which projects appear here?</strong> Pluto lists
+                  projects based on your membership in Active Directory groups
+                  whose names start with{' '}
+                  <bdi dir="ltr" translate="no">
+                    <code>PLATFORM_</code>
+                  </bdi>
+                  .
+                </p>
+                <p>
+                  <strong>What does membership provide?</strong> Group
+                  membership helps determine which project resources and
+                  requests you can access.
+                </p>
+              </>
+            )}
           </div>
         </details>
       )}
       {projects?.length === 0 && (
         <div className="sc-home-project-actions">
           <Link to={createUrl} className="sc-btn sc-btn-outline">
-            Create a project
+            {t('Create a project')}
           </Link>
           <Link to={joinUrl} className="sc-btn sc-btn-outline">
-            Join an existing project
+            {t('Join an existing project')}
           </Link>
         </div>
       )}
@@ -178,13 +216,14 @@ function PlatformProjects({
 }
 
 function TourButton() {
+  const { t } = usePlutoLanguage();
   return (
     <button
       type="button"
       className="sc-btn sc-btn-outline sc-tour"
       onClick={() => window.dispatchEvent(new Event('platform:quickstart'))}
     >
-      Take the tour
+      {t('Take the tour')}
     </button>
   );
 }
@@ -313,6 +352,7 @@ function StandingRequests({
   max: number;
   templateTitles: ReadonlyMap<string, string>;
 }) {
+  const { t } = usePlutoLanguage();
   const requests = useApi(requestsApiRef);
   const [rows, setRows] = useState<Request[]>();
 
@@ -342,17 +382,19 @@ function StandingRequests({
     <Card className="sc-home-requests sc-home-standing">
       <div className="sc-card-h sc-home-queue-heading">
         <h2 id="home-open-requests" className="sc-card-title">
-          Your open requests
+          {t('Your open requests')}
         </h2>
         <Link to="/requests" className="sc-link">
-          View my requests
+          {t('View my requests')}
         </Link>
       </div>
       {!rows && (
         <div role="status" className="sc-card-b sc-muted">
           {failed
-            ? 'Couldn’t load your open requests. Refresh the page to try again.'
-            : 'Loading…'}
+            ? t(
+                'Couldn’t load your open requests. Refresh the page to try again.',
+              )
+            : t('Loading…')}
         </div>
       )}
       {rows?.length === 0 && (
@@ -360,7 +402,7 @@ function StandingRequests({
           <span className="sc-home-request-empty-icon" aria-hidden="true">
             <InboxOutlinedIcon />
           </span>
-          <p>You have no open requests.</p>
+          <p>{t('You have no open requests.')}</p>
         </div>
       )}
       {!!rows?.length && (
@@ -382,6 +424,7 @@ function PendingApprovals({
   max: number;
   templateTitles: ReadonlyMap<string, string>;
 }) {
+  const { t } = usePlutoLanguage();
   const requests = useApi(requestsApiRef);
   const [rows, setRows] = useState<Request[]>();
 
@@ -413,17 +456,19 @@ function PendingApprovals({
     <Card className="sc-home-requests sc-home-approvals">
       <div className="sc-card-h sc-home-queue-heading">
         <h2 id="home-request-reviews" className="sc-card-title">
-          Requests for your review
+          {t('Requests for your review')}
         </h2>
         <Link to="/requests?tab=approval" className="sc-link">
-          View approval queue
+          {t('View approval queue')}
         </Link>
       </div>
       {!rows && (
         <div role="status" className="sc-card-b sc-muted">
           {failed
-            ? 'Couldn’t load requests for review. Refresh the page to try again.'
-            : 'Loading…'}
+            ? t(
+                'Couldn’t load requests for review. Refresh the page to try again.',
+              )
+            : t('Loading…')}
         </div>
       )}
       {rows && (
@@ -449,6 +494,7 @@ function PlutoBlock() {
 }
 
 export function HomePage() {
+  const { isHebrew, t } = usePlutoLanguage();
   const config = useApi(configApiRef);
   const templateTitles = useTemplateTitles();
   const user = useHomeIdentity();
@@ -475,9 +521,13 @@ export function HomePage() {
     templateSearchUrl('platform project');
   const requestEntry = (
     <div className="sc-home-request-copy">
-      <h2 id="home-requests-title">Requests</h2>
+      <h2 id="home-requests-title">{t('Requests')}</h2>
       <p className="sc-sub" id="home-requests-description">
-        {subtitle}
+        {isHebrew &&
+        subtitle ===
+          'Start and track infrastructure requests, or review requests that need your input.'
+          ? t('Track your requests and review the ones that need your input.')
+          : subtitle}
       </p>
     </div>
   );
@@ -489,8 +539,13 @@ export function HomePage() {
           <h1 className="sc-h1 sc-home-greeting">
             {user?.name ? (
               <>
-                Hi <bdi dir="auto">{user.name}</bdi>
+                {t('Hi')}{' '}
+                <bdi dir="auto" translate="no">
+                  {user.name}
+                </bdi>
               </>
+            ) : isHebrew && title === 'Welcome to Pluto' ? (
+              t(title)
             ) : (
               title
             )}

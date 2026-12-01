@@ -17,6 +17,9 @@ import { routeClassFor } from './routeClass';
 // keeps the one routing rule in one place.
 function isRequestFormRoute(pathname: string): boolean {
   const path = pathname.replace(/\/+$/, '') || '/';
+  if (path === '/request-catalog' || path.startsWith('/request-catalog/')) {
+    return true;
+  }
   if (path === '/create/tasks' || path.startsWith('/create/tasks/')) {
     return false;
   }

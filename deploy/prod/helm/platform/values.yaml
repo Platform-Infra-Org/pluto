@@ -149,6 +149,9 @@ argo:
 
 # -- Platform behaviour ------------------------------------------------------
 platform:
+  cleanup:
+    # Enables cleanup registry polling and cleanup queues/actions in Pluto.
+    enabled: true
   rbac:
     adminGroups: [group:default/platform-admins]
     auditorGroups: [group:default/platform-auditors]

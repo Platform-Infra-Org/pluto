@@ -6,7 +6,7 @@ import {
   useStarredEntities,
 } from '@backstage/plugin-catalog-react';
 import { parseEntityRef } from '@backstage/catalog-model';
-import { Card } from '@internal/plugin-platform-ui';
+import { Card, usePlutoLanguage } from '@internal/plugin-platform-ui';
 import { useCatalogNamespace } from '../useCatalogNamespace';
 
 interface Favourite {
@@ -24,6 +24,7 @@ interface Favourite {
  * per-user store the rest of this page reads. Only the reading was missing.
  */
 export function FavouriteTemplates({ max }: { max: number }) {
+  const { t } = usePlutoLanguage();
   const catalog = useApi(catalogApiRef);
   const defaultNamespace = useCatalogNamespace();
   const { starredEntities } = useStarredEntities();
@@ -77,7 +78,7 @@ export function FavouriteTemplates({ max }: { max: number }) {
   return (
     <Card className="sc-request-favourite-card">
       <div className="sc-card-h">
-        <h2 className="sc-card-title">Favourite request templates</h2>
+        <h2 className="sc-card-title">{t('Favourite request templates')}</h2>
       </div>
       <ul className="sc-card-b sc-request-favourite-list">
         {rows.slice(0, max).map(f => (

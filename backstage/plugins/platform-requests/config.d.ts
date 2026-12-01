@@ -1,5 +1,11 @@
 export interface Config {
   platform?: {
+    /** Cleanup registry integration and its related UI. */
+    cleanup?: {
+      /** When false, hide cleanup UI and disable cleanup actions. */
+      /** @visibility frontend */
+      enabled?: boolean;
+    };
     /** Where this deployment's catalog entities live. */
     catalog?: {
       /**

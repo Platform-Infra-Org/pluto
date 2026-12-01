@@ -8,6 +8,7 @@ import {
   Input,
   Select,
   Field,
+  usePlutoLanguage,
 } from '@internal/plugin-platform-ui';
 import {
   SuspendedNode,
@@ -45,12 +46,13 @@ function AnswerField({
   value: string;
   onChange: (v: string) => void;
 }) {
+  const { t } = usePlutoLanguage();
   return (
     <Field
       label={
         <>
           {spec.name}
-          {spec.required && <span className="sc-req" title="Required"> *</span>}
+          {spec.required && <span className="sc-req" title={t('Required')}> *</span>}
         </>
       }
     >
@@ -58,7 +60,7 @@ function AnswerField({
         <Select value={value} onChange={e => onChange(e.target.value)}>
           {/* Placeholder only when nothing is chosen yet; a declared default
               means the field is never empty in the first place. */}
-          <option value="">— choose —</option>
+          <option value="">— {t('choose')} —</option>
           {spec.enum.map(v => (
             <option key={v} value={v}>
               {v}
@@ -87,15 +89,24 @@ function AnswerField({
 function gateOwnerOf(
   approverGroup: string | undefined,
   ownerGroup: string | undefined,
+  isHebrew = false,
 ): string {
   if (approverGroup === undefined) {
     return ownerGroup
-      ? `Answered by ${teamName(ownerGroup)}, the owning team`
-      : 'Answered by admins — this request names no owning team';
+      ? isHebrew
+        ? `למענה: ${teamName(ownerGroup)}, הצוות האחראי`
+        : `Answered by ${teamName(ownerGroup)}, the owning team`
+      : isHebrew
+        ? 'למענה: מנהלים — לא הוגדר צוות אחראי לבקשה'
+        : 'Answered by admins — this request names no owning team';
   }
   return approverGroup.trim() === ''
-    ? 'Approver group unresolved — this step names a team that could not be resolved, so only an admin can answer it'
-    : `Answered by ${teamName(approverGroup.trim())}`;
+    ? isHebrew
+      ? 'לא ניתן לזהות את קבוצת המאשרים — רק מנהל יכול להשיב לשלב הזה'
+      : 'Approver group unresolved — this step names a team that could not be resolved, so only an admin can answer it'
+    : isHebrew
+      ? `למענה: ${teamName(approverGroup.trim())}`
+      : `Answered by ${teamName(approverGroup.trim())}`;
 }
 
 /**
@@ -140,6 +151,7 @@ export function SuspendPanel({
   ownerGroup?: string;
   onResumed: () => void;
 }) {
+  const { isHebrew, t } = usePlutoLanguage();
   const api = useApi(requestsApiRef);
   const [note, setNote] = useState('');
   const [answers, setAnswers] = useState<Record<string, string>>(() =>
@@ -179,7 +191,7 @@ export function SuspendPanel({
       });
       // resumed: false is not an error — somebody else released it, which is
       // the outcome the click was asking for.
-      return res.resumed ? 'Workflow resumed.' : res.reason;
+      return res.resumed ? t('Workflow resumed.') : t(res.reason ?? '');
     });
 
   const stop = (nodeId?: string) =>
@@ -189,12 +201,12 @@ export function SuspendPanel({
       // the outcome the click was asking for.
       return res.stopped === false && res.reason
         ? res.reason
-        : 'Workflow stopped.';
+        : t('Workflow stopped.');
     });
 
   return (
     <Card>
-      <CardHeader title="Waiting for input" />
+      <CardHeader title={t('Waiting for input')} />
       <CardBody>
         {nodes.map(node => {
           const missing = unanswered(node);
@@ -214,7 +226,7 @@ export function SuspendPanel({
                 )}
               </div>
               <p className="sc-muted">
-                {gateOwnerOf(node.approverGroup, ownerGroup)}
+                {gateOwnerOf(node.approverGroup, ownerGroup, isHebrew)}
               </p>
               {node.message && <p className="sc-suspend-msg">{node.message}</p>}
 
@@ -242,7 +254,7 @@ export function SuspendPanel({
                     />
                   ))}
                   <Input
-                    placeholder="Note (optional)"
+                    placeholder={t('Note (optional)')}
                     value={note}
                     onChange={e => setNote(e.target.value)}
                   />
@@ -251,12 +263,12 @@ export function SuspendPanel({
                       disabled={busy || missing.length > 0}
                       title={
                         missing.length
-                          ? `Answer required: ${missing.join(', ')}`
+                          ? `${t('Answer required:')} ${missing.join(', ')}`
                           : undefined
                       }
                       onClick={() => resume(node)}
                     >
-                      {busy ? 'Working…' : 'Resume workflow'}
+                      {busy ? t('Working…') : t('Resume workflow')}
                     </Button>
                     {/* Refusing this gate. No answers needed — that is what
                         refusing means — and it takes no confirmation, because
@@ -267,12 +279,12 @@ export function SuspendPanel({
                       disabled={busy}
                       onClick={() => stop(node.id)}
                     >
-                      Refuse and stop
+                      {t('Refuse and stop')}
                     </Button>
                   </div>
                   {missing.length > 0 && (
                     <p className="sc-help">
-                      This step requires: {missing.join(', ')}
+                      {t('This step requires:')} {missing.join(', ')}
                     </p>
                   )}
                 </>
@@ -284,7 +296,7 @@ export function SuspendPanel({
                 // filling them in would only earn a 403.
                 <div className="sc-row" style={{ marginTop: 10 }}>
                   <Button disabled title={gate.reason}>
-                    Resume workflow
+                    {t('Resume workflow')}
                   </Button>
                   <span className="sc-muted">{gate.reason}.</span>
                 </div>
@@ -294,7 +306,7 @@ export function SuspendPanel({
         })}
         {message && (
           <div className="sc-notice" style={{ marginTop: 10 }}>
-            {message}
+            {t(message)}
           </div>
         )}
         {error && (

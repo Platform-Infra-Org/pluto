@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useApi } from '@backstage/core-plugin-api';
-import type { Entity } from '@backstage/catalog-model';
+import { stringifyEntityRef, type Entity } from '@backstage/catalog-model';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
 import {
   createFormField,
@@ -8,6 +8,11 @@ import {
 } from '@backstage/plugin-scaffolder-react/alpha';
 
 type IdentityKind = 'User' | 'Group';
+type IdentityDisplayField =
+  | 'metadata.name'
+  | 'metadata.title'
+  | 'spec.profile.displayName'
+  | 'entityRef';
 
 interface IdentityOption {
   label: string;
@@ -19,10 +24,15 @@ interface UiOptions {
   placeholder?: string;
   /** Show a switch that can open this picker for manual text entry. */
   showCatalogOnlyToggle?: boolean;
+  /** Catalog entity property used for each option's visible label. */
+  displayField?: IdentityDisplayField;
 }
 
-/** A stable short-name value with a human-readable catalog label. */
-export function identityOption(entity: Entity): IdentityOption {
+/** Build the visible Catalog label without changing the submitted short name. */
+export function identityOption(
+  entity: Entity,
+  displayField?: IdentityDisplayField,
+): IdentityOption {
   const profile = entity.spec?.profile as { displayName?: unknown } | undefined;
   const displayName =
     (typeof profile?.displayName === 'string' && profile.displayName.trim()) ||
@@ -30,19 +40,40 @@ export function identityOption(entity: Entity): IdentityOption {
       entity.metadata.title.trim()) ||
     entity.metadata.name;
 
-  return { label: displayName, value: entity.metadata.name };
+  const defaultField =
+    entity.kind.toLowerCase() === 'user'
+      ? 'metadata.name'
+      : 'spec.profile.displayName';
+  const selectedField = displayField ?? defaultField;
+  const selectedLabel =
+    selectedField === 'metadata.name'
+      ? entity.metadata.name
+      : selectedField === 'metadata.title'
+        ? entity.metadata.title
+        : selectedField === 'spec.profile.displayName'
+          ? profile?.displayName
+          : stringifyEntityRef(entity);
+
+  return {
+    label:
+      typeof selectedLabel === 'string' && selectedLabel.trim()
+        ? selectedLabel.trim()
+        : displayName,
+    value: entity.metadata.name,
+  };
 }
 
 /**
  * Scaffolder selector for catalog users or groups. The form stores the
- * entity's simple name while presenting its display name, so templates can
- * forward `gaia` / `platform` without exposing `user:default/gaia` in the UI.
+ * entity's simple name. Templates can choose the visible label with
+ * `ui:options.displayField`; the submitted form value remains the short name.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function CatalogIdentityField(props: any & { kind: IdentityKind }) {
   const { formData, onChange, uiSchema, schema, idSchema, kind } = props;
   const catalog = useApi(catalogApiRef);
   const options = (uiSchema?.['ui:options'] ?? {}) as UiOptions;
+  const displayField = options.displayField;
   const namespace = 'default';
   const [choices, setChoices] = useState<IdentityOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -68,7 +99,7 @@ export function CatalogIdentityField(props: any & { kind: IdentityKind }) {
         if (active) {
           setChoices(
             items
-              .map(identityOption)
+              .map(item => identityOption(item, displayField))
               .sort((a, b) => a.label.localeCompare(b.label)),
           );
         }
@@ -88,7 +119,7 @@ export function CatalogIdentityField(props: any & { kind: IdentityKind }) {
     return () => {
       active = false;
     };
-  }, [catalog, kind, namespace]);
+  }, [catalog, kind, namespace, displayField]);
 
   return (
     <div className="sc">

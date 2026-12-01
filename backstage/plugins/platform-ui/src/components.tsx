@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { configApiRef, useApi } from '@backstage/core-plugin-api';
+import { usePlutoLanguage } from './language';
 import {
   Sprite,
   SPRITE_SIZE,
@@ -76,12 +77,24 @@ export function PixelPotion({
     >
       <g fill={liquid}>
         {spriteRects(sprite, '~').map(r => (
-          <rect key={`l-${r.x}-${r.y}`} x={r.x} y={r.y} width={r.w} height={1} />
+          <rect
+            key={`l-${r.x}-${r.y}`}
+            x={r.x}
+            y={r.y}
+            width={r.w}
+            height={1}
+          />
         ))}
       </g>
       <g fill="currentColor">
         {spriteRects(sprite, '#').map(r => (
-          <rect key={`g-${r.x}-${r.y}`} x={r.x} y={r.y} width={r.w} height={1} />
+          <rect
+            key={`g-${r.x}-${r.y}`}
+            x={r.x}
+            y={r.y}
+            width={r.w}
+            height={1}
+          />
         ))}
       </g>
     </svg>
@@ -118,12 +131,24 @@ export function PixelRupee({ className }: { className?: string }) {
     >
       <g fill="hsl(var(--sc-primary))">
         {spriteRects(RUPEE, '~').map(r => (
-          <rect key={`f-${r.x}-${r.y}`} x={r.x} y={r.y} width={r.w} height={1} />
+          <rect
+            key={`f-${r.x}-${r.y}`}
+            x={r.x}
+            y={r.y}
+            width={r.w}
+            height={1}
+          />
         ))}
       </g>
       <g fill="currentColor">
         {spriteRects(RUPEE, '#').map(r => (
-          <rect key={`e-${r.x}-${r.y}`} x={r.x} y={r.y} width={r.w} height={1} />
+          <rect
+            key={`e-${r.x}-${r.y}`}
+            x={r.x}
+            y={r.y}
+            width={r.w}
+            height={1}
+          />
         ))}
       </g>
     </svg>
@@ -207,7 +232,16 @@ export function PlatformMark({ className }: { className?: string }) {
 }
 
 export function Page({ children }: { children: ReactNode }) {
-  return <div className="sc sc-page">{children}</div>;
+  const { isHebrew } = usePlutoLanguage();
+  return (
+    <div
+      className="sc sc-page"
+      lang={isHebrew ? 'he' : 'en'}
+      dir={isHebrew ? 'rtl' : 'ltr'}
+    >
+      {children}
+    </div>
+  );
 }
 
 export function PageHeader({
@@ -283,7 +317,9 @@ export function Button({
   };
   return (
     <button
-      className={`sc-btn ${v[variant]} ${size === 'sm' ? 'sc-btn-sm' : ''} ${className}`}
+      className={`sc-btn ${v[variant]} ${
+        size === 'sm' ? 'sc-btn-sm' : ''
+      } ${className}`}
       {...props}
     />
   );
@@ -311,9 +347,7 @@ export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input className="sc-input" {...props} />;
 }
 
-export function Textarea(
-  props: TextareaHTMLAttributes<HTMLTextAreaElement>,
-) {
+export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   const { className = '', rows = 5, ...rest } = props;
   return (
     <textarea
@@ -385,7 +419,9 @@ export function Dialog({
         aria-modal="true"
         aria-labelledby={titleId}
       >
-        <div id={titleId} className="sc-dialog-h">{title}</div>
+        <div id={titleId} className="sc-dialog-h">
+          {title}
+        </div>
         <div className="sc-dialog-b">{children}</div>
         {footer && <div className="sc-dialog-f">{footer}</div>}
       </div>

@@ -4,6 +4,7 @@ import {
   EmptyState,
   SCROLL,
   useVisits,
+  usePlutoLanguage,
 } from '@internal/plugin-platform-ui';
 
 /**
@@ -15,6 +16,7 @@ import {
  * sees.
  */
 export function RecentlyVisited({ max }: { max: number }) {
+  const { t } = usePlutoLanguage();
   const visits = useVisits();
   const shown = visits
     .filter(visit => {
@@ -30,14 +32,14 @@ export function RecentlyVisited({ max }: { max: number }) {
   return (
     <Card>
       <div className="sc-card-h">
-        <div className="sc-card-title">Recently visited</div>
+        <div className="sc-card-title">{t('Recently visited')}</div>
       </div>
       {shown.length === 0 ? (
         <div className="sc-card-b">
           <EmptyState
             sprite={SCROLL}
-            title="Nothing yet"
-            hint="Pages you open show up here, newest first."
+            title={t('Nothing yet')}
+            hint={t('Pages you open show up here, newest first.')}
           />
         </div>
       ) : (

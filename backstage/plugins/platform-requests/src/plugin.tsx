@@ -9,6 +9,7 @@ import AssignmentIcon from '@material-ui/icons/Assignment';
 import DashboardIcon from '@material-ui/icons/Dashboard';
 import HomeIcon from '@material-ui/icons/Home';
 import StorageIcon from '@material-ui/icons/Storage';
+import AddCircleOutlineIcon from '@material-ui/icons/AddCircleOutline';
 import { requestsApiRef, RequestsClient } from './api';
 import {
   rootRouteRef,
@@ -54,6 +55,20 @@ const requestsPage = PageBlueprint.make({
   },
 });
 
+const requestCatalogPage = PageBlueprint.make({
+  name: 'request-catalog',
+  params: {
+    path: '/request-catalog',
+    title: 'New Request',
+    noHeader: true,
+    icon: <AddCircleOutlineIcon />,
+    loader: () =>
+      import('./components/RequestCatalogPage').then(m => (
+        <m.RequestCatalogPage />
+      )),
+  },
+});
+
 const resourcesPage = PageBlueprint.make({
   name: 'resources',
   params: {
@@ -95,6 +110,7 @@ export default createFrontendPlugin({
     requestsApi,
     homePage,
     requestsPage,
+    requestCatalogPage,
     resourcesPage,
     requestPage,
     dashboardPage,

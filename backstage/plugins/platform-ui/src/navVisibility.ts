@@ -13,7 +13,11 @@
  * entity. The relations card links to it with the root already set.
  */
 // The request template route is reached through the action on Requests.
-export const HIDDEN_NAV_HREFS = ['/catalog-graph', '/create'];
+export const HIDDEN_NAV_HREFS = [
+  '/catalog-graph',
+  '/create',
+  '/request-catalog',
+];
 
 /**
  * Routes offered to platform admins only (`platform.rbac.adminGroups`).

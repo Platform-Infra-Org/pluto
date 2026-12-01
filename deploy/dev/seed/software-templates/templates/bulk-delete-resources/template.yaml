@@ -8,8 +8,9 @@ metadata:
     catalog, raise one DELETE request, and one Argo workflow removes each in
     turn — with the same approval as deleting a single resource.
   tags:
-    - platform
-    - demo
+    - delete
+    - general
+    - git-resource
   # Deliberately NO platform.io/resource-type annotation. That annotation is how
   # the backend finds the owning Template for a resourceType (ownerResolver and
   # verbConfigResolver both do `items.find(...)` on it). A second template

@@ -7,7 +7,12 @@ import {
   catalogPath,
   normalizeEntityRef,
 } from '@internal/plugin-platform-common';
-import { Page, PageHeader, Card } from '@internal/plugin-platform-ui';
+import {
+  Page,
+  PageHeader,
+  Card,
+  usePlutoLanguage,
+} from '@internal/plugin-platform-ui';
 import { useCatalogNamespace } from '../useCatalogNamespace';
 
 interface OwnedResource {
@@ -42,6 +47,7 @@ export function OwnedResources({
   max?: number;
   standalone?: boolean;
 }) {
+  const { t } = usePlutoLanguage();
   const catalog = useApi(catalogApiRef);
   const identity = useApi(identityApiRef);
   const namespace = useCatalogNamespace();
@@ -113,24 +119,25 @@ export function OwnedResources({
     <Card className={standalone ? 'sc-resources-list' : 'sc-home-owned'}>
       <div className="sc-card-h sc-home-queue-heading">
         <h2 className="sc-card-title">
-          Your resources{rows && ` (${rows.length.toLocaleString()})`}
+          {t('Your resources')}
+          {rows && ` (${rows.length.toLocaleString()})`}
         </h2>
         {!standalone && (
           <Link to="/catalog?filters%5Bkind%5D=resource" className="sc-link">
-            Browse resources
+            {t('Browse resources')}
           </Link>
         )}
       </div>
       {!rows && (
         <div className="sc-card-b sc-muted" role="status">
           {failed
-            ? 'Couldn’t load your resources. Refresh the page to try again.'
-            : 'Loading…'}
+            ? t('Couldn’t load your resources. Refresh the page to try again.')
+            : t('Loading…')}
         </div>
       )}
       {rows?.length === 0 && (
         <div className="sc-card-b sc-muted">
-          No catalog resources are owned by you or your groups yet.
+          {t('No catalog resources are owned by you or your groups yet.')}
         </div>
       )}
       {!!rows?.length && (
@@ -150,11 +157,11 @@ export function OwnedResources({
                 </h3>
                 {r.description && <p>{r.description}</p>}
                 <dl>
-                  <dt>Type</dt>
+                  <dt>{t('Type')}</dt>
                   <dd>{r.type}</dd>
-                  <dt>Owner</dt>
+                  <dt>{t('Owner')}</dt>
                   <dd>{displayEntityRef(r.owner)}</dd>
-                  <dt>Created</dt>
+                  <dt>{t('Created')}</dt>
                   <dd>{formatResourceDate(r.createdAt)}</dd>
                 </dl>
                 {standalone && (
@@ -164,9 +171,11 @@ export function OwnedResources({
                       resource: r.name,
                     }).toString()}`}
                     className="sc-link sc-resource-activity"
-                    aria-label={`Related requests for ${r.title ?? r.name}`}
+                    aria-label={`${t('Related requests for')} ${
+                      r.title ?? r.name
+                    }`}
                   >
-                    Related requests
+                    {t('Related requests')}
                   </Link>
                 )}
               </li>
@@ -179,17 +188,20 @@ export function OwnedResources({
 }
 
 export function ResourcesPage() {
+  const { t } = usePlutoLanguage();
   return (
     <Page>
       <PageHeader
-        title="Resources"
-        subtitle="Review resources owned by you or your groups. Open a resource to see its details, relationships, and available actions."
+        title={t('Resources')}
+        subtitle={t(
+          'Review resources owned by you or your groups. Open a resource to see its details, relationships, and available actions.',
+        )}
         actions={
           <Link
             to="/catalog?filters%5Bkind%5D=resource"
             className="sc-btn sc-btn-outline"
           >
-            Browse catalog
+            {t('Browse catalog')}
           </Link>
         }
       />

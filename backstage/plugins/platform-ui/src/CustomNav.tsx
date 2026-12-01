@@ -23,6 +23,7 @@ import { screenName, Flavour } from './flavour';
 import { navItemVisible } from './navVisibility';
 import { useIsAdmin } from './useIsAdmin';
 import { isGrafanaConfigured } from './grafana';
+import { usePlutoLanguage } from './language';
 
 // The nav renders outside react-router's context, so derive the active path
 // from the browser location + history events rather than useLocation().
@@ -146,6 +147,7 @@ function CustomNav({ navItems }: { navItems: any }) {
   const identityApi = useApi(identityApiRef);
   const isAdmin = useIsAdmin();
   const grafanaConfigured = isGrafanaConfigured(config);
+  const { isHebrew, t } = usePlutoLanguage();
   const flavour: Flavour =
     config.getOptionalString('app.branding.flavour') === 'fantasy'
       ? 'fantasy'
@@ -157,8 +159,10 @@ function CustomNav({ navItems }: { navItems: any }) {
     const primary = item.href === '/requests';
     const active =
       isActive(pathname, item.href) ||
-      (primary && isActive(pathname, '/create'));
-    const label = screenName(item.title, flavour);
+      (primary &&
+        (isActive(pathname, '/create') ||
+          isActive(pathname, '/request-catalog')));
+    const label = screenName(t(item.title), flavour);
     const current = pathname === item.href ? 'page' : 'location';
     return (
       <Link
@@ -173,20 +177,23 @@ function CustomNav({ navItems }: { navItems: any }) {
         <span className="sc-nav-ic" aria-hidden="true">
           {item.icon}
         </span>
-        <span className="sc-nav-tx">{label}</span>
+        <span className="sc-nav-tx" dir={isHebrew ? 'rtl' : 'ltr'}>
+          {label}
+        </span>
       </Link>
     );
   });
 
   return (
     <aside
-      aria-label="Main"
+      dir="ltr"
+      aria-label={t('Main')}
       className={`sc sc-nav${collapsed ? ' collapsed' : ''}${
         dragging ? ' dragging' : ''
       }`}
     >
       <div className="sc-nav-top">
-        <Link to="/" className="sc-nav-brand" aria-label="Platform home">
+        <Link to="/" className="sc-nav-brand" aria-label={t('Platform home')}>
           <span className="sc-nav-mark">
             <PlatformMark />
           </span>
@@ -195,16 +202,20 @@ function CustomNav({ navItems }: { navItems: any }) {
         <button
           type="button"
           className="sc-nav-toggle"
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-label={t(collapsed ? 'Expand sidebar' : 'Collapse sidebar')}
           aria-expanded={!collapsed}
           aria-controls="platform-navigation"
-          title="Toggle sidebar"
+          title={t('Toggle sidebar')}
           onClick={() => setCollapsed(c => !c)}
         >
           {collapsed ? '»' : '«'}
         </button>
       </div>
-      <nav className="sc-nav-list" id="platform-navigation" aria-label="Main">
+      <nav
+        className="sc-nav-list"
+        id="platform-navigation"
+        aria-label={t('Main navigation')}
+      >
         {bag.take('page:platform-requests/home')}
         {bag.take('page:platform-requests/requests')}
         {bag.take('page:platform-requests/resources')}
@@ -214,8 +225,8 @@ function CustomNav({ navItems }: { navItems: any }) {
         <button
           type="button"
           className="sc-nav-sign-out"
-          aria-label="Sign out"
-          title="Sign out"
+          aria-label={t('Sign out')}
+          title={t('Sign out')}
           onClick={() => identityApi.signOut()}
         >
           <ExitToAppIcon aria-hidden="true" />
@@ -226,7 +237,7 @@ function CustomNav({ navItems }: { navItems: any }) {
           className="sc-nav-resize"
           role="separator"
           aria-orientation="vertical"
-          aria-label="Resize sidebar"
+          aria-label={t('Resize sidebar')}
           aria-valuenow={width}
           aria-valuemin={NAV_MIN}
           aria-valuemax={NAV_MAX}
@@ -237,7 +248,7 @@ function CustomNav({ navItems }: { navItems: any }) {
           onPointerCancel={endDrag}
           onKeyDown={onKeyDown}
           onDoubleClick={() => setWidth(NAV_DEFAULT)}
-          title="Drag to resize — double-click to reset"
+          title={t('Drag to resize — double-click to reset')}
         />
       )}
     </aside>

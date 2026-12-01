@@ -12,12 +12,16 @@ import {
   mayAccessCleanup,
 } from '@internal/plugin-platform-common';
 import { requestsApiRef } from '../api';
+import { usePlutoLanguage } from '@internal/plugin-platform-ui';
 
 /** Pending cleanup in the caller's backend-filtered personal/team scope. */
 export function AwaitingCleanup() {
+  const { isHebrew, t } = usePlutoLanguage();
   const api = useApi(requestsApiRef);
   const identity = useApi(identityApiRef);
   const config = useApi(configApiRef);
+  const cleanupEnabled =
+    config.getOptionalBoolean('platform.cleanup.enabled') ?? false;
   const adminGroups = useMemo(
     () =>
       config.getOptionalStringArray('platform.rbac.adminGroups') ?? [
@@ -68,13 +72,15 @@ export function AwaitingCleanup() {
   }, [api, identity, adminGroups]);
 
   const count = rows?.length ?? 0;
-  if (!error && count === 0) return null;
+  if (!cleanupEnabled || (!error && count === 0)) return null;
 
   const title = error
-    ? 'Cleanup status unavailable'
-    : `${count.toLocaleString()} cleanup ${
-        count === 1 ? 'request' : 'requests'
-      } pending approval`;
+    ? t('Cleanup status unavailable')
+    : isHebrew
+      ? count === 1
+        ? 'בקשת ניקוי אחת ממתינה לאישור'
+        : `${count.toLocaleString()} בקשות ניקוי ממתינות לאישור`
+      : `${count.toLocaleString()} cleanup ${count === 1 ? 'request' : 'requests'} pending approval`;
 
   return (
     <section
@@ -89,15 +95,15 @@ export function AwaitingCleanup() {
         <h2 id="home-cleanup-title">{title}</h2>
         <p>
           {error
-            ? 'Open the cleanup queue to check the latest requests.'
-            : 'Review promptly. Resources from failed or stopped requests may still exist. A platform admin must approve cleanup.'}
+            ? t('Open the cleanup queue to check the latest requests.')
+            : t('Review promptly. Resources from failed or stopped requests may still exist. A platform admin must approve cleanup.')}
         </p>
       </div>
       <Link
         to="/requests?tab=cleanup"
         className="sc-btn sc-btn-outline sc-home-cleanup-link"
       >
-        Review cleanup requests
+        {t('Review cleanup requests')}
       </Link>
     </section>
   );

@@ -9,8 +9,9 @@ metadata:
     Every level picks its first value automatically; changing region refreshes
     island and environment from the selected branch. Creates nothing.
   tags:
-    - platform
-    - demo
+    - create
+    - general
+    - git-resource
   # No platform.io/resource-type: this template must not shadow the real
   # git-resource owner. Same note as bulk-delete-resources.
 spec:

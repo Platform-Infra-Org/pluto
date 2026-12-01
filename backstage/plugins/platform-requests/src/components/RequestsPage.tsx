@@ -22,6 +22,7 @@ import {
   Badge,
   PixelSprite,
   STATE_SPRITES,
+  usePlutoLanguage,
 } from '@internal/plugin-platform-ui';
 import { Request, RequestState } from '@internal/plugin-platform-common';
 import { Entity, parseEntityRef } from '@backstage/catalog-model';
@@ -35,8 +36,8 @@ import {
 } from '../useResourceTitles';
 
 /** ISO string -> locale date + time (e.g. "Jul 26, 2026, 3:04 PM"). */
-export const formatTs = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, {
+export const formatTs = (iso: string, locale?: string) =>
+  new Date(iso).toLocaleString(locale, {
     dateStyle: 'medium',
     timeStyle: 'short',
   });
@@ -60,6 +61,7 @@ export function stateBadge(
   cleanup = false,
   cleanupSubmitted = true,
   compact = false,
+  isHebrew = false,
 ) {
   // ownerGroup is copied from the catalog Template's spec.owner at creation.
   // inputGroup comes from the suspended WorkflowTemplate's approver annotation.
@@ -68,17 +70,26 @@ export function stateBadge(
   const cleanupLabel = cleanupSubmitted
     ? 'Pending platform admin approval'
     : 'Awaiting DELETE request';
+  const cleanupLabelHe = cleanupSubmitted
+    ? 'ממתינה לאישור מנהל פלטפורמה'
+    : 'ממתינה לשליחת בקשת DELETE';
   const label: Record<RequestState, string> = {
     PENDING_APPROVAL: cleanup
-      ? cleanupLabel
+      ? isHebrew
+        ? cleanupLabelHe
+        : cleanupLabel
+      : isHebrew
+      ? `ממתינה לאישור של ${approverTeam}`
       : `Pending Approval by ${approverTeam}`,
-    APPROVED: 'Approved',
-    IN_PROGRESS: 'In progress',
-    SUCCEEDED: 'Succeeded',
-    FAILED: 'Failed',
-    REJECTED: 'Rejected',
-    AWAITING_INPUT: `Awaiting Input by ${inputTeam}`,
-    EXPIRED: 'Expired',
+    APPROVED: isHebrew ? 'אושרה' : 'Approved',
+    IN_PROGRESS: isHebrew ? 'בתהליך' : 'In progress',
+    SUCCEEDED: isHebrew ? 'הסתיימה בהצלחה' : 'Succeeded',
+    FAILED: isHebrew ? 'נכשלה' : 'Failed',
+    REJECTED: isHebrew ? 'נדחתה' : 'Rejected',
+    AWAITING_INPUT: isHebrew
+      ? `ממתינה לתשובה של ${inputTeam}`
+      : `Awaiting Input by ${inputTeam}`,
+    EXPIRED: isHebrew ? 'פג תוקף' : 'Expired',
   };
   const tone: Record<
     RequestState,
@@ -98,11 +109,11 @@ export function stateBadge(
     let status = label[s];
     let team: string | undefined;
     if (!cleanup && s === 'PENDING_APPROVAL') {
-      status = 'Pending approval';
+      status = isHebrew ? 'ממתינה לאישור' : 'Pending approval';
       team = approverTeam;
     }
     if (!cleanup && s === 'AWAITING_INPUT') {
-      status = 'Awaiting input';
+      status = isHebrew ? 'ממתינה לתשובה' : 'Awaiting input';
       team = inputTeam;
     }
     return (
@@ -112,7 +123,10 @@ export function stateBadge(
         </Badge>
         {team && (
           <span className="sc-queue-status-team" title={team}>
-            With <bdi>{team}</bdi>
+            {isHebrew ? 'אצל' : 'With'}{' '}
+            <bdi dir="auto" translate="no">
+              {team}
+            </bdi>
           </span>
         )}
       </div>
@@ -135,6 +149,7 @@ export function stateBadge(
 }
 
 export function RequestQueueStatus({ request }: { request: Request }) {
+  const { isHebrew } = usePlutoLanguage();
   return stateBadge(
     request.state,
     request.ownerGroup,
@@ -142,6 +157,7 @@ export function RequestQueueStatus({ request }: { request: Request }) {
     Boolean(request.cleanupKey),
     Boolean(request.cleanupRequestedAt),
     true,
+    isHebrew,
   );
 }
 
@@ -313,8 +329,11 @@ const requesterOf = (r: Request) =>
   r.cleanupKey ? r.resourceRequester : r.requester;
 
 export function RequestsPage() {
+  const { isHebrew, t } = usePlutoLanguage();
   const api = useApi(requestsApiRef);
   const config = useApi(configApiRef);
+  const cleanupEnabled =
+    config.getOptionalBoolean('platform.cleanup.enabled') ?? false;
   const showFavourites =
     config
       .getOptionalStringArray('platform.home.sections')
@@ -325,7 +344,7 @@ export function RequestsPage() {
   const [searchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab');
   const resource = searchParams.get('resource')?.trim();
-  const tabs = TABS;
+  const tabs = cleanupEnabled ? TABS : TABS.filter(t => t.id !== 'cleanup');
   const tab: Tab = tabs.some(t => t.id === requestedTab)
     ? (requestedTab as Tab)
     : 'mine';
@@ -446,42 +465,47 @@ export function RequestsPage() {
     approval: 'Nothing awaiting your approval.',
     cleanup: 'No cleanup requests in your scope.',
   };
-  const empty = EMPTY_MESSAGE[tab] ?? 'No requests in your scope.';
+  const empty = t(EMPTY_MESSAGE[tab] ?? 'No requests in your scope.');
 
   return (
     <Page>
       <PageHeader
-        title="Requests"
-        subtitle="Track your requests and review the ones that need your input."
+        title={t('Requests')}
+        subtitle={t(
+          'Track your requests and review the ones that need your input.',
+        )}
         actions={
           <Link
-            to="/create"
+            to="/request-catalog"
             className="sc-btn sc-btn-primary sc-request-create"
           >
             <AddIcon aria-hidden="true" fontSize="small" />
-            Create a request
+            {t('Create a request')}
           </Link>
         }
       />
-      <nav className="sc-tabs sc-request-queues" aria-label="Request queues">
-        {tabs.map(t => (
+      <nav
+        className="sc-tabs sc-request-queues"
+        aria-label={isHebrew ? 'תורי בקשות' : 'Request queues'}
+      >
+        {tabs.map(queueTab => (
           <Link
-            key={t.id}
-            to={requestQueuePath(t.id, resource)}
-            className={`sc-tab${t.id === 'cleanup' ? ' sc-tab-cleanup' : ''}${
-              tab === t.id ? ' active' : ''
-            }`}
-            aria-current={tab === t.id ? 'page' : undefined}
+            key={queueTab.id}
+            to={requestQueuePath(queueTab.id, resource)}
+            className={`sc-tab${
+              queueTab.id === 'cleanup' ? ' sc-tab-cleanup' : ''
+            }${tab === queueTab.id ? ' active' : ''}`}
+            aria-current={tab === queueTab.id ? 'page' : undefined}
           >
-            {t.id === 'cleanup' && (
+            {queueTab.id === 'cleanup' && (
               <WarningOutlinedIcon aria-hidden="true" fontSize="small" />
             )}{' '}
-            {t.label}
+            {t(queueTab.label)}
           </Link>
         ))}
       </nav>
 
-      {tab === 'cleanup' && (
+      {cleanupEnabled && tab === 'cleanup' && (
         <>
           <CleanupWarning />
         </>
@@ -489,10 +513,13 @@ export function RequestsPage() {
       {resource && (
         <div className="sc-request-resource-filter">
           <span>
-            Showing requests for <bdi>{resource}</bdi>
+            {t('Showing requests for')}{' '}
+            <bdi dir="auto" translate="no">
+              {resource}
+            </bdi>
           </span>
           <Link to={requestQueuePath(tab)} className="sc-link">
-            Clear resource filter
+            {t('Clear resource filter')}
           </Link>
         </div>
       )}
@@ -500,36 +527,49 @@ export function RequestsPage() {
         <input
           className="sc-input"
           type="search"
-          aria-label="Search requests"
-          placeholder="Search resource, type, requester…"
+          aria-label={t('Search requests')}
+          placeholder={t('Search resource, type, requester…')}
           value={search}
           onChange={e => setSearch(e.target.value)}
         />
         {stateFilterEnabled && (
           <select
             className="sc-select"
-            aria-label="Request state"
+            aria-label={t('Request state')}
             value={stateFilter}
             onChange={e =>
               setStateFilter(e.target.value as 'ALL' | RequestState)
             }
           >
-            <option value="ALL">All states</option>
+            <option value="ALL">{t('All states')}</option>
             {STATES.map(s => (
               <option key={s} value={s}>
-                {human(s)}
+                {isHebrew
+                  ? (
+                      {
+                        PENDING_APPROVAL: 'ממתינה לאישור',
+                        APPROVED: 'אושרה',
+                        IN_PROGRESS: 'בתהליך',
+                        SUCCEEDED: 'הסתיימה בהצלחה',
+                        FAILED: 'נכשלה',
+                        REJECTED: 'נדחתה',
+                        AWAITING_INPUT: 'ממתינה לתשובה',
+                        EXPIRED: 'פג תוקף',
+                      } as Record<RequestState, string>
+                    )[s]
+                  : human(s)}
               </option>
             ))}
           </select>
         )}
         <select
           className="sc-select"
-          aria-label="Sort requests"
+          aria-label={t('Sort requests')}
           value={sort}
           onChange={e => setSort(e.target.value as 'newest' | 'oldest')}
         >
-          <option value="newest">Newest first</option>
-          <option value="oldest">Oldest first</option>
+          <option value="newest">{t('Newest first')}</option>
+          <option value="oldest">{t('Oldest first')}</option>
         </select>
       </div>
 
@@ -538,7 +578,7 @@ export function RequestsPage() {
           className="sc-table-wrap sc-request-table"
           tabIndex={0}
           role="region"
-          aria-label="Request results"
+          aria-label={t('Request results')}
         >
           <table className="sc-table sc-request-results" role="table">
             <thead role="rowgroup">
@@ -547,25 +587,25 @@ export function RequestsPage() {
                   ID
                 </th>
                 <th role="columnheader" scope="col">
-                  Resource
+                  {t('Resource')}
                 </th>
                 <th role="columnheader" scope="col">
-                  State
+                  {t('State')}
                 </th>
                 <th role="columnheader" scope="col">
-                  Kind
+                  {t('Kind')}
                 </th>
                 <th role="columnheader" scope="col">
-                  Type
+                  {t('Type')}
                 </th>
                 <th role="columnheader" scope="col">
-                  {tab === 'cleanup' ? 'Project owner' : 'Requester'}
+                  {t(tab === 'cleanup' ? 'Project owner' : 'Requester')}
                 </th>
                 <th role="columnheader" scope="col">
-                  Created
+                  {t('Created')}
                 </th>
                 <th role="columnheader" scope="col">
-                  Action
+                  {t('Action')}
                 </th>
               </tr>
             </thead>
@@ -574,7 +614,9 @@ export function RequestsPage() {
                 <tr
                   key={r.id}
                   role="row"
-                  className={r.cleanupKey ? 'sc-request-cleanup-row' : undefined}
+                  className={
+                    r.cleanupKey ? 'sc-request-cleanup-row' : undefined
+                  }
                 >
                   <td role="cell" className="sc-request-result-id">
                     <Link
@@ -590,18 +632,28 @@ export function RequestsPage() {
                     className="sc-request-result-name"
                     title={r.resourceName}
                   >
-                    {r.resourceNames
-                      ? `${r.resourceNames.length} resources`
-                      : titleOf(r.resourceName, titles)}
+                    {r.resourceNames ? (
+                      <bdi dir="auto">
+                        {r.resourceNames.length} {t('resources')}
+                      </bdi>
+                    ) : (
+                      <bdi dir="auto" translate="no">
+                        {titleOf(r.resourceName, titles)}
+                      </bdi>
+                    )}
                   </td>
                   <td role="cell" className="sc-request-result-status">
                     <RequestQueueStatus request={r} />
                   </td>
                   <td role="cell" className="sc-request-result-meta">
-                    {r.kind}
+                    {r.kind === 'CREATE' || r.kind === 'DELETE'
+                      ? t(r.kind)
+                      : r.kind}
                   </td>
                   <td role="cell" className="sc-request-result-meta">
-                    {r.resourceType}
+                    <bdi dir="auto" translate="no">
+                      {r.resourceType}
+                    </bdi>
                   </td>
                   <td
                     role="cell"
@@ -612,13 +664,15 @@ export function RequestsPage() {
                       ? (r.cleanupRequestGroup
                           ? teamName(r.cleanupRequestGroup)
                           : r.resourceOwnerRefs?.map(teamName).join(', ')) ||
-                        'Not recorded'
+                        t('Not recorded')
                       : requesterNames.get(requesterOf(r) ?? '') ??
                         requesterOf(r) ??
-                        'Unknown'}
+                        t('Unknown')}
                   </td>
                   <td role="cell" className="sc-request-result-meta sc-muted">
-                    {formatTs(r.createdAt)}
+                    <bdi dir="auto">
+                      {formatTs(r.createdAt, isHebrew ? 'he-IL' : 'en-US')}
+                    </bdi>
                   </td>
                   <td role="cell" className="sc-table-action">
                     {(() => {
@@ -627,9 +681,11 @@ export function RequestsPage() {
                           <Link
                             to={`/requests/${r.id}#cleanup-review`}
                             className="sc-btn sc-btn-outline sc-btn-sm sc-cleanup-review-shortcut"
-                            aria-label={`Review cleanup request #${r.id}`}
+                            aria-label={`${t('Review cleanup request')} #${
+                              r.id
+                            }`}
                           >
-                            Review
+                            {t('Review')}
                           </Link>
                         );
                       }
@@ -638,16 +694,20 @@ export function RequestsPage() {
                         replayTemplates?.get(r.resourceType) ?? [],
                       );
                       if (!replay || r.cleanupKey) {
-                        let unavailable = 'Loading template…';
+                        let unavailable = t('Loading template…');
                         if (replayTemplates) {
                           unavailable = r.cleanupKey
-                            ? 'Cleanup requests are imported from the registry'
-                            : 'Template unavailable';
+                            ? t(
+                                'Cleanup requests are imported from the registry',
+                              )
+                            : t('Template unavailable');
                         }
                         return (
                           <span
                             className="sc-icon-link sc-icon-link-disabled"
-                            aria-label={`Start over request #${r.id} unavailable`}
+                            aria-label={`${t('Start over request')} #${
+                              r.id
+                            } ${t('unavailable')}`}
                             title={unavailable}
                           >
                             <ReplayIcon fontSize="small" />
@@ -661,8 +721,8 @@ export function RequestsPage() {
                         <button
                           type="button"
                           className="sc-icon-link"
-                          aria-label={`Start over request #${r.id}`}
-                          title="Start over with saved values"
+                          aria-label={`${t('Start over request')} #${r.id}`}
+                          title={t('Start over with saved values')}
                           onClick={async () => {
                             let data = startOverData(r, replay);
                             if (r.scaffolderTaskId) {
@@ -704,19 +764,19 @@ export function RequestsPage() {
         </div>
         {error && (
           <div role="status" className="sc-card-b sc-muted">
-            Couldn’t refresh requests. Pluto will try again shortly.
+            {t('Couldn’t refresh requests. Pluto will try again shortly.')}
           </div>
         )}
         {rows && displayed.length === 0 && (
           <div className="sc-card-b sc-muted">
             {rows.length === 0 && !resource
               ? empty
-              : 'No requests match the filter.'}
+              : t('No requests match the filter.')}
           </div>
         )}
         {!rows && !error && (
           <div role="status" className="sc-card-b sc-muted">
-            Loading…
+            {t('Loading…')}
           </div>
         )}
       </Card>
