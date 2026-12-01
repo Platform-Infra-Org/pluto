@@ -19,3 +19,4 @@ spec:
     - ./templates/review-gate/template.yaml
     - ./templates/team-gates/template.yaml
     - ./templates/drop-hidden-demo/template.yaml
+    - ./templates/ui-test-bench/template.yaml

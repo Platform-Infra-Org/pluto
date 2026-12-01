@@ -383,6 +383,15 @@ body { font-optical-sizing: auto; }
   font-family: 'Material Icons' !important;
 }
 [class*="MuiSvgIcon-root"] { font-family: inherit !important; }
+/* ...except a stepper's number. MuiStepIcon is an SvgIcon whose <text> is a
+   digit, not a glyph lookup: the rule above handed it the icon font, which has
+   no digits, so it fell back to the browser's serif. Its 12px is what MUI's
+   y=16 baseline in the 24px circle is drawn for; the inherited 14.6px sat the
+   digit high. Declared after the icon rule, which it must outrank. */
+[class*="MuiStepIcon-text"] {
+  font-family: var(--sc-font-ui) !important;
+  font-size: 12px !important;
+}
 
 /* ===== Native Backstage pages wear the same 8-bit chrome =====
    Catalog, scaffolder, search and settings are built from MUI components we
@@ -1235,6 +1244,27 @@ a.sc-home-request-link {
 .sc-route-create [class*="MuiInput-underline"]::before,
 .sc-route-create [class*="MuiInput-underline"]::after {
   display: none !important;
+}
+/* A plain template field's label is set as the .sc-label over our own fields
+   (DynamicSelect and the rest) instead of the chrome rule above, which made it
+   a 19px placeholder. Type only — theme.tsx pins where it sits. The weight and
+   tracking answer the global !important label rule; colour leaves focus and
+   error to that rule and to MUI. Standard and outlined (the pickers) alike,
+   as in theme.tsx. */
+.sc-route-create [class*="MuiInputLabel-formControl"]:not([class*="MuiInputLabel-filled"]) {
+  font-size: 14px;
+  line-height: 21px;
+  font-weight: 600 !important;
+  letter-spacing: 0.04em !important;
+}
+.sc-route-create [class*="MuiInputLabel-formControl"]:not([class*="MuiInputLabel-filled"]):not(.Mui-focused):not(.Mui-error) {
+  color: hsl(var(--sc-fg));
+}
+/* MUI hides a placeholder (opacity 0, !important) while its label is
+   unshrunk, because the label would be sitting on top of it. Pinned above the
+   box, it no longer is, so the placeholder shows at rest as it does on focus. */
+.sc-route-create label[data-shrink="false"] + [class*="MuiInputBase-formControl"] [class*="MuiInputBase-input"]::placeholder {
+  opacity: 0.5 !important;
 }
 .sc-route-create [class*="MuiInput-root"].Mui-focused {
   border-color: hsl(var(--sc-ring));
