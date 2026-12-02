@@ -5,11 +5,11 @@
 # semantics — NODE_ENV=production, the minified bundle, mangled MUI class names
 # — while still talking to the dev containers.
 #
-# Every host that both the browser and the container must resolve is
-# host.docker.internal. Keycloak runs `start-dev` with no KC_HOSTNAME, so it
-# derives its issuer and endpoints from the request's Host header: if the
-# container discovered it as `keycloak:8081`, the browser would be redirected
-# to a name it cannot resolve. host.docker.internal resolves from both.
+# Backend calls use host.docker.internal because localhost inside a container
+# is the container itself. Keycloak advertises localhost:8081 as its frontend
+# hostname for browser redirects, and dynamically resolves backchannel URLs
+# from the incoming request so Pluto can exchange OIDC tokens through the host
+# gateway.
 #
 # app.baseUrl stays localhost:7007 because that is the redirect URI registered
 # in the dev realm, and the browser reaches the container on the published port.
