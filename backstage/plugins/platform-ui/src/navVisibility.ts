@@ -17,19 +17,21 @@ export const HIDDEN_NAV_HREFS = [
   '/catalog-graph',
   '/create',
   '/request-catalog',
+  // These tools remain reachable directly, but are not primary Pluto flows.
+  '/api-docs',
+  '/docs',
+  '/catalog-import',
+  '/search',
 ];
 
 /**
  * Routes offered to platform admins only (`platform.rbac.adminGroups`).
  *
- * All three are operator tooling rather than self-service: the API explorer,
- * catalog registration — which writes to the catalog, and here the workflows
- * own Git — and the app visualizer, which describes the frontend's own
- * extension tree. Hiding them is decluttering, not access control: the routes
- * still resolve if typed, and what may actually be *done* on them is decided
- * by the permission policy on the backend.
+ * The app visualizer describes the frontend's own extension tree. Hiding it
+ * from non-admins is decluttering, not access control: the route still resolves
+ * if typed, and what may actually be done there is decided by backend policy.
  */
-export const ADMIN_NAV_HREFS = ['/api-docs', '/catalog-import', '/visualizer'];
+export const ADMIN_NAV_HREFS = ['/visualizer'];
 
 /**
  * Routes offered only when the feature behind them is configured.

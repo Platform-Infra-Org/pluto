@@ -20,3 +20,4 @@ spec:
     - ./templates/team-gates/template.yaml
     - ./templates/drop-hidden-demo/template.yaml
     - ./templates/ui-test-bench/template.yaml
+    - ./templates/os-cluster-demo/template.yaml

@@ -1336,6 +1336,88 @@ a.sc-home-request-link {
   box-shadow: 0 0 0 3px hsl(var(--sc-ring) / .25);
 }
 
+/* Request form: keep Backstage's Scaffolder step flow, while giving its
+   fields and progress a clear Pluto surface. MUI's stable stepper class anchors
+   the adjacent form region; no plugin implementation is patched. */
+.sc-route-create [class*="MuiStepper-root"] {
+  max-width: 1040px;
+  margin: 0 auto 14px;
+  padding: 20px 12px 16px;
+  background: transparent;
+  box-shadow: none;
+}
+.sc-route-create [class*="MuiStepLabel-label"] {
+  color: hsl(var(--sc-muted-fg));
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.sc-route-create [class*="MuiStepLabel-active"] {
+  color: hsl(var(--sc-primary)) !important;
+  font-weight: 700;
+}
+.sc-route-create [class*="MuiStepIcon-root"] {
+  color: hsl(var(--sc-border)) !important;
+}
+.sc-route-create [class*="MuiStepIcon-root"][class*="Mui-active"],
+.sc-route-create [class*="MuiStepIcon-root"][class*="Mui-completed"] {
+  color: hsl(var(--sc-primary)) !important;
+}
+.sc-route-create [class*="MuiStepper-root"] + div {
+  width: min(100%, 840px);
+  margin: 0 auto 20px;
+  padding: 22px clamp(14px, 3vw, 28px) !important;
+}
+.sc-route-create [class*="MuiStepper-root"] + div form {
+  max-width: 760px;
+  margin-inline: auto;
+}
+.sc-route-create [class*="MuiStepper-root"] + div [class*="MuiFormControl-root"] {
+  width: 100%;
+  margin-block: 0 20px;
+}
+.sc-route-create [class*="MuiStepper-root"] + div form > div:last-child {
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 26px;
+  padding-top: 18px;
+  border-top: 1px solid hsl(var(--sc-border) / .75);
+}
+.sc-route-create [class*="MuiStepper-root"] + div form > div:last-child button {
+  min-height: 44px;
+  border-radius: var(--sc-radius-sm);
+}
+.sc-route-create [class*="MuiStepper-root"] + div form > div:last-child button:focus-visible {
+  outline: 2px solid hsl(var(--sc-ring));
+  outline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+  .sc-route-create [class*="MuiStepper-root"] {
+    justify-content: flex-start;
+    padding: 16px 4px 12px;
+  }
+  .sc-route-create [class*="MuiStep-root"] {
+    min-width: 82px;
+    padding-inline: 4px;
+  }
+  .sc-route-create [class*="MuiStepLabel-label"] {
+    font-size: 11px;
+  }
+  .sc-route-create [class*="MuiStepper-root"] + div {
+    margin-bottom: 18px;
+    padding: 18px 8px !important;
+  }
+  .sc-route-create [class*="MuiStepper-root"] + div form > div:last-child {
+    justify-content: stretch;
+  }
+  .sc-route-create [class*="MuiStepper-root"] + div form > div:last-child button {
+    flex: 1 1 120px;
+  }
+}
+
 /* A table's title is the heading of the thing under it, and it arrived at
    14px — smaller than the card titles beside it and no larger than its own
    column headers. Scoped to the toolbar so it cannot reach an h5 in prose. */
@@ -1544,6 +1626,7 @@ a.sc-home-request-link {
 .sc-queue-status .sc-badge-success { --sc-status-tone: var(--sc-success); }
 .sc-queue-status .sc-badge-warning { --sc-status-tone: var(--sc-warning); }
 .sc-queue-status .sc-badge-destructive { --sc-status-tone: var(--sc-destructive); }
+.sc-queue-cleanup-status .sc-badge { white-space: nowrap; }
 .sc .sc-queue-status .sc-badge {
   border: 1px solid hsl(var(--sc-status-tone, var(--sc-muted-fg)) / .34);
   border-radius: 999px;
@@ -2045,7 +2128,13 @@ a.sc-home-request-link {
 .sc-nav-toggle:focus-visible {
   outline: var(--sc-border-w) solid hsl(var(--sc-ring)); outline-offset: 2px; }
 .sc-nav-list { display: flex; flex-direction: column; gap: 2px; }
-.sc-nav-footer { display: flex; justify-content: flex-end; margin-top: auto; padding-top: 12px; border-top: 1px solid hsl(var(--sc-border) / .45); }
+.sc-nav-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 12px; border-top: 1px solid hsl(var(--sc-border) / .45); }
+.sc-nav-language { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 8px; border: 1px solid hsl(var(--sc-border) / .75); border-radius: var(--sc-radius-sm); background: transparent; color: hsl(var(--sc-fg)); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.sc-nav-language:hover { background: hsl(var(--sc-accent)); }
+.sc-nav-language:focus-visible { outline: var(--sc-border-w) solid hsl(var(--sc-ring)); outline-offset: 2px; }
+.sc-nav-language-code { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 22px; border-radius: 4px; background: hsl(var(--sc-muted)); color: hsl(var(--sc-fg)); }
+.sc-nav.collapsed .sc-nav-language { justify-content: center; width: 32px; padding-inline: 2px; }
+.sc-nav.collapsed .sc-nav-language-label { display: none; }
 .sc-nav-sign-out { display: inline-flex; align-items: center; justify-content: center;
   width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--sc-radius-sm);
   color: hsl(var(--sc-fg) / .85); background: none; box-shadow: none; cursor: pointer; line-height: 0; }
@@ -2111,7 +2200,8 @@ a.sc-home-request-link {
   .sc-nav .sc-nav-list { flex-direction: row; overflow-x: auto; padding: 4px; }
   .sc-nav.sc .sc-nav-item { flex: 0 0 auto; min-height: 44px; padding: 8px 10px; }
   .sc-nav.sc .sc-nav-tx { display: block; }
-  .sc-nav-footer { position: fixed; right: 12px; bottom: 12px; z-index: 1501; margin: 0; padding: 0; border: 0; }
+  .sc-nav-footer { position: fixed; right: 12px; bottom: 12px; z-index: 1501; margin: 0; padding: 0; border: 0; justify-content: flex-end; }
+  .sc-nav-language { min-height: 36px; }
   .sc-nav-sign-out { width: 26px; height: 26px; padding: 0; }
   .sc-picker-float { left: 12px; right: auto; bottom: 12px; max-width: calc(100vw - 120px); }
   #platform-page-content { padding-bottom: 72px; }

@@ -6,7 +6,7 @@ import {
   configApiRef,
   identityApiRef,
 } from '@backstage/core-plugin-api';
-import { parseEntityRef } from '@backstage/catalog-model';
+import { parseEntityRef, type Entity } from '@backstage/catalog-model';
 import { Link } from '@backstage/core-components';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
 import { Request, isTerminal } from '@internal/plugin-platform-common';
@@ -14,6 +14,7 @@ import {
   Page,
   Card,
   PlutoMark,
+  identityOption,
   usePlutoLanguage,
 } from '@internal/plugin-platform-ui';
 import { requestsApiRef } from '../api';
@@ -83,13 +84,16 @@ function useHomeIdentity() {
           parseEntityRef(account.userEntityRef).name,
         projects: refs
           .map((ref, index) => {
-            const groupProfile = groups[index]?.spec?.profile as
-              | { displayName?: string }
-              | undefined;
+            const groupEntity = groups[index] as Entity | undefined;
+            const pickerLabel = groupEntity
+              ? identityOption(groupEntity, 'spec.profile.displayName').label
+              : '';
+            const displayName = (pickerLabel || parseEntityRef(ref).name)
+              .replace(/^PLATFORM[_-]/i, '')
+              .trim();
             return {
               ref,
-              name:
-                groupProfile?.displayName?.trim() || parseEntityRef(ref).name,
+              name: displayName || parseEntityRef(ref).name,
             };
           })
           .sort((a, b) => a.name.localeCompare(b.name)),
@@ -361,7 +365,7 @@ function StandingRequests({
   useEffect(() => {
     let live = true;
     requests
-      .list({ mine: true })
+      .list()
       .then(rs => {
         if (live)
           setRows(rs.filter(r => !r.cleanupKey && !isTerminal(r.state)));
@@ -382,10 +386,10 @@ function StandingRequests({
     <Card className="sc-home-requests sc-home-standing">
       <div className="sc-card-h sc-home-queue-heading">
         <h2 id="home-open-requests" className="sc-card-title">
-          {t('Your open requests')}
+          {t('Your teams’ open requests')}
         </h2>
         <Link to="/requests" className="sc-link">
-          {t('View my requests')}
+          {t('View team requests')}
         </Link>
       </div>
       {!rows && (
@@ -402,7 +406,7 @@ function StandingRequests({
           <span className="sc-home-request-empty-icon" aria-hidden="true">
             <InboxOutlinedIcon />
           </span>
-          <p>{t('You have no open requests.')}</p>
+          <p>{t('You or your teams have no open requests.')}</p>
         </div>
       )}
       {!!rows?.length && (

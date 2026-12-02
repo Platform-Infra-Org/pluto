@@ -14,6 +14,7 @@ import { Link } from '@backstage/core-components';
 import {
   useApi,
   configApiRef,
+  errorApiRef,
   identityApiRef,
 } from '@backstage/core-plugin-api';
 import ExitToAppIcon from '@material-ui/icons/ExitToApp';
@@ -144,14 +145,26 @@ function CustomNav({ navItems }: { navItems: any }) {
   // from an effect and mutating it re-injects CSS, which never re-renders this
   // component — the labels would stay literal whatever the config said.
   const config = useApi(configApiRef);
+  const errorApi = useApi(errorApiRef);
   const identityApi = useApi(identityApiRef);
   const isAdmin = useIsAdmin();
   const grafanaConfigured = isGrafanaConfigured(config);
-  const { isHebrew, t } = usePlutoLanguage();
+  const { isHebrew, t, setLanguage } = usePlutoLanguage();
   const flavour: Flavour =
     config.getOptionalString('app.branding.flavour') === 'fantasy'
       ? 'fantasy'
       : undefined;
+  const signOut = async () => {
+    try {
+      await identityApi.signOut();
+    } catch (error) {
+      errorApi.post(
+        error instanceof Error
+          ? error
+          : new Error('Sign out failed. Please retry.'),
+      );
+    }
+  };
   const bag = navItems.withComponent((item: any) => {
     // Some routes are never offered here, and some only to admins — see
     // navVisibility.ts for which, and why.
@@ -224,10 +237,29 @@ function CustomNav({ navItems }: { navItems: any }) {
       <div className="sc-nav-footer">
         <button
           type="button"
+          className="sc-nav-language"
+          aria-label={t('Switch language')}
+          aria-pressed={isHebrew}
+          title={t(
+            isHebrew
+              ? 'Switch language to English'
+              : 'Switch language to Hebrew',
+          )}
+          onClick={() => setLanguage(isHebrew ? 'en' : 'he')}
+        >
+          <span className="sc-nav-language-code" aria-hidden="true">
+            {isHebrew ? 'עב' : 'EN'}
+          </span>
+          <span className="sc-nav-language-label">
+            {isHebrew ? 'עברית' : 'English'}
+          </span>
+        </button>
+        <button
+          type="button"
           className="sc-nav-sign-out"
           aria-label={t('Sign out')}
           title={t('Sign out')}
-          onClick={() => identityApi.signOut()}
+          onClick={() => void signOut()}
         >
           <ExitToAppIcon aria-hidden="true" />
         </button>

@@ -16,8 +16,16 @@ function renderHome(
 ) {
   const getEntitiesByRefs = jest.fn().mockResolvedValue({
     items: [
-      { spec: { profile: { displayName: 'גאיה' } } },
-      { spec: { profile: { displayName: 'PLATFORM_Checkout' } } },
+      {
+        kind: 'User',
+        metadata: { name: 'gaia' },
+        spec: { profile: { displayName: 'גאיה' } },
+      },
+      {
+        kind: 'Group',
+        metadata: { name: 'PLATFORM_Checkout' },
+        spec: { profile: { displayName: 'PLATFORM_Checkout' } },
+      },
     ],
   });
   const userEntityRef = 'user:default/gaia';
@@ -123,7 +131,7 @@ it('greets the user, shows their platform group names, and omits the group-list 
   expect(lookup).toHaveBeenCalledWith({
     entityRefs: ['user:default/gaia', project],
   });
-  expect(screen.getByText('PLATFORM_Checkout')).toBeVisible();
+  expect(screen.getByText('Checkout')).toBeVisible();
   expect(
     screen.queryByRole('heading', { name: 'Your platform projects' }),
   ).toBeNull();

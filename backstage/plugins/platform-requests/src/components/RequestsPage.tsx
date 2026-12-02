@@ -71,16 +71,14 @@ export function stateBadge(
     ? 'Pending platform admin approval'
     : 'Awaiting DELETE request';
   const cleanupLabelHe = cleanupSubmitted
-    ? 'ממתינה לאישור מנהל פלטפורמה'
-    : 'ממתינה לשליחת בקשת DELETE';
+    ? 'ממתינה לאישור Admin'
+    : 'ממתינה ל־DELETE';
+  let pendingApprovalLabel: string;
+  if (cleanup) pendingApprovalLabel = isHebrew ? cleanupLabelHe : cleanupLabel;
+  else if (isHebrew) pendingApprovalLabel = `ממתינה לאישור של ${approverTeam}`;
+  else pendingApprovalLabel = `Pending Approval by ${approverTeam}`;
   const label: Record<RequestState, string> = {
-    PENDING_APPROVAL: cleanup
-      ? isHebrew
-        ? cleanupLabelHe
-        : cleanupLabel
-      : isHebrew
-      ? `ממתינה לאישור של ${approverTeam}`
-      : `Pending Approval by ${approverTeam}`,
+    PENDING_APPROVAL: pendingApprovalLabel,
     APPROVED: isHebrew ? 'אושרה' : 'Approved',
     IN_PROGRESS: isHebrew ? 'בתהליך' : 'In progress',
     SUCCEEDED: isHebrew ? 'הסתיימה בהצלחה' : 'Succeeded',
@@ -117,9 +115,20 @@ export function stateBadge(
       team = inputTeam;
     }
     return (
-      <div className="sc-queue-status">
-        <Badge tone={tone[s]} dot>
-          {status}
+      <div
+        className={`sc-queue-status${
+          cleanup ? ' sc-queue-cleanup-status' : ''
+        }`}
+      >
+        <Badge tone={tone[s]} dot={!cleanup}>
+          {cleanup && isHebrew ? (
+            <bdi dir="rtl">
+              {status.replace('DELETE', '')}
+              {status.includes('DELETE') && <span dir="ltr">DELETE</span>}
+            </bdi>
+          ) : (
+            status
+          )}
         </Badge>
         {team && (
           <span className="sc-queue-status-team" title={team}>
@@ -192,7 +201,7 @@ export function matchesResource(request: Request, resource: string) {
 }
 
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'mine', label: 'My requests' },
+  { id: 'mine', label: 'My teams’ requests' },
   { id: 'approval', label: 'For approval' },
   { id: 'all', label: 'All requests' },
   { id: 'cleanup', label: 'Cleanup' },
@@ -206,7 +215,9 @@ const FETCH: Record<
   Tab,
   { mine?: boolean; scope?: 'approval' | 'actionable'; state?: string }
 > = {
-  mine: { mine: true },
+  // The backend default is the signed-in requester plus requests owned by
+  // their groups. `mine=1` intentionally narrows this to the actor alone.
+  mine: {},
   approval: { scope: 'actionable' },
   all: { scope: 'approval' },
   cleanup: {},
@@ -344,8 +355,10 @@ export function RequestsPage() {
   const [searchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab');
   const resource = searchParams.get('resource')?.trim();
-  const tabs = cleanupEnabled ? TABS : TABS.filter(t => t.id !== 'cleanup');
-  const tab: Tab = tabs.some(t => t.id === requestedTab)
+  const tabs = cleanupEnabled
+    ? TABS
+    : TABS.filter(tabItem => tabItem.id !== 'cleanup');
+  const tab: Tab = tabs.some(tabItem => tabItem.id === requestedTab)
     ? (requestedTab as Tab)
     : 'mine';
   const [rows, setRows] = useState<Request[]>();
@@ -461,7 +474,7 @@ export function RequestsPage() {
     .sort((a, b) => (sort === 'newest' ? b.id - a.id : a.id - b.id));
 
   const EMPTY_MESSAGE: Record<string, string> = {
-    mine: "You haven't made any requests yet.",
+    mine: "You or your teams haven't made any requests yet.",
     approval: 'Nothing awaiting your approval.',
     cleanup: 'No cleanup requests in your scope.',
   };

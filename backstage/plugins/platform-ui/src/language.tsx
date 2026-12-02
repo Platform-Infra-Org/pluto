@@ -9,6 +9,9 @@ const HEBREW: Record<string, string> = {
   Requests: 'בקשות',
   Resources: 'משאבים',
   'Sign out': 'התנתקות',
+  'Switch language': 'החלפת שפה',
+  'Switch language to English': 'מעבר לממשק באנגלית',
+  'Switch language to Hebrew': 'מעבר לממשק בעברית',
   'Create a request': 'יצירת בקשה',
   'Review cleanup request': 'בדיקת בקשת ניקוי',
   'Start over request': 'התחלת בקשה מחדש',
@@ -24,6 +27,7 @@ const HEBREW: Record<string, string> = {
   'Choose a category, find the resource, then select the action you need.':
     'בחרו קטגוריה, מצאו את המשאב ובחרו את הפעולה הרצויה.',
   'Browse categories': 'בחירת קטגוריה',
+  'Templates tagged with this category.': 'תבניות שמשויכות לקטגוריה הזו.',
   'Virtual machines': 'מכונות וירטואליות',
   Databases: 'מסדי נתונים',
   'Directory & access': 'משתמשים והרשאות',
@@ -60,12 +64,16 @@ const HEBREW: Record<string, string> = {
   'Choose a Create request': 'בחירת בקשת יצירה',
   'Choose a Delete request': 'בחירת בקשת מחיקה',
   'No matching request templates are available.': 'אין תבניות בקשה מתאימות.',
-  'The workflow is running again — tracking it here.': 'ה־workflow חזר לפעול — אפשר לעקוב אחריו כאן.',
-  'The workflow is waiting for an approver again.': 'ה־workflow ממתין שוב לאישור.',
+  'The workflow is running again — tracking it here.':
+    'ה־workflow חזר לפעול — אפשר לעקוב אחריו כאן.',
+  'The workflow is waiting for an approver again.':
+    'ה־workflow ממתין שוב לאישור.',
   'The workflow finished successfully.': 'ה־workflow הסתיים בהצלחה.',
   'The workflow is still failed.': 'ה־workflow עדיין נכשל.',
-  'The workflow no longer exists in Argo — it was cleaned up, so there is nothing left to track.': 'ה־workflow כבר לא קיים ב־Argo — הוא נוקה ואין עוד מה לעקוב אחריו.',
-  'Nothing to do — this request is not failed.': 'אין פעולה לבצע — הבקשה הזו לא נכשלה.',
+  'The workflow no longer exists in Argo — it was cleaned up, so there is nothing left to track.':
+    'ה־workflow כבר לא קיים ב־Argo — הוא נוקה ואין עוד מה לעקוב אחריו.',
+  'Nothing to do — this request is not failed.':
+    'אין פעולה לבצע — הבקשה הזו לא נכשלה.',
   Back: 'חזרה',
   'Create a project': 'יצירת פרויקט',
   'Join an existing project': 'הצטרפות לפרויקט קיים',
@@ -76,8 +84,12 @@ const HEBREW: Record<string, string> = {
   'Couldn’t load your platform projects. Refresh the page to try again.':
     'טעינת פרויקטי הפלטפורמה נכשלה. רעננו את העמוד ונסו שוב.',
   'You have no open requests.': 'אין לך בקשות פתוחות.',
-  'Your open requests': 'הבקשות הפתוחות שלך',
-  'View my requests': 'לכל הבקשות שלי',
+  'Your teams’ open requests': 'הבקשות הפתוחות של הצוותים שלך',
+  'View team requests': 'לצפייה בבקשות הצוותים',
+  'You or your teams have no open requests.':
+    'אין לך או לצוותים שלך בקשות פתוחות.',
+  "You or your teams haven't made any requests yet.":
+    'עדיין לא שלחת בקשות ואין בקשות של הצוותים שלך.',
   'Couldn’t load your open requests. Refresh the page to try again.':
     'טעינת הבקשות הפתוחות נכשלה. רעננו את העמוד ונסו שוב.',
   'Requests for your review': 'בקשות שממתינות לבדיקה שלך',
@@ -86,7 +98,7 @@ const HEBREW: Record<string, string> = {
     'טעינת הבקשות לבדיקה נכשלה. רעננו את העמוד ונסו שוב.',
   'Track your requests and review the ones that need your input.':
     'מעקב אחר הבקשות שלך ובדיקת בקשות שממתינות לטיפולך.',
-  'My requests': 'הבקשות שלי',
+  'My teams’ requests': 'בקשות הצוותים שלי',
   'For approval': 'ממתינות לאישור',
   'All requests': 'כל הבקשות',
   Cleanup: 'ניקוי',
@@ -129,11 +141,13 @@ const HEBREW: Record<string, string> = {
   'Origin workflow': 'Workflow מקור',
   'Registry entry': 'רשומת רישום',
   'Original CREATE requester (history)': 'מבקש ה־CREATE המקורי (היסטוריה)',
-  'Not linked to an original Pluto CREATE request': 'לא מקושר לבקשת CREATE מקורית ב־Pluto',
+  'Not linked to an original Pluto CREATE request':
+    'לא מקושר לבקשת CREATE מקורית ב־Pluto',
   'Original CREATE request': 'בקשת CREATE מקורית',
   'Not linked': 'לא מקושר',
   'Owner / requesting group': 'קבוצה אחראית / מבקשת',
-  'Legacy entry — project ownership applies': 'רשומה ישנה — חלות הרשאות בעלות הפרויקט',
+  'Legacy entry — project ownership applies':
+    'רשומה ישנה — חלות הרשאות בעלות הפרויקט',
   'Project owners': 'בעלי הפרויקט',
   'DELETE requested by': 'בקשת DELETE נשלחה על ידי',
   'DELETE requested at': 'מועד בקשת DELETE',
@@ -187,12 +201,16 @@ const HEBREW: Record<string, string> = {
   'By pressing DELETE, you approve deletion of the resources below and start their DELETE workflows. Confirm that you reviewed each resource and its captured payload.':
     'לחיצה על DELETE מאשרת את מחיקת המשאבים הבאים ומפעילה את תהליכי המחיקה שלהם. יש לאשר שבדקתם כל משאב ואת נתוני המחיקה שנשמרו.',
   'Review resource and payload': 'בדיקת המשאב ונתוני המחיקה',
-  'Review the cleanup details before deleting.': 'בדקו את פרטי הניקוי לפני המחיקה.',
-  'I reviewed the resources and their DELETE payloads.': 'בדקתי את המשאבים ואת נתוני ה־DELETE שלהם.',
+  'Review the cleanup details before deleting.':
+    'בדקו את פרטי הניקוי לפני המחיקה.',
+  'I reviewed the resources and their DELETE payloads.':
+    'בדקתי את המשאבים ואת נתוני ה־DELETE שלהם.',
   Metrics: 'מדדים',
   'Metrics for request': 'מדדים לבקשה',
-  'Cleanup requires platform admin approval.': 'ניקוי דורש אישור של מנהלי הפלטפורמה.',
-  'Waiting on the owning service team or an admin.': 'ממתינים לצוות השירות האחראי או למנהל.',
+  'Cleanup requires platform admin approval.':
+    'ניקוי דורש אישור של מנהלי הפלטפורמה.',
+  'Waiting on the owning service team or an admin.':
+    'ממתינים לצוות השירות האחראי או למנהל.',
   'Created after approval': 'ייווצר לאחר האישור',
   'Awaiting cleanup approval': 'ממתין לאישור ניקוי',
   'Review captured payload': 'בדיקת נתוני הבקשה שנשמרו',

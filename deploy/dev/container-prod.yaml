@@ -67,6 +67,9 @@ catalog:
     ldapOrg:
       default:
         target: ldap://host.docker.internal:1389
+        schedule:
+          frequency:
+            minutes: 1
 
 platform:
   argo:

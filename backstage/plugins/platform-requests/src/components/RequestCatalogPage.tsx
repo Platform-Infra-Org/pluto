@@ -3,7 +3,7 @@ import { Link } from '@backstage/core-components';
 import { useApi } from '@backstage/core-plugin-api';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
 import { Entity } from '@backstage/catalog-model';
-import { useLocation } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import AppsIcon from '@material-ui/icons/Apps';
 import CloudQueueIcon from '@material-ui/icons/CloudQueue';
 import GroupWorkIcon from '@material-ui/icons/GroupWork';
@@ -19,20 +19,23 @@ import {
 } from '@internal/plugin-platform-ui';
 
 type Operation = 'create' | 'delete';
-type Category = 'vm' | 'db' | 'ad' | 'general' | 'other';
+type Category = string;
+type CategoryInfo = {
+  label: string;
+  description: string;
+  icon: typeof AppsIcon;
+};
 type TemplateEntry = {
   entity: Entity;
   category: Category;
+  categoryLabel: string;
   resourceKey: string;
   resourceLabel: string;
   operation?: Operation;
   classified: boolean;
 };
 
-const CATEGORY_INFO: Record<
-  Category,
-  { label: string; description: string; icon: typeof AppsIcon }
-> = {
+const CATEGORY_INFO: Record<string, CategoryInfo> = {
   vm: {
     label: 'Virtual machines',
     description: 'Provision and manage virtual machine resources.',
@@ -60,10 +63,23 @@ const CATEGORY_INFO: Record<
   },
 };
 
-const ORDER: Category[] = ['vm', 'db', 'ad', 'general', 'other'];
-const RESERVED_TAGS = new Set(['create', 'delete', ...ORDER]);
+const CATEGORY_ORDER = ['vm', 'db', 'ad', 'general'];
+const OTHER_CATEGORY = 'other';
+const RESERVED_TAGS = new Set([
+  'create',
+  'delete',
+  ...CATEGORY_ORDER,
+  OTHER_CATEGORY,
+]);
 const humanize = (value: string) =>
   value.replace(/[-_]+/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase());
+const categoryLabelFor = (value: string) =>
+  value.length <= 3 ? value.toLocaleUpperCase() : humanize(value);
+const categoryKey = (value?: string) =>
+  value
+    ?.trim()
+    .toLocaleLowerCase()
+    .replace(/[\s_]+/g, '-') || undefined;
 
 function entryFor(entity: Entity): TemplateEntry {
   const tags = Array.isArray(entity.metadata.tags)
@@ -71,20 +87,27 @@ function entryFor(entity: Entity): TemplateEntry {
         (tag): tag is string => typeof tag === 'string',
       )
     : [];
-  const operation = tags[0]?.toLowerCase();
-  const rawCategory = tags[1]?.toLowerCase();
-  const rawResource = tags[2]?.toLowerCase();
+  const operation = tags[0]?.trim().toLowerCase();
+  const rawCategory = tags[1]?.trim();
+  const normalizedCategory = categoryKey(rawCategory);
+  const rawResource = tags[2]?.trim().toLowerCase();
   const validOperation =
     operation === 'create' || operation === 'delete'
       ? (operation as Operation)
       : undefined;
-  const validCategory = ORDER.slice(0, 4).includes(rawCategory as Category)
-    ? (rawCategory as Category)
-    : undefined;
+  const validCategory =
+    normalizedCategory && normalizedCategory !== OTHER_CATEGORY
+      ? normalizedCategory
+      : undefined;
   const validResource =
     Boolean(rawResource) && !RESERVED_TAGS.has(rawResource ?? '');
   const classified = Boolean(validOperation && validCategory && validResource);
-  const category: Category = classified ? validCategory! : 'other';
+  const category: Category = classified ? validCategory! : OTHER_CATEGORY;
+  const categoryLabel =
+    category === OTHER_CATEGORY
+      ? CATEGORY_INFO[OTHER_CATEGORY].label
+      : CATEGORY_INFO[category]?.label ??
+        categoryLabelFor(rawCategory ?? category);
   const resourceKey = classified
     ? rawResource!
     : `template:${entity.metadata.namespace ?? 'default'}/${
@@ -96,6 +119,7 @@ function entryFor(entity: Entity): TemplateEntry {
   return {
     entity,
     category,
+    categoryLabel,
     resourceKey,
     resourceLabel,
     operation: classified ? validOperation : undefined,
@@ -177,9 +201,38 @@ export function RequestCatalogPage() {
   }, [catalog]);
 
   const requestedCategory = params.get('category');
-  const category = ORDER.includes(requestedCategory as Category)
-    ? (requestedCategory as Category)
-    : null;
+  const categories = useMemo(() => {
+    const byKey = new Map<
+      Category,
+      { key: Category; label: string; count: number }
+    >();
+    for (const entry of entries ?? []) {
+      const current = byKey.get(entry.category);
+      if (current) {
+        current.count += 1;
+      } else {
+        byKey.set(entry.category, {
+          key: entry.category,
+          label: entry.categoryLabel,
+          count: 1,
+        });
+      }
+    }
+    return [...byKey.values()].sort((a, b) => {
+      const aOrder = CATEGORY_ORDER.indexOf(a.key);
+      const bOrder = CATEGORY_ORDER.indexOf(b.key);
+      if (a.key === OTHER_CATEGORY) return 1;
+      if (b.key === OTHER_CATEGORY) return -1;
+      if (aOrder !== -1 || bOrder !== -1) {
+        if (aOrder === -1) return 1;
+        if (bOrder === -1) return -1;
+        return aOrder - bOrder;
+      }
+      return a.label.localeCompare(b.label);
+    });
+  }, [entries]);
+  const category =
+    categories.find(item => item.key === requestedCategory)?.key ?? null;
   const resourceKey = params.get('resource');
   const operation = params.get('operation') as Operation | null;
   const categoryEntries = useMemo(
@@ -214,9 +267,7 @@ export function RequestCatalogPage() {
     });
     return `/request-catalog${query.size ? `?${query.toString()}` : ''}`;
   };
-  const currentCategory = category && CATEGORY_INFO[category];
-  const countFor = (key: Category) =>
-    (entries ?? []).filter(entry => entry.category === key).length;
+  const currentCategory = categories.find(item => item.key === category);
 
   return (
     <Page>
@@ -249,24 +300,31 @@ export function RequestCatalogPage() {
                 <h2 className="sc-request-catalog-section-title">
                   {t('Browse categories')}
                 </h2>
-                <div className="sc-request-catalog-grid">
-                  {ORDER.filter(
-                    key => key !== 'other' || countFor('other') > 0,
-                  ).map(key => {
-                    const info = CATEGORY_INFO[key];
-                    const Icon = info.icon;
-                    return (
-                      <CatalogCard
-                        key={key}
-                        to={urlFor({ category: key })}
-                        icon={<Icon />}
-                        title={t(info.label)}
-                        description={t(info.description)}
-                        count={countFor(key)}
-                      />
-                    );
-                  })}
-                </div>
+                {categories.length ? (
+                  <div className="sc-request-catalog-grid">
+                    {categories.map(item => {
+                      const info = CATEGORY_INFO[item.key];
+                      const Icon = info?.icon ?? AppsIcon;
+                      return (
+                        <CatalogCard
+                          key={item.key}
+                          to={urlFor({ category: item.key })}
+                          icon={<Icon />}
+                          title={t(item.label)}
+                          description={t(
+                            info?.description ??
+                              'Templates tagged with this category.',
+                          )}
+                          count={item.count}
+                        />
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="sc-request-catalog-state">
+                    {t('No request templates are available in this category.')}
+                  </div>
+                )}
               </>
             );
           if (!resourceKey)
@@ -319,6 +377,10 @@ export function RequestCatalogPage() {
                 That resource is no longer available.
               </div>
             );
+          // Category + resource + operation identify a single destination when
+          // exactly one template matches; avoid making users choose it again.
+          if (operation && selectedTemplates.length === 1)
+            return <Navigate to={templateHref(selectedTemplates[0])} replace />;
           if (!operation)
             return (
               <>
@@ -364,11 +426,15 @@ export function RequestCatalogPage() {
                     return (
                       <CatalogCard
                         key={action}
-                        to={urlFor({
-                          category,
-                          resource: resourceKey,
-                          operation: action,
-                        })}
+                        to={
+                          matches.length === 1
+                            ? templateHref(matches[0])
+                            : urlFor({
+                                category,
+                                resource: resourceKey,
+                                operation: action,
+                              })
+                        }
                         icon={<Icon />}
                         title={t(action === 'create' ? 'Create' : 'Delete')}
                         description={
