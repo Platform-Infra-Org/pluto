@@ -46,6 +46,8 @@ integrations:
       baseUrl: http://host.docker.internal:3001
 
 auth:
+  experimentalExtraAllowedOrigins:
+    - http://localhost:3000
   providers:
     oidc:
       development:
