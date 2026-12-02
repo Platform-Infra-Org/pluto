@@ -408,6 +408,10 @@ permission:
 
 # Argo Workflows (argo-server, port-forwarded from the kind cluster).
 platform:
+  # Cleanup UI is on for local development. The production Helm overlay sets
+  # this from platform.cleanup.enabled so its true/false value reaches the UI.
+  cleanup:
+    enabled: true
   # Which groups are platform admins / read-only auditors. Multiple groups may
   # map to each. Admins approve anything and see all requests.
   rbac:
