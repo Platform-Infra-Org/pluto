@@ -247,9 +247,6 @@ function CustomNav({ navItems }: { navItems: any }) {
           )}
           onClick={() => setLanguage(isHebrew ? 'en' : 'he')}
         >
-          <span className="sc-nav-language-code" aria-hidden="true">
-            {isHebrew ? 'עב' : 'EN'}
-          </span>
           <span className="sc-nav-language-label">
             {isHebrew ? 'עברית' : 'English'}
           </span>

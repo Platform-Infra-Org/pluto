@@ -1031,6 +1031,133 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
   background: hsl(var(--sc-destructive) / .16);
   color: hsl(var(--sc-fg)) !important;
 }
+/* The built-in template list stays on its supported Backstage route, but uses
+   the same compact, text-led scan pattern as Pluto's Request Catalog. This
+   route class applies only to /create/templates; selected-template forms keep
+   the larger request-form treatment above. */
+.sc-route-template-catalog [class*="MuiBox-root"]:has(> [class*="MuiCard-root"]) {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 14px;
+}
+.sc-route-template-catalog [class*="MuiCard-root"] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: var(--sc-border-w) solid hsl(var(--sc-border));
+  border-radius: var(--sc-radius);
+  background: hsl(var(--sc-card));
+  color: hsl(var(--sc-card-fg));
+  box-shadow: 0 1px 2px hsl(var(--sc-fg) / .04) !important;
+}
+.sc-route-template-catalog [class*="MuiCard-root"] > .MuiBox-root:first-child {
+  display: flex;
+  min-height: 0 !important;
+  height: auto !important;
+  flex-flow: row wrap;
+  align-items: center;
+  column-gap: 8px;
+  padding: 12px 14px 6px !important;
+  border: 0 !important;
+  background: transparent !important;
+  background-image: none !important;
+  color: hsl(var(--sc-card-fg)) !important;
+}
+.sc-route-template-catalog [class*="MuiCard-root"] > .MuiBox-root:first-child > h4 {
+  order: 1;
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  color: hsl(var(--sc-card-fg)) !important;
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
+  letter-spacing: -.015em !important;
+  text-shadow: none !important;
+  overflow-wrap: anywhere;
+}
+.sc-route-template-catalog [class*="MuiCard-root"] > .MuiBox-root:first-child > h3 {
+  order: 2;
+  flex: 0 0 auto;
+  margin: 0;
+  margin-inline-start: auto;
+  line-height: 1;
+}
+.sc-route-template-catalog [class*="MuiCard-root"] > .MuiBox-root:first-child > h3 > div > div:first-child {
+  display: none;
+}
+.sc-route-template-catalog [class*="MuiCard-root"] > .MuiBox-root:first-child button:focus-visible,
+.sc-route-template-catalog [data-testid="template-card-actions"] button:focus-visible {
+  outline: 2px solid hsl(var(--sc-ring));
+  outline-offset: 2px;
+}
+.sc-route-template-catalog [data-testid="template-card-content"] {
+  flex: 1 1 auto;
+  padding: 4px 14px 8px !important;
+}
+.sc-route-template-catalog [data-testid="template-card-content-container"] {
+  -webkit-line-clamp: 3 !important;
+  color: hsl(var(--sc-muted-fg));
+  font-size: 12px;
+  line-height: 1.5;
+}
+.sc-route-template-catalog [data-testid="template-card-separator--tags"] {
+  background: hsl(var(--sc-border) / .45);
+}
+.sc-route-template-catalog [data-testid="template-card-tags"] {
+  display: flex;
+  width: 100% !important;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 !important;
+}
+.sc-route-template-catalog [data-testid^="template-card-tag-item-"] {
+  padding: 0 !important;
+}
+.sc-route-template-catalog [data-testid^="template-card-tag-chip-"] {
+  height: auto;
+  min-height: 22px;
+  border: 1px solid hsl(var(--sc-border));
+  border-radius: 6px;
+  background: hsl(var(--sc-muted));
+  color: hsl(var(--sc-muted-fg));
+  font-size: 10px;
+  font-weight: 600;
+}
+.sc-route-template-catalog [data-testid="template-card-actions"] {
+  flex: 0 0 auto !important;
+  align-items: center !important;
+  min-height: 40px;
+  margin-top: auto;
+  padding: 7px 14px 10px !important;
+  border-top: 1px solid hsl(var(--sc-border) / .45);
+}
+.sc-route-template-catalog [data-testid="template-card-actions--footer"] {
+  width: 100%;
+  min-width: 0;
+  gap: 8px;
+}
+.sc-route-template-catalog [data-testid="template-card-actions--ownedby"] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
+.sc-route-template-catalog [data-testid="template-card-actions--create"] {
+  min-height: 30px;
+  padding: 4px 10px;
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .sc-route-template-catalog [class*="MuiCard-root"] > .MuiBox-root:first-child {
+    padding: 10px 12px 6px !important;
+  }
+  .sc-route-template-catalog [data-testid="template-card-content"] {
+    padding-inline: 12px !important;
+  }
+  .sc-route-template-catalog [data-testid="template-card-actions"] {
+    padding-inline: 12px !important;
+  }
+}
 /* tables */
 .MuiTableCell-head, .MuiTableCell-root.MuiTableCell-head {
   text-transform: uppercase !important; font-size: 11px !important; font-weight: 700 !important;
@@ -1080,39 +1207,17 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
   --sc-home-section-gap: clamp(20px, 2.4vw, 30px);
 }
 .sc-home-request-entry {
-  padding: clamp(16px, 2vw, 24px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  padding: clamp(20px, 2.4vw, 30px);
   border: var(--sc-border-w) solid hsl(var(--sc-border));
   border-inline-start: 4px solid hsl(var(--sc-primary));
   border-radius: var(--sc-radius);
-  background: hsl(var(--sc-card));
+  background: color-mix(in srgb, hsl(var(--sc-card)) 97%, hsl(var(--sc-primary)) 3%);
 }
 .sc .sc-home-request-entry { margin-block-end: var(--sc-home-section-gap); }
-a.sc-home-request-link {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 14px;
-  text-decoration: none !important;
-  touch-action: manipulation;
-}
-.sc-home-request-link:hover {
-  background: hsl(var(--sc-accent));
-  border-color: hsl(var(--sc-primary));
-}
-.sc-home-request-link:focus-visible {
-  outline: 2px solid hsl(var(--sc-ring));
-  outline-offset: 3px;
-}
-.sc-home-request-copy { min-width: 0; overflow-wrap: anywhere; }
-.sc-home-request-entry .sc-home-request-chevron {
-  flex: 0 0 auto;
-  width: 36px;
-  height: 36px;
-  padding: 7px;
-  border-radius: 50%;
-  color: hsl(var(--sc-fg));
-  background: hsl(var(--sc-primary) / .12);
-}
+.sc-home-request-copy { min-width: 0; max-width: 68ch; overflow-wrap: anywhere; }
 .sc-home-welcome { margin-block-end: var(--sc-home-section-gap); }
 .sc-home-welcome-top { display: flex; justify-content: space-between; align-items: start; gap: 8px 16px; margin-bottom: 12px; }
 .sc-home-welcome-top .sc-tour { flex: 0 0 auto; min-height: 36px; }
@@ -1124,8 +1229,61 @@ a.sc-home-request-link {
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
-.sc-home-request-entry h2 { margin: 0; font-size: 22px; line-height: 1.25; }
-.sc-home-request-entry .sc-sub { margin: 4px 0 0; max-inline-size: 60ch; }
+.sc-home-request-entry h2 { margin: 0; font-size: 26px; line-height: 1.2; letter-spacing: -.025em; }
+.sc-home-request-entry .sc-sub { margin: 8px 0 0; max-inline-size: 60ch; font-size: 16px; line-height: 1.6; }
+.sc-home-request-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 20px;
+  list-style: none;
+  margin: 20px 0 0;
+  padding: 0;
+}
+.sc-home-request-steps li {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 11px;
+  color: hsl(var(--sc-muted-fg));
+  font-size: 15px;
+  font-weight: 550;
+  line-height: 1.5;
+}
+.sc-home-request-step-number {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  place-items: center;
+  border: 1px solid hsl(var(--sc-primary) / .3);
+  border-radius: 50%;
+  background: hsl(var(--sc-primary) / .09);
+  color: hsl(var(--sc-primary));
+  font-size: 13px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.sc-home-request-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+.sc .sc-home-create-request { min-height: 50px; padding-inline: 22px; gap: 9px; font-size: 16px; font-weight: 650; box-shadow: 0 2px 5px hsl(var(--sc-primary) / .2); }
+.sc .sc-home-view-requests {
+  min-height: 50px;
+  padding-inline: 20px;
+  border-color: hsl(var(--sc-border));
+  background: hsl(var(--sc-card));
+  color: hsl(var(--sc-fg)) !important;
+  font-size: 16px;
+  font-weight: 650;
+  text-decoration: none;
+  box-shadow: 0 1px 2px hsl(var(--sc-fg) / .05);
+}
+.sc .sc-home-view-requests:hover { border-color: hsl(var(--sc-primary) / .55); background: hsl(var(--sc-accent)); }
+.sc-home-request-actions :is(a, button):focus-visible { outline: 2px solid hsl(var(--sc-ring)); outline-offset: 3px; }
 .sc-home-projects { display: grid; justify-items: start; gap: 8px; }
 .sc-home-projects > [aria-live] { display: grid; gap: 6px; min-width: 0; }
 .sc-home-projects p { margin: 0; max-inline-size: 70ch; }
@@ -1252,8 +1410,18 @@ a.sc-home-request-link {
 @container platform-home (min-width: 960px) {
   .sc-home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+@container platform-home (min-width: 900px) {
+  .sc-home-request-entry { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 36px; }
+  .sc-home-request-actions { flex-direction: column; align-items: stretch; min-width: 180px; gap: 12px; }
+  .sc-home-view-requests { text-align: center; }
+}
 @media (max-width: 600px) {
   .sc-page:has(> .sc-home-welcome) { padding: 16px; }
+  .sc-home-request-entry { gap: 16px; padding: 18px; }
+  .sc-home-request-steps { grid-template-columns: minmax(0, 1fr); gap: 9px; margin-block-start: 16px; }
+  .sc-home-request-actions { align-items: stretch; flex-direction: column; gap: 12px; }
+  .sc-home-create-request { justify-content: center; }
+  .sc-home-view-requests { text-align: center; }
 }
 .sc-action { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: var(--sc-radius);
   background: color-mix(in srgb, hsl(var(--sc-bg)) 90%, hsl(var(--sc-primary)) 10%);
@@ -2132,9 +2300,8 @@ a.sc-home-request-link {
 .sc-nav-language { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 8px; border: 1px solid hsl(var(--sc-border) / .75); border-radius: var(--sc-radius-sm); background: transparent; color: hsl(var(--sc-fg)); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 .sc-nav-language:hover { background: hsl(var(--sc-accent)); }
 .sc-nav-language:focus-visible { outline: var(--sc-border-w) solid hsl(var(--sc-ring)); outline-offset: 2px; }
-.sc-nav-language-code { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 22px; border-radius: 4px; background: hsl(var(--sc-muted)); color: hsl(var(--sc-fg)); }
-.sc-nav.collapsed .sc-nav-language { justify-content: center; width: 32px; padding-inline: 2px; }
-.sc-nav.collapsed .sc-nav-language-label { display: none; }
+.sc-nav.collapsed .sc-nav-footer { flex-direction: column; align-items: center; }
+.sc-nav.collapsed .sc-nav-language { justify-content: center; width: 100%; padding-inline: 4px; font-size: 10px; }
 .sc-nav-sign-out { display: inline-flex; align-items: center; justify-content: center;
   width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--sc-radius-sm);
   color: hsl(var(--sc-fg) / .85); background: none; box-shadow: none; cursor: pointer; line-height: 0; }
@@ -2203,7 +2370,7 @@ a.sc-home-request-link {
   .sc-nav-footer { position: fixed; right: 12px; bottom: 12px; z-index: 1501; margin: 0; padding: 0; border: 0; justify-content: flex-end; }
   .sc-nav-language { min-height: 36px; }
   .sc-nav-sign-out { width: 26px; height: 26px; padding: 0; }
-  .sc-picker-float { left: 12px; right: auto; bottom: 12px; max-width: calc(100vw - 120px); }
+  .sc-picker-float { left: 12px; right: auto; bottom: 64px; max-width: calc(100vw - 120px); }
   #platform-page-content { padding-bottom: 72px; }
 }
 
@@ -2237,17 +2404,16 @@ a.sc-home-request-link {
   cursor: grab; touch-action: none;
   max-width: calc(var(--sc-nav-w) - 16px);
   flex-wrap: wrap; justify-content: center; }
-/* Once dragged, inline left/top drive it — the corner anchors have to go or the
-   box would be pinned by both edges and stretch instead of move. It is free of
-   the sidebar then, so the width cap goes with them. */
+.sc-picker-docked { cursor: default; touch-action: manipulation; }
+/* A movable floating picker drops its corner anchors after a drag, or it would
+   be pinned by both edges and stretch instead of move. The docked sidebar
+   picker never receives this attribute and stays above its footer. */
 :root[data-picker-moved='true'] .sc-picker-float {
   left: auto; bottom: auto; max-width: none; flex-wrap: nowrap; }
-/* Collapsed is a 68px icons-only rail; a colour shelf folded into six rows
-   there is noise, not a control. A dragged picker is unaffected — it is no
-   longer in the sidebar. The attribute is set by CustomNav rather than a
-   sibling selector, because the nav and the picker mount from different trees
-   and are not siblings in the DOM. */
-:root[data-nav-collapsed='true']:not([data-picker-moved='true']) .sc-picker-float {
+/* Hide a movable shelf while the 68px rail is collapsed. The docked sidebar
+   picker shows its single equipped bottle in that space. The attribute is set
+   by CustomNav because the nav and picker mount in different trees. */
+:root[data-nav-collapsed='true']:not([data-picker-moved='true']) .sc-picker-float:not(.sc-picker-docked) {
   display: none; }
 /* Never selectable, not just while dragging: the shelf is a row of buttons with
    no text to select, and applying this only after the 4px threshold meant the

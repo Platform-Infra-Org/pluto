@@ -154,10 +154,12 @@ it('offers the configured onboarding links when the user has no project groups',
   expect(
     screen.getByRole('link', { name: 'Create a project' }),
   ).toHaveAttribute('href', '/create/templates/default/create-project');
-  expect(screen.getByRole('link', { name: 'Requests' })).toHaveAttribute(
-    'href',
-    '/requests',
-  );
+  expect(
+    screen.getByRole('link', { name: 'Create a request' }),
+  ).toHaveAttribute('href', '/request-catalog');
+  expect(
+    screen.getByRole('link', { name: 'View your requests' }),
+  ).toHaveAttribute('href', '/requests');
 });
 
 it('opens the template list with a text filter for each default project shortcut', async () => {
@@ -228,5 +230,20 @@ it('shows the no-open-requests message and hides the other empty work cards', as
     screen.queryByRole('link', { name: 'Review cleanup requests' }),
   ).not.toBeInTheDocument();
   expect(await screen.findByText('You have no open requests.')).toBeVisible();
-  expect(screen.getByRole('link', { name: 'Requests' })).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Create a request' })).toBeVisible();
+});
+
+it('shows the request steps and sends people straight to the request catalog', () => {
+  renderHome(['group:default/platform-admins']);
+
+  expect(screen.getByLabelText('How to create a request')).toBeVisible();
+  expect(screen.getByText('Choose a category and resource')).toBeVisible();
+  expect(screen.getByText('Choose Create or Delete')).toBeVisible();
+  expect(screen.getByText('Submit and track it in Requests')).toBeVisible();
+  expect(
+    screen.getByRole('link', { name: 'Create a request' }),
+  ).toHaveAttribute('href', '/request-catalog');
+  expect(
+    screen.getByRole('link', { name: 'View your requests' }),
+  ).toHaveAttribute('href', '/requests');
 });

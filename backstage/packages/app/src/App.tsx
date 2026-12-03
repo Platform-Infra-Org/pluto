@@ -13,7 +13,6 @@ import { BRANDING_IMAGES } from './branding';
 import { authModule } from './modules/auth';
 import { scaffolderTranslationsModule } from './modules/scaffolderTranslations';
 import { maintenanceSettingsModule } from './modules/maintenanceSettings';
-import { languageSettingsModule } from './modules/languageSettings';
 
 // Images bundled from src/branding, handed to the UI plugin; config decides
 // which subfolder becomes the template card headers.
@@ -35,7 +34,6 @@ export default createApp({
     scaffolderTranslationsModule,
     // Admin on/off switch for maintenance mode, under Settings.
     maintenanceSettingsModule,
-    languageSettingsModule,
     authModule,
   ],
 });

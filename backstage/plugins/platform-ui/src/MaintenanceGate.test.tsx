@@ -8,7 +8,9 @@ import { useIsAdmin } from './useIsAdmin';
 jest.mock('./useMaintenance');
 jest.mock('./useIsAdmin');
 
-const mockMaintenance = useMaintenance as jest.MockedFunction<typeof useMaintenance>;
+const mockMaintenance = useMaintenance as jest.MockedFunction<
+  typeof useMaintenance
+>;
 const mockIsAdmin = useIsAdmin as jest.MockedFunction<typeof useIsAdmin>;
 
 function renderGate(path: string) {
@@ -26,6 +28,14 @@ describe('MaintenanceGate', () => {
     mockMaintenance.mockReturnValue(true);
     mockIsAdmin.mockReturnValue(false);
     renderGate('/create');
+    expect(screen.getByText('Maintenance')).toBeInTheDocument();
+    expect(screen.queryByText('the form')).not.toBeInTheDocument();
+  });
+
+  it('keeps the template catalog behind the maintenance gate', () => {
+    mockMaintenance.mockReturnValue(true);
+    mockIsAdmin.mockReturnValue(false);
+    renderGate('/create/templates?filters%5Bkind%5D=template');
     expect(screen.getByText('Maintenance')).toBeInTheDocument();
     expect(screen.queryByText('the form')).not.toBeInTheDocument();
   });

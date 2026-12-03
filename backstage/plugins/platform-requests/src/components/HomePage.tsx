@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import ChevronRightIcon from '@material-ui/icons/ChevronRight';
+import AddIcon from '@material-ui/icons/Add';
 import InboxOutlinedIcon from '@material-ui/icons/InboxOutlined';
 import {
   useApi,
@@ -88,12 +88,12 @@ function useHomeIdentity() {
             const pickerLabel = groupEntity
               ? identityOption(groupEntity, 'spec.profile.displayName').label
               : '';
-            const displayName = (pickerLabel || parseEntityRef(ref).name)
+            const projectName = (pickerLabel || parseEntityRef(ref).name)
               .replace(/^PLATFORM[_-]/i, '')
               .trim();
             return {
               ref,
-              name: displayName || parseEntityRef(ref).name,
+              name: projectName || parseEntityRef(ref).name,
             };
           })
           .sort((a, b) => a.name.localeCompare(b.name)),
@@ -523,17 +523,60 @@ export function HomePage() {
   const createProjectUrl =
     home?.getOptionalString('createProjectUrl') ??
     templateSearchUrl('platform project');
+  const greetingName = user?.name;
+  const welcomeTitle =
+    isHebrew && title === 'Welcome to Pluto' ? t(title) : title;
   const requestEntry = (
-    <div className="sc-home-request-copy">
-      <h2 id="home-requests-title">{t('Requests')}</h2>
-      <p className="sc-sub" id="home-requests-description">
-        {isHebrew &&
-        subtitle ===
-          'Start and track infrastructure requests, or review requests that need your input.'
-          ? t('Track your requests and review the ones that need your input.')
-          : subtitle}
-      </p>
-    </div>
+    <>
+      <div className="sc-home-request-copy">
+        <h2 id="home-requests-title">{t('Requests')}</h2>
+        <p className="sc-sub" id="home-requests-description">
+          {isHebrew &&
+          subtitle ===
+            'Start and track infrastructure requests, or review requests that need your input.'
+            ? t('Track your requests and review the ones that need your input.')
+            : subtitle}
+        </p>
+        <ol
+          className="sc-home-request-steps"
+          aria-label={t('How to create a request')}
+        >
+          <li>
+            <span className="sc-home-request-step-number" aria-hidden="true">
+              1
+            </span>
+            <span>{t('Choose a category and resource')}</span>
+          </li>
+          <li>
+            <span className="sc-home-request-step-number" aria-hidden="true">
+              2
+            </span>
+            <span>{t('Choose Create or Delete')}</span>
+          </li>
+          <li>
+            <span className="sc-home-request-step-number" aria-hidden="true">
+              3
+            </span>
+            <span>{t('Submit and track it in Requests')}</span>
+          </li>
+        </ol>
+      </div>
+      <div className="sc-home-request-actions">
+        <Link
+          to="/request-catalog"
+          className="sc-btn sc-btn-primary sc-home-create-request"
+        >
+          <AddIcon aria-hidden="true" fontSize="small" />
+          {t('Create a request')}
+        </Link>
+        <Link
+          to="/requests"
+          className="sc-btn sc-btn-outline sc-home-view-requests"
+        >
+          {t('View your requests')}
+        </Link>
+      </div>
+    </>
   );
 
   return (
@@ -541,17 +584,15 @@ export function HomePage() {
       <header className="sc-home-welcome">
         <div className="sc-home-welcome-top">
           <h1 className="sc-h1 sc-home-greeting">
-            {user?.name ? (
+            {greetingName ? (
               <>
                 {t('Hi')}{' '}
                 <bdi dir="auto" translate="no">
-                  {user.name}
+                  {greetingName}
                 </bdi>
               </>
-            ) : isHebrew && title === 'Welcome to Pluto' ? (
-              t(title)
             ) : (
-              title
+              welcomeTitle
             )}
           </h1>
           <TourButton />
@@ -567,27 +608,13 @@ export function HomePage() {
           createUrl={createProjectUrl}
         />
       </header>
-      {sections.includes('quickActions') ? (
-        <Link
-          to="/requests"
-          className="sc-home-request-entry sc-home-request-link"
-          aria-labelledby="home-requests-title"
-          aria-describedby="home-requests-description"
-        >
-          {requestEntry}
-          <ChevronRightIcon
-            className="sc-home-request-chevron"
-            aria-hidden="true"
-          />
-        </Link>
-      ) : (
-        <section
-          className="sc-home-request-entry"
-          aria-labelledby="home-requests-title"
-        >
-          {requestEntry}
-        </section>
-      )}
+      <section
+        className="sc-home-request-entry"
+        aria-labelledby="home-requests-title"
+        aria-describedby="home-requests-description"
+      >
+        {requestEntry}
+      </section>
       <div className="sc-home-grid">
         {sections.map(s => {
           switch (s) {
