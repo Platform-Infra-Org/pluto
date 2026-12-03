@@ -532,8 +532,27 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
   transform: none;
   box-shadow: inset 0 0 0 2em hsl(var(--sc-fg) / .14) !important;
 }
-.MuiButton-text, [class*="MuiButton-textPrimary"], [class*="MuiIconButton-root"] {
-  border: none !important; box-shadow: none !important;
+.MuiIconButton-root, [class*="MuiIconButton-root"] { border: none !important; box-shadow: none !important; }
+[class*="MuiButton-text"], [class*="MuiButton-textPrimary"] {
+  border: var(--sc-border-w) solid hsl(var(--sc-border)) !important;
+  background: hsl(var(--sc-card)) !important;
+  box-shadow: 0 1px 2px hsl(var(--sc-fg) / .08) !important;
+}
+[class*="MuiButton-text"]:hover, [class*="MuiButton-textPrimary"]:hover {
+  border-color: hsl(var(--sc-primary) / .7) !important;
+  background: hsl(var(--sc-accent)) !important;
+}
+.MuiIconButton-root, [class*="MuiIconButton-root"] {
+  min-width: 36px;
+  min-height: 36px;
+  border: 1px solid hsl(var(--sc-border)) !important;
+  border-radius: var(--sc-radius-sm) !important;
+  background: hsl(var(--sc-card)) !important;
+  box-shadow: 0 1px 2px hsl(var(--sc-fg) / .06) !important;
+}
+.MuiIconButton-root:hover, [class*="MuiIconButton-root"]:hover {
+  border-color: hsl(var(--sc-primary) / .7) !important;
+  background: hsl(var(--sc-accent)) !important;
 }
 /* Never a border or shadow on the inner content span. */
 [class*="bui-ButtonContent"], [class*="bui-ButtonIcon"] {
@@ -1085,6 +1104,22 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
 }
 .sc-route-template-catalog [class*="MuiCard-root"] > .MuiBox-root:first-child > h3 > div > div:first-child {
   display: none;
+}
+.sc-route-template-catalog [class*="MuiCard-root"] > .MuiBox-root:first-child > h3 > div > div:last-child [class*="MuiIconButton-root"] {
+  min-width: 36px !important;
+  min-height: 36px !important;
+  border: 1px solid hsl(var(--sc-border)) !important;
+  border-radius: var(--sc-radius-sm) !important;
+  background: hsl(var(--sc-card)) !important;
+  color: hsl(var(--sc-primary)) !important;
+  box-shadow: 0 1px 3px hsl(var(--sc-fg) / .12) !important;
+}
+.sc-route-template-catalog [class*="MuiCard-root"] > .MuiBox-root:first-child > h3 > div > div:last-child [class*="MuiIconButton-root"]:hover {
+  border-color: hsl(var(--sc-primary) / .75) !important;
+  background: hsl(var(--sc-accent)) !important;
+}
+.sc-route-template-catalog [class*="MuiCard-root"] > .MuiBox-root:first-child > h3 > div > div:last-child [class*="MuiIconButton-root"] svg {
+  color: hsl(var(--sc-primary)) !important;
 }
 .sc-route-template-catalog [class*="MuiCard-root"] > .MuiBox-root:first-child button:focus-visible,
 .sc-route-template-catalog [data-testid="template-card-actions"] button:focus-visible {
@@ -1645,7 +1680,7 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
   border-color: hsl(var(--sc-destructive));
   color: hsl(var(--sc-destructive));
 }
-.sc-btn-sm { height: 30px; padding: 0 10px; font-size: 12.5px; }
+.sc-btn-sm { min-height: 36px; height: auto; padding: 6px 11px; font-size: 14px; }
 
 /* badge */
 .sc-badge { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px;
@@ -1695,11 +1730,13 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
 .sc-cleanup-review-shortcut { white-space: nowrap; }
 .sc-cleanup-review-shortcut { white-space: nowrap; }
 .sc-icon-link { display: inline-flex; align-items: center; justify-content: center;
-  width: 34px; height: 34px; border-radius: var(--sc-radius-sm);
-  color: hsl(var(--sc-muted-fg)); border: 0; padding: 0;
-  background: transparent; cursor: pointer; font: inherit; }
+  width: 36px; height: 36px; border: 1px solid hsl(var(--sc-border));
+  border-radius: var(--sc-radius-sm); color: hsl(var(--sc-fg)); padding: 0;
+  background: hsl(var(--sc-card)); box-shadow: 0 1px 2px hsl(var(--sc-fg) / .06);
+  cursor: pointer; font: inherit; }
 .sc-icon-link:hover, .sc-icon-link:focus-visible {
-  color: hsl(var(--sc-primary)); background: hsl(var(--sc-accent)); }
+  border-color: hsl(var(--sc-primary) / .7); color: hsl(var(--sc-primary)); background: hsl(var(--sc-accent)); }
+.sc-icon-link:focus-visible { outline: var(--sc-border-w) solid hsl(var(--sc-ring)); outline-offset: 2px; }
 .sc-icon-link-disabled { opacity: .38; cursor: wait; }
 /* Horizontal scroll for tables too wide for their card (card still clips to its corners). */
 .sc-table-wrap { overflow-x: auto; max-width: 100%; }
@@ -2213,6 +2250,22 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
   border-radius: var(--sc-radius); border: 1px solid hsl(var(--sc-input));
   background: transparent; color: hsl(var(--sc-fg)); outline: none; font-family: inherit; }
 .sc-input:focus, .sc-select:focus { border-color: hsl(var(--sc-ring)); outline: var(--sc-border-w) solid hsl(var(--sc-ring)); outline-offset: 2px; box-shadow: none; }
+.sc-secret-toggle {
+  display: inline-grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  place-items: center;
+  padding: 0;
+  border: var(--sc-border-w) solid hsl(var(--sc-border));
+  border-radius: var(--sc-radius-sm);
+  background: hsl(var(--sc-card));
+  color: hsl(var(--sc-fg));
+  box-shadow: 0 1px 2px hsl(var(--sc-fg) / .08);
+  cursor: pointer;
+}
+.sc-secret-toggle:hover { border-color: hsl(var(--sc-primary) / .7); background: hsl(var(--sc-accent)); }
+.sc-secret-toggle:focus-visible { outline: var(--sc-border-w) solid hsl(var(--sc-ring)); outline-offset: 2px; }
 .sc-textarea { height: auto; min-height: 92px; padding: 8px 10px; line-height: 1.45;
   font-family: var(--sc-font-mono, ui-monospace, monospace); resize: vertical; }
 .sc-label { font-size: 14px; font-weight: 500; color: hsl(var(--sc-fg)); display: block; margin-bottom: 6px; }
@@ -2222,7 +2275,8 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
 .sc-muted { color: hsl(var(--sc-muted-fg)); }
 .sc-row { display: flex; align-items: center; gap: 8px; }
 .sc-catalog-picker-mode { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 0 0 8px; font-size: 13px; }
-.sc-catalog-picker-mode__switch { display: inline-flex; align-items: center; gap: 8px; padding: 2px 0; border: 0; background: transparent; color: hsl(var(--sc-fg)); font: inherit; font-weight: 600; cursor: pointer; }
+.sc-catalog-picker-mode__switch { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 8px; border: 1px solid transparent; border-radius: var(--sc-radius-sm); background: transparent; color: hsl(var(--sc-fg)); font: inherit; font-weight: 600; cursor: pointer; }
+.sc-catalog-picker-mode__switch:hover { border-color: hsl(var(--sc-border)); background: hsl(var(--sc-accent)); }
 .sc-catalog-picker-mode__switch:focus-visible { outline: var(--sc-border-w) solid hsl(var(--sc-ring)); outline-offset: 3px; border-radius: 4px; }
 .sc-catalog-picker-mode__track { display: inline-flex; align-items: center; width: 34px; height: 20px; padding: 2px; border: 1px solid hsl(var(--sc-input)); border-radius: 999px; background: hsl(var(--sc-muted)); transition: background-color 120ms ease; }
 .sc-catalog-picker-mode__switch[aria-checked="true"] .sc-catalog-picker-mode__track { background: hsl(var(--sc-primary)); border-color: hsl(var(--sc-primary)); }
@@ -2233,7 +2287,8 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
   .sc-catalog-picker-mode__thumb { transition: none; }
 }
 .sc-catalog-picker-mode { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 0 0 8px; font-size: 13px; }
-.sc-catalog-picker-mode__switch { display: inline-flex; align-items: center; gap: 8px; padding: 2px 0; border: 0; background: transparent; color: hsl(var(--sc-fg)); font: inherit; font-weight: 600; cursor: pointer; }
+.sc-catalog-picker-mode__switch { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 8px; border: 1px solid transparent; border-radius: var(--sc-radius-sm); background: transparent; color: hsl(var(--sc-fg)); font: inherit; font-weight: 600; cursor: pointer; }
+.sc-catalog-picker-mode__switch:hover { border-color: hsl(var(--sc-border)); background: hsl(var(--sc-accent)); }
 .sc-catalog-picker-mode__switch:focus-visible { outline: var(--sc-border-w) solid hsl(var(--sc-ring)); outline-offset: 3px; border-radius: 4px; }
 .sc-catalog-picker-mode__track { display: inline-flex; align-items: center; width: 34px; height: 20px; padding: 2px; border: 1px solid hsl(var(--sc-input)); border-radius: 999px; background: hsl(var(--sc-muted)); transition: background-color 120ms ease; }
 .sc-catalog-picker-mode__switch[aria-checked="true"] .sc-catalog-picker-mode__track { background: hsl(var(--sc-primary)); border-color: hsl(var(--sc-primary)); }
@@ -2284,29 +2339,29 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
   box-shadow: var(--sc-shadow); }
 .sc-nav-mark svg, .sc-nav-mark img { width: 17px; height: 17px; color: hsl(var(--sc-primary-fg)); object-fit: contain; }
 .sc-nav-word { font-weight: 700; font-size: 17px; letter-spacing: -0.02em; color: hsl(var(--sc-fg)); white-space: nowrap; }
-/* The sidebar's collapse control: one 26px square.
+/* The sidebar's collapse control: one 30px square.
    .sc-picker-toggle used to share this rule, back when the picker had a
    separate chevron. It does not any more — the class now marks the equipped
    bottle that opens the tray, which is a .sc-potion and takes that rule's
-   geometry. A bordered box drawn behind it would be a second control. */
-.sc-nav-toggle { flex: 0 0 auto; width: 26px; height: 26px; border-radius: var(--sc-radius); border: var(--sc-border-w) solid hsl(var(--sc-border));
+   geometry. Its border is part of the potion control itself. */
+.sc-nav-toggle { flex: 0 0 auto; width: 30px; height: 30px; border-radius: var(--sc-radius); border: var(--sc-border-w) solid hsl(var(--sc-border));
   background: transparent; color: hsl(var(--sc-muted-fg)); cursor: pointer; font-size: 13px; line-height: 1;
   display: flex; align-items: center; justify-content: center; }
-.sc-nav-toggle:hover { background: hsl(var(--sc-accent)); color: hsl(var(--sc-fg)); }
+.sc-nav-toggle:hover { border-color: hsl(var(--sc-primary) / .7); background: hsl(var(--sc-accent)); color: hsl(var(--sc-fg)); }
 .sc-nav-toggle:focus-visible {
   outline: var(--sc-border-w) solid hsl(var(--sc-ring)); outline-offset: 2px; }
 .sc-nav-list { display: flex; flex-direction: column; gap: 2px; }
 .sc-nav-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 12px; border-top: 1px solid hsl(var(--sc-border) / .45); }
-.sc-nav-language { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 8px; border: 1px solid hsl(var(--sc-border) / .75); border-radius: var(--sc-radius-sm); background: transparent; color: hsl(var(--sc-fg)); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
-.sc-nav-language:hover { background: hsl(var(--sc-accent)); }
+.sc-nav-language { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 9px; border: 1px solid hsl(var(--sc-border)); border-radius: var(--sc-radius-sm); background: hsl(var(--sc-card)); color: hsl(var(--sc-fg)); font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; box-shadow: 0 1px 2px hsl(var(--sc-fg) / .06); }
+.sc-nav-language:hover { border-color: hsl(var(--sc-primary) / .7); background: hsl(var(--sc-accent)); }
 .sc-nav-language:focus-visible { outline: var(--sc-border-w) solid hsl(var(--sc-ring)); outline-offset: 2px; }
 .sc-nav.collapsed .sc-nav-footer { flex-direction: column; align-items: center; }
-.sc-nav.collapsed .sc-nav-language { justify-content: center; width: 100%; padding-inline: 4px; font-size: 10px; }
+.sc-nav.collapsed .sc-nav-language { justify-content: center; width: 100%; padding-inline: 4px; font-size: 11px; }
 .sc-nav-sign-out { display: inline-flex; align-items: center; justify-content: center;
-  width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--sc-radius-sm);
-  color: hsl(var(--sc-fg) / .85); background: none; box-shadow: none; cursor: pointer; line-height: 0; }
+  width: 26px; height: 26px; padding: 0; border: 1px solid hsl(var(--sc-border)); border-radius: var(--sc-radius-sm);
+  color: hsl(var(--sc-fg) / .9); background: hsl(var(--sc-card)); box-shadow: 0 1px 2px hsl(var(--sc-fg) / .06); cursor: pointer; line-height: 0; }
 .sc-nav-sign-out svg { width: 100%; height: 100%; flex: 0 0 auto; }
-.sc-nav-sign-out:hover { transform: translateY(-2px); }
+.sc-nav-sign-out:hover { border-color: hsl(var(--sc-destructive) / .65); color: hsl(var(--sc-destructive)); background: hsl(var(--sc-destructive) / .08); }
 .sc-nav-sign-out:focus-visible { outline: var(--sc-border-w) solid hsl(var(--sc-ring)); outline-offset: 2px; }
 .sc-nav.collapsed .sc-nav-sign-out { justify-content: center; padding-inline: 0; }
 .sc-nav-item { position: relative; display: flex; align-items: center; gap: 11px; padding: 8px 10px; border-radius: var(--sc-radius);
@@ -2964,6 +3019,16 @@ h1, h2, h3, h4, h5, h6,
   transform: none;
   box-shadow: inset 0 0 0 2em hsl(var(--sc-fg) / .14);
 }
+.sc-btn.sc-btn-sm { min-height: 36px; height: auto; padding: 6px 11px; font-size: 14px; }
+.sc-btn-primary:hover:not(:disabled) { border-color: hsl(var(--sc-primary)); box-shadow: 0 3px 8px hsl(var(--sc-primary) / .28); }
+.sc-btn-outline:hover:not(:disabled) { border-color: hsl(var(--sc-primary) / .75); box-shadow: 0 2px 5px hsl(var(--sc-fg) / .12); }
+.sc-btn-ghost:hover:not(:disabled) { border-color: hsl(var(--sc-border)); box-shadow: 0 1px 3px hsl(var(--sc-fg) / .1); }
+.sc-btn-destructive:hover:not(:disabled) { border-color: hsl(var(--sc-destructive) / .55); box-shadow: 0 2px 5px hsl(var(--sc-destructive) / .12); }
+[class*="MuiButton-text"]:not(.Mui-disabled):hover,
+[class*="MuiButton-textPrimary"]:not(.Mui-disabled):hover {
+  box-shadow: 0 2px 5px hsl(var(--sc-fg) / .12) !important;
+}
+.MuiIconButton-root:hover, [class*="MuiIconButton-root"]:hover { box-shadow: 0 2px 5px hsl(var(--sc-fg) / .12) !important; }
 .sc-btn:focus-visible,
 .sc-input:focus-visible, .sc-select:focus-visible {
   outline: var(--sc-border-w) solid hsl(var(--sc-ring));
