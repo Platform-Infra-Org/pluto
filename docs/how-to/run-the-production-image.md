@@ -33,17 +33,18 @@ It is **not** `app-config.production.yaml`: that one points the catalog at
 Bitbucket and drops Gitea, neither of which exists on a laptop. The goal is
 production *build* semantics against dev *infrastructure*.
 
-## Why every host is `host.docker.internal`
+## Hostnames for the browser and container
 
 `localhost` inside a container is the container. Postgres, Gitea, Keycloak, LDAP
 and the port-forwarded argo-server all run on the host, so the overlay addresses
 them as `host.docker.internal`.
 
-Keycloak is the one that bites if you shortcut it. It runs `start-dev` with no
-`KC_HOSTNAME`, so it derives its issuer and endpoints from the request's `Host`
-header — reach it as `keycloak:8081` from the container and the *browser* gets
-redirected to a name it cannot resolve. `host.docker.internal` resolves from
-both sides, which is why it is used even where a container name would connect.
+Keycloak is the exception: the browser cannot resolve Docker's
+`host.docker.internal` name. The local Keycloak service advertises
+`http://localhost:8081` as its frontend hostname, while dynamic backchannel
+URLs let the Pluto container exchange tokens through `host.docker.internal`.
+This keeps the browser redirect on a resolvable host without sending backend
+requests to the container's own localhost.
 
 `app.baseUrl` stays `localhost:7007`: that is the redirect URI registered in the
 dev realm, and the browser reaches the container on the published port.

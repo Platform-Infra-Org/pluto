@@ -58,6 +58,7 @@ export interface RequestsApi {
   }): Promise<Request[]>;
   get(id: number): Promise<Request>;
   create(body: NewRequest): Promise<Request>;
+  requestCleanup(id: number): Promise<Request>;
   approve(id: number, note?: string): Promise<Request>;
   reject(id: number, note?: string): Promise<Request>;
   getWorkflow(id: number): Promise<WorkflowInfo>;
@@ -124,12 +125,16 @@ export class RequestsClient implements RequestsApi {
   }
 
   async get(id: number): Promise<Request> {
-    return this.json(await this.opts.fetchApi.fetch(`${await this.base()}/requests/${id}`));
+    return this.json(
+      await this.opts.fetchApi.fetch(`${await this.base()}/requests/${id}`),
+    );
   }
 
   async getWorkflow(id: number): Promise<WorkflowInfo> {
     return this.json(
-      await this.opts.fetchApi.fetch(`${await this.base()}/requests/${id}/workflow`),
+      await this.opts.fetchApi.fetch(
+        `${await this.base()}/requests/${id}/workflow`,
+      ),
     );
   }
 
@@ -177,6 +182,15 @@ export class RequestsClient implements RequestsApi {
   }
   reject(id: number, note?: string) {
     return this.decide(id, 'reject', note);
+  }
+
+  async requestCleanup(id: number): Promise<Request> {
+    return this.json(
+      await this.opts.fetchApi.fetch(
+        `${await this.base()}/requests/${id}/request-delete`,
+        { method: 'POST' },
+      ),
+    );
   }
 
   async resume(

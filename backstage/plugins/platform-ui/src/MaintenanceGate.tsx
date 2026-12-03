@@ -12,15 +12,21 @@ import { routeClassFor } from './routeClass';
 // stop at the same boundary, or MaintenancePage's own "already filed is
 // unaffected" copy would be shown while hiding exactly that.
 //
-// The '/create' boundary itself is routeClassFor's — same trailing-slash
-// strip, same prefix check it already does for styling; reusing it here
-// keeps the one routing rule in one place.
+// The request catalog has its own styling class, but remains part of the
+// request-creation flow and must stay behind the same maintenance gate.
 function isRequestFormRoute(pathname: string): boolean {
   const path = pathname.replace(/\/+$/, '') || '/';
+  if (path === '/request-catalog' || path.startsWith('/request-catalog/')) {
+    return true;
+  }
   if (path === '/create/tasks' || path.startsWith('/create/tasks/')) {
     return false;
   }
-  return routeClassFor(pathname) === 'sc-route-create';
+  const routeClass = routeClassFor(pathname);
+  return (
+    routeClass === 'sc-route-create' ||
+    routeClass === 'sc-route-template-catalog'
+  );
 }
 
 /**

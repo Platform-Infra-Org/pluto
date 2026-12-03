@@ -132,7 +132,9 @@ describe('resolveTemplate', () => {
         spec: { type: 'bucket', owner: 'group:default/team-a', tags: ['a'] },
       },
     };
-    expect(resolveTemplate('<< entity.spec.type >>', withEntity)).toBe('bucket');
+    expect(resolveTemplate('<< entity.spec.type >>', withEntity)).toBe(
+      'bucket',
+    );
     expect(resolveTemplate('<< entity.metadata.name >>', withEntity)).toBe(
       'my-bucket',
     );
@@ -179,7 +181,10 @@ describe('ArgoClient.submitSpec', () => {
   const client = () => new ArgoClient(cfg, mockServices.logger.mock());
 
   const okResponse = () =>
-    ({ ok: true, json: async () => ({ metadata: { name: 'wf-1' } }) } as Response);
+    ({
+      ok: true,
+      json: async () => ({ metadata: { name: 'wf-1' } }),
+    } as Response);
 
   afterEach(() => jest.restoreAllMocks());
 
@@ -218,7 +223,10 @@ describe('ArgoClient.submitSpec', () => {
         entrypoint: 'create',
         serviceAccount: 'sa',
         parameters: { region: '<< params.region >>' },
-        labels: { 'platform.io/request-id': 'SHOULD-LOSE', owner: '<< requester >>' },
+        labels: {
+          'platform.io/request-id': 'SHOULD-LOSE',
+          owner: '<< requester >>',
+        },
         annotations: { note: 'for << resourceName >>' },
       },
       ctx,
@@ -318,10 +326,17 @@ describe('ArgoClient.submitSpec', () => {
   it('falls back to defaultTemplate only when workflowTemplate not pinned', async () => {
     const fetchMock = jest
       .spyOn(global, 'fetch')
-      .mockResolvedValueOnce({ ok: false, status: 404, text: async () => 'x' } as Response)
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 404,
+        text: async () => 'x',
+      } as Response)
       .mockResolvedValueOnce(okResponse());
     // ctx.resourceType 'demo-resource' equals defaultTemplate, so use a type that differs.
-    await client().submitSpec(undefined, { ...ctx, resourceType: 'unknown-type' });
+    await client().submitSpec(undefined, {
+      ...ctx,
+      resourceType: 'unknown-type',
+    });
     expect(fetchMock).toHaveBeenCalledTimes(2);
     const second = JSON.parse(
       (fetchMock.mock.calls[1][1] as RequestInit).body as string,
@@ -358,7 +373,11 @@ describe('ArgoClient.submitSpec', () => {
   it('does NOT fall back when workflowTemplate is pinned; throws on non-OK', async () => {
     const fetchMock = jest
       .spyOn(global, 'fetch')
-      .mockResolvedValue({ ok: false, status: 500, text: async () => 'boom' } as Response);
+      .mockResolvedValue({
+        ok: false,
+        status: 500,
+        text: async () => 'boom',
+      } as Response);
     await expect(
       client().submitSpec({ workflowTemplate: 'pinned' }, ctx),
     ).rejects.toThrow('argo submit failed: 500');
@@ -399,16 +418,27 @@ describe('ArgoClient.submitSpec', () => {
       json: async () => ({
         items: [
           {
-            metadata: { name: 'wf-old', creationTimestamp: '2026-08-11T09:00:00Z' },
+            metadata: {
+              name: 'wf-old',
+              creationTimestamp: '2026-08-11T09:00:00Z',
+            },
             status: { phase: 'Failed', message: 'failing on purpose' },
           },
           {
-            metadata: { name: 'wf-new', creationTimestamp: '2026-08-12T09:00:00Z' },
+            metadata: {
+              name: 'wf-new',
+              creationTimestamp: '2026-08-12T09:00:00Z',
+            },
             status: {
               phase: 'Running',
               outputs: { parameters: [{ name: 'resource-ref', value: 'r' }] },
               nodes: {
-                s: { id: 's', displayName: 'gate', type: 'Suspend', phase: 'Running' },
+                s: {
+                  id: 's',
+                  displayName: 'gate',
+                  type: 'Suspend',
+                  phase: 'Running',
+                },
               },
             },
           },
@@ -430,7 +460,10 @@ describe('ArgoClient.submitSpec', () => {
         items: [
           { metadata: { name: 'wf-undated' }, status: { phase: 'Failed' } },
           {
-            metadata: { name: 'wf-dated', creationTimestamp: '2026-08-12T09:00:00Z' },
+            metadata: {
+              name: 'wf-dated',
+              creationTimestamp: '2026-08-12T09:00:00Z',
+            },
             status: { phase: 'Running' },
           },
         ],
@@ -472,7 +505,12 @@ describe('suspendedNodesOf', () => {
         ],
       },
     },
-    c: { id: 'c', displayName: 'earlier-gate', type: 'Suspend', phase: 'Succeeded' },
+    c: {
+      id: 'c',
+      displayName: 'earlier-gate',
+      type: 'Suspend',
+      phase: 'Succeeded',
+    },
   };
 
   it('finds a suspend node that is waiting', () => {
@@ -500,10 +538,9 @@ describe('suspendedNodesOf', () => {
 
   it('offers only the outputs the step asked to be supplied', () => {
     // `computed` has a value and no `supplied`, so Argo would reject setting it.
-    expect(suspendedNodesOf(nodes)[0].suppliedOutputs.map(o => o.name)).toEqual([
-      'decision',
-      'ticket',
-    ]);
+    expect(suspendedNodesOf(nodes)[0].suppliedOutputs.map(o => o.name)).toEqual(
+      ['decision', 'ticket'],
+    );
   });
 
   it('reads the field description and choices off the step itself', () => {
@@ -517,7 +554,11 @@ describe('suspendedNodesOf', () => {
     // absence of one is the workflow author saying the answer is required.
     const [decision, ticket] = suspendedNodesOf(nodes)[0].suppliedOutputs;
     expect(decision.required).toBe(true);
-    expect(ticket).toEqual({ name: 'ticket', default: 'none', required: false });
+    expect(ticket).toEqual({
+      name: 'ticket',
+      default: 'none',
+      required: false,
+    });
   });
 
   it('is empty for a workflow with no nodes at all', () => {
@@ -559,7 +600,9 @@ const OBSERVED_WORKFLOW: ProbeWorkflow = {
       'namespaced/approver-probe/approve-cost': {
         name: 'approve-cost',
         metadata: {
-          annotations: { 'platform.io/approver-group': 'group:default/finance' },
+          annotations: {
+            'platform.io/approver-group': 'group:default/finance',
+          },
         },
         suspend: {},
       },
@@ -663,7 +706,9 @@ describe('suspendedNodesOf: platform.io/approver-group', () => {
           {
             name: 'approve-plain',
             metadata: {
-              annotations: { 'platform.io/approver-group': 'group:default/sre' },
+              annotations: {
+                'platform.io/approver-group': 'group:default/sre',
+              },
             },
           },
         ],
@@ -705,5 +750,55 @@ describe('suspendedNodesOf: platform.io/approver-group', () => {
       },
     };
     expect(suspendedNodesOf(done.status.nodes, done)).toEqual([]);
+  });
+});
+
+describe('registry origin and payload contract', () => {
+  afterEach(() => jest.restoreAllMocks());
+  it('resolves the exact registry snapshot through requestJson', () => {
+    const payload = { children: { resource_id: 'vm1' }, configured: false };
+    expect(
+      resolveTemplate('<< requestJson >>', {
+        ...ctx,
+        params: {},
+        resourceData: { wrong: 'Git' },
+        requestJson: payload,
+      }),
+    ).toBe(JSON.stringify(payload));
+  });
+  it('reads only origin metadata for source correlation', async () => {
+    const fetchMock = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          metadata: {
+            name: 'create-postgres-abc',
+            namespace: 'argo',
+            uid: 'uid',
+            labels: { 'platform.io/request-id': '123' },
+          },
+          spec: {
+            arguments: {
+              parameters: [{ name: 'secret', value: 'do-not-return' }],
+            },
+          },
+        }),
+      } as Response);
+    const client = new ArgoClient(
+      { baseUrl: 'http://argo', namespace: 'argo', defaultTemplate: 'default' },
+      mockServices.logger.mock(),
+    );
+    const origin = await client.originFor('create-postgres-abc');
+    expect(origin).toEqual({
+      workflowName: 'create-postgres-abc',
+      namespace: 'argo',
+      uid: 'uid',
+      requestId: 123,
+    });
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      'http://argo/api/v1/workflows/argo/create-postgres-abc',
+    );
+    expect(JSON.stringify(origin)).not.toContain('do-not-return');
   });
 });

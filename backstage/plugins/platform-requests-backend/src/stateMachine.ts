@@ -63,7 +63,15 @@ export function applyDecision(
   // admin-only.
   const ownsRequest =
     !!request.ownerGroup && opts.approverInGroup(request.ownerGroup);
-  if (!opts.isAdmin && !ownsRequest) {
+  if (request.cleanupKey) {
+    if (!opts.isAdmin)
+      throw new NotAllowedError(
+        'Only platform admins may approve or reject cleanup',
+      );
+    if (decision === 'approve' && !request.cleanupRequestedAt) {
+      throw new ConflictError('Request DELETE before approving cleanup');
+    }
+  } else if (!opts.isAdmin && !ownsRequest) {
     throw new NotAllowedError(
       'Only an admin or a member of the owning service team may decide this request',
     );

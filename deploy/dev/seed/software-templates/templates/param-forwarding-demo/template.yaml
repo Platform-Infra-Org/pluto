@@ -9,8 +9,9 @@ metadata:
     name in argoSubmit.parameters wins. Creates nothing; the workflow only
     prints what it received.
   tags:
-    - platform
-    - demo
+    - create
+    - general
+    - git-resource
   # No platform.io/resource-type: this template must not shadow the real
   # git-resource owner. See the same note in bulk-delete-resources.
 spec:

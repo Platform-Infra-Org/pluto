@@ -4,7 +4,7 @@ describe('navItemVisible', () => {
   it('offers ordinary routes to everyone', () => {
     for (const isAdmin of [true, false, undefined]) {
       expect(navItemVisible('/catalog', isAdmin)).toBe(true);
-      expect(navItemVisible('/create', isAdmin)).toBe(true);
+      expect(navItemVisible('/requests', isAdmin)).toBe(true);
     }
   });
 
@@ -20,6 +20,8 @@ describe('navItemVisible', () => {
 
   it('still hides the always-hidden routes from admins', () => {
     expect(navItemVisible('/catalog-graph', true)).toBe(false);
+    expect(navItemVisible('/create', true)).toBe(false);
+    expect(navItemVisible('/create', false)).toBe(false);
   });
 });
 
@@ -39,6 +41,6 @@ describe('grafana-backed routes', () => {
 
   it('leaves ordinary routes alone regardless of grafana', () => {
     expect(navItemVisible('/catalog', false, false)).toBe(true);
-    expect(navItemVisible('/create', false, false)).toBe(true);
+    expect(navItemVisible('/requests', false, false)).toBe(true);
   });
 });

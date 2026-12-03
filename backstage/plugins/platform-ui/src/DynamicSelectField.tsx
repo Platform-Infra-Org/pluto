@@ -14,11 +14,11 @@ import { secretFormField } from './SecretField';
 import { pickPath, walkTree } from './coordinateTree';
 import { subscribeTree } from './treeStore';
 import { fileFormField } from './FileField';
-import { dropHiddenFormField } from './DropHiddenField';
 import {
   catalogGroupFormField,
   catalogUserFormField,
 } from './CatalogIdentityField';
+import { dropHiddenFormField } from './DropHiddenField';
 
 interface UiOptions {
   /** Direct URL (used as-is; fetchApi still injects the Backstage user token). */
@@ -269,8 +269,8 @@ export const platformScaffolderFieldsModule = createFrontendModule({
     dynamicSelectFormField,
     secretFormField,
     fileFormField,
-    dropHiddenFormField,
     catalogUserFormField,
     catalogGroupFormField,
+    dropHiddenFormField,
   ],
 });

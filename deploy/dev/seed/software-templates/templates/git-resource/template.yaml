@@ -8,8 +8,9 @@ metadata:
     git-ops Argo workflow (create). Edit and delete run the same workflow's
     update/delete entrypoints — the workflow is the only thing that writes Git.
   tags:
-    - platform
-    - demo
+    - create
+    - general
+    - git-resource
   annotations:
     platform.io/resource-type: git-resource
     # Edit → git-ops update (rewrites the resource's data file with the edited

@@ -3,7 +3,12 @@ import { routeClassFor } from './routeClass';
 describe('routeClassFor', () => {
   it('tags the scaffolder templates grid', () => {
     expect(routeClassFor('/create')).toBe('sc-route-create');
-    expect(routeClassFor('/create/templates')).toBe('sc-route-create');
+    expect(routeClassFor('/create/templates')).toBe(
+      'sc-route-template-catalog',
+    );
+    expect(routeClassFor('/create/templates/')).toBe(
+      'sc-route-template-catalog',
+    );
     expect(routeClassFor('/create/templates/x')).toBe('sc-route-create');
   });
 

@@ -1,8 +1,6 @@
 import { ReactNode } from 'react';
 import { SidebarPage } from '@backstage/core-components';
 import { MaintenanceGate } from './MaintenanceGate';
-import { NotificationBell } from './NotificationBell';
-import { SignOutButton } from './SignOutButton';
 
 /**
  * The app shell: nav plus content, content alone gated by maintenance mode.
@@ -23,12 +21,13 @@ export function AppLayoutContent({
 }) {
   return (
     <SidebarPage>
+      <a href="#platform-page-content" className="sc-skip-link">
+        Skip to content
+      </a>
       {nav}
-      <div className="sc sc-app-topbar">
-        <NotificationBell />
-        <SignOutButton />
+      <div id="platform-page-content" tabIndex={-1}>
+        <MaintenanceGate>{content}</MaintenanceGate>
       </div>
-      <MaintenanceGate>{content}</MaintenanceGate>
     </SidebarPage>
   );
 }

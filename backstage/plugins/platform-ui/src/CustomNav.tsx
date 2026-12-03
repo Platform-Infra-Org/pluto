@@ -11,13 +11,20 @@ import {
   useState,
 } from 'react';
 import { Link } from '@backstage/core-components';
-import { useApi, configApiRef } from '@backstage/core-plugin-api';
+import {
+  useApi,
+  configApiRef,
+  errorApiRef,
+  identityApiRef,
+} from '@backstage/core-plugin-api';
+import ExitToAppIcon from '@material-ui/icons/ExitToApp';
 import { NavContentBlueprint } from '@backstage/plugin-app-react';
 import { PlatformMark } from './components';
 import { screenName, Flavour } from './flavour';
 import { navItemVisible } from './navVisibility';
 import { useIsAdmin } from './useIsAdmin';
 import { isGrafanaConfigured } from './grafana';
+import { usePlutoLanguage } from './language';
 
 // The nav renders outside react-router's context, so derive the active path
 // from the browser location + history events rather than useLocation().
@@ -27,8 +34,7 @@ export function useCurrentPath(): string {
     const update = () => setPath(window.location.pathname);
     window.addEventListener('popstate', update);
     const { pushState, replaceState } = window.history;
-    const wrap =
-      (fn: typeof pushState) =>
+    const wrap = (fn: typeof pushState) =>
       function (this: History, ...args: Parameters<typeof pushState>) {
         const r = fn.apply(this, args);
         update();
@@ -93,7 +99,9 @@ function CustomNav({ navItems }: { navItems: any }) {
     // The docked colour picker hides while the rail is collapsed. An attribute
     // rather than a CSS sibling selector: the nav and the picker mount from
     // different trees, so they are never siblings in the DOM.
-    document.documentElement.dataset.navCollapsed = collapsed ? 'true' : 'false';
+    document.documentElement.dataset.navCollapsed = collapsed
+      ? 'true'
+      : 'false';
     try {
       localStorage.setItem('platform-nav-collapsed', collapsed ? '1' : '0');
       localStorage.setItem('platform-nav-w', String(width));
@@ -137,33 +145,53 @@ function CustomNav({ navItems }: { navItems: any }) {
   // from an effect and mutating it re-injects CSS, which never re-renders this
   // component — the labels would stay literal whatever the config said.
   const config = useApi(configApiRef);
+  const errorApi = useApi(errorApiRef);
+  const identityApi = useApi(identityApiRef);
   const isAdmin = useIsAdmin();
   const grafanaConfigured = isGrafanaConfigured(config);
+  const { isHebrew, t, setLanguage } = usePlutoLanguage();
   const flavour: Flavour =
     config.getOptionalString('app.branding.flavour') === 'fantasy'
       ? 'fantasy'
       : undefined;
+  const signOut = async () => {
+    try {
+      await identityApi.signOut();
+    } catch (error) {
+      errorApi.post(
+        error instanceof Error
+          ? error
+          : new Error('Sign out failed. Please retry.'),
+      );
+    }
+  };
   const bag = navItems.withComponent((item: any) => {
     // Some routes are never offered here, and some only to admins — see
     // navVisibility.ts for which, and why.
     if (!navItemVisible(item.href, isAdmin, grafanaConfigured)) return null;
-    const active = isActive(pathname, item.href);
-    const label = screenName(item.title, flavour);
+    const primary = item.href === '/requests';
+    const active =
+      isActive(pathname, item.href) ||
+      (primary &&
+        (isActive(pathname, '/create') ||
+          isActive(pathname, '/request-catalog')));
+    const label = screenName(t(item.title), flavour);
+    const current = pathname === item.href ? 'page' : 'location';
     return (
       <Link
         to={item.href}
         title={label}
-        className={`sc-nav-item${active ? ' active' : ''}`}
+        aria-label={label}
+        aria-current={active ? current : undefined}
+        className={`sc-nav-item${primary ? ' sc-nav-request' : ''}${
+          active ? ' active' : ''
+        }`}
       >
-        {/* Icon first, so every row's icon starts on the same left edge as the
-            brand mark above them. The cursor trails the label instead of
-            leading it — as the first child it inset every icon by its own 12px
-            plus the row gap, which is what knocked them off the logo's line. */}
-        <span className="sc-nav-ic">{item.icon}</span>
-        <span className="sc-nav-tx">{label}</span>
-        {/* Non-breaking space when inactive so rows never shift horizontally. */}
-        <span className="sc-nav-cursor" aria-hidden="true">
-          {active ? '\u25B6' : '\u00A0'}
+        <span className="sc-nav-ic" aria-hidden="true">
+          {item.icon}
+        </span>
+        <span className="sc-nav-tx" dir={isHebrew ? 'rtl' : 'ltr'}>
+          {label}
         </span>
       </Link>
     );
@@ -171,11 +199,14 @@ function CustomNav({ navItems }: { navItems: any }) {
 
   return (
     <aside
-      className={`sc sc-nav${collapsed ? ' collapsed' : ''}${dragging ? ' dragging' : ''}`}
-      aria-label="Main"
+      dir="ltr"
+      aria-label={t('Main')}
+      className={`sc sc-nav${collapsed ? ' collapsed' : ''}${
+        dragging ? ' dragging' : ''
+      }`}
     >
       <div className="sc-nav-top">
-        <Link to="/" className="sc-nav-brand">
+        <Link to="/" className="sc-nav-brand" aria-label={t('Platform home')}>
           <span className="sc-nav-mark">
             <PlatformMark />
           </span>
@@ -184,24 +215,58 @@ function CustomNav({ navItems }: { navItems: any }) {
         <button
           type="button"
           className="sc-nav-toggle"
-          aria-label="Toggle sidebar"
-          title="Toggle sidebar"
+          aria-label={t(collapsed ? 'Expand sidebar' : 'Collapse sidebar')}
+          aria-expanded={!collapsed}
+          aria-controls="platform-navigation"
+          title={t('Toggle sidebar')}
           onClick={() => setCollapsed(c => !c)}
         >
           {collapsed ? '»' : '«'}
         </button>
       </div>
-      <nav className="sc-nav-list">
-        {/* Home pinned first; everything else follows, alphabetically. */}
+      <nav
+        className="sc-nav-list"
+        id="platform-navigation"
+        aria-label={t('Main navigation')}
+      >
         {bag.take('page:platform-requests/home')}
+        {bag.take('page:platform-requests/requests')}
+        {bag.take('page:platform-requests/resources')}
         {bag.rest({ sortBy: 'title' })}
       </nav>
+      <div className="sc-nav-footer">
+        <button
+          type="button"
+          className="sc-nav-language"
+          aria-label={t('Switch language')}
+          aria-pressed={isHebrew}
+          title={t(
+            isHebrew
+              ? 'Switch language to English'
+              : 'Switch language to Hebrew',
+          )}
+          onClick={() => setLanguage(isHebrew ? 'en' : 'he')}
+        >
+          <span className="sc-nav-language-label">
+            {isHebrew ? 'עברית' : 'English'}
+          </span>
+        </button>
+        <button
+          type="button"
+          className="sc-nav-sign-out"
+          aria-label={t('Sign out')}
+          title={t('Sign out')}
+          onClick={() => void signOut()}
+        >
+          <ExitToAppIcon aria-hidden="true" />
+        </button>
+      </div>
       {!collapsed && (
         <div
           className="sc-nav-resize"
           role="separator"
           aria-orientation="vertical"
-          aria-label="Resize sidebar"
+          aria-label={t('Resize sidebar')}
           aria-valuenow={width}
           aria-valuemin={NAV_MIN}
           aria-valuemax={NAV_MAX}
@@ -212,7 +277,7 @@ function CustomNav({ navItems }: { navItems: any }) {
           onPointerCancel={endDrag}
           onKeyDown={onKeyDown}
           onDoubleClick={() => setWidth(NAV_DEFAULT)}
-          title="Drag to resize — double-click to reset"
+          title={t('Drag to resize — double-click to reset')}
         />
       )}
     </aside>
@@ -221,5 +286,7 @@ function CustomNav({ navItems }: { navItems: any }) {
 
 export const navContent = NavContentBlueprint.make({
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  params: { component: ({ navItems }: any) => <CustomNav navItems={navItems} /> },
+  params: {
+    component: ({ navItems }: any) => <CustomNav navItems={navItems} />,
+  },
 });

@@ -33,12 +33,6 @@ tables retain enough width for their Resource and State columns. Its Created
 column reads the optional ISO-8601 `platform.io/created-at` Catalog annotation;
 older resources without it display an em dash.
 
-The top application bar contains a notification bell backed by Backstage's
-Notifications API. Its badge is the unread count and the bell links to
-`/notifications`. Notification resource labels come from the matching
-Template's `metadata.title`. Suspend notifications describe the gate's actual
-approver group even when the recipient is a platform admin.
-
 ## Start over
 
 The Requests table has a dedicated Actions column. Its replay button opens the

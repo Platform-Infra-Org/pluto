@@ -193,3 +193,8 @@ mkdocs serve
 `deploy/dev/seed/catalog/example-docs/` is a *separate, small* example: how
 to document an application whose source you don't own (the docs live in the
 catalog repo, next to the entity).
+
+Cleanup requests can be discovered from a Kubernetes ConfigMap using
+`{"$":"ORIGIN_WORKFLOW_NAME","owner":"group:default/PROJECT","request-json":{...}}`. Project members request
+DELETE, admins approve, and each root is deleted using its captured registry
+payload. See [cleanup registry setup](docs/how-to/cleanup-registry.md).

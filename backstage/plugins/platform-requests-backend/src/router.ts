@@ -1,3 +1,4 @@
+import type { createCleanupRegistrySync } from './cleanupRegistry';
 import {
   BackstageCredentials,
   HttpAuthService,
@@ -9,6 +10,7 @@ import { InputError, NotAllowedError, NotFoundError } from '@backstage/errors';
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
 import {
   isDeletable,
+  mayAccessCleanup,
   Request as PlatformRequest,
   RequestState,
   SuspendedNode,
@@ -27,6 +29,7 @@ import {
 import type { ReconcileOutcome } from './plugin';
 import { applyDecision, mayResumeNode } from './stateMachine';
 import { actorIdOf, mayStopWorkflow } from '@internal/plugin-platform-common';
+import type { ResourceProvenance } from './resourceProvenance';
 import { RequestsStore } from './store';
 import { Cipher } from './crypto';
 import { filterSuppliedOutputs } from './suspend';
@@ -75,6 +78,7 @@ export interface MayDeleteVerdict {
 }
 
 export interface RouterOptions {
+  cleanupRegistry?: ReturnType<typeof createCleanupRegistrySync>;
   httpAuth: HttpAuthService;
   permissions: PermissionsService;
   store: RequestsStore;
@@ -95,15 +99,23 @@ export interface RouterOptions {
   mayDeleteLookup?: MayDeleteLookup;
   /** Resolves the owning service team (group ref) for a resourceType. */
   ownerResolver?: (resourceType: string) => Promise<string | undefined>;
+  /** The catalog Resource owner used for cleanup visibility and approvals. */
+  cleanupOwnerResolver?: (
+    name: string,
+    resourceType: string,
+  ) => Promise<string | undefined>;
+  /** Server-side CREATE history lookup; client-supplied identities are never trusted. */
+  cleanupProvenanceResolver?: (
+    name: string,
+    type: string,
+  ) => Promise<ResourceProvenance>;
   /** Resolves per-verb Argo submit config for UPDATE/DELETE (from the template). */
   verbConfigResolver?: (
     resourceType: string,
     kind: string,
   ) => Promise<{ argoSubmit?: unknown; resultOutput?: string } | undefined>;
   /** Resolves a resource's data (from its ref'd file or spec.resourceData). */
-  resourceDataFor?: (
-    resourceName: string,
-  ) => Promise<Record<string, unknown>>;
+  resourceDataFor?: (resourceName: string) => Promise<Record<string, unknown>>;
   /**
    * Can *these* credentials see this resource? Answered by re-reading the
    * entity from the catalog as the caller, so the catalog's own permission
@@ -133,8 +145,17 @@ export interface RouterOptions {
   /** Called after an approve/reject decision resolves (for requester alerts). */
   onDecided?: (request: PlatformRequest) => Promise<void>;
   /** Resolve a workflow's DAG nodes for the status view. */
-  workflowNodesFor?: (name: string, namespace?: string) => Promise<
-    { id: string; name: string; type?: string; phase?: string; children: string[] }[]
+  workflowNodesFor?: (
+    name: string,
+    namespace?: string,
+  ) => Promise<
+    {
+      id: string;
+      name: string;
+      type?: string;
+      phase?: string;
+      children: string[];
+    }[]
   >;
   /** Read the suspend steps currently waiting, straight from Argo. */
   suspendedNodesFor?: (
@@ -164,39 +185,42 @@ const policySchema = z.union([
   z.object({ mode: z.literal('N_OF_M'), n: z.number().int().min(1) }),
 ]);
 
-const newRequestSchema = z.object({
-  kind: z.enum(['CREATE', 'UPDATE', 'DELETE']),
-  resourceType: z.string(),
-  // One of these two is required — a request must say what it acts on. The
-  // refine below is the only place that is enforced.
-  resourceName: z.string().optional(),
-  resourceNames: z.array(z.string().min(1)).min(1).optional(),
-  params: z.record(z.unknown()).optional(),
-  scaffolderTaskId: z.string().optional(),
-  policy: policySchema.optional(),
-  // Loose: the spec is validated/normalized when building the Argo submit body.
-  argoSubmit: z.record(z.any()).optional(),
-  // Argo output parameter to read on success (created resource ref/URL).
-  resultOutput: z.string().optional(),
-  // Secret fields to materialise at approval (see SecretFieldSpec).
-  secretSpec: z
-    .array(
-      z.object({
-        name: z.string(),
-        source: z.enum(['generate', 'provided']),
-        length: z.number().int().positive().optional(),
-      }),
-    )
-    .optional(),
-  // Plaintext values for `provided` secret fields. Encrypted the instant they
-  // arrive and never persisted in the clear; dropped from the stored request.
-  secretValues: z.record(z.string()).optional(),
-  // Only honored for service callers (the Scaffolder action creating on behalf
-  // of the initiating user); ignored for user callers (requester = the actor).
-  requester: z.string().optional(),
-}).refine(d => Boolean(d.resourceName) || Boolean(d.resourceNames?.length), {
-  message: 'resourceName or resourceNames is required',
-});
+const newRequestSchema = z
+  .object({
+    cleanupKey: z.string().min(1).max(1024).optional(),
+    kind: z.enum(['CREATE', 'UPDATE', 'DELETE']),
+    resourceType: z.string(),
+    // One of these two is required — a request must say what it acts on. The
+    // refine below is the only place that is enforced.
+    resourceName: z.string().optional(),
+    resourceNames: z.array(z.string().min(1)).min(1).optional(),
+    params: z.record(z.unknown()).optional(),
+    scaffolderTaskId: z.string().optional(),
+    policy: policySchema.optional(),
+    // Loose: the spec is validated/normalized when building the Argo submit body.
+    argoSubmit: z.record(z.any()).optional(),
+    // Argo output parameter to read on success (created resource ref/URL).
+    resultOutput: z.string().optional(),
+    // Secret fields to materialise at approval (see SecretFieldSpec).
+    secretSpec: z
+      .array(
+        z.object({
+          name: z.string(),
+          source: z.enum(['generate', 'provided']),
+          length: z.number().int().positive().optional(),
+        }),
+      )
+      .optional(),
+    // Plaintext values for `provided` secret fields. Encrypted the instant they
+    // arrive and never persisted in the clear; dropped from the stored request.
+    secretValues: z.record(z.string()).optional(),
+    // Only honored for service callers (the Scaffolder action creating on behalf
+    // of the initiating user); ignored for user callers (requester = the actor).
+    requester: z.string().optional(),
+  })
+  .refine(d => Boolean(d.resourceName) || Boolean(d.resourceNames?.length), {
+    message: 'resourceName or resourceNames is required',
+  });
 
 const decisionSchema = z.object({ note: z.string().optional() });
 
@@ -241,8 +265,7 @@ export async function createRouter(
   const mayDeleteLookup: MayDeleteLookup =
     options.mayDeleteLookup ??
     (async (_u, _t, names) => ({ allowed: false, denied: names }));
-  const submitWorkflow =
-    options.submitWorkflow ?? (async () => undefined);
+  const submitWorkflow = options.submitWorkflow ?? (async () => undefined);
   const cipher: Cipher | undefined = options.cipher;
 
   const router = Router();
@@ -253,6 +276,18 @@ export async function createRouter(
     const credentials = await httpAuth.credentials(req, { allow: ['user'] });
     return { credentials, actor: actorId(credentials.principal.userEntityRef) };
   };
+
+  router.get('/cleanup/status', async (req, res) => {
+    const credentials = await httpAuth.credentials(req, { allow: ['user'] });
+    const { isAdmin } = await principalResolver(credentials);
+    if (!isAdmin)
+      throw new NotAllowedError(
+        'Cleanup registry status requires admin access',
+      );
+    res.json(
+      options.cleanupRegistry?.status() ?? { enabled: false, entries: [] },
+    );
+  });
 
   router.post('/requests', async (req, res) => {
     const parsed = newRequestSchema.safeParse(req.body);
@@ -278,6 +313,17 @@ export async function createRouter(
       );
       if (decision.result !== AuthorizeResult.ALLOW) {
         throw new NotAllowedError('Not allowed to create requests');
+      }
+    }
+
+    if (data.cleanupKey) {
+      if (!(await adminLookup(requester))) {
+        throw new NotAllowedError('Only admins may import cleanup requests');
+      }
+      if (data.kind !== 'DELETE' || data.resourceNames || data.argoSubmit) {
+        throw new InputError(
+          'Cleanup requires a single DELETE resource and its catalog verb-delete configuration',
+        );
       }
     }
 
@@ -357,7 +403,9 @@ export async function createRouter(
     // Encrypt provided values immediately; plaintext is never stored, and
     // `secretValues` is dropped from the persisted request entirely.
     let secretEnc: string | undefined;
-    const provided = (data.secretSpec ?? []).filter(f => f.source === 'provided');
+    const provided = (data.secretSpec ?? []).filter(
+      f => f.source === 'provided',
+    );
     if (provided.length) {
       const values: Record<string, string> = {};
       for (const f of provided) {
@@ -381,9 +429,14 @@ export async function createRouter(
     const resourceName = data.resourceName ?? data.resourceNames!.join(', ');
 
     // The owning service team = the owner of the Template for this resourceType.
-    const ownerGroup = options.ownerResolver
-      ? await options.ownerResolver(data.resourceType)
-      : undefined;
+    const ownerGroup = data.cleanupKey
+      ? await options.cleanupOwnerResolver?.(resourceName, data.resourceType)
+      : await options.ownerResolver?.(data.resourceType);
+    if (data.cleanupKey && !ownerGroup) {
+      throw new InputError(
+        'Cleanup requires a catalog Resource with one resolvable owning group',
+      );
+    }
 
     // UPDATE/DELETE with no explicit argoSubmit → resolve the template's per-verb
     // workflow config (so edit/delete hit their own workflow, not create's).
@@ -401,6 +454,18 @@ export async function createRouter(
       if (vc?.resultOutput) resultOutput = vc.resultOutput;
     }
 
+    if (data.cleanupKey && !argoSubmit) {
+      throw new InputError(
+        'Cleanup resource type has no verb-delete workflow configured',
+      );
+    }
+
+    const provenance = data.cleanupKey
+      ? await options.cleanupProvenanceResolver?.(
+          resourceName,
+          data.resourceType,
+        )
+      : undefined;
     const created = await store.create({
       ...data,
       resourceName,
@@ -409,6 +474,7 @@ export async function createRouter(
       requester,
       ownerGroup,
       secretEnc,
+      ...provenance,
     });
     if (options.onCreated) await options.onCreated(created);
     res.status(201).json(created);
@@ -447,7 +513,9 @@ export async function createRouter(
           },
         },
         borealis: {
-          core: { 'eu-central': { frankfurt: ['staging', 'prod'], munich: ['dev'] } },
+          core: {
+            'eu-central': { frankfurt: ['staging', 'prod'], munich: ['dev'] },
+          },
           // One region, one island: the branch that shows auto-select filling
           // the rest of the chain from a single pick.
           lab: { 'eu-west': { cork: ['sandbox'] } },
@@ -569,9 +637,12 @@ export async function createRouter(
     const mine = req.query.mine === '1' || req.query.mine === 'true';
     const scope = req.query.scope;
 
+    const visible = (rows: PlatformRequest[]) =>
+      rows.filter(row => mayAccessCleanup(row, groups, actor, isAdmin));
+
     if (mine) {
       // The caller's own requests.
-      res.json(await store.list({ state, requester: actor }));
+      res.json(visible(await store.list({ state, requester: actor })));
     } else if (scope === 'actionable') {
       // What is waiting on the caller: requests they may approve, plus requests
       // parked at a suspend step they may resume. Decided with the same rules
@@ -582,7 +653,10 @@ export async function createRouter(
         store.list(
           isAdmin
             ? { state: 'PENDING_APPROVAL' }
-            : { state: 'PENDING_APPROVAL', ownerGroups: groups },
+            : {
+                state: 'PENDING_APPROVAL',
+                visibleTo: { requester: actor, ownerGroups: groups },
+              },
         ),
         store.list(
           isAdmin
@@ -591,8 +665,12 @@ export async function createRouter(
         ),
       ]);
       const mayDecide = (r: PlatformRequest) =>
-        isAdmin || (!!r.ownerGroup && groups.includes(r.ownerGroup));
+        !r.parentCleanupId &&
+        (r.cleanupKey
+          ? isAdmin && !!r.cleanupRequestedAt
+          : isAdmin || (!!r.ownerGroup && groups.includes(r.ownerGroup)));
       const mayAnswer = (r: PlatformRequest) =>
+        (!r.cleanupKey || isAdmin) &&
         (r.suspendedNodes ?? []).some(
           n =>
             mayResumeNode({
@@ -603,26 +681,66 @@ export async function createRouter(
             }).allowed,
         );
       res.json(
-        [...pending.filter(mayDecide), ...gated.filter(mayAnswer)].sort(
-          (a, b) => a.id - b.id,
-        ),
+        [...pending.filter(mayDecide), ...gated.filter(mayAnswer)]
+          .filter(r => mayAccessCleanup(r, groups, actor, isAdmin))
+          .sort((a, b) => a.id - b.id),
       );
     } else if (scope === 'approval') {
       // The caller's teams' requests — owned, or gated by one of their teams
       // (`store.list`'s ownerGroups): admin → all.
+      const teamRows = await store.list(
+        isAdmin ? { state } : { state, ownerGroups: groups },
+      );
+      const ownCleanup = isAdmin
+        ? []
+        : (await store.list({ state, requester: actor })).filter(
+            r => r.cleanupKey,
+          );
       res.json(
-        await store.list(isAdmin ? { state } : { state, ownerGroups: groups }),
+        visible([
+          ...new Map([...teamRows, ...ownCleanup].map(r => [r.id, r])).values(),
+        ]),
       );
     } else {
       // Default: admin → all; else own + their teams' requests.
       res.json(
-        await store.list(
-          isAdmin
-            ? { state }
-            : { state, visibleTo: { requester: actor, ownerGroups: groups } },
+        visible(
+          await store.list(
+            isAdmin
+              ? { state }
+              : { state, visibleTo: { requester: actor, ownerGroups: groups } },
+          ),
         ),
       );
     }
+  });
+
+  // One guard covers detail, workflow data and every cleanup mutation.
+  // Project members and admins may read; only admins may approve cleanup.
+  router.use('/requests/:id', async (req, _res, next) => {
+    const credentials = await httpAuth.credentials(req, {
+      allow: ['user', 'service'],
+    });
+    if (credentials.principal.type === 'user') {
+      const found = await store.get(Number(req.params.id));
+      if (found?.cleanupKey) {
+        const { isAdmin, groups } = await principalResolver(credentials);
+        const actor = actorId(credentials.principal.userEntityRef);
+        if (!mayAccessCleanup(found, groups, actor, isAdmin)) {
+          throw new NotFoundError(`No request ${req.params.id}`);
+        }
+        if (
+          req.method !== 'GET' &&
+          !['/refresh', '/request-delete'].includes(req.path) &&
+          !isAdmin
+        ) {
+          throw new NotAllowedError(
+            'Only platform admins may approve cleanup or act on cleanup workflows',
+          );
+        }
+      }
+    }
+    next();
   });
 
   router.get('/requests/:id', async (req, res) => {
@@ -652,6 +770,41 @@ export async function createRouter(
     });
   });
 
+  router.post('/requests/:id/request-delete', async (req, res) => {
+    const { credentials, actor } = await actorOf(req);
+    const row = await store.get(Number(req.params.id));
+    if (!row?.cleanupKey || row.parentCleanupId)
+      throw new InputError('Only a root cleanup can be submitted');
+    const { isAdmin, groups } = await principalResolver(credentials);
+    if (!mayAccessCleanup(row, groups, actor, isAdmin))
+      throw new NotFoundError(`No request ${req.params.id}`);
+    const [decision] = await permissions.authorize(
+      [{ permission: requestCreatePermission }],
+      { credentials },
+    );
+    if (decision.result !== AuthorizeResult.ALLOW)
+      throw new NotAllowedError('Not allowed to request cleanup');
+    if (row.state !== 'PENDING_APPROVAL')
+      throw new InputError('Cleanup is no longer pending');
+    if (row.cleanupPayloadHash) {
+      if (!options.cleanupRegistry)
+        throw new InputError(
+          'Cleanup registry must be connected to submit this snapshot',
+        );
+      try {
+        await options.cleanupRegistry.verify(row);
+      } catch {
+        throw new InputError(
+          'Cleanup registry entry is missing, changed, or unavailable; refresh the registry before submitting',
+        );
+      }
+    }
+    const changed = await store.requestCleanup(row.id, actor);
+    const updated = (await store.get(row.id))!;
+    if (changed && options.onCreated) await options.onCreated(updated);
+    res.json(updated);
+  });
+
   const decide =
     (decision: 'approve' | 'reject') =>
     async (req: express.Request, res: express.Response) => {
@@ -669,8 +822,25 @@ export async function createRouter(
 
       const request = await store.get(Number(req.params.id));
       if (!request) throw new NotFoundError(`No request ${req.params.id}`);
+      if (request.parentCleanupId)
+        throw new InputError(
+          'This DELETE inherits approval from its parent cleanup request',
+        );
 
       const { isAdmin, groups } = await principalResolver(credentials);
+      if (decision === 'approve' && request.cleanupPayloadHash) {
+        if (!options.cleanupRegistry)
+          throw new InputError(
+            'Cleanup registry must be connected to approve this snapshot',
+          );
+        try {
+          await options.cleanupRegistry.verify(request);
+        } catch {
+          throw new InputError(
+            'Cleanup registry entry is missing, changed, or unavailable; refresh the registry before approval',
+          );
+        }
+      }
       const groupSet = new Set(groups);
       const { nextState, approval } = applyDecision(request, actor, decision, {
         note: parsed.data.note,
@@ -878,7 +1048,10 @@ export async function createRouter(
       );
       const node = live.find(n => n.id === nodeId);
       if (!node) {
-        res.json({ stopped: false, reason: 'That step is no longer suspended.' });
+        res.json({
+          stopped: false,
+          reason: 'That step is no longer suspended.',
+        });
         return;
       }
       const gate = mayResumeNode({
@@ -901,7 +1074,8 @@ export async function createRouter(
       if (!gate.allowed) throw new NotAllowedError(gate.reason);
     }
 
-    if (!options.stopWorkflow) throw new InputError('Argo stop is not configured');
+    if (!options.stopWorkflow)
+      throw new InputError('Argo stop is not configured');
 
     const reason = parsed.data.note
       ? `stopped by ${actor}: ${parsed.data.note}`
@@ -915,7 +1089,9 @@ export async function createRouter(
     await store.addApproval(request.id, {
       approver: actor,
       decision: 'reject',
-      note: [`stopped the workflow`, parsed.data.note].filter(Boolean).join(' — '),
+      note: [`stopped the workflow`, parsed.data.note]
+        .filter(Boolean)
+        .join(' — '),
       at: new Date().toISOString(),
     });
     await store.setWorkflow(request.id, {
@@ -1050,7 +1226,10 @@ export async function createRouter(
   router.put('/maintenance', async (req, res) => {
     const credentials = await httpAuth.credentials(req, { allow: ['user'] });
     const { isAdmin } = await principalResolver(credentials);
-    if (!isAdmin) throw new NotAllowedError('Only platform admins may change maintenance mode');
+    if (!isAdmin)
+      throw new NotAllowedError(
+        'Only platform admins may change maintenance mode',
+      );
     const enabled = Boolean(req.body?.enabled);
     await store.setSetting('maintenance', enabled ? 'true' : 'false');
     res.json({ enabled });

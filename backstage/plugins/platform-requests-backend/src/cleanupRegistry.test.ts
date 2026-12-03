@@ -1,0 +1,466 @@
+import { mockServices, TestDatabases } from '@backstage/backend-test-utils';
+import { CatalogService } from '@backstage/plugin-catalog-node';
+import { Entity } from '@backstage/catalog-model';
+import { RequestsStore } from './store';
+import {
+  createCleanupRegistrySync,
+  parentResourceId,
+  cleanupRootIds,
+} from './cleanupRegistry';
+
+jest.setTimeout(60_000);
+const databases = TestDatabases.create({ disableDocker: true });
+const entity: Entity = {
+  apiVersion: 'backstage.io/v1alpha1',
+  kind: 'Resource',
+  metadata: { name: 'parent-vm' },
+  spec: { type: 'linux-vm', owner: 'cloudcore' },
+  relations: [{ type: 'ownedBy', targetRef: 'group:default/cloudcore' }],
+};
+
+async function setup(
+  data: Record<string, string> = {
+    parent: JSON.stringify({
+      'state-json': {
+        resource_id: 'parent-vm',
+        children: [{ resource_id: 'child-disk' }],
+      },
+    }),
+  },
+) {
+  const knex = await databases.init('SQLITE_3');
+  const store = await RequestsStore.create(mockServices.database({ knex }));
+  const read = jest.fn(async () => data);
+  const getEntityByRef = jest.fn(async (ref: string) => {
+    if (ref === 'group:default/payments')
+      return {
+        apiVersion: 'backstage.io/v1alpha1',
+        kind: 'Group',
+        metadata: { name: 'payments' },
+      };
+    return ref === 'resource:default/parent-vm' ? entity : undefined;
+  });
+  const verbConfigResolver = jest.fn(async () => ({
+    argoSubmit: {
+      workflowTemplate: 'mass-delete',
+      parameters: { resources: '<< resourcesJson >>' },
+    },
+  }));
+  const onCreated = jest.fn(async () => {});
+  const originResolver = jest.fn(async (name: string) => ({
+    workflowName: name,
+    namespace: 'argo',
+    requestId: 50,
+    resourceType: 'postgres',
+    resourceOwnerRefs: ['group:default/payments'],
+  }));
+  const provenanceResolver = jest.fn<
+    Promise<{ sourceRequestId?: number; resourceRequester?: string }>,
+    []
+  >(async () => ({ sourceRequestId: 42, resourceRequester: 'alice' }));
+  const sync = createCleanupRegistrySync({
+    config: {
+      namespace: 'argo-workflows',
+      configMap: 'cleanup-registry',
+      resourceIdPath: 'resource_id',
+    },
+    source: 'test-cluster/argo-workflows/cleanup-registry',
+    read,
+    catalog: { getEntityByRef } as unknown as CatalogService,
+    auth: mockServices.auth(),
+    logger: mockServices.logger.mock(),
+    catalogNamespace: 'default',
+    store,
+    ownerResolver: async () => 'group:default/vm-service',
+    verbConfigResolver,
+    provenanceResolver,
+    onCreated,
+    originResolver,
+  });
+  return {
+    sync,
+    store,
+    read,
+    getEntityByRef,
+    verbConfigResolver,
+    onCreated,
+    provenanceResolver,
+    originResolver,
+  };
+}
+
+describe('parentResourceId', () => {
+  it.each([
+    JSON.stringify({
+      resource_id: 'parent-vm',
+      child: { resource_id: 'child-disk' },
+    }),
+    JSON.stringify({ 'state-json': { resource_id: 'parent-vm' } }),
+    JSON.stringify({
+      'state-json': JSON.stringify({ resource_id: 'parent-vm' }),
+    }),
+  ])('extracts only the explicitly located parent', raw => {
+    expect(parentResourceId(raw)).toBe('parent-vm');
+  });
+  it('supports a configured nested parent path', () => {
+    expect(
+      parentResourceId(
+        '{"state-json":{"parent":{"resource_id":"parent-vm"}}}',
+        'parent.resource_id',
+      ),
+    ).toBe('parent-vm');
+  });
+  it.each([
+    '{}',
+    '{"children":{"nested":{"resource_id":"child"}}}',
+    '{"resource_id":42}',
+    '{"resource_id":"resource:default/x"}',
+    '[]',
+    'bad-json',
+  ])('refuses ambiguous or invalid parent identity %s', raw =>
+    expect(() => parentResourceId(raw)).toThrow(),
+  );
+});
+
+describe('cleanup registry synchronization', () => {
+  it('links CREATE history that becomes available after first discovery, without duplicating the request', async () => {
+    const { sync, store, provenanceResolver, onCreated } = await setup();
+    provenanceResolver.mockResolvedValueOnce({});
+    await sync.sync();
+    const [before] = await store.list();
+    expect(before.resourceRequester).toBeUndefined();
+    await sync.sync();
+    const [after] = await store.list();
+    expect(after.id).toBe(before.id);
+    expect(after.resourceRequester).toBe('alice');
+    expect(onCreated).toHaveBeenCalledTimes(1);
+  });
+
+  it('creates one pending cleanup approval with no child requests or payload forwarded', async () => {
+    const { sync, store, onCreated } = await setup();
+    await sync.sync();
+    const rows = await store.list();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      kind: 'DELETE',
+      state: 'PENDING_APPROVAL',
+      resourceName: 'parent-vm',
+      resourceType: 'cleanup-batch',
+      cleanupTargets: [
+        expect.objectContaining({
+          resourceName: 'parent-vm',
+          resourceType: 'linux-vm',
+          argoSubmit: {
+            workflowTemplate: 'mass-delete',
+            parameters: { resources: '<< resourcesJson >>' },
+          },
+        }),
+      ],
+      ownerGroup: 'group:default/vm-service',
+      resourceOwnerRefs: expect.arrayContaining(['group:default/cloudcore']),
+      resourceRequester: 'alice',
+      sourceRequestId: 42,
+      params: {},
+    });
+    expect(onCreated).toHaveBeenCalledTimes(1);
+    expect(sync.status().entries[0]).toMatchObject({
+      key: 'parent',
+      status: 'pending',
+      requestId: rows[0].id,
+    });
+  });
+  it('deduplicates repeated and overlapping scans, including after a terminal decision', async () => {
+    const { sync, store, onCreated } = await setup();
+    await Promise.all([sync.sync(), sync.sync()]);
+    await sync.sync();
+    const [row] = await store.list();
+    await store.setState(row.id, 'REJECTED');
+    await sync.sync();
+    expect(await store.list()).toHaveLength(1);
+    expect(onCreated).toHaveBeenCalledTimes(1);
+    expect(sync.status().entries[0].status).toBe('tracked');
+  });
+  it('does not create another DELETE for a duplicate parent entry', async () => {
+    const { sync, store } = await setup({
+      a: '{"resource_id":"parent-vm"}',
+      b: '{"resource_id":"parent-vm"}',
+    });
+    await sync.sync();
+    expect(await store.list()).toHaveLength(1);
+    expect(sync.status().entries[1]).toMatchObject({
+      status: 'blocked',
+      reason: expect.stringContaining('already exists'),
+    });
+  });
+  it('keeps valid entries moving while malformed, child-only and missing catalog entries are blocked', async () => {
+    const { sync, store } = await setup({
+      good: '{"resource_id":"parent-vm"}',
+      invalid: '{"password":"SECRET",',
+      missing: '{"resource_id":"unknown"}',
+      child: '{"child":{"resource_id":"parent-vm"}}',
+    });
+    await sync.sync();
+    expect(await store.list()).toHaveLength(1);
+    expect(
+      sync.status().entries.filter(e => e.status === 'blocked'),
+    ).toHaveLength(3);
+    expect(JSON.stringify(sync.status())).not.toContain('SECRET');
+  });
+  it('blocks entries without an explicit DELETE mapping', async () => {
+    const { sync, store, verbConfigResolver } = await setup();
+    verbConfigResolver.mockResolvedValue(undefined as any);
+    await sync.sync();
+    expect(await store.list()).toHaveLength(0);
+    expect(sync.status().entries[0].reason).toContain('verb-delete');
+  });
+  it('preserves pending requests during ConfigMap removal or a Kubernetes outage', async () => {
+    const { sync, store, read } = await setup();
+    await sync.sync();
+    read.mockResolvedValue({});
+    await sync.sync();
+    expect(await store.list()).toHaveLength(1);
+    read.mockRejectedValue(new Error('SECRET RESPONSE'));
+    await sync.sync();
+    expect(sync.status().error).toContain('Cannot read');
+    expect(JSON.stringify(sync.status())).not.toContain('SECRET');
+    expect((await store.list())[0].state).toBe('PENDING_APPROVAL');
+  });
+});
+
+it('extracts exactly the two roots in the failed Postgres example, skipping the VM DNS children', () => {
+  expect(
+    cleanupRootIds(
+      JSON.stringify({
+        'linux-vm': {
+          children: {
+            a_record: { children: 'NONE', resource_id: 'vm1-a' },
+            cname: { children: 'NONE', resource_id: 'vm1-cname' },
+            resource_id: 'vm1',
+          },
+        },
+        a_record: { children: 'NONE', resource_id: 'vm2-a' },
+      }),
+    ),
+  ).toEqual(['vm1', 'vm2-a']);
+});
+it('supports two complete VMs and one standalone DNS A root using arrays for repeated types', () => {
+  expect(
+    cleanupRootIds(
+      JSON.stringify({
+        'linux-vm': [
+          { resource_id: 'vm1', children: { a: { resource_id: 'vm1-a' } } },
+          { resource_id: 'vm2' },
+        ],
+        a_record: { children: 'NONE', resource_id: 'vm3-a' },
+      }),
+    ),
+  ).toEqual(['vm1', 'vm2', 'vm3-a']);
+});
+it('creates one pending request for mixed roots, with one workflow mapping per catalog type', async () => {
+  const { sync, store, getEntityByRef, verbConfigResolver, onCreated } =
+    await setup({
+      postgres: JSON.stringify({
+        'linux-vm': {
+          children: {
+            resource_id: 'parent-vm',
+            a_record: { resource_id: 'nested-a' },
+          },
+        },
+        a_record: { resource_id: 'orphan-a', children: 'NONE' },
+      }),
+    });
+  getEntityByRef.mockImplementation(async ref => {
+    if (ref.endsWith('/parent-vm')) return entity;
+    if (ref.endsWith('/orphan-a'))
+      return {
+        ...entity,
+        metadata: { name: 'orphan-a' },
+        spec: { type: 'dns-a-record', owner: 'group:default/domain' },
+        relations: [{ type: 'ownedBy', targetRef: 'group:default/domain' }],
+      };
+    return undefined;
+  });
+  verbConfigResolver.mockImplementation(async (type?: string) => ({
+    argoSubmit: {
+      workflowTemplate: type === 'dns-a-record' ? 'delete-dns' : 'delete-vm',
+      parameters: { resources: '<< resourcesJson >>' },
+    },
+  }));
+  await sync.sync();
+  const rows = await store.list();
+  expect(rows).toHaveLength(1);
+  expect(rows[0].state).toBe('PENDING_APPROVAL');
+  expect(rows[0].resourceNames).toEqual(['parent-vm', 'orphan-a']);
+  expect(
+    rows[0].cleanupTargets?.map(target => [
+      target.resourceName,
+      target.argoSubmit.workflowTemplate,
+    ]),
+  ).toEqual([
+    ['parent-vm', 'delete-vm'],
+    ['orphan-a', 'delete-dns'],
+  ]);
+  expect(rows[0].cleanupChildren).toEqual([]);
+  expect(onCreated).toHaveBeenCalledTimes(1);
+  await sync.sync();
+  expect(await store.list()).toHaveLength(1);
+});
+
+it('refreshes pending project ownership without changing the approved target configuration', async () => {
+  const { sync, store, getEntityByRef } = await setup();
+  await sync.sync();
+  const [before] = await store.list();
+  getEntityByRef.mockResolvedValue({
+    ...entity,
+    spec: { type: 'linux-vm', owner: 'group:default/payments' },
+    relations: [{ type: 'ownedBy', targetRef: 'group:default/payments' }],
+  });
+  await sync.sync();
+  const after = (await store.get(before.id))!;
+  expect(after.cleanupTargets?.[0].resourceOwnerRefs).toEqual([
+    'group:default/payments',
+  ]);
+  expect(after.cleanupTargets?.[0].argoSubmit).toEqual(
+    before.cleanupTargets?.[0].argoSubmit,
+  );
+  expect(
+    (await store.list({ ownerGroups: ['group:default/payments'] })).map(
+      row => row.id,
+    ),
+  ).toContain(before.id);
+  expect(
+    await store.list({ ownerGroups: ['group:default/cloudcore'] }),
+  ).toEqual([]);
+});
+it('missing or invalid CREATE history cannot block project-owned cleanup', async () => {
+  const { sync, store, provenanceResolver } = await setup();
+  provenanceResolver.mockRejectedValue(
+    new Error('Source Postgres CREATE failed'),
+  );
+  await sync.sync();
+  const [row] = await store.list();
+  expect(row.state).toBe('PENDING_APPROVAL');
+  expect(row.resourceRequester).toBeUndefined();
+  expect(row.cleanupTargets?.[0].resourceOwnerRefs).toEqual([
+    'group:default/cloudcore',
+  ]);
+});
+
+it('captures canonical registry payloads for uncataloged partial resources and links the failed origin', async () => {
+  const vm = {
+    children: {
+      resource_id: 'partial-vm',
+      a_record: { resource_id: 'nested-a' },
+    },
+    configured: false,
+  };
+  const dns = { resource_id: 'partial-a', children: 'NONE' };
+  const { sync, store, originResolver } = await setup({
+    failure: JSON.stringify({
+      $: 'create-postgres-abc',
+      owner: 'group:default/payments',
+      'request-json': { 'linux-vm': vm, 'dns-a-record': dns },
+    }),
+  });
+  await sync.sync();
+  const [row] = await store.list();
+  expect(row.cleanupOrigin).toMatchObject({
+    workflowName: 'create-postgres-abc',
+    requestId: 50,
+  });
+  expect(row.cleanupRegistryEntry).toBe('failure');
+  expect(row.cleanupPayloadHash).toHaveLength(64);
+  expect(row.cleanupTargets?.map(target => target.requestJson)).toEqual([
+    vm,
+    dns,
+  ]);
+  expect(
+    row.cleanupTargets?.every(target =>
+      target.resourceOwnerRefs.includes('group:default/payments'),
+    ),
+  ).toBe(true);
+  expect(row.cleanupTargets?.[0].argoSubmit).toMatchObject({
+    forwardParams: false,
+    parameters: { 'request-json': '<< requestJson >>' },
+  });
+  expect(originResolver).toHaveBeenCalledWith('create-postgres-abc');
+  expect(
+    await store.list({ ownerGroups: ['group:default/payments'] }),
+  ).toHaveLength(1);
+  await sync.verify(row);
+  await sync.sync();
+  expect(await store.list()).toHaveLength(1);
+});
+it('never rewrites captured payloads and blocks verification after edits or removal', async () => {
+  const { sync, store, read } = await setup({
+    failure: JSON.stringify({
+      $: 'create-postgres-abc',
+      owner: 'group:default/payments',
+      'request-json': { vm: { resource_id: 'partial-vm', cpu: 2 } },
+    }),
+  });
+  await sync.sync();
+  const [row] = await store.list();
+  read.mockResolvedValue({
+    failure: JSON.stringify({
+      $: 'create-postgres-abc',
+      owner: 'group:default/payments',
+      'request-json': { vm: { resource_id: 'partial-vm', cpu: 8 } },
+    }),
+  });
+  await expect(sync.verify(row)).rejects.toThrow('changed');
+  await sync.sync();
+  expect(sync.status().entries[0].status).toBe('blocked');
+  expect((await store.get(row.id))?.cleanupTargets?.[0].requestJson?.cpu).toBe(
+    2,
+  );
+  expect(await store.list()).toHaveLength(1);
+  read.mockResolvedValue({});
+  await expect(sync.verify(row)).rejects.toThrow('no longer present');
+});
+it('unknown origins use validated envelope ownership independently of fields inside the DELETE payload', async () => {
+  const { sync, store, originResolver } = await setup({
+    failure: JSON.stringify({
+      $: 'unknown-origin',
+      owner: 'group:default/payments',
+      'request-json': {
+        vm: { owner: 'group:default/payments', resource_id: 'partial-vm' },
+      },
+    }),
+  });
+  originResolver.mockResolvedValue({
+    workflowName: 'unknown-origin',
+    namespace: 'argo',
+    requestId: undefined as any,
+    resourceType: '',
+    resourceOwnerRefs: [],
+  });
+  await sync.sync();
+  const [row] = await store.list();
+  expect(row.cleanupTargets?.[0].resourceOwnerRefs).toEqual([]);
+  expect(row.cleanupRequestGroup).toBe('group:default/payments');
+});
+
+it('blocks missing ownership metadata for new canonical entries', async () => {
+  const { sync, store } = await setup({
+    failure: JSON.stringify({
+      $: 'create-vm',
+      'request-json': { vm: { resource_id: 'partial' } },
+    }),
+  });
+  await sync.sync();
+  expect(await store.list()).toHaveLength(0);
+  expect(sync.status().entries[0]).toMatchObject({ status: 'blocked' });
+});
+it('blocks declared groups that conflict with known resource ownership', async () => {
+  const { sync, store } = await setup({
+    failure: JSON.stringify({
+      $: 'create-vm',
+      owner: 'payments',
+      'request-json': { vm: { resource_id: 'parent-vm' } },
+    }),
+  });
+  await sync.sync();
+  expect(await store.list()).toHaveLength(0);
+  expect(sync.status().entries[0]).toMatchObject({ status: 'blocked' });
+});
