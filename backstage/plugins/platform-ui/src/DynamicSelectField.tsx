@@ -30,6 +30,12 @@ interface UiOptions {
    * browser. Prefer this whenever the API requires authentication.
    */
   proxyPath?: string;
+  /**
+   * Path to a pluto backend plugin route, `<pluginId>/<rest>` (e.g.
+   * `config/coordinates/tree`). Resolved through discovery, so no proxy entry
+   * is needed; the request carries the user's own Backstage token.
+   */
+  pluginPath?: string;
   intervalMs?: number;
   placeholder?: string;
   /**
@@ -80,10 +86,16 @@ export function DynamicSelectFieldComponent(props: any) {
         if (opts.proxyPath) {
           const base = await discovery.getBaseUrl('proxy');
           if (active) setUrl(`${base}${opts.proxyPath}`);
+        } else if (opts.pluginPath) {
+          const [pluginId, ...rest] = opts.pluginPath
+            .replace(/^\//, '')
+            .split('/');
+          const base = await discovery.getBaseUrl(pluginId);
+          if (active) setUrl(`${base}/${rest.join('/')}`);
         } else if (opts.url) {
           setUrl(opts.url);
         } else {
-          setErr('ui:options requires `url` or `proxyPath`');
+          setErr('ui:options requires `url`, `proxyPath` or `pluginPath`');
         }
       } catch (e) {
         if (active) setErr(String(e));
@@ -92,7 +104,7 @@ export function DynamicSelectFieldComponent(props: any) {
     return () => {
       active = false;
     };
-  }, [opts.url, opts.proxyPath, discovery]);
+  }, [opts.url, opts.proxyPath, opts.pluginPath, discovery]);
 
   // `dependsOn` names sibling properties, so it is resolved against this
   // field's own parent object, not the form root. formContext.formData is

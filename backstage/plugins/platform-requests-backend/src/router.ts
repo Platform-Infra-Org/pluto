@@ -481,7 +481,8 @@ export async function createRouter(
   });
 
   // Demo options endpoint for DynamicSelect fields (map for regions, list for
-  // sizes) — shows both response shapes a choice box can consume.
+  // sizes) — shows both response shapes a choice box can consume. The
+  // coordinate tree is real now: the config plugin serves it at /api/config.
   const OPTION_SETS: Record<string, unknown> = {
     regions: {
       'US East (N. Virginia)': 'us-east-1',
@@ -489,40 +490,6 @@ export async function createRouter(
       'AP South (Mumbai)': 'ap-south-1',
     },
     sizes: ['small', 'medium', 'large'],
-    // Demo coordinate hierarchy for the cascading DynamicSelect, in the shape
-    // the real config API returns: space -> network -> region -> island, with
-    // the island's environments as the leaf. Served from here rather than as a
-    // file under packages/app/public/, because everything in that folder is
-    // copied into dist and served publicly by EVERY deployment — a demo
-    // fixture would have shipped to production. This route is demo data that
-    // already exists, and it sits behind the same auth as its neighbours.
-    'coordinate-tree': {
-      coordinates: {
-        aurora: {
-          core: {
-            'eu-west': {
-              mgmt: ['dev', 'staging', 'prod'],
-              paris: ['prod'],
-              dublin: ['dev', 'prod'],
-            },
-            'us-east': { ashburn: ['dev', 'staging'], reston: ['prod'] },
-          },
-          edge: {
-            'eu-north': { stockholm: ['dev'] },
-            'ap-south': { mumbai: ['dev', 'prod'] },
-          },
-        },
-        borealis: {
-          core: {
-            'eu-central': { frankfurt: ['staging', 'prod'], munich: ['dev'] },
-          },
-          // One region, one island: the branch that shows auto-select filling
-          // the rest of the chain from a single pick.
-          lab: { 'eu-west': { cork: ['sandbox'] } },
-        },
-      },
-      projects: ['checkout', 'payments', 'search'],
-    },
   };
   // Demo data in a production binary, so it is opt-in rather than opt-out.
   // Answering 404 with the reason beats registering nothing: a developer whose

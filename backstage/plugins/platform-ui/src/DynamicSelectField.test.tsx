@@ -84,6 +84,53 @@ describe('DynamicSelectFieldComponent', () => {
     await screen.findByRole('option', { name: 'paris' });
   });
 
+  it('reads a backend plugin route through pluginPath', async () => {
+    // A pluto backend plugin (here the config API) is reached directly: the
+    // first path segment is the plugin id, resolved by discovery, so no proxy
+    // entry is needed and the user's own token authorises the read.
+    const fetched: string[] = [];
+    render(
+      <TestApiProvider
+        apis={
+          [
+            [
+              discoveryApiRef,
+              { getBaseUrl: async (id: string) => `http://b/api/${id}` },
+            ],
+            [
+              fetchApiRef,
+              {
+                fetch: async (u: string) => {
+                  fetched.push(u);
+                  return {
+                    ok: true,
+                    status: 200,
+                    statusText: 'OK',
+                    json: async () => TREE,
+                  } as Response;
+                },
+              },
+            ],
+          ] as never
+        }
+      >
+        <DynamicSelectFieldComponent
+          {...({
+            ...base,
+            uiSchema: {
+              'ui:options': {
+                pluginPath: 'config/coordinates/tree',
+                treePath: 'coordinates',
+              },
+            },
+          } as any)}
+        />
+      </TestApiProvider>,
+    );
+    await screen.findByRole('option', { name: 'aurora' });
+    expect(fetched[0]).toBe('http://b/api/config/coordinates/tree');
+  });
+
   it('is disabled and says so while an ancestor is unset', async () => {
     renderField({
       ...base,

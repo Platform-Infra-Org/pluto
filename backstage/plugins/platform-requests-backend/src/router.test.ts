@@ -1844,22 +1844,6 @@ describe('createRouter', () => {
       });
     });
 
-    it('serves the coordinate tree the cascading select reads', async () => {
-      const { app } = await makeApp({
-        result: AuthorizeResult.ALLOW,
-        config: mockServices.rootConfig({
-          data: { platform: { demoOptions: true } },
-        }),
-      });
-      const res = await request(app).get('/options/coordinate-tree');
-      expect(res.status).toBe(200);
-      // Shape matters more than the values: nested objects to the island, with
-      // the environments as a leaf array. That is what walkTree expects.
-      expect(Object.keys(res.body.coordinates)).toEqual(['aurora', 'borealis']);
-      expect(res.body.coordinates.borealis.lab['eu-west'].cork).toEqual([
-        'sandbox',
-      ]);
-    });
   });
 
   describe('maintenance mode', () => {

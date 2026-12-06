@@ -226,12 +226,12 @@ spec:
           type: string
           title: Cascading — space
           ui:field: DynamicSelect
-          ui:options: { proxyPath: /demo-options/coordinate-tree, treePath: coordinates }
+          ui:options: { pluginPath: config/coordinates/tree, treePath: coordinates }
         network:
           type: string
           title: Cascading — network
           ui:field: DynamicSelect
-          ui:options: { proxyPath: /demo-options/coordinate-tree, treePath: coordinates, dependsOn: [space] }
+          ui:options: { pluginPath: config/coordinates/tree, treePath: coordinates, dependsOn: [space] }
         secret:
           type: string
           title: PlatformSecret (never logged)
