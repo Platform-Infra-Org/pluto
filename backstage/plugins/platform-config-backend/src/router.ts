@@ -36,23 +36,19 @@ export async function createRouter(opts: {
    * matters: a pluto user's token is a bearer JWT too, and the external
    * verifier would reject it.
    */
-  const authenticate = async (
-    req: express.Request,
-    externalAllowed: boolean,
-  ) => {
+  /** Resolves to whether the caller came in on an external token. */
+  const authenticate = async (req: express.Request): Promise<boolean> => {
     try {
       await httpAuth.credentials(req, { allow: ['user', 'service'] });
-      return;
+      return false;
     } catch {
       // fall through to the external token
     }
-    const token =
-      externalAllowed && verifier
-        ? bearerFrom(req.header(verifier.headerName))
-        : undefined;
+    const token = verifier && bearerFrom(req.header(verifier.headerName));
     if (!token) throw new HttpError(401, 'Not authenticated');
-    const result = await verifier!.verify(token);
+    const result = await verifier.verify(token);
     if (!result.ok) throw new HttpError(401, result.detail);
+    return true;
   };
 
   const listProjects = async () => {
@@ -88,8 +84,8 @@ export async function createRouter(opts: {
     return { c, nodes };
   };
 
-  router.use(async (req, _res, next) => {
-    await authenticate(req, req.path !== '/nodes');
+  router.use(async (req, res, next) => {
+    res.locals.external = await authenticate(req);
     next();
   });
 
@@ -130,7 +126,10 @@ export async function createRouter(opts: {
   });
 
   /** The admin view: every node with its own config. Pluto users only. */
+  // Checked in the handler, not by comparing req.path: Express matches routes
+  // case-insensitively and with a trailing slash, so `/NODES/` lands here too.
   router.get('/nodes', async (_req, res) => {
+    if (res.locals.external) throw new HttpError(401, 'Not authenticated');
     res.json({
       nodes: await store.loadNodes(),
       naming: await store.loadNaming(),

@@ -255,6 +255,17 @@ describe('GET /nodes', () => {
     expect(res.status).toBe(401);
     expect(res.body).toEqual({ detail: 'Not authenticated' });
   });
+  it.each(['/nodes/', '/NODES', '/Nodes?x=1'])(
+    'refuses an external token on %s too',
+    async path => {
+      const res = await request(
+        await app({ anonymous: true, verifier: stubVerifier() }),
+      )
+        .get(path)
+        .set('Authorization', 'Bearer good');
+      expect(res.status).toBe(401);
+    },
+  );
 });
 
 describe('auth', () => {
