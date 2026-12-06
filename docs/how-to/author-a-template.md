@@ -176,6 +176,12 @@ progress until all child work completes, the root must wait for the child
 results and propagate their failures. Pluto reads the graphs from Argo, so
 their availability after completion depends on Argo's retention and archive.
 
+For a `mass-create-*` workflow, Pluto summarizes the preparation and approval
+steps in one box and shows each `create-*` resource run in its own box.
+Failed resource runs open the failed Pod's recent main-container logs. The
+Argo identity used by the Pluto backend needs permission to read Pod logs in
+the workflow namespace, and the logs must still be available to Argo.
+
 ### Worked examples you can run
 
 Three templates in `deploy/dev/` exist only to demonstrate a mechanism, and all

@@ -9,6 +9,7 @@ import { InputError, NotAllowedError, NotFoundError } from '@backstage/errors';
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
 import {
   isDeletable,
+  isWorkflowFailure,
   Request as PlatformRequest,
   RequestState,
   SuspendedNode,
@@ -135,6 +136,7 @@ export interface RouterOptions {
   onDecided?: (request: PlatformRequest) => Promise<void>;
   /** Resolve the request's workflow graph from Argo. */
   workflowGraphFor?: (name: string, namespace?: string) => Promise<WorkflowInfo>;
+  podLogsFor?: (workflow: string, pod: string, namespace?: string) => Promise<string>;
   /** Read the suspend steps currently waiting, straight from Argo. */
   suspendedNodesFor?: (
     name: string,
@@ -651,6 +653,63 @@ export async function createRouter(
       suspendedNodes: found.suspendedNodes ?? [],
     });
   });
+
+  router.get(
+    '/requests/:id/workflow/:workflow/nodes/:nodeId/logs',
+    async (req, res) => {
+      const credentials = await httpAuth.credentials(req, {
+        allow: ['user', 'service'],
+      });
+      const found = await store.get(Number(req.params.id));
+      if (!found) throw new NotFoundError(`No request ${req.params.id}`);
+      if (credentials.principal.type === 'user') {
+        const { isAdmin, groups } = await principalResolver(credentials);
+        const isRequester =
+          actorId(credentials.principal.userEntityRef) === found.requester;
+        if (
+          !isAdmin &&
+          !isRequester &&
+          !(found.ownerGroup && groups.includes(found.ownerGroup))
+        ) {
+          throw new NotAllowedError(
+            'Not allowed to read pod logs for this request',
+          );
+        }
+      }
+
+      if (
+        !found.workflowName ||
+        !options.workflowGraphFor ||
+        !options.podLogsFor
+      ) {
+        throw new NotFoundError('No pod logs are available for this request');
+      }
+      const graph = await options.workflowGraphFor(
+        found.workflowName,
+        found.workflowNamespace,
+      );
+      const run = graph.childWorkflows?.find(
+        child => child.name === req.params.workflow,
+      );
+      const node = run?.nodes.find(n => n.id === req.params.nodeId);
+      if (
+        !run ||
+        !isWorkflowFailure(run.phase) ||
+        !isWorkflowFailure(node?.phase) ||
+        node?.type !== 'Pod' ||
+        !node.podName
+      ) {
+        throw new NotFoundError('Failed pod not found in this request');
+      }
+      const logs = await options.podLogsFor(
+        run.name,
+        node.podName,
+        found.workflowNamespace,
+      );
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ logs });
+    },
+  );
 
   const decide =
     (decision: 'approve' | 'reject') =>

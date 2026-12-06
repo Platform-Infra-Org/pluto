@@ -18,8 +18,11 @@ import {
   type Direction,
 } from '@internal/plugin-platform-ui';
 import { Typography } from '@material-ui/core';
+import { ChildWorkflow } from '@internal/plugin-platform-common';
 import { requestsApiRef, WorkflowInfo, WorkflowNode } from '../api';
 import { nodeLabel } from '../nodeLabel';
+import { massProvisioningNodes, SummaryNode } from '../workflowSummary';
+import { WorkflowLogsDialog } from './WorkflowLogsDialog';
 
 const PHASE_COLOR: Record<string, string> = {
   Succeeded: 'hsl(var(--sc-success))',
@@ -99,8 +102,10 @@ export function workflowGraphNodes(wf: WorkflowInfo): WorkflowNode[] {
 }
 
 function toFlow(
-  graph: WorkflowNode[],
+  graph: SummaryNode[],
   direction: Direction,
+  openLogs: (run: ChildWorkflow) => void,
+  compact: boolean,
 ): { nodes: Node[]; edges: Edge[] } {
   const byId = new Map(graph.map(n => [n.id, n]));
   const edges: Edge[] = graph.flatMap(n =>
@@ -124,6 +129,20 @@ function toFlow(
   const handles = handlePositions(direction);
   const nodes: Node[] = graph.map(n => {
     const phase = displayPhase(n);
+    const logWorkflow = n.logWorkflow;
+    const status =
+      phase === 'Suspended' && compact ? 'Awaiting approval' : phase;
+    const label = (
+      <>
+        <span style={LINE}>
+          {n.type === 'Workflow' ? n.name : nodeLabel(n.name)}
+        </span>
+        <span style={{ ...LINE, opacity: 0.75 }}>
+          {n.type === 'Workflow' && !compact ? `Workflow · ${phase}` : status}
+          {logWorkflow && ' · View pod logs'}
+        </span>
+      </>
+    );
     return {
       id: n.id,
       position: pos.get(n.id) ?? { x: 0, y: 0 },
@@ -138,7 +157,26 @@ function toFlow(
         // targets every descendant, and a direct rule beats inheritance, so in
         // light mode the span took the page's dark text and vanished into the
         // node. Wrapping a plain string in an element is what exposed it.
-        label: (
+        label: logWorkflow ? (
+          <button
+            type="button"
+            className="nodrag nopan"
+            title={n.name}
+            aria-label={`View pod logs for ${n.name}`}
+            onClick={() => openLogs(logWorkflow)}
+            style={{
+              background: 'none',
+              border: 0,
+              padding: 0,
+              color: 'inherit',
+              cursor: 'pointer',
+              width: '100%',
+              lineHeight: 'inherit',
+            }}
+          >
+            {label}
+          </button>
+        ) : (
           // Two block lines, each clipped on its own, rather than one string
           // with a newline. A single string wraps when it is wider than the
           // box, so a long name became three lines in a box sized for two and
@@ -149,12 +187,7 @@ function toFlow(
             title={n.name}
             style={{ color: 'inherit', display: 'block', width: '100%' }}
           >
-            <span style={LINE}>
-              {n.type === 'Workflow' ? n.name : nodeLabel(n.name)}
-            </span>
-            <span style={{ ...LINE, opacity: 0.75 }}>
-              {n.type === 'Workflow' ? `Workflow · ${phase}` : phase ?? ''}
-            </span>
+            {label}
           </span>
         ),
       },
@@ -204,6 +237,7 @@ export function WorkflowGraph({
   const api = useApi(requestsApiRef);
   const [wf, setWf] = useState<WorkflowInfo>();
   const [loadFailed, setLoadFailed] = useState(false);
+  const [logsFor, setLogsFor] = useState<ChildWorkflow>();
 
   useEffect(() => {
     let stop = false;
@@ -240,7 +274,8 @@ export function WorkflowGraph({
     };
   }, [api, id, live]);
 
-  const graph = wf ? workflowGraphNodes(wf) : [];
+  const summary = wf && massProvisioningNodes(wf);
+  const graph = summary ?? (wf ? workflowGraphNodes(wf) : []);
   if (graph.length === 0) {
     const emptyMessage = wf ? 'No workflow nodes yet.' : 'Loading…';
     return (
@@ -251,11 +286,20 @@ export function WorkflowGraph({
       </Typography>
     );
   }
-  const { nodes, edges } = toFlow(graph, direction);
+  const { nodes, edges } = toFlow(
+    graph,
+    direction,
+    setLogsFor,
+    Boolean(summary),
+  );
   const childCount = wf?.childWorkflows?.length ?? 0;
+  const fullHeight = childCount > 0 ? 480 : 300;
+  const height = summary
+    ? Math.min(480, Math.max(180, summary.length * 68))
+    : fullHeight;
   return (
     <>
-      {childCount > 0 && (
+      {!summary && childCount > 0 && (
         <Typography variant="body2" color="textSecondary">
           {childCount} child {childCount === 1 ? 'workflow' : 'workflows'}
         </Typography>
@@ -267,11 +311,9 @@ export function WorkflowGraph({
             : 'Could not refresh child workflows.'}
         </Typography>
       )}
-      <div
-        className="sc-graph-canvas"
-        style={{ height: childCount > 0 ? 480 : 300 }}
-      >
+      <div className="sc-graph-canvas" style={{ height }}>
         <ReactFlow
+          key={summary?.length}
           nodes={nodes}
           edges={edges}
           fitView
@@ -302,6 +344,13 @@ export function WorkflowGraph({
           <Controls showInteractive={false} />
         </ReactFlow>
       </div>
+      {logsFor && (
+        <WorkflowLogsDialog
+          requestId={id}
+          workflow={logsFor}
+          onClose={() => setLogsFor(undefined)}
+        />
+      )}
     </>
   );
 }

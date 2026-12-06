@@ -3,9 +3,11 @@ import {
   DiscoveryService,
   LoggerService,
 } from '@backstage/backend-plugin-api';
+import { NotFoundError } from '@backstage/errors';
 import {
   ArgoSubmitSpec,
   ChildWorkflow,
+  isWorkflowFailure,
   SuspendedNode,
   WorkflowInfo,
   WorkflowNode,
@@ -236,6 +238,8 @@ export interface ArgoStatusNode {
   phase?: string;
   message?: string;
   templateName?: string;
+  templateRef?: { template?: string };
+  podName?: string;
   children?: string[];
   inputs?: { parameters?: Array<{ name?: string; value?: string }> };
   outputs?: {
@@ -355,6 +359,27 @@ interface ArgoGraphWorkflow {
   };
 }
 
+// Argo's v2 format uses FNV-1a over the full node name. V1 uses the node ID.
+function failedPodName(
+  wf: ArgoGraphWorkflow,
+  node: ArgoStatusNode,
+): string | undefined {
+  if (node.type !== 'Pod' || !isWorkflowFailure(node.phase)) return undefined;
+  if (node.podName) return node.podName;
+  const workflowName = wf.metadata?.name;
+  const version =
+    wf.metadata?.annotations?.['workflows.argoproj.io/pod-name-format'];
+  if (version === 'v1' || !workflowName || !node.name) return node.id;
+  if (workflowName === node.name) return workflowName;
+  const template = node.templateRef?.template ?? node.templateName;
+  const prefix = template ? `${workflowName}-${template}` : workflowName;
+  let hash = 0x811c9dc5;
+  for (const byte of Buffer.from(node.name, 'utf8')) {
+    hash = Math.imul(hash ^ byte, 0x01000193);
+  }
+  return `${prefix.slice(0, 242)}-${hash >>> 0}`;
+}
+
 function graphNodes(wf: ArgoGraphWorkflow): WorkflowNode[] {
   return Object.values(wf.status?.nodes ?? {}).map(n => ({
     id: n.id,
@@ -362,6 +387,7 @@ function graphNodes(wf: ArgoGraphWorkflow): WorkflowNode[] {
     type: n.type,
     phase: n.phase,
     children: n.children ?? [],
+    podName: failedPodName(wf, n),
   }));
 }
 
@@ -747,6 +773,46 @@ export class ArgoClient {
       );
       return { ...graph, childWorkflowsUnavailable: true };
     }
+  }
+
+  /** Read a bounded snapshot of one failed pod's main container. */
+  async podLogsFor(
+    workflowName: string,
+    podName: string,
+    namespace = this.cfg.namespace,
+  ): Promise<string> {
+    const { base, headers } = await this.endpoint();
+    const query = new URLSearchParams({
+      podName,
+      'logOptions.container': 'main',
+      'logOptions.follow': 'false',
+      'logOptions.tailLines': '200',
+      'logOptions.limitBytes': '65536',
+    });
+    const path = [namespace, workflowName].map(encodeURIComponent).join('/');
+    const res = await fetch(`${base}/api/v1/workflows/${path}/log?${query}`, {
+      headers,
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (res.status === 404)
+      throw new NotFoundError('Pod logs are unavailable in Argo');
+    if (!res.ok) throw new Error(`Argo pod log read failed: ${res.status}`);
+
+    const lines: string[] = [];
+    for (const frame of (await res.text()).split('\n')) {
+      if (!frame.trim()) continue;
+      const { result, error } = JSON.parse(frame) as {
+        result?: { podName?: string; content?: string };
+        error?: { code?: number };
+      };
+      if (error?.code === 5)
+        throw new NotFoundError('Pod logs are unavailable in Argo');
+      if (error) throw new Error('Argo could not read the pod logs');
+      if (result?.podName === podName && typeof result.content === 'string') {
+        lines.push(result.content);
+      }
+    }
+    return lines.join('\n');
   }
 
   /** Suspend steps waiting in a named workflow, read fresh. */

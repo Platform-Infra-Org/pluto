@@ -47,6 +47,12 @@ export interface RequestsApi {
   approve(id: number, note?: string): Promise<Request>;
   reject(id: number, note?: string): Promise<Request>;
   getWorkflow(id: number): Promise<WorkflowInfo>;
+  getWorkflowPodLogs(
+    id: number,
+    workflow: string,
+    nodeId: string,
+    signal?: AbortSignal,
+  ): Promise<{ logs: string }>;
   /** Release a suspended step, optionally answering what it asked. */
   resume(
     id: number,
@@ -116,6 +122,23 @@ export class RequestsClient implements RequestsApi {
   async getWorkflow(id: number): Promise<WorkflowInfo> {
     return this.json(
       await this.opts.fetchApi.fetch(`${await this.base()}/requests/${id}/workflow`),
+    );
+  }
+
+  async getWorkflowPodLogs(
+    id: number,
+    workflow: string,
+    nodeId: string,
+    signal?: AbortSignal,
+  ): Promise<{ logs: string }> {
+    const base = await this.base();
+    const path = `workflow/${encodeURIComponent(
+      workflow,
+    )}/nodes/${encodeURIComponent(nodeId)}/logs`;
+    return this.json(
+      await this.opts.fetchApi.fetch(`${base}/requests/${id}/${path}`, {
+        signal,
+      }),
     );
   }
 

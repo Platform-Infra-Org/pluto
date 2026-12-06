@@ -646,6 +646,75 @@ describe('ArgoClient.workflowGraphFor', () => {
   );
 });
 
+describe('ArgoClient failed pod logs', () => {
+  const client = new ArgoClient(
+    { baseUrl: 'http://argo', namespace: 'argo', defaultTemplate: 'demo' },
+    mockServices.logger.mock(),
+  );
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it('uses the Argo v2 name for a failed pod using a templateRef', async () => {
+    const root = { metadata: { uid: 'root-uid' } };
+    const child = {
+      metadata: {
+        name: 'create-vm-hp96w',
+        uid: 'child-uid',
+        labels: { 'platform.io/root-workflow-uid': 'root-uid' },
+        annotations: { 'workflows.argoproj.io/pod-name-format': 'v2' },
+      },
+      status: {
+        phase: 'Failed',
+        nodes: {
+          failed: {
+            id: 'create-vm-hp96w-2810044812',
+            name: 'create-vm-hp96w.prepare.create(0)',
+            type: 'Pod',
+            phase: 'Failed',
+            templateRef: { template: 'provision' },
+          },
+        },
+      },
+    };
+    jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify(root)))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ items: [child] })));
+
+    const graph = await client.workflowGraphFor('root');
+    expect(graph.childWorkflows?.[0].nodes[0].podName).toBe(
+      'create-vm-hp96w-provision-2810044812',
+    );
+  });
+
+  it('reads only the selected pod from Argo log frames', async () => {
+    const fetchMock = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValue(
+        new Response(
+          [
+            JSON.stringify({
+              result: { podName: 'failed-pod', content: 'first line' },
+            }),
+            JSON.stringify({
+              result: { podName: 'different-pod', content: 'unrelated' },
+            }),
+            JSON.stringify({
+              result: { podName: 'failed-pod', content: 'second line' },
+            }),
+          ].join('\n'),
+        ),
+      );
+    await expect(
+      client.podLogsFor('create-vm', 'failed-pod', 'vm'),
+    ).resolves.toBe('first line\nsecond line');
+    const url = new URL(String(fetchMock.mock.calls[0][0]));
+    expect(url.pathname).toBe('/api/v1/workflows/vm/create-vm/log');
+    expect(url.searchParams.get('podName')).toBe('failed-pod');
+    expect(url.searchParams.get('logOptions.follow')).toBe('false');
+  });
+});
+
 describe('suspendedNodesOf', () => {
   // Shaped like a real status.nodes map, including the trap: a suspended node
   // reports phase Running, exactly like a busy container step.

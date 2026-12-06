@@ -58,6 +58,7 @@ describe('createRouter', () => {
     reconcileRequest?: jest.Mock<Promise<ReconcileOutcome>, [PlatformRequest]>;
     suspendedNodesFor?: (name: string, ns?: string) => Promise<SuspendedNode[]>;
     workflowGraphFor?: (name: string, ns?: string) => Promise<WorkflowInfo>;
+    podLogsFor?: (workflow: string, pod: string, ns?: string) => Promise<string>;
     resumeNode?: jest.Mock<Promise<void>, [string, string, object]>;
     stopWorkflow?: jest.Mock<Promise<void>, [string, object]>;
     config?: RootConfigService;
@@ -84,6 +85,7 @@ describe('createRouter', () => {
       stopWorkflow: opts.stopWorkflow,
       suspendedNodesFor: opts.suspendedNodesFor,
       workflowGraphFor: opts.workflowGraphFor,
+      podLogsFor: opts.podLogsFor,
       resumeNode: opts.resumeNode,
       config: opts.config,
       resourceDataFor: opts.resourceDataFor,
@@ -132,6 +134,56 @@ describe('createRouter', () => {
       .expect(200);
     expect(workflowGraphFor).toHaveBeenCalledWith('root', 'resources');
     expect(res.body).toEqual({ ...graph, suspendedNodes: [] });
+  });
+
+  it('scopes pod logs to failed nodes in related workflows and authorized users', async () => {
+    const workflowGraphFor = jest.fn().mockResolvedValue({
+      name: 'root',
+      nodes: [],
+      childWorkflows: [
+        {
+          name: 'create-vm',
+          parentName: 'root',
+          phase: 'Failed',
+          nodes: [
+            {
+              id: 'node-123',
+              type: 'Pod',
+              phase: 'Failed',
+              podName: 'resolved-pod',
+            },
+          ],
+        },
+      ],
+    });
+    const podLogsFor = jest.fn().mockResolvedValue('VM provisioning failed');
+    const { app, store } = await makeApp({
+      result: AuthorizeResult.ALLOW,
+      workflowGraphFor,
+      podLogsFor,
+    });
+    const created = await request(app)
+      .post('/requests')
+      .send(NEW_REQUEST)
+      .expect(201);
+    await store.setWorkflow(created.body.id, { name: 'root', namespace: 'vm' });
+    const base = `/requests/${created.body.id}/workflow`;
+
+    await request(app)
+      .get(`${base}/create-vm/nodes/node-123/logs`)
+      .set('Authorization', asAdmin)
+      .expect(403);
+    await request(app).get(`${base}/unrelated/nodes/node-123/logs`).expect(404);
+    await request(app)
+      .get(`${base}/create-vm/nodes/resolved-pod/logs`)
+      .expect(404);
+    expect(podLogsFor).not.toHaveBeenCalled();
+
+    await request(app)
+      .get(`${base}/create-vm/nodes/node-123/logs`)
+      .expect('Cache-Control', 'no-store')
+      .expect(200, { logs: 'VM provisioning failed' });
+    expect(podLogsFor).toHaveBeenCalledWith('create-vm', 'resolved-pod', 'vm');
   });
 
   it('creates a request (201, PENDING_APPROVAL, requester = actor)', async () => {

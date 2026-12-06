@@ -101,7 +101,12 @@ export interface WorkflowNode {
   name: string;
   type?: string;
   phase?: string;
+  podName?: string;
   children: string[];
+}
+
+export function isWorkflowFailure(phase?: string): boolean {
+  return phase === 'Failed' || phase === 'Error';
 }
 
 export interface ChildWorkflow {

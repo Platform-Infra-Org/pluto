@@ -528,6 +528,7 @@ export const platformRequestsPlugin = createBackendPlugin({
             onCreated: notify.approvalNeeded,
             onDecided: notify.decided,
             workflowGraphFor: (name, namespace) => argo.workflowGraphFor(name, namespace),
+            podLogsFor: (workflow, pod, namespace) => argo.podLogsFor(workflow, pod, namespace),
             suspendedNodesFor: (name, namespace) =>
               argo.suspendedNodesFor(name, namespace),
             resumeNode: (name, nodeId, opts) =>
