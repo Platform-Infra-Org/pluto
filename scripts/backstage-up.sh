@@ -45,6 +45,10 @@ proxy:
 # stack is where they get switched on. Production leaves this unset.
 platform:
   demoOptions: true
+  # Seed the config API (/api/config) with config-api's sample data — imported
+  # once, on startup, while its tables are empty.
+  config:
+    importDir: ${REPO_ROOT}/deploy/dev/config-api
 EOF
 )"
   if [ -s "$LOCAL_CONFIG" ]; then

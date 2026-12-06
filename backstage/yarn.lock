@@ -5626,7 +5626,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@internal/backstage-plugin-platform-config-backend@workspace:plugins/platform-config-backend":
+"@internal/backstage-plugin-platform-config-backend@workspace:^, @internal/backstage-plugin-platform-config-backend@workspace:plugins/platform-config-backend":
   version: 0.0.0-use.local
   resolution: "@internal/backstage-plugin-platform-config-backend@workspace:plugins/platform-config-backend"
   dependencies:
@@ -13610,6 +13610,7 @@ __metadata:
     "@backstage/plugin-techdocs-backend": "npm:^2.2.2"
     "@backstage/plugin-user-settings-backend": "npm:^0.4.5"
     "@internal/backstage-plugin-permission-backend-module-platform-rbac": "workspace:^"
+    "@internal/backstage-plugin-platform-config-backend": "workspace:^"
     "@internal/backstage-plugin-platform-requests-backend": "workspace:^"
     "@internal/backstage-plugin-scaffolder-backend-module-platform-actions": "workspace:^"
     app: "link:../app"

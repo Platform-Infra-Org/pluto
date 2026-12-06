@@ -30,11 +30,10 @@ describe('mongoToRows', () => {
     expect(byKey.get(prod.parentKey!)!.name).toBe('compute-island-a');
     expect(nodes[0].parentKey).toBeNull();
     // Parents always come before their children.
-    nodes.forEach((n, i) => {
-      if (n.parentKey) {
-        expect(nodes.findIndex(p => p.key === n.parentKey)).toBeLessThan(i);
-      }
-    });
+    const parentIndexes = nodes
+      .map((n, i) => [nodes.findIndex(p => p.key === n.parentKey), i])
+      .slice(1);
+    expect(parentIndexes.every(([parent, child]) => parent < child)).toBe(true);
   });
 
   it('keeps naming tokens verbatim, including bare-string spaces', () => {

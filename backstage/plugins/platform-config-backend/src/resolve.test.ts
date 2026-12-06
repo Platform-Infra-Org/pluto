@@ -76,8 +76,12 @@ describe('resolveConfig', () => {
           space: {
             s: {
               network: {
-                core: { region: { 'us-east': { config: { aws_vpc_id: 'vpc-core' } } } },
-                edge: { region: { 'us-east': { config: { aws_vpc_id: 'vpc-edge' } } } },
+                core: {
+                  region: { 'us-east': { config: { aws_vpc_id: 'vpc-core' } } },
+                },
+                edge: {
+                  region: { 'us-east': { config: { aws_vpc_id: 'vpc-edge' } } },
+                },
               },
             },
           },
@@ -129,7 +133,10 @@ describe('coordinateCatalog / coordinateTree', () => {
 describe('resolveNaming', () => {
   it('looks up each supplied level, {} for the rest', () => {
     expect(
-      resolveNaming(naming, { network: 'backbone-net', environment: 'staging' }),
+      resolveNaming(naming, {
+        network: 'backbone-net',
+        environment: 'staging',
+      }),
     ).toEqual({
       network: { host: 'bb', cname: 'net' },
       region: {},
@@ -144,9 +151,13 @@ describe('resolveNaming', () => {
       string,
       Record<string, unknown>
     >;
-    expect(Object.keys(all).sort()).toEqual(
-      ['environment', 'island', 'network', 'region', 'space'],
-    );
+    expect(Object.keys(all).sort()).toEqual([
+      'environment',
+      'island',
+      'network',
+      'region',
+      'space',
+    ]);
     expect(all.environment).toEqual({
       staging: { host: 'stg', cname: 'stage' },
       production: { host: 'prd', cname: 'prod' },
@@ -200,9 +211,9 @@ describe('validateCoordinates', () => {
   });
 
   it('is permissive for an empty allowlist and for omitted values', () => {
-    expect(validateCoordinates({ network: 'anything' }, allowed, false)).toEqual(
-      [],
-    );
+    expect(
+      validateCoordinates({ network: 'anything' }, allowed, false),
+    ).toEqual([]);
     expect(validateCoordinates({}, allowed, false)).toEqual([]);
   });
 });

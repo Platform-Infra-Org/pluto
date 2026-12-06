@@ -39,11 +39,13 @@ export type NewNode = Omit<NodeRow, 'id' | 'parentId'> & {
   parentKey: string | null;
 };
 
-export type NamingRow = { level: CoordinateLevel; name: string; tokens: unknown };
+export type NamingRow = {
+  level: CoordinateLevel;
+  name: string;
+  tokens: unknown;
+};
 
-export type Coordinates = Partial<
-  Record<CoordinateLevel | 'project', string>
->;
+export type Coordinates = Partial<Record<CoordinateLevel | 'project', string>>;
 
 /** The coordinate tree and naming tokens, in the plugin database. */
 export class ConfigStore {

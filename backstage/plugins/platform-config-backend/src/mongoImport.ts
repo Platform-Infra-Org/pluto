@@ -40,7 +40,9 @@ export function mongoToRows(
     const childLevel = LEVELS[depth];
     if (!childLevel || node[childLevel] === undefined) return;
     if (!isRecord(node[childLevel])) {
-      throw new Error(`'${key ? `${key}/` : ''}${childLevel}' is not an object`);
+      throw new Error(
+        `'${key ? `${key}/` : ''}${childLevel}' is not an object`,
+      );
     }
     for (const [childName, child] of Object.entries(node[childLevel])) {
       const childKey = `${key ? `${key}/` : ''}${childLevel}/${childName}`;

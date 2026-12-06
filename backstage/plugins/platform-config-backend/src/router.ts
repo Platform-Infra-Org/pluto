@@ -1,0 +1,157 @@
+import { HttpAuthService, LoggerService } from '@backstage/backend-plugin-api';
+import express from 'express';
+import Router from 'express-promise-router';
+import { bearerFrom, ExternalVerifier } from './externalAuth';
+import {
+  coordinateCatalog,
+  coordinateTree,
+  resolveConfig,
+  resolveNaming,
+  validateCoordinates,
+} from './resolve';
+import { ConfigStore, Coordinates, LEVELS } from './store';
+
+const FIELDS = [...LEVELS, 'project'] as const;
+
+/** config-api's error shape: `{ detail }`, never Backstage's `{ error }`. */
+class HttpError extends Error {
+  constructor(readonly status: number, readonly detail: unknown) {
+    super(typeof detail === 'string' ? detail : 'error');
+  }
+}
+
+export async function createRouter(opts: {
+  httpAuth: HttpAuthService;
+  store: Pick<ConfigStore, 'loadNodes' | 'loadNaming'>;
+  listProjects: () => Promise<string[]>;
+  verifier?: ExternalVerifier;
+  logger: LoggerService;
+}): Promise<express.Router> {
+  const { httpAuth, store, verifier, logger } = opts;
+  const router = Router();
+
+  /**
+   * A pluto credential (user or service) always works. Failing that — and
+   * only when AUTH_ENABLED — an external SSO token. Trying Backstage first
+   * matters: a pluto user's token is a bearer JWT too, and the external
+   * verifier would reject it.
+   */
+  const authenticate = async (
+    req: express.Request,
+    externalAllowed: boolean,
+  ) => {
+    try {
+      await httpAuth.credentials(req, { allow: ['user', 'service'] });
+      return;
+    } catch {
+      // fall through to the external token
+    }
+    const token =
+      externalAllowed && verifier
+        ? bearerFrom(req.header(verifier.headerName))
+        : undefined;
+    if (!token) throw new HttpError(401, 'Not authenticated');
+    const result = await verifier!.verify(token);
+    if (!result.ok) throw new HttpError(401, result.detail);
+  };
+
+  const listProjects = async () => {
+    try {
+      return await opts.listProjects();
+    } catch (e) {
+      logger.warn(`listing catalog groups failed: ${e}`);
+      throw new HttpError(503, 'Catalog unavailable');
+    }
+  };
+
+  const coordinatesOf = (req: express.Request): Coordinates =>
+    Object.fromEntries(
+      FIELDS.flatMap(f =>
+        typeof req.query[f] === 'string' && req.query[f]
+          ? [[f, req.query[f] as string]]
+          : [],
+      ),
+    );
+
+  const metadata = (c: Coordinates) =>
+    Object.fromEntries(FIELDS.map(f => [f, c[f] ?? null]));
+
+  const validated = async (req: express.Request, required: boolean) => {
+    const c = coordinatesOf(req);
+    const nodes = await store.loadNodes();
+    const allowed = {
+      ...coordinateCatalog(nodes),
+      project: await listProjects(),
+    };
+    const issues = validateCoordinates(c, allowed, required);
+    if (issues.length) throw new HttpError(422, issues);
+    return { c, nodes };
+  };
+
+  router.use(async (req, _res, next) => {
+    await authenticate(req, req.path !== '/nodes');
+    next();
+  });
+
+  router.get('/projects', async (_req, res) => {
+    const projects = await listProjects();
+    if (!projects.length) {
+      throw new HttpError(404, 'The project inventory catalog is empty.');
+    }
+    res.json({ projects });
+  });
+
+  router.get('/coordinates', async (_req, res) => {
+    const catalog = coordinateCatalog(await store.loadNodes());
+    res.json({ ...catalog, projects: await listProjects() });
+  });
+
+  router.get('/coordinates/tree', async (_req, res) => {
+    const coordinates = coordinateTree(await store.loadNodes());
+    res.json({ coordinates, projects: await listProjects() });
+  });
+
+  router.get('/config', async (req, res) => {
+    const { c, nodes } = await validated(req, true);
+    const configurations = resolveConfig(nodes, c);
+    if (!Object.keys(configurations).length) {
+      throw new HttpError(404, 'No matching configuration metrics located.');
+    }
+    res.json({ metadata: metadata(c), configurations });
+  });
+
+  router.get('/naming', async (req, res) => {
+    const { c } = await validated(req, false);
+    const naming_parts = resolveNaming(await store.loadNaming(), c);
+    if (!Object.keys(naming_parts).length) {
+      throw new HttpError(404, 'Target translation guidelines missing.');
+    }
+    res.json({ metadata: metadata(c), naming_parts });
+  });
+
+  /** The admin view: every node with its own config. Pluto users only. */
+  router.get('/nodes', async (_req, res) => {
+    res.json({
+      nodes: await store.loadNodes(),
+      naming: await store.loadNaming(),
+    });
+  });
+
+  router.use(
+    (
+      err: unknown,
+      _req: express.Request,
+      res: express.Response,
+      next: express.NextFunction,
+    ) => {
+      if (!(err instanceof HttpError)) {
+        next(err);
+        return;
+      }
+      if (err.status === 401) res.setHeader('WWW-Authenticate', 'Bearer');
+      res.status(err.status).json({ detail: err.detail });
+    },
+  );
+
+  return router;
+}

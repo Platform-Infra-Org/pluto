@@ -1,3 +1,4 @@
+export { platformConfigPlugin as default } from './plugin';
 export type {
   NodeRow,
   NamingRow,

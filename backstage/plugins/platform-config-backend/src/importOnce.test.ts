@@ -1,0 +1,38 @@
+import { mockServices, TestDatabases } from '@backstage/backend-test-utils';
+import { ConfigStore } from './store';
+import { importOnce } from './importOnce';
+import { seedDir as dir } from './testSeed';
+
+jest.setTimeout(60_000);
+
+describe('importOnce', () => {
+  const databases = TestDatabases.create({ disableDocker: true });
+
+  async function store() {
+    const knex = await databases.init('SQLITE_3');
+    return ConfigStore.create(mockServices.database({ knex }));
+  }
+
+  it('imports the export files into empty tables', async () => {
+    const s = await store();
+    expect(await importOnce(s, dir)).toEqual({ nodes: 7, naming: 7 });
+    expect(await s.loadNodes()).toHaveLength(7);
+  });
+
+  it('never touches tables that already hold data', async () => {
+    const s = await store();
+    await importOnce(s, dir);
+    await s.replaceAll([], [{ level: 'space', name: 'kept', tokens: 'k' }]);
+    expect(await importOnce(s, dir)).toBeUndefined();
+    expect(await s.loadNaming()).toEqual([
+      { level: 'space', name: 'kept', tokens: 'k' },
+    ]);
+  });
+
+  it('throws naming the missing file', async () => {
+    const s = await store();
+    await expect(importOnce(s, '/nonexistent')).rejects.toThrow(
+      /enterprise_configuration\.json/,
+    );
+  });
+});

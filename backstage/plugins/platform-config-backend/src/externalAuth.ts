@@ -108,7 +108,10 @@ function getJson(
   return new Promise((resolve, reject) => {
     const req = lib.get(
       url,
-      { timeout: timeoutMs, rejectUnauthorized: !insecure } as https.RequestOptions,
+      {
+        timeout: timeoutMs,
+        rejectUnauthorized: !insecure,
+      } as https.RequestOptions,
       res => {
         let body = '';
         res.on('data', chunk => (body += chunk));
@@ -149,7 +152,9 @@ export async function createExternalVerifier(
   if (materials.length !== 1) {
     throw new AuthConfigError(
       materials.length
-        ? `AUTH_ENABLED=true with more than one verification material (${materials.join(', ')}); configure exactly one`
+        ? `AUTH_ENABLED=true with more than one verification material (${materials.join(
+            ', ',
+          )}); configure exactly one`
         : 'AUTH_ENABLED=true but no verification material: set AUTH_OIDC_ISSUER, AUTH_JWKS_URL, AUTH_PUBLIC_KEY_PEM/AUTH_PUBLIC_KEY_PATH or AUTH_HS256_SECRET',
     );
   }
@@ -159,7 +164,10 @@ export async function createExternalVerifier(
   if (env.oidcIssuer || env.jwksUrl) {
     let jwksUri = env.jwksUrl;
     if (!jwksUri) {
-      const discoveryUrl = `${env.oidcIssuer!.replace(/\/$/, '')}/.well-known/openid-configuration`;
+      const discoveryUrl = `${env.oidcIssuer!.replace(
+        /\/$/,
+        '',
+      )}/.well-known/openid-configuration`;
       try {
         const doc = await getJson(discoveryUrl, {
           insecure: !env.oidcVerifySsl,
@@ -167,10 +175,14 @@ export async function createExternalVerifier(
         });
         jwksUri = doc?.jwks_uri;
       } catch (e) {
-        throw new AuthConfigError(`OIDC discovery failed at ${discoveryUrl}: ${e}`);
+        throw new AuthConfigError(
+          `OIDC discovery failed at ${discoveryUrl}: ${e}`,
+        );
       }
       if (!jwksUri) {
-        throw new AuthConfigError(`OIDC discovery at ${discoveryUrl} has no jwks_uri`);
+        throw new AuthConfigError(
+          `OIDC discovery at ${discoveryUrl} has no jwks_uri`,
+        );
       }
     }
     key = createRemoteJWKSet(new URL(jwksUri), {
@@ -189,7 +201,9 @@ export async function createExternalVerifier(
     try {
       key = await importSPKI(pem, env.algorithms[0] ?? 'RS256');
     } catch (e) {
-      throw new AuthConfigError(`AUTH_PUBLIC_KEY is not a valid public key: ${e}`);
+      throw new AuthConfigError(
+        `AUTH_PUBLIC_KEY is not a valid public key: ${e}`,
+      );
     }
   }
 
@@ -210,8 +224,10 @@ export async function createExternalVerifier(
           return { ok: false, detail: 'Token has expired' };
         }
         if (e instanceof errors.JWTClaimValidationFailed) {
-          if (e.claim === 'aud') return { ok: false, detail: 'Invalid token audience' };
-          if (e.claim === 'iss') return { ok: false, detail: 'Invalid token issuer' };
+          if (e.claim === 'aud')
+            return { ok: false, detail: 'Invalid token audience' };
+          if (e.claim === 'iss')
+            return { ok: false, detail: 'Invalid token issuer' };
         }
         return { ok: false, detail: 'Invalid token' };
       }

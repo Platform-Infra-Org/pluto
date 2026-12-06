@@ -1,12 +1,6 @@
 import http from 'http';
 import { AddressInfo } from 'net';
-import {
-  exportJWK,
-  exportSPKI,
-  generateKeyPair,
-  KeyLike,
-  SignJWT,
-} from 'jose';
+import { exportJWK, exportSPKI, generateKeyPair, KeyLike, SignJWT } from 'jose';
 import {
   AuthConfigError,
   AuthEnv,
@@ -32,7 +26,11 @@ function token(
     alg = 'RS256',
     exp = '5m',
     claims = {},
-  }: { alg?: string; exp?: string | null; claims?: Record<string, unknown> } = {},
+  }: {
+    alg?: string;
+    exp?: string | null;
+    claims?: Record<string, unknown>;
+  } = {},
 ) {
   let jwt = new SignJWT({ ...claims })
     .setProtectedHeader({ alg, kid: 'test-kid' })
@@ -170,8 +168,11 @@ describe('createExternalVerifier', () => {
         env({ audience: 'infra-config-api' }),
       ))!;
       expect(
-        (await v.verify(await token(priv, { claims: { aud: 'infra-config-api' } })))
-          .ok,
+        (
+          await v.verify(
+            await token(priv, { claims: { aud: 'infra-config-api' } }),
+          )
+        ).ok,
       ).toBe(true);
       expect(
         await v.verify(await token(priv, { claims: { aud: 'someone-else' } })),
@@ -200,7 +201,11 @@ describe('createExternalVerifier', () => {
   it('supports an HS256 shared secret', async () => {
     const secret = 'x'.repeat(32);
     const v = (await createExternalVerifier(
-      env({ publicKeyPem: undefined, hs256Secret: secret, algorithms: ['HS256'] }),
+      env({
+        publicKeyPem: undefined,
+        hs256Secret: secret,
+        algorithms: ['HS256'],
+      }),
     ))!;
     const t = await token(new TextEncoder().encode(secret), { alg: 'HS256' });
     expect((await v.verify(t)).ok).toBe(true);
@@ -215,10 +220,16 @@ describe('createExternalVerifier', () => {
     beforeAll(async () => {
       const pair = await generateKeyPair('RS256');
       oidcPriv = pair.privateKey;
-      const jwk = { ...(await exportJWK(pair.publicKey)), kid: 'test-kid', alg: 'RS256' };
+      const jwk = {
+        ...(await exportJWK(pair.publicKey)),
+        kid: 'test-kid',
+        alg: 'RS256',
+      };
       server = http.createServer((req, res) => {
         if (req.url === '/realms/p/.well-known/openid-configuration') {
-          res.writeHead(discoveryStatus, { 'content-type': 'application/json' });
+          res.writeHead(discoveryStatus, {
+            'content-type': 'application/json',
+          });
           res.end(JSON.stringify({ jwks_uri: `${base}/certs` }));
         } else if (req.url === '/certs') {
           res.writeHead(200, { 'content-type': 'application/json' });
@@ -239,23 +250,29 @@ describe('createExternalVerifier', () => {
       discoveryStatus = 200;
       const v = (await createExternalVerifier(oidc()))!;
       const iss = `${base}/realms/p`;
-      expect((await v.verify(await token(oidcPriv, { claims: { iss } }))).ok).toBe(
-        true,
-      );
       expect(
-        await v.verify(await token(oidcPriv, { claims: { iss: 'https://evil/' } })),
+        (await v.verify(await token(oidcPriv, { claims: { iss } }))).ok,
+      ).toBe(true);
+      expect(
+        await v.verify(
+          await token(oidcPriv, { claims: { iss: 'https://evil/' } }),
+        ),
       ).toEqual({ ok: false, detail: 'Invalid token issuer' });
     });
 
     it('lets an explicit JWKS URL skip discovery', async () => {
       discoveryStatus = 500;
       const v = (await createExternalVerifier(
-        env({ publicKeyPem: undefined, oidcIssuer: `${base}/realms/p`, jwksUrl: `${base}/certs` }),
+        env({
+          publicKeyPem: undefined,
+          oidcIssuer: `${base}/realms/p`,
+          jwksUrl: `${base}/certs`,
+        }),
       ))!;
       const iss = `${base}/realms/p`;
-      expect((await v.verify(await token(oidcPriv, { claims: { iss } }))).ok).toBe(
-        true,
-      );
+      expect(
+        (await v.verify(await token(oidcPriv, { claims: { iss } }))).ok,
+      ).toBe(true);
     });
 
     it('fails fast when discovery fails', async () => {
