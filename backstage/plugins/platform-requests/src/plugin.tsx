@@ -10,13 +10,19 @@ import DashboardIcon from '@material-ui/icons/Dashboard';
 import HomeIcon from '@material-ui/icons/Home';
 import StorageIcon from '@material-ui/icons/Storage';
 import AddCircleOutlineIcon from '@material-ui/icons/AddCircleOutline';
+import SettingsIcon from '@material-ui/icons/Settings';
 import { requestsApiRef, RequestsClient } from './api';
+import {
+  platformConfigApiRef,
+  PlatformConfigClient,
+} from './platformConfigApi';
 import {
   rootRouteRef,
   homeRouteRef,
   requestRouteRef,
   resourcesRouteRef,
   dashboardRouteRef,
+  adminRouteRef,
 } from './routes';
 
 const requestsApi = ApiBlueprint.make({
@@ -27,6 +33,17 @@ const requestsApi = ApiBlueprint.make({
       deps: { discoveryApi: discoveryApiRef, fetchApi: fetchApiRef },
       factory: ({ discoveryApi, fetchApi }) =>
         new RequestsClient({ discoveryApi, fetchApi }),
+    }),
+});
+
+const platformConfigApi = ApiBlueprint.make({
+  name: 'platform-config',
+  params: defineParams =>
+    defineParams({
+      api: platformConfigApiRef,
+      deps: { discoveryApi: discoveryApiRef, fetchApi: fetchApiRef },
+      factory: ({ discoveryApi, fetchApi }) =>
+        new PlatformConfigClient({ discoveryApi, fetchApi }),
     }),
 });
 
@@ -104,16 +121,30 @@ const dashboardPage = PageBlueprint.make({
   },
 });
 
+const adminPage = PageBlueprint.make({
+  name: 'admin',
+  params: {
+    path: '/admin',
+    title: 'Admin',
+    noHeader: true,
+    icon: <SettingsIcon />,
+    routeRef: adminRouteRef,
+    loader: () => import('./components/AdminPage').then(m => <m.AdminPage />),
+  },
+});
+
 export default createFrontendPlugin({
   pluginId: 'platform-requests',
   extensions: [
     requestsApi,
+    platformConfigApi,
     homePage,
     requestsPage,
     requestCatalogPage,
     resourcesPage,
     requestPage,
     dashboardPage,
+    adminPage,
   ],
   routes: { root: rootRouteRef },
 });

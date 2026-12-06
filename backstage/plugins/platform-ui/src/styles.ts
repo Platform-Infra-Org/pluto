@@ -3243,4 +3243,25 @@ tr[id^="cleanup-target-"] { scroll-margin-top: 24px; }
   .sc .sc-request-catalog-template { align-items: flex-start; flex-wrap: wrap; padding: 13px; }
   .sc .sc-request-catalog-template-copy { flex-basis: calc(100% - 30px); }
 }
+
+/* Admin -> Coordinates: the tree reads as a menu. Selection is marked by the
+   cursor glyph and a border, never by colour alone. */
+.sc-coord-tree { list-style: none; margin: 0; padding: 0; }
+.sc-coord-node { display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 6px 8px; border: 0; border-left: var(--sc-border-w) solid transparent;
+  background: none; color: hsl(var(--sc-fg)); font: inherit; font-size: 15px;
+  text-align: left; cursor: pointer; border-radius: var(--sc-radius); }
+.sc-coord-node:hover { background: hsl(var(--sc-muted) / .5); }
+.sc-coord-node:focus-visible { outline: 2px solid hsl(var(--sc-primary)); outline-offset: 1px; }
+.sc-coord-node[aria-current="true"] { border-left-color: hsl(var(--sc-primary));
+  background: hsl(var(--sc-primary) / .12); }
+.sc-coord-caret { font-family: var(--sc-font-ui); font-size: 11px; width: 12px; flex: 0 0 auto;
+  color: hsl(var(--sc-muted-fg)); }
+.sc-coord-level { font-family: var(--sc-font-ui); font-size: 11px; text-transform: uppercase;
+  color: hsl(var(--sc-muted-fg)); min-width: 92px; }
+.sc-coord-section { margin-top: 18px; }
+.sc-coord-section:first-child { margin-top: 0; }
+.sc-coord-section h3 { font-family: var(--sc-font-ui); font-size: 12px; text-transform: uppercase;
+  color: hsl(var(--sc-muted-fg)); margin: 0 0 8px; }
+.sc-coord-projects { display: flex; flex-wrap: wrap; gap: 8px; }
 `;

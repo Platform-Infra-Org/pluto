@@ -150,7 +150,8 @@ export function DynamicSelectFieldComponent(props: any) {
       opts.intervalMs,
       u =>
         fetchApi.fetch(u).then(res => {
-          if (!res.ok) throw new Error(`${res.status} ${res.statusText}`.trim());
+          if (!res.ok)
+            throw new Error(`${res.status} ${res.statusText}`.trim());
           return res.json();
         }),
       ({ data, error }) => {

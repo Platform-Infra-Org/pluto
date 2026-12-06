@@ -18,6 +18,12 @@ describe('navItemVisible', () => {
     }
   });
 
+  it('offers the Admin tab to admins only', () => {
+    expect(navItemVisible('/admin', false)).toBe(false);
+    expect(navItemVisible('/admin', undefined)).toBe(false);
+    expect(navItemVisible('/admin', true)).toBe(true);
+  });
+
   it('still hides the always-hidden routes from admins', () => {
     expect(navItemVisible('/catalog-graph', true)).toBe(false);
     expect(navItemVisible('/create', true)).toBe(false);
