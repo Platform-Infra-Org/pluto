@@ -1,0 +1,84 @@
+# Reference: config API (`/api/config`)
+
+Infrastructure coordinates (`space → network → region → island → environment`,
+plus `project`), the config that cascades down them, and naming tokens. Served
+by `backstage-plugin-platform-config-backend` (plugin id `config`) from pluto's
+Postgres. It replaces the standalone config-api; bodies, status codes and
+messages are the same, so a caller only changes its base URL from
+`…/api/v1/infra` to `https://<pluto>/api/config`.
+
+Everything is read-only. The data arrives once by import (see **[Migrate from
+config-api](../how-to/migrate-from-config-api.md)**); projects are the
+catalog's groups in the `default` namespace and are managed there, not here.
+
+## Routes
+
+All `GET`. Coordinates are query parameters.
+
+| Route | Returns | Errors |
+|---|---|---|
+| `/projects` | `{ "projects": [...] }` — group names, sorted | `404 {"detail": "The project inventory catalog is empty."}` |
+| `/coordinates` | `{ "space": [...], "network": [...], "region": [...], "island": [...], "environment": [...], "projects": [...] }` — every value per level, sorted | — (empty arrays when nothing is loaded) |
+| `/coordinates/tree` | `{ "coordinates": { space: { network: { region: { island: [env, …] } } } }, "projects": [...] }` | — (`{"coordinates": {}, "projects": []}` when empty) |
+| `/config?space&network&region&island&environment&project` | `{ "metadata": {…}, "configurations": {…} }` — `config` merged root → environment, deeper wins | `422` when any of the six is missing or unknown; `404 {"detail": "No matching configuration metrics located."}` |
+| `/naming?…` (all optional) | `{ "metadata": {…}, "naming_parts": {…} }` — tokens per supplied level (`{}` where none); with no level given, the whole dictionary | `422` for an unknown value; `404 {"detail": "Target translation guidelines missing."}` |
+| `/nodes` | `{ "nodes": [...], "naming": [...] }` — the raw rows, for the Admin page | pluto credentials only |
+
+`metadata` echoes all six coordinates, `null` where omitted.
+
+**422** bodies have FastAPI's shape, as config-api did:
+
+```json
+{ "detail": [ { "loc": ["query", "project"], "msg": "Value error, 'intruder-app' is not a valid project", "type": "value_error", "input": "intruder-app" } ] }
+```
+
+A supplied value must exist at its level somewhere in the tree (or be a
+catalog group, for `project`). A level with nothing loaded accepts anything.
+
+If the catalog cannot be reached, routes that need projects answer
+`503 {"detail": "Catalog unavailable"}`.
+
+## Auth
+
+Every route accepts either:
+
+- a **pluto credential** — a signed-in user, or a Backstage service token
+  (`backend.auth.externalAccess`); or
+- when `AUTH_ENABLED=true`, an **external bearer JWT** (SSO/OIDC), verified
+  with config-api's rules and env variables.
+
+Nothing is ever open. This is the one deliberate difference from config-api:
+there, `AUTH_ENABLED=false` (the default) served every route to anyone; here it
+only switches the external-JWT path off. `/nodes` never accepts an external JWT.
+
+| Env variable | Default | Meaning |
+|---|---|---|
+| `AUTH_ENABLED` | `false` | Accept external JWTs |
+| `AUTH_OIDC_ISSUER` | — | Discover the JWKS from `<issuer>/.well-known/openid-configuration` at startup; also the expected `iss` |
+| `AUTH_OIDC_VERIFY_SSL` | `true` | TLS verification for discovery and JWKS fetches |
+| `AUTH_OIDC_TIMEOUT` | `10` | Seconds, discovery and JWKS fetches |
+| `AUTH_JWKS_URL` | — | Explicit JWKS endpoint; skips discovery |
+| `AUTH_JWKS_CACHE_TTL` | `3600` | Seconds to cache keys |
+| `AUTH_PUBLIC_KEY_PEM` / `AUTH_PUBLIC_KEY_PATH` | — | Offline public key (`\n` escapes in the PEM are accepted) |
+| `AUTH_HS256_SECRET` | — | Shared secret |
+| `AUTH_AUDIENCE` | — | Expected `aud`; unset skips the check |
+| `AUTH_ISSUER` | — | Expected `iss` for the non-OIDC materials |
+| `AUTH_ALGORITHMS` | `["RS256"]` | JSON array (a comma list also works) |
+| `AUTH_HEADER_NAME` | `Authorization` | Header carrying `Bearer <jwt>` |
+
+With `AUTH_ENABLED=true`, exactly one material must be set (the OIDC issuer
+and/or JWKS URL count as one); none, several, or a failed discovery **stops
+the backend from starting**. Tokens must carry `exp`. 401 bodies:
+`Not authenticated` (with `WWW-Authenticate: Bearer`), `Invalid token`,
+`Token has expired`, `Invalid token audience`, `Invalid token issuer`.
+
+`AUTH_EXCLUDE_PATHS` has no equivalent and is ignored — Backstage owns its own
+health and metrics routes.
+
+In Helm, pass these through `extraEnv` (secrets via a `secretKeyRef`).
+
+## Storage
+
+Two tables in the plugin's database (`backstage_plugin_config`):
+`config_nodes` (one row per tree node, `parent_id` linking it up, a single
+`root` row for global config) and `config_naming` (`level`, `name`, `tokens`).

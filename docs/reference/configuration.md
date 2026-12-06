@@ -172,6 +172,22 @@ gitignored `app-config.local.yaml` that `scripts/backstage-up.sh` writes. With
 it off the route answers 404 naming this key, so an example that goes quiet
 explains itself.
 
+## `platform.config`
+
+```yaml
+platform:
+  config:
+    importDir: /config-import
+```
+
+`importDir` holds `enterprise_configuration.json` and `naming_conventions.json`
+(`mongoexport --jsonArray` output). Imported on startup **only while the
+config tables are empty** — the one-time migration from config-api, and the
+dev stack's sample data. See **[Migrate from
+config-api](../how-to/migrate-from-config-api.md)**. The API's `AUTH_*`
+variables are environment variables, not config keys — see
+**[Config API](config-api.md#auth)**.
+
 ## `platform.uploads`
 
 ```yaml

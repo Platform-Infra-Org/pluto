@@ -58,8 +58,9 @@ repo. Three external systems: Keycloak→LDAP (identity), Gitea/Bitbucket
 |---|---|
 | `plugin-platform-common` | shared types — `RequestState`, `ArgoSubmitSpec`, `SecretFieldSpec`, tokens contract |
 | `backstage-plugin-platform-requests-backend` | store, state machine, Argo client, resolvers, secrets, retention, router |
-| `plugin-platform-requests` | request pages, Resource entity cards/tab, workflow + relations graphs |
+| `plugin-platform-requests` | request pages, Admin page, Resource entity cards/tab, workflow + relations graphs |
 | `plugin-platform-ui` | design system, theme, scheme picker, nav, quickstart, DynamicSelect, catalog graph |
+| `backstage-plugin-platform-config-backend` | config API at `/api/config` — coordinates, cascading config, naming; projects = catalog groups |
 | `backstage-plugin-scaffolder-backend-module-platform-actions` | the `platform:request:submit` action |
 | `backstage-plugin-permission-backend-module-platform-rbac` | RBAC permission policy |
 

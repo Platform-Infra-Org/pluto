@@ -53,7 +53,7 @@ function TreeLevel({
               onClick={() => onPick(n)}
             >
               <span className="sc-coord-caret" aria-hidden="true">
-                {branch ? (expanded ? 'v' : '>') : ''}
+                {branch && (expanded ? 'v' : '>')}
               </span>
               <span className="sc-coord-level">{n.level}</span>
               <span>{n.name}</span>
