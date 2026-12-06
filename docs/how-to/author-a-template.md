@@ -128,6 +128,54 @@ parameters. Anything named in `parameters` wins over the forwarded value of the
 same name; `forwardParams: false` suppresses the forwarding entirely. See
 **[Submit tokens](../reference/tokens.md)** for the coercion rules.
 
+### Show workflows launched by a workflow
+
+Pluto's request graph can follow separate Argo Workflows created by a
+dispatcher or a provisioning step. In the same namespace, Pluto groups
+Workflows whose `metadata.labels.run_id` matches the non-empty `run_id` on
+the request's root Workflow. Use a unique value for each run. Without launcher
+metadata, Pluto shows the matching Workflows alongside one another.
+
+Workflows may also be linked using `platform.io/root-workflow-uid` on the
+child Workflow objects. For children of the root, Argo's
+[`{{workflow.uid}}` variable](https://argo-workflows.readthedocs.io/en/release-3.5/variables/)
+provides the value for the root label.
+
+```yaml
+metadata:
+  labels:
+    platform.io/root-workflow-uid: "{{workflow.uid}}"
+  annotations:
+    platform.io/parent-workflow-uid: "{{workflow.uid}}"
+```
+
+When one child launches another, pass the original root UID through and reuse
+it for `platform.io/root-workflow-uid`. Set
+`platform.io/parent-workflow-uid` to the immediate launcher's Workflow UID,
+or use an Argo Workflow owner reference if the launcher already sets one.
+To draw the connection from the specific step, set the child's
+`platform.io/parent-node` annotation to the launching
+`status.nodes[].id` or full `status.nodes[].name` in that parent. If the
+launcher supplies only the Workflow UID, the graph connects at the workflow
+level. Add the metadata when submitting each child, before it starts running.
+
+For a launcher running in a container or script step, read the node ID from its
+pod and copy the value into the child Workflow's `platform.io/parent-node`
+annotation. [Argo initializes this pod annotation](https://github.com/argoproj/argo-workflows/blob/v3.5.11/workflow/controller/workflowpod.go#L148-L159).
+
+```yaml
+env:
+  - name: PLUTO_PARENT_NODE
+    valueFrom:
+      fieldRef:
+        fieldPath: "metadata.annotations['workflows.argoproj.io/node-id']"
+```
+
+The root Workflow drives the request's outcome. If a request should stay in
+progress until all child work completes, the root must wait for the child
+results and propagate their failures. Pluto reads the graphs from Argo, so
+their availability after completion depends on Argo's retention and archive.
+
 ### Worked examples you can run
 
 Three templates in `deploy/dev/` exist only to demonstrate a mechanism, and all

@@ -96,6 +96,32 @@ export interface ArgoSubmitSpec {
   generateName?: string;
 }
 
+export interface WorkflowNode {
+  id: string;
+  name: string;
+  type?: string;
+  phase?: string;
+  children: string[];
+}
+
+export interface ChildWorkflow {
+  name: string;
+  phase?: string;
+  nodes: WorkflowNode[];
+  parentName: string;
+  parentNodeId?: string;
+}
+
+export interface WorkflowInfo {
+  name?: string;
+  phase?: string;
+  nodes: WorkflowNode[];
+  childWorkflows?: ChildWorkflow[];
+  childWorkflowsUnavailable?: boolean;
+  /** Suspend steps waiting on an approver, with secret values already masked. */
+  suspendedNodes?: SuspendedNode[];
+}
+
 /**
  * A secret field a request needs materialised into its Kubernetes Secret at
  * approval. `generate` = the backend mints the value at approval (never captured

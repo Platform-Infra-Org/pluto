@@ -8,6 +8,7 @@ import { AuthorizeResult } from '@backstage/plugin-permission-common';
 import {
   Request as PlatformRequest,
   SuspendedNode,
+  WorkflowInfo,
 } from '@internal/plugin-platform-common';
 import express from 'express';
 import request from 'supertest';
@@ -56,6 +57,7 @@ describe('createRouter', () => {
     secretsEnabled?: boolean;
     reconcileRequest?: jest.Mock<Promise<ReconcileOutcome>, [PlatformRequest]>;
     suspendedNodesFor?: (name: string, ns?: string) => Promise<SuspendedNode[]>;
+    workflowGraphFor?: (name: string, ns?: string) => Promise<WorkflowInfo>;
     resumeNode?: jest.Mock<Promise<void>, [string, string, object]>;
     stopWorkflow?: jest.Mock<Promise<void>, [string, object]>;
     config?: RootConfigService;
@@ -81,6 +83,7 @@ describe('createRouter', () => {
       reconcileRequest: opts.reconcileRequest,
       stopWorkflow: opts.stopWorkflow,
       suspendedNodesFor: opts.suspendedNodesFor,
+      workflowGraphFor: opts.workflowGraphFor,
       resumeNode: opts.resumeNode,
       config: opts.config,
       resourceDataFor: opts.resourceDataFor,
@@ -94,6 +97,42 @@ describe('createRouter', () => {
 
   // Act as a user other than the default requester (`user:default/mock`).
   const asAdmin = mockCredentials.user.header('user:default/admin');
+
+  it('serves the root and child graphs of the workflow recorded on the request', async () => {
+    const graph: WorkflowInfo = {
+      name: 'root',
+      phase: 'Running',
+      nodes: [{ id: 'dispatch', name: 'Dispatcher', children: [] }],
+      childWorkflows: [
+        {
+          name: 'child',
+          phase: 'Pending',
+          parentName: 'root',
+          parentNodeId: 'dispatch',
+          nodes: [],
+        },
+      ],
+    };
+    const workflowGraphFor = jest.fn().mockResolvedValue(graph);
+    const { app, store } = await makeApp({
+      result: AuthorizeResult.ALLOW,
+      workflowGraphFor,
+    });
+    const created = await request(app)
+      .post('/requests')
+      .send(NEW_REQUEST)
+      .expect(201);
+    await store.setWorkflow(created.body.id, {
+      name: 'root',
+      namespace: 'resources',
+    });
+
+    const res = await request(app)
+      .get(`/requests/${created.body.id}/workflow`)
+      .expect(200);
+    expect(workflowGraphFor).toHaveBeenCalledWith('root', 'resources');
+    expect(res.body).toEqual({ ...graph, suspendedNodes: [] });
+  });
 
   it('creates a request (201, PENDING_APPROVAL, requester = actor)', async () => {
     const { app } = await makeApp({ result: AuthorizeResult.ALLOW });

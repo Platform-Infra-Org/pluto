@@ -6,24 +6,10 @@ import {
 import {
   NewRequest,
   Request,
-  SuspendedNode,
+  WorkflowInfo,
 } from '@internal/plugin-platform-common';
 
-export interface WorkflowNode {
-  id: string;
-  name: string;
-  type?: string;
-  phase?: string;
-  children: string[];
-}
-
-export interface WorkflowInfo {
-  phase?: string;
-  name?: string;
-  nodes: WorkflowNode[];
-  /** Suspend steps waiting on an approver, with secret values already masked. */
-  suspendedNodes?: SuspendedNode[];
-}
+export type { WorkflowInfo, WorkflowNode } from '@internal/plugin-platform-common';
 
 /** What a resume attempt did. `resumed: false` means someone else got there. */
 export interface ResumeResult {

@@ -12,6 +12,7 @@ import {
   Request as PlatformRequest,
   RequestState,
   SuspendedNode,
+  WorkflowInfo,
 } from '@internal/plugin-platform-common';
 import express from 'express';
 import Router from 'express-promise-router';
@@ -132,10 +133,8 @@ export interface RouterOptions {
   onCreated?: (request: PlatformRequest) => Promise<void>;
   /** Called after an approve/reject decision resolves (for requester alerts). */
   onDecided?: (request: PlatformRequest) => Promise<void>;
-  /** Resolve a workflow's DAG nodes for the status view. */
-  workflowNodesFor?: (name: string, namespace?: string) => Promise<
-    { id: string; name: string; type?: string; phase?: string; children: string[] }[]
-  >;
+  /** Resolve the request's workflow graph from Argo. */
+  workflowGraphFor?: (name: string, namespace?: string) => Promise<WorkflowInfo>;
   /** Read the suspend steps currently waiting, straight from Argo. */
   suspendedNodesFor?: (
     name: string,
@@ -637,17 +636,18 @@ export async function createRouter(
     await httpAuth.credentials(req, { allow: ['user', 'service'] });
     const found = await store.get(Number(req.params.id));
     if (!found) throw new NotFoundError(`No request ${req.params.id}`);
-    const nodes =
-      found.workflowName && options.workflowNodesFor
-        ? await options.workflowNodesFor(
+    const graph =
+      found.workflowName && options.workflowGraphFor
+        ? await options.workflowGraphFor(
             found.workflowName,
             found.workflowNamespace,
           )
-        : [];
+        : undefined;
     res.json({
-      phase: found.workflowPhase,
+      ...graph,
+      phase: graph?.phase ?? found.workflowPhase,
       name: found.workflowName,
-      nodes,
+      nodes: graph?.nodes ?? [],
       suspendedNodes: found.suspendedNodes ?? [],
     });
   });
