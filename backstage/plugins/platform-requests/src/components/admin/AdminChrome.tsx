@@ -7,7 +7,6 @@ import {
   CardBody,
   EmptyState,
   Page,
-  PageHeader,
   TEMPLE,
 } from '@internal/plugin-platform-ui';
 import { ConfigData, useConfigData } from './useConfigData';
@@ -31,19 +30,21 @@ export function AdminSubPage({
   const { data, error } = useConfigData();
   return (
     <Page>
-      <PageHeader
-        title={
-          <span className="sc-crumbs">
+      {/* A settings breadcrumb, not a 30px page title: body-size, like the
+          catalog's own header links. */}
+      <div className="sc-header">
+        <div>
+          <h1 className="sc-crumbs">
             <VerifiedUserIcon aria-hidden="true" className="sc-crumbs-icon" />
             <Link to="/admin">Admin settings</Link>
             <span className="sc-crumbs-sep" aria-hidden="true">
               ›
             </span>
             <span aria-current="page">{title}</span>
-          </span>
-        }
-        subtitle={subtitle}
-      />
+          </h1>
+          {subtitle && <div className="sc-sub">{subtitle}</div>}
+        </div>
+      </div>
       {error && (
         <Card>
           <CardBody>
