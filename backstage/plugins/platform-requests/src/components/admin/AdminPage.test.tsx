@@ -81,6 +81,10 @@ describe('AdminPage hub', () => {
 describe('Admin sub-pages', () => {
   it('lists the projects with links to their groups', async () => {
     renderAt('/admin/projects');
+    expect(screen.getByRole('link', { name: '← Admin' })).toHaveAttribute(
+      'href',
+      '/admin',
+    );
     expect(
       await screen.findByRole('link', { name: 'payments' }),
     ).toHaveAttribute('href', '/catalog/default/group/payments');

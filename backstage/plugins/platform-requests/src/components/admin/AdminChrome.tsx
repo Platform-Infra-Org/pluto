@@ -30,14 +30,11 @@ export function AdminSubPage({
   const { data, error } = useConfigData();
   return (
     <Page>
-      <PageHeader
-        title={
-          <>
-            <Link to="/admin">Admin</Link> › {title}
-          </>
-        }
-        subtitle={subtitle}
-      />
+      {/* Same back link as New Request's steps, above a plain title. */}
+      <Link className="sc-request-catalog-back" to="/admin">
+        ← Admin
+      </Link>
+      <PageHeader title={title} subtitle={subtitle} />
       {error && (
         <Card>
           <CardBody>

@@ -3261,7 +3261,7 @@ tr[id^="cleanup-target-"] { scroll-margin-top: 24px; }
 .sc-coord-tree { flex: 1 1 260px; max-width: 340px; padding: 12px; display: flex;
   flex-direction: column; gap: 2px; }
 .sc-coord-tree .sc-input { margin-bottom: 8px; }
-.sc-coord-label { font-size: 15px; font-weight: 600; margin: 2px 4px 6px; }
+.sc-coord-label { font-weight: 600; margin: 2px 4px 6px; }
 .sc-coord-row { display: flex; align-items: center; gap: 2px; }
 .sc-coord-caret { flex: 0 0 28px; height: 28px; display: inline-flex; align-items: center;
   justify-content: center; border: 0; border-radius: var(--sc-radius-sm); background: none;
@@ -3287,6 +3287,13 @@ button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); ou
 .sc-coord-panel { flex: 1 1 300px; min-width: 0; }
 .sc-coord-wide { flex: 999 1 460px; }
 .sc-coord-table th, .sc-coord-table td { white-space: nowrap; }
+/* Compact on purpose: a dense reference view, smaller than the app's 17px tables. */
+.sc-coord-tree, .sc-coord-tree .sc-input { font-size: 14px; }
+.sc-coord-label { font-size: 13px; }
+.sc-coord-panel .sc-card-title { font-size: 16px; }
+.sc-coord-panel .sc-card-desc { font-size: 13px; }
+.sc-coord-table td { font-size: 14px; padding: 9px 12px; }
+.sc-coord-table th { padding: 9px 12px; }
 .sc-coord-table .sc-mono { font-family: var(--sc-font-mono, ui-monospace, monospace); font-size: .92em; }
 .sc-coord-over { color: #8a4b0f; }
 .sc-dark .sc-coord-over { color: #f2b56b; }
