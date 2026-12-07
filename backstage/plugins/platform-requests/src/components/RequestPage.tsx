@@ -534,6 +534,7 @@ export function RequestPage() {
                   key={`${request.id}/${request.workflowName}`}
                   direction={workflowDirection}
                   id={request.id}
+                  isAdmin={isAdmin}
                   live={!isTerminal(request.state)}
                 />
               </CardBody>

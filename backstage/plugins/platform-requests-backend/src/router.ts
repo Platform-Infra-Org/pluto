@@ -5,10 +5,11 @@ import {
   PermissionsService,
   RootConfigService,
 } from '@backstage/backend-plugin-api';
-import { InputError, NotAllowedError, NotFoundError } from '@backstage/errors';
+import { ConflictError, InputError, NotAllowedError, NotFoundError } from '@backstage/errors';
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
 import {
   isDeletable,
+  isPreparationWorkflow,
   isWorkflowFailure,
   Request as PlatformRequest,
   RequestState,
@@ -136,6 +137,7 @@ export interface RouterOptions {
   onDecided?: (request: PlatformRequest) => Promise<void>;
   /** Resolve the request's workflow graph from Argo. */
   workflowGraphFor?: (name: string, namespace?: string) => Promise<WorkflowInfo>;
+  retryWorkflow?: (name: string, namespace?: string) => Promise<string | undefined>;
   podLogsFor?: (workflow: string, pod: string, namespace?: string) => Promise<string>;
   /** Read the suspend steps currently waiting, straight from Argo. */
   suspendedNodesFor?: (
@@ -710,6 +712,47 @@ export async function createRouter(
       res.json({ logs });
     },
   );
+
+  router.post('/requests/:id/workflow/:workflow/retry', async (req, res) => {
+    const { credentials } = await actorOf(req);
+    const { isAdmin } = await principalResolver(credentials);
+    if (!isAdmin)
+      throw new NotAllowedError(
+        'Only platform admins can retry a resource workflow',
+      );
+
+    const found = await store.get(Number(req.params.id));
+    if (!found) throw new NotFoundError(`No request ${req.params.id}`);
+    if (
+      !found.workflowName ||
+      !options.workflowGraphFor ||
+      !options.retryWorkflow
+    ) {
+      throw new NotFoundError('No resource workflow is available for retry');
+    }
+    const graph = await options.workflowGraphFor(
+      found.workflowName,
+      found.workflowNamespace,
+    );
+    const run = graph.childWorkflows?.find(
+      child => child.name === req.params.workflow,
+    );
+    if (
+      graph.requestIdLabel !== String(found.id) ||
+      !run ||
+      isPreparationWorkflow(run, found.id)
+    ) {
+      throw new NotFoundError('Resource workflow not found in this request');
+    }
+    if (!isWorkflowFailure(run.phase)) {
+      throw new ConflictError('Only a failed resource workflow can be retried');
+    }
+    const phase = await options.retryWorkflow(
+      run.name,
+      found.workflowNamespace,
+    );
+    res.json({ phase });
+  });
 
   const decide =
     (decision: 'approve' | 'reject') =>

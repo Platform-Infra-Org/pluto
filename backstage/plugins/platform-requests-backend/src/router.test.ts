@@ -58,6 +58,7 @@ describe('createRouter', () => {
     reconcileRequest?: jest.Mock<Promise<ReconcileOutcome>, [PlatformRequest]>;
     suspendedNodesFor?: (name: string, ns?: string) => Promise<SuspendedNode[]>;
     workflowGraphFor?: (name: string, ns?: string) => Promise<WorkflowInfo>;
+    retryWorkflow?: (name: string, ns?: string) => Promise<string | undefined>;
     podLogsFor?: (workflow: string, pod: string, ns?: string) => Promise<string>;
     resumeNode?: jest.Mock<Promise<void>, [string, string, object]>;
     stopWorkflow?: jest.Mock<Promise<void>, [string, object]>;
@@ -85,6 +86,7 @@ describe('createRouter', () => {
       stopWorkflow: opts.stopWorkflow,
       suspendedNodesFor: opts.suspendedNodesFor,
       workflowGraphFor: opts.workflowGraphFor,
+      retryWorkflow: opts.retryWorkflow,
       podLogsFor: opts.podLogsFor,
       resumeNode: opts.resumeNode,
       config: opts.config,
@@ -184,6 +186,66 @@ describe('createRouter', () => {
       .expect('Cache-Control', 'no-store')
       .expect(200, { logs: 'VM provisioning failed' });
     expect(podLogsFor).toHaveBeenCalledWith('create-vm', 'resolved-pod', 'vm');
+  });
+
+  it('only retries a failed resource workflow in the request for a platform admin', async () => {
+    const workflowGraphFor = jest.fn();
+    const retryWorkflow = jest.fn().mockResolvedValue('Running');
+    const auth = mockServices.auth();
+    const { app, store } = await makeApp({
+      result: AuthorizeResult.ALLOW,
+      principalResolver: async credentials => ({
+        isAdmin:
+          auth.isPrincipal(credentials, 'user') &&
+          credentials.principal.userEntityRef === 'user:default/admin',
+        groups: [],
+      }),
+      workflowGraphFor,
+      retryWorkflow,
+    });
+    const created = await request(app)
+      .post('/requests')
+      .send(NEW_REQUEST)
+      .expect(201);
+    await store.setWorkflow(created.body.id, {
+      name: 'orchestrator',
+      namespace: 'postgres',
+    });
+    workflowGraphFor.mockResolvedValue({
+      requestIdLabel: String(created.body.id),
+      childWorkflows: [
+        { name: 'delete-db-a', phase: 'Failed', nodes: [] },
+        { name: 'delete-db-b', phase: 'Succeeded', nodes: [] },
+        {
+          name: 'preparation',
+          phase: 'Error',
+          requestIdLabel: String(created.body.id),
+          nodes: [],
+        },
+      ],
+    });
+    const base = `/requests/${created.body.id}/workflow`;
+    await request(app).post(`${base}/delete-db-a/retry`).expect(403);
+    await request(app)
+      .post(`${base}/unrelated/retry`)
+      .set('Authorization', asAdmin)
+      .expect(404);
+    await request(app)
+      .post(`${base}/preparation/retry`)
+      .set('Authorization', asAdmin)
+      .expect(404);
+    await request(app)
+      .post(`${base}/delete-db-b/retry`)
+      .set('Authorization', asAdmin)
+      .expect(409);
+    expect(retryWorkflow).not.toHaveBeenCalled();
+
+    await request(app)
+      .post(`${base}/delete-db-a/retry`)
+      .set('Authorization', asAdmin)
+      .expect(200, { phase: 'Running' });
+    expect(retryWorkflow).toHaveBeenCalledTimes(1);
+    expect(retryWorkflow).toHaveBeenCalledWith('delete-db-a', 'postgres');
   });
 
   it('creates a request (201, PENDING_APPROVAL, requester = actor)', async () => {

@@ -1,8 +1,13 @@
 import { WorkflowInfo } from '@internal/plugin-platform-common';
-import { massProvisioningNodes } from './workflowSummary';
+import { requestWorkflowSummary } from './workflowSummary';
+
+const summarize = (workflow: WorkflowInfo) =>
+  requestWorkflowSummary(workflow, 42);
 
 const root: WorkflowInfo = {
-  name: 'mass-create-linux-virtual-machine-hp96w',
+  name: 'orchestrator-hp96w',
+  requestIdLabel: '42',
+  runId: 'test-run',
   phase: 'Running',
   nodes: [
     {
@@ -22,13 +27,13 @@ const root: WorkflowInfo = {
 };
 
 it('collapses preparation and shows creation pending while awaiting approval', () => {
-  expect(massProvisioningNodes(root)).toMatchObject([
+  expect(summarize(root)).toMatchObject([
     {
       name: 'Preparation',
       phase: 'Suspended',
-      children: ['resource-creation'],
+      children: ['resource-operation'],
     },
-    { name: 'Resource creation', phase: 'Pending' },
+    { name: 'Resource operation', phase: 'Pending' },
   ]);
 });
 
@@ -52,11 +57,12 @@ it('folds the generic launcher into preparation and exposes logs for the failed 
     nodes: root.nodes.filter(node => node.id !== 'approval'),
   };
 
+  expect(summarize({ ...prepared, childWorkflows: [generic] })).toMatchObject([
+    { phase: 'Running' },
+    { phase: 'Pending' },
+  ]);
   expect(
-    massProvisioningNodes({ ...prepared, childWorkflows: [generic] }),
-  ).toMatchObject([{ phase: 'Running' }, { phase: 'Pending' }]);
-  expect(
-    massProvisioningNodes({
+    summarize({
       ...prepared,
       phase: 'Failed',
       childWorkflows: [generic, resource],
@@ -67,14 +73,19 @@ it('folds the generic launcher into preparation and exposes logs for the failed 
   ]);
 });
 
-it('keeps a separate creation box for each provisioning run in a batch', () => {
-  const children = ['a1b2c', 'z9y8x'].map(suffix => ({
-    name: `create-linux-virtual-machine-${suffix}`,
+it('keeps a separate operation box for every related kind and resource in a batch', () => {
+  const children = [
+    'create-linux-virtual-machine-a1b2c',
+    'delete-linux-virtual-machine-z9y8x',
+    'retire-windows-virtual-machine-hp96w',
+    'resize-postgresql-9mb4p',
+  ].map(name => ({
+    name,
     phase: 'Succeeded',
     parentName: root.name!,
     nodes: [],
   }));
-  const summary = massProvisioningNodes({
+  const summary = summarize({
     ...root,
     nodes: [],
     childWorkflows: children,
@@ -84,8 +95,63 @@ it('keeps a separate creation box for each provisioning run in a batch', () => {
   );
 });
 
-it('keeps the normal graph for workflows outside the mass provisioning flow', () => {
+it('recognizes a custom resource workflow linked to the generic launch step', () => {
+  const launcher = {
+    name: 'generic-workflow-hp96w',
+    parentName: root.name!,
+    nodes: [{ id: 'launch', name: 'generic-workflow(0)', children: [] }],
+  };
+  const resource = {
+    name: 'provision-custom-resource-9mb4p',
+    phase: 'Failed',
+    parentName: launcher.name,
+    parentNodeId: 'launch',
+    nodes: [],
+  };
   expect(
-    massProvisioningNodes({ name: 'single-workflow', nodes: [] }),
-  ).toBeUndefined();
+    summarize({
+      ...root,
+      nodes: [],
+      childWorkflows: [launcher, resource],
+    }),
+  ).toMatchObject([
+    { name: 'Preparation', children: [resource.name] },
+    { name: resource.name, logWorkflow: resource },
+  ]);
+});
+
+it('uses the matching request label rather than the workflow name', () => {
+  const workflow = { name: 'mass-create-vm', nodes: [] };
+  expect(summarize(workflow)).toBeUndefined();
+  expect(summarize({ ...workflow, requestIdLabel: '99' })).toBeUndefined();
+  expect(summarize({ ...workflow, requestIdLabel: '42' })).toMatchObject([
+    { name: 'Preparation', children: [] },
+  ]);
+});
+
+it('folds another preparation workflow with the same request ID into the first box', () => {
+  expect(
+    summarize({
+      ...root,
+      nodes: [],
+      childWorkflows: [
+        {
+          name: 'capacity-planner',
+          requestIdLabel: '42',
+          parentName: root.name!,
+          phase: 'Failed',
+          nodes: [],
+        },
+        {
+          name: 'delete-vm-2',
+          parentName: root.name!,
+          phase: 'Running',
+          nodes: [],
+        },
+      ],
+    }),
+  ).toMatchObject([
+    { name: 'Preparation', phase: 'Failed', children: ['delete-vm-2'] },
+    { name: 'delete-vm-2', phase: 'Running' },
+  ]);
 });

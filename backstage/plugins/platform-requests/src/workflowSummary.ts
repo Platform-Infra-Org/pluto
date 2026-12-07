@@ -1,5 +1,7 @@
 import {
   ChildWorkflow,
+  isGenericLaunchStep,
+  isPreparationWorkflow,
   isWorkflowFailure,
   WorkflowInfo,
   WorkflowNode,
@@ -9,46 +11,35 @@ export interface SummaryNode extends WorkflowNode {
   logWorkflow?: ChildWorkflow;
 }
 
-export function massProvisioningNodes(
+export function requestWorkflowSummary(
   wf: WorkflowInfo,
+  requestId: number,
 ): SummaryNode[] | undefined {
-  const name = wf.name ?? '';
-  const isMassCreate = name.startsWith('mass-create-');
-  if (
-    !isMassCreate &&
-    !wf.nodes.some(node => /^mass-run-generic-workflow(?:\(|$)/.test(node.name))
-  ) {
-    return undefined;
-  }
-
-  // The mass template wraps the resource workflow. Its generated suffix can
-  // differ from the resource run when the dispatcher launches several items.
-  const resourcePrefix =
-    name.match(/^mass-(create-.+)-[a-z0-9]{5}$/)?.[1] ?? name.slice(5);
+  const label = String(requestId);
+  if (wf.requestIdLabel !== label) return undefined;
   const children = wf.childWorkflows ?? [];
-  const nodesByRun = new Map([
-    [name, wf.nodes] as const,
-    ...children.map(run => [run.name, run.nodes] as const),
-  ]);
-  const runs = children.filter(run => {
-    const launcher = nodesByRun
-      .get(run.parentName)
-      ?.find(node => node.id === run.parentNodeId);
-    if (launcher && /^generic-workflow(?:\(|$)/.test(launcher.name))
-      return true;
-    if (!isMassCreate) return run.name.startsWith('create-');
-    return (
-      run.name === resourcePrefix || run.name.startsWith(`${resourcePrefix}-`)
-    );
-  });
+  const preparation = new Set(
+    children.filter(run => isPreparationWorkflow(run, requestId)),
+  );
+  const runs = children.filter(run => !preparation.has(run));
+  const preparationNodes = [
+    ...wf.nodes,
+    ...[...preparation].flatMap(run => run.nodes),
+  ];
   const waiting =
     !!wf.suspendedNodes?.length ||
-    wf.nodes.some(node => node.type === 'Suspend' && node.phase === 'Running');
+    preparationNodes.some(
+      node => node.type === 'Suspend' && node.phase === 'Running',
+    );
+  const failedPreparation = [...preparation].find(run =>
+    isWorkflowFailure(run.phase),
+  );
   let prepPhase = wf.phase ?? 'Pending';
   if (waiting) prepPhase = 'Suspended';
+  else if (failedPreparation?.phase) prepPhase = failedPreparation.phase;
   else if (runs.length > 0) prepPhase = 'Succeeded';
 
-  const creationNodes: SummaryNode[] = runs.map(run => ({
+  const executionNodes: SummaryNode[] = runs.map(run => ({
     id: run.name,
     name: run.name,
     type: 'Workflow',
@@ -56,10 +47,14 @@ export function massProvisioningNodes(
     children: [],
     logWorkflow: isWorkflowFailure(run.phase) ? run : undefined,
   }));
-  if (!creationNodes.length) {
-    creationNodes.push({
-      id: 'resource-creation',
-      name: 'Resource creation',
+  const expectsExecution =
+    wf.runId ||
+    preparation.size > 0 ||
+    preparationNodes.some(node => isGenericLaunchStep(node.name));
+  if (!executionNodes.length && expectsExecution) {
+    executionNodes.push({
+      id: 'resource-operation',
+      name: 'Resource operation',
       type: 'Workflow',
       phase: 'Pending',
       children: [],
@@ -71,8 +66,8 @@ export function massProvisioningNodes(
       name: 'Preparation',
       type: 'Workflow',
       phase: prepPhase,
-      children: creationNodes.map(run => run.id),
+      children: executionNodes.map(run => run.id),
     },
-    ...creationNodes,
+    ...executionNodes,
   ];
 }

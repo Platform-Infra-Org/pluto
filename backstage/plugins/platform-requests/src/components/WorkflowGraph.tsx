@@ -1,4 +1,4 @@
-import { CSSProperties, useEffect, useState } from 'react';
+import { CSSProperties, useEffect, useRef, useState } from 'react';
 import { useApi } from '@backstage/core-plugin-api';
 import {
   Background,
@@ -17,12 +17,16 @@ import {
   STAR_WIDE,
   type Direction,
 } from '@internal/plugin-platform-ui';
-import { Typography } from '@material-ui/core';
-import { ChildWorkflow } from '@internal/plugin-platform-common';
+import { IconButton, Tab, Tabs, Tooltip, Typography } from '@material-ui/core';
+import CloseIcon from '@material-ui/icons/Close';
+import {
+  ChildWorkflow,
+  isWorkflowFailure,
+} from '@internal/plugin-platform-common';
 import { requestsApiRef, WorkflowInfo, WorkflowNode } from '../api';
 import { nodeLabel } from '../nodeLabel';
-import { massProvisioningNodes, SummaryNode } from '../workflowSummary';
-import { WorkflowLogsDialog } from './WorkflowLogsDialog';
+import { requestWorkflowSummary, SummaryNode } from '../workflowSummary';
+import { WorkflowLogsPanel } from './WorkflowLogsPanel';
 
 const PHASE_COLOR: Record<string, string> = {
   Succeeded: 'hsl(var(--sc-success))',
@@ -33,6 +37,11 @@ const PHASE_COLOR: Record<string, string> = {
   Failed: 'hsl(var(--sc-destructive))',
   Error: 'hsl(var(--sc-destructive))',
   Skipped: 'hsl(var(--sc-muted-fg))',
+};
+
+type LogTabs = {
+  active?: string;
+  entries: { workflow: ChildWorkflow; revision: number }[];
 };
 
 /**
@@ -145,6 +154,7 @@ function toFlow(
     );
     return {
       id: n.id,
+      className: logWorkflow ? 'sc-workflow-failed-node' : undefined,
       position: pos.get(n.id) ?? { x: 0, y: 0 },
       data: {
         // The untruncated name stays reachable on hover: for a loop iteration
@@ -158,24 +168,20 @@ function toFlow(
         // light mode the span took the page's dark text and vanished into the
         // node. Wrapping a plain string in an element is what exposed it.
         label: logWorkflow ? (
-          <button
-            type="button"
-            className="nodrag nopan"
+          <Tooltip
             title={n.name}
-            aria-label={`View pod logs for ${n.name}`}
-            onClick={() => openLogs(logWorkflow)}
-            style={{
-              background: 'none',
-              border: 0,
-              padding: 0,
-              color: 'inherit',
-              cursor: 'pointer',
-              width: '100%',
-              lineHeight: 'inherit',
-            }}
+            placement="top"
+            classes={{ tooltip: 'sc-workflow-node-tooltip' }}
           >
-            {label}
-          </button>
+            <button
+              type="button"
+              className="nodrag nopan sc-workflow-node-log-button"
+              aria-label={`View pod logs for ${n.name}`}
+              onClick={() => openLogs(logWorkflow)}
+            >
+              {label}
+            </button>
+          </Tooltip>
         ) : (
           // Two block lines, each clipped on its own, rather than one string
           // with a newline. A single string wraps when it is wider than the
@@ -227,17 +233,69 @@ function toFlow(
 export function WorkflowGraph({
   id,
   live,
+  isAdmin,
   direction,
 }: {
   id: number;
   live: boolean;
+  isAdmin: boolean;
   /** Owned by the page, so its control can sit in the card header. */
   direction: Direction;
 }) {
   const api = useApi(requestsApiRef);
   const [wf, setWf] = useState<WorkflowInfo>();
   const [loadFailed, setLoadFailed] = useState(false);
-  const [logsFor, setLogsFor] = useState<ChildWorkflow>();
+  const [logTabs, setLogTabs] = useState<LogTabs>({ entries: [] });
+  const logsSection = useRef<HTMLElement>(null);
+  const [lastRetryAt, setLastRetryAt] = useState(0);
+  const openLogs = (workflow: ChildWorkflow) => {
+    setLogTabs(previous => {
+      const entry = previous.entries.find(
+        tab => tab.workflow.name === workflow.name,
+      );
+      const next = { workflow, revision: (entry?.revision ?? 0) + 1 };
+      return {
+        active: workflow.name,
+        entries: entry
+          ? previous.entries.map(tab => (tab === entry ? next : tab))
+          : [...previous.entries, next],
+      };
+    });
+  };
+  const closeActiveLogs = () => {
+    setLogTabs(previous => {
+      const index = previous.entries.findIndex(
+        tab => tab.workflow.name === previous.active,
+      );
+      const entries = previous.entries.filter(
+        tab => tab.workflow.name !== previous.active,
+      );
+      return {
+        entries,
+        active: entries[Math.min(index, entries.length - 1)]?.workflow.name,
+      };
+    });
+  };
+  useEffect(() => {
+    logsSection.current
+      ?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+      ?.focus();
+  }, [logTabs.active]);
+
+  const afterRetry = (name: string, phase?: string) => {
+    setWf(
+      previous =>
+        previous && {
+          ...previous,
+          childWorkflows: previous.childWorkflows?.map(run =>
+            run.name === name
+              ? { ...run, phase: phase || 'Pending', nodes: [] }
+              : run,
+          ),
+        },
+    );
+    setLastRetryAt(Date.now());
+  };
 
   useEffect(() => {
     let stop = false;
@@ -265,16 +323,18 @@ export function WorkflowGraph({
         if (stop) return;
         setLoadFailed(true);
       }
-      if (live || childrenRunning) timer = setTimeout(tick, 3000);
+      if (live || childrenRunning || Date.now() - lastRetryAt < 15_000) {
+        timer = setTimeout(tick, 3000);
+      }
     };
     void tick();
     return () => {
       stop = true;
       clearTimeout(timer);
     };
-  }, [api, id, live]);
+  }, [api, id, live, lastRetryAt]);
 
-  const summary = wf && massProvisioningNodes(wf);
+  const summary = wf && requestWorkflowSummary(wf, id);
   const graph = summary ?? (wf ? workflowGraphNodes(wf) : []);
   if (graph.length === 0) {
     const emptyMessage = wf ? 'No workflow nodes yet.' : 'Loading…';
@@ -286,17 +346,17 @@ export function WorkflowGraph({
       </Typography>
     );
   }
-  const { nodes, edges } = toFlow(
-    graph,
-    direction,
-    setLogsFor,
-    Boolean(summary),
-  );
+  const { nodes, edges } = toFlow(graph, direction, openLogs, Boolean(summary));
   const childCount = wf?.childWorkflows?.length ?? 0;
   const fullHeight = childCount > 0 ? 480 : 300;
   const height = summary
     ? Math.min(480, Math.max(180, summary.length * 68))
     : fullHeight;
+  const retryable = new Set(
+    wf?.childWorkflows
+      ?.filter(run => isWorkflowFailure(run.phase))
+      .map(run => run.name),
+  );
   return (
     <>
       {!summary && childCount > 0 && (
@@ -344,12 +404,67 @@ export function WorkflowGraph({
           <Controls showInteractive={false} />
         </ReactFlow>
       </div>
-      {logsFor && (
-        <WorkflowLogsDialog
-          requestId={id}
-          workflow={logsFor}
-          onClose={() => setLogsFor(undefined)}
-        />
+      {logTabs.active && (
+        <section
+          ref={logsSection}
+          aria-label="Workflow pod logs"
+          className="sc-workflow-logs"
+        >
+          <div className="sc-workflow-logs-tabs">
+            <Tabs
+              aria-label="Pod log tabs"
+              value={logTabs.active}
+              onChange={(_, active: string) =>
+                setLogTabs(previous => ({ ...previous, active }))
+              }
+              variant="scrollable"
+              scrollButtons="auto"
+              className="sc-workflow-logs-tablist"
+            >
+              {logTabs.entries.map(({ workflow }) => (
+                <Tab
+                  key={workflow.name}
+                  id={`workflow-log-tab-${id}-${workflow.name}`}
+                  aria-controls={`workflow-log-panel-${id}-${workflow.name}`}
+                  value={workflow.name}
+                  label={
+                    <span className="sc-workflow-logs-tab-label">
+                      {workflow.name}
+                    </span>
+                  }
+                />
+              ))}
+            </Tabs>
+            <IconButton
+              aria-label="Close log tab"
+              title="Close log tab"
+              size="small"
+              onClick={closeActiveLogs}
+            >
+              <CloseIcon fontSize="small" />
+            </IconButton>
+          </div>
+          {logTabs.entries.map(({ workflow, revision }) => (
+            <div
+              key={workflow.name}
+              role="tabpanel"
+              id={`workflow-log-panel-${id}-${workflow.name}`}
+              aria-labelledby={`workflow-log-tab-${id}-${workflow.name}`}
+              hidden={logTabs.active !== workflow.name}
+            >
+              <WorkflowLogsPanel
+                key={revision}
+                requestId={id}
+                workflow={workflow}
+                onRetried={
+                  isAdmin && retryable.has(workflow.name)
+                    ? phase => afterRetry(workflow.name, phase)
+                    : undefined
+                }
+              />
+            </div>
+          ))}
+        </section>
       )}
     </>
   );

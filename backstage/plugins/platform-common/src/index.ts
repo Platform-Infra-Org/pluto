@@ -111,14 +111,32 @@ export function isWorkflowFailure(phase?: string): boolean {
 
 export interface ChildWorkflow {
   name: string;
+  requestIdLabel?: string;
   phase?: string;
   nodes: WorkflowNode[];
   parentName: string;
   parentNodeId?: string;
 }
 
+export function isGenericLaunchStep(name: string): boolean {
+  return /^(?:mass-run-)?generic-workflow(?:\(|$)/.test(name);
+}
+
+export function isPreparationWorkflow(
+  workflow: ChildWorkflow,
+  requestId: number,
+): boolean {
+  return (
+    workflow.requestIdLabel === String(requestId) ||
+    /^generic-workflow(?:-|$)/.test(workflow.name) ||
+    workflow.nodes.some(node => isGenericLaunchStep(node.name))
+  );
+}
+
 export interface WorkflowInfo {
   name?: string;
+  requestIdLabel?: string;
+  runId?: string;
   phase?: string;
   nodes: WorkflowNode[];
   childWorkflows?: ChildWorkflow[];

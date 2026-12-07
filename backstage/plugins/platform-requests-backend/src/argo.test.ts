@@ -430,6 +430,53 @@ describe('ArgoClient.submitSpec', () => {
     expect(s.suspendedNodes.map(n => n.name)).toEqual(['gate']);
   });
 
+  it('uses the tracked root or its resubmission when other preparation workflows share the request and run IDs', async () => {
+    const labels = { 'platform.io/request-id': '42', run_id: 'batch' };
+    const root = {
+      metadata: {
+        name: 'root',
+        labels,
+        creationTimestamp: '2026-08-11T09:00:00Z',
+      },
+      status: { phase: 'Running' },
+    };
+    const preparation = {
+      metadata: {
+        name: 'preparation',
+        labels,
+        creationTimestamp: '2026-08-13T09:00:00Z',
+      },
+      status: { phase: 'Succeeded' },
+    };
+    const resubmitted = {
+      metadata: {
+        name: 'resubmitted',
+        labels: {
+          ...labels,
+          'workflows.argoproj.io/resubmitted-from-workflow': 'root',
+        },
+        creationTimestamp: '2026-08-12T09:00:00Z',
+      },
+      status: { phase: 'Pending' },
+    };
+    jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ items: [preparation, root] })),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ items: [preparation, root, resubmitted] }),
+        ),
+      );
+    await expect(client().statusFor(42, 'argo', 'root')).resolves.toMatchObject(
+      { name: 'root', phase: 'Running' },
+    );
+    await expect(client().statusFor(42, 'argo', 'root')).resolves.toMatchObject(
+      { name: 'resubmitted', phase: 'Pending' },
+    );
+  });
+
   // An item with no creationTimestamp must not throw or shadow a good one.
   it('statusFor tolerates a missing creationTimestamp', async () => {
     jest.spyOn(global, 'fetch').mockResolvedValue({
@@ -598,13 +645,20 @@ describe('ArgoClient.workflowGraphFor', () => {
       const runId = 'mass-create-linux-virtual-machine-hp96w';
       const labeledRoot = {
         ...root,
-        metadata: { ...root.metadata, name: runId, labels: { run_id: runId } },
+        metadata: {
+          ...root.metadata,
+          name: runId,
+          labels: { run_id: runId, 'platform.io/request-id': '42' },
+        },
       };
       const children = Array.from({ length: count }, (_, index) => ({
         metadata: {
           name: `provision-linux-${index + 1}`,
           uid: `child-${index + 1}-uid`,
-          labels: { run_id: runId },
+          labels: {
+            run_id: runId,
+            ...(index === 0 && { 'platform.io/request-id': '42' }),
+          },
         },
         status: { phase: 'Running' },
       }));
@@ -624,12 +678,20 @@ describe('ArgoClient.workflowGraphFor', () => {
                   labels: { run_id: 'mass-create-linux-virtual-machine-other' },
                 },
               },
+              {
+                metadata: {
+                  name: 'different-request',
+                  uid: 'unrelated-request-uid',
+                  labels: { run_id: runId, 'platform.io/request-id': '99' },
+                },
+              },
             ],
           }),
         );
 
       const graph = await client.workflowGraphFor(runId);
 
+      expect(graph).toMatchObject({ requestIdLabel: '42', runId });
       expect(fetchMock).toHaveBeenCalledWith(
         `http://argo/api/v1/workflows/argo?listOptions.labelSelector=run_id%3D${runId}`,
         expect.anything(),
@@ -637,6 +699,7 @@ describe('ArgoClient.workflowGraphFor', () => {
       expect(graph.childWorkflows).toEqual(
         children.map(({ metadata, status }) => ({
           name: metadata.name,
+          requestIdLabel: metadata.labels['platform.io/request-id'],
           phase: status.phase,
           nodes: [],
           parentName: runId,
@@ -712,6 +775,21 @@ describe('ArgoClient failed pod logs', () => {
     expect(url.pathname).toBe('/api/v1/workflows/vm/create-vm/log');
     expect(url.searchParams.get('podName')).toBe('failed-pod');
     expect(url.searchParams.get('logOptions.follow')).toBe('false');
+  });
+
+  it('calls Argo retry for the selected workflow with successful steps retained', async () => {
+    const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ status: { phase: 'Running' } })),
+    );
+    await expect(client.retryWorkflow('delete-db', 'resources')).resolves.toBe('Running');
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('http://argo/api/v1/workflows/resources/delete-db/retry');
+    expect(init?.method).toBe('PUT');
+    expect(JSON.parse(String(init?.body))).toEqual({
+      namespace: 'resources',
+      name: 'delete-db',
+      restartSuccessful: false,
+    });
   });
 });
 

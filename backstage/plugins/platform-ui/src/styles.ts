@@ -733,6 +733,26 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
    next person nesting one more element — it has already regressed once. Equal
    specificity to that rule, so this wins by sitting after it. */
 .react-flow__node * { color: inherit; }
+.sc-graph-canvas .sc-workflow-node-log-button {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  line-height: inherit;
+}
+.sc-graph-canvas .react-flow__node.sc-workflow-failed-node:hover,
+.sc-graph-canvas .react-flow__node.sc-workflow-failed-node:has(:focus-visible) {
+  box-shadow: 0 0 0 2px hsl(var(--sc-destructive) / .4);
+}
+.MuiTooltip-tooltip.sc-workflow-node-tooltip {
+  border: 1px solid #45506a;
+  border-radius: 6px;
+  background: #1b222d;
+  color: #edf2f8;
+  overflow-wrap: anywhere;
+}
 .react-flow__controls { box-shadow: none !important; }
 .react-flow__controls button { background: #17171f !important; border-color: #32303e !important; }
 .react-flow__controls button svg, .react-flow__controls-button svg { fill: #e7e7ef !important; }
@@ -1222,6 +1242,169 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
   z-index: 1;
   background: hsl(var(--sc-card));
 }
+/* Workflow pod logs */
+.sc-workflow-logs { margin-top: 20px; }
+
+.sc-workflow-logs-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.sc-workflow-logs-tabs .sc-workflow-logs-tablist {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+}
+
+.sc-workflow-logs-tabs .MuiTab-root {
+  min-width: 0;
+  max-width: min(360px, 66vw);
+  min-height: 36px;
+  padding: 6px 12px;
+}
+
+.sc-workflow-logs-tabs .MuiTab-root:hover {
+  background-color: transparent;
+}
+
+.sc-workflow-logs-tab-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.sc-workflow-logs-tabs .MuiTab-root:hover .sc-workflow-logs-tab-label {
+  color: hsl(var(--sc-primary));
+}
+
+.sc-pod-log-panel {
+  --sc-log-surface: #13171f;
+  --sc-log-border: #2b3442;
+  --sc-log-text: #dce4ef;
+  --sc-log-muted: #9aa8bb;
+  --sc-log-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--sc-log-border);
+  border-radius: 12px;
+  background: var(--sc-log-surface);
+  box-shadow: 0 8px 26px rgb(10 16 24 / .16);
+}
+
+.sc-pod-log-panel .sc-pod-log-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--sc-log-border);
+  background: #1b222d;
+}
+
+.sc-pod-log-title { min-width: 0; }
+
+.sc-pod-log-panel .sc-pod-log-title h3 {
+  margin: 0 0 5px;
+  color: #f1f5fb;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.sc-pod-log-panel .sc-pod-log-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.sc-pod-log-panel .sc-pod-log-meta code,
+.sc-pod-log-panel .sc-pod-log-meta span {
+  color: var(--sc-log-muted);
+  font-size: 12px;
+}
+
+.sc-pod-log-panel .sc-pod-log-meta code {
+  font-family: var(--sc-log-mono) !important;
+  overflow-wrap: anywhere;
+}
+
+.sc-pod-log-panel .sc-pod-log-retry {
+  height: 32px;
+  padding-inline: 12px;
+  border: 1px solid #53647d;
+  border-radius: 7px;
+  background: transparent;
+  color: #e1ebfc;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.sc-pod-log-panel .sc-pod-log-retry:hover:not(:disabled) {
+  border-color: #8c9eb8;
+  background: #2a3546;
+}
+
+.sc-pod-log-panel .sc-pod-log-body > p {
+  margin: 12px 18px;
+  color: var(--sc-log-text);
+}
+
+.sc-pod-log-panel .sc-pod-log-body > [role="alert"] { color: #f9b3b5; }
+
+.sc-pod-log-panel .sc-pod-log-body > select {
+  width: auto;
+  max-width: calc(100% - 36px);
+  margin: 12px 18px;
+}
+
+.sc-pod-log-panel .sc-pod-log-viewport {
+  max-height: min(470px, 50vh);
+  max-width: 100%;
+  overflow: auto;
+  scrollbar-color: #697991 var(--sc-log-surface);
+  scrollbar-width: thin;
+}
+
+.sc-pod-log-viewport:focus-visible {
+  outline: 2px solid #9cbafe;
+  outline-offset: -2px;
+}
+
+.sc-pod-log-lines {
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+}
+
+.sc-pod-log-panel .sc-pod-log-lines pre {
+  flex: none;
+  margin: 0;
+  padding: 14px 16px;
+  color: var(--sc-log-text);
+  font-family: var(--sc-log-mono) !important;
+  font-size: 13px;
+  line-height: 22px;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+.sc-pod-log-panel .sc-pod-log-lines .sc-pod-log-gutter {
+  position: sticky;
+  left: 0;
+  border-right: 1px solid var(--sc-log-border);
+  padding-inline: 13px;
+  background: var(--sc-log-surface);
+  color: var(--sc-log-muted);
+  text-align: end;
+  user-select: none;
+}
+
 /* tabs */
 .sc-tabs { display: flex; gap: 4px; margin-bottom: 14px; border-bottom: 1px solid hsl(var(--sc-border)); }
 .sc-tab { appearance: none; background: none; border: none; cursor: pointer; font: inherit;
