@@ -3052,6 +3052,12 @@ h1, h2, h3, h4, h5, h6,
 .sc-skip-link:not(:focus) { clip-path: inset(50%); }
 .sc-skip-link:focus-visible { outline: 2px solid hsl(var(--sc-ring)); }
 
+/* Match Pluto's request-page back link, aligned to the language's start edge. */
+.sc-template-return-wrap { box-sizing: border-box; display: flex; justify-content: flex-start; width: min(100%, 1200px); margin: 0 auto; padding: 16px 32px 0; }
+.sc-template-return { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; }
+.sc-template-return svg { flex: 0 0 auto; }
+.sc-template-return[dir="rtl"] svg { transform: scaleX(-1); }
+
 /* The resize handle: a 6px hit area straddling the nav's right edge, showing a
    2px accent line on hover/focus. Wider than it looks, because a 2px target is
    a miss. */
@@ -3186,12 +3192,12 @@ tr[id^="cleanup-target-"] { scroll-margin-top: 24px; }
    hierarchy clear without the scaffolder's decorative template artwork. */
 .sc .sc-request-catalog { width: 100%; max-width: 1280px; margin-inline: auto; }
 .sc .sc-request-catalog .sc-header { margin-bottom: 22px; }
-.sc .sc-request-catalog-back { display: inline-flex; margin: 0 0 12px; color: hsl(var(--sc-muted-fg)); font-size: 13px; font-weight: 600; text-decoration: none; }
+.sc .sc-request-catalog-back { display: inline-flex; margin: 0 0 12px; color: hsl(var(--sc-muted-fg)); font-size: 15px; font-weight: 600; text-decoration: none; }
 .sc .sc-request-catalog-back:hover { color: hsl(var(--sc-primary)); text-decoration: underline; }
 .sc .sc-request-catalog-back:focus-visible { outline: 2px solid hsl(var(--sc-ring)); outline-offset: 3px; border-radius: 3px; }
 .sc .sc-request-catalog-section-title { margin: 0; color: hsl(var(--sc-fg)); font: 700 21px/1.3 var(--sc-font-title); letter-spacing: -.02em; }
 .sc .sc-request-catalog-step-heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
-.sc .sc-request-catalog-eyebrow { margin: 0 0 5px; color: hsl(var(--sc-primary)); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.sc .sc-request-catalog-eyebrow { margin: 0 0 5px; color: hsl(var(--sc-primary)); font-size: 15px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .sc .sc-request-catalog-help { margin: 7px 0 0; color: hsl(var(--sc-muted-fg)); }
 .sc .sc-request-catalog-step { flex: 0 0 auto; padding: 6px 10px; border: 1px solid hsl(var(--sc-border)); border-radius: 999px; color: hsl(var(--sc-muted-fg)); font-size: 12px; font-weight: 600; }
 .sc .sc-request-catalog-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 14px; }
@@ -3229,6 +3235,7 @@ tr[id^="cleanup-target-"] { scroll-margin-top: 24px; }
 .sc-page[dir="rtl"] .sc-table { direction: rtl; }
 .sc-page[dir="rtl"] :is(input, textarea, select)[dir="auto"] { text-align: start; }
 @media (max-width: 640px) {
+  .sc-template-return-wrap { padding: 12px 16px 0; }
   .sc .sc-request-catalog .sc-header { margin-bottom: 18px; }
   .sc .sc-request-catalog-step-heading { align-items: flex-start; }
   .sc .sc-request-catalog-card { min-height: 88px; padding: 14px; gap: 11px; }

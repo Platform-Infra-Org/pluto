@@ -13,6 +13,7 @@ const HEBREW: Record<string, string> = {
   'Switch language to English': 'מעבר לממשק באנגלית',
   'Switch language to Hebrew': 'מעבר לממשק בעברית',
   'Create a request': 'יצירת בקשה',
+  'Back to previous page': 'חזרה לעמוד הקודם',
   'View your requests': 'צפייה בבקשות שלך',
   'How to create a request': 'איך יוצרים בקשה',
   'Choose a category and resource': 'בחרו קטגוריה ומשאב',
