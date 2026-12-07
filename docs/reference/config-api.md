@@ -22,7 +22,7 @@ All `GET`. Coordinates are query parameters.
 | `/coordinates/tree` | `{ "coordinates": { space: { network: { region: { island: [env, …] } } } }, "projects": [...] }` | — (`{"coordinates": {}, "projects": []}` when empty) |
 | `/config?space&network&region&island&environment&project` | `{ "metadata": {…}, "configurations": {…} }` — `config` merged root → environment, deeper wins | `422` when any of the six is missing or unknown; `404 {"detail": "No matching configuration metrics located."}` |
 | `/naming?…` (all optional) | `{ "metadata": {…}, "naming_parts": {…} }` — tokens per supplied level (`{}` where none); with no level given, the whole dictionary | `422` for an unknown value; `404 {"detail": "Target translation guidelines missing."}` |
-| `/nodes` | `{ "nodes": [...], "naming": [...] }` — the raw rows, for the Admin page | pluto credentials only |
+| `/nodes` | `{ "nodes": [...], "naming": [...] }` — the raw rows, for the Admin settings › Coordinates page | pluto credentials only |
 
 `metadata` echoes all six coordinates, `null` where omitted.
 

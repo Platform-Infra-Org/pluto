@@ -55,4 +55,4 @@ same `AUTH_*` variables config-api had (via Helm `extraEnv`) — see
 
 ## 5. Retire config-api
 
-Check **Admin** in the sidebar shows the tree, then stop config-api and Mongo.
+Check **Admin settings › Coordinates** in the sidebar shows the tree, then stop config-api and Mongo.
