@@ -1,9 +1,11 @@
+import '@testing-library/jest-dom';
 import { render } from '@testing-library/react';
 import { ApiProvider } from '@backstage/core-app-api';
 import { TestApiRegistry } from '@backstage/test-utils';
 import { configApiRef } from '@backstage/core-plugin-api';
 import { ConfigReader } from '@backstage/config';
-import { PixelSprite, PlatformMark } from './components';
+import { appLanguageApiRef } from '@backstage/frontend-plugin-api';
+import { Page, PixelSprite, PlatformMark } from './components';
 import { spriteRects, TEMPLE } from './sprites';
 
 const renderMark = (config: object) =>
@@ -47,13 +49,40 @@ describe('PixelSprite', () => {
     expect(svg.getAttribute('viewBox')).toBe('0 0 16 16');
     expect(svg.getAttribute('aria-hidden')).toBe('true');
     expect(svg.getAttribute('fill')).toBe('currentColor');
-    expect(svg.querySelectorAll('rect')).toHaveLength(spriteRects(TEMPLE).length);
+    expect(svg.querySelectorAll('rect')).toHaveLength(
+      spriteRects(TEMPLE).length,
+    );
   });
 
   it('renders crisply rather than smoothed', () => {
     const { container } = render(<PixelSprite sprite={TEMPLE} />);
-    expect(container.querySelector('svg')!.getAttribute('shape-rendering')).toBe(
-      'crispEdges',
+    expect(
+      container.querySelector('svg')!.getAttribute('shape-rendering'),
+    ).toBe('crispEdges');
+  });
+});
+
+describe('Page', () => {
+  it('keeps the layout left-to-right in Hebrew, marking only the language', () => {
+    const hebrew = {
+      getAvailableLanguages: () => ({ languages: ['en', 'he'] }),
+      getLanguage: () => ({ language: 'he' }),
+      language$: () => ({
+        subscribe: (onNext: (v: { language: string }) => void) => {
+          onNext({ language: 'he' });
+          return { unsubscribe: () => {} };
+        },
+      }),
+    };
+    const { container } = render(
+      <ApiProvider
+        apis={TestApiRegistry.from([appLanguageApiRef, hebrew as never])}
+      >
+        <Page>content</Page>
+      </ApiProvider>,
     );
+    const page = container.querySelector('.sc-page')!;
+    expect(page).toHaveAttribute('lang', 'he');
+    expect(page).toHaveAttribute('dir', 'ltr');
   });
 });

@@ -231,14 +231,15 @@ export function PlatformMark({ className }: { className?: string }) {
   return <PixelSprite sprite={TEMPLE} className={className} />;
 }
 
+/**
+ * The page frame. Hebrew marks the language (screen readers, fonts) but keeps
+ * the layout left-to-right: mirroring every page reads as a different app.
+ * Hebrew paragraphs set their own direction where they need it.
+ */
 export function Page({ children }: { children: ReactNode }) {
   const { isHebrew } = usePlutoLanguage();
   return (
-    <div
-      className="sc sc-page"
-      lang={isHebrew ? 'he' : 'en'}
-      dir={isHebrew ? 'rtl' : 'ltr'}
-    >
+    <div className="sc sc-page" lang={isHebrew ? 'he' : 'en'} dir="ltr">
       {children}
     </div>
   );
