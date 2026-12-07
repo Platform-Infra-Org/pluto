@@ -197,6 +197,10 @@ function CustomNav({ navItems }: { navItems: any }) {
     );
   });
 
+  // Admin is pinned last, below the alphabetical rest. Taken before rest(),
+  // which then leaves it out.
+  const admin = bag.take('page:platform-requests/admin');
+
   return (
     <aside
       dir="ltr"
@@ -233,6 +237,7 @@ function CustomNav({ navItems }: { navItems: any }) {
         {bag.take('page:platform-requests/requests')}
         {bag.take('page:platform-requests/resources')}
         {bag.rest({ sortBy: 'title' })}
+        {admin}
       </nav>
       <div className="sc-nav-footer">
         <button

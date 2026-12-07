@@ -1,19 +1,5 @@
-import { buildTree, resolvedAt } from './adminTree';
+import { resolvedAt } from './adminTree';
 import { SEED_NODES } from './adminFixtures';
-
-describe('buildTree', () => {
-  it('nests the spaces under nothing, children sorted by name', () => {
-    const tree = buildTree(SEED_NODES);
-    expect(tree.map(n => n.name)).toEqual(['core-infrastructure']);
-    const island = tree[0].children[0].children[0].children[0];
-    expect(island.name).toBe('compute-island-a');
-    expect(island.children.map(n => n.name)).toEqual(['production', 'staging']);
-  });
-
-  it('is empty with no nodes', () => {
-    expect(buildTree([])).toEqual([]);
-  });
-});
 
 describe('resolvedAt', () => {
   it('says where each resolved value comes from and what it overrides', () => {

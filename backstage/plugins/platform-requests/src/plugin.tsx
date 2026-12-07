@@ -129,7 +129,8 @@ const adminPage = PageBlueprint.make({
     noHeader: true,
     icon: <SettingsIcon />,
     routeRef: adminRouteRef,
-    loader: () => import('./components/AdminPage').then(m => <m.AdminPage />),
+    loader: () =>
+      import('./components/admin/AdminPage').then(m => <m.AdminPage />),
   },
 });
 
