@@ -1,6 +1,11 @@
 import { useMemo, useState } from 'react';
 import { discoveryApiRef, useApi } from '@backstage/core-plugin-api';
-import { Button } from '@internal/plugin-platform-ui';
+import {
+  Button,
+  Card,
+  CardBody,
+  CardHeader,
+} from '@internal/plugin-platform-ui';
 import { pathTo, resolvedAt, treeRows } from '../../adminTree';
 import { NamingView, NodeView } from '../../platformConfigApi';
 import { AdminSubPage } from './AdminChrome';
@@ -46,12 +51,25 @@ function Coordinates({
 }) {
   const [filter, setFilter] = useState('');
   const all = useMemo(() => treeRows(nodes, ''), [nodes]);
-  const rows = useMemo(() => treeRows(nodes, filter), [nodes, filter]);
   const [picked, setPicked] = useState<number>();
   const selected =
     nodes.find(n => n.id === picked) ??
     all.find(r => r.node.level === 'environment')?.node ??
     all[0]?.node;
+  // Opens with the branch down to the first selection expanded, the rest shut.
+  const [expanded, setExpanded] = useState(
+    () => new Set(selected ? pathTo(nodes, selected.id).map(n => n.id) : []),
+  );
+  const rows = useMemo(
+    () => treeRows(nodes, filter, expanded),
+    [nodes, filter, expanded],
+  );
+  const toggle = (id: number) =>
+    setExpanded(prev => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
 
   return (
     <div className="sc-coord">
@@ -66,19 +84,39 @@ function Coordinates({
           value={filter}
           onChange={e => setFilter(e.target.value)}
         />
-        {rows.map(({ node, depth }) => (
-          <button
-            key={node.id}
-            type="button"
-            className="sc-coord-node"
-            style={{ paddingLeft: 10 + depth * 16 }}
-            aria-current={node.id === selected?.id ? 'true' : undefined}
-            onClick={() => setPicked(node.id)}
-          >
-            <LevelBadge level={node.level} />
-            {node.name}
-          </button>
-        ))}
+        {rows.map(({ node, depth, hasChildren }) => {
+          const open = filter.trim() !== '' || expanded.has(node.id);
+          return (
+            <div
+              key={node.id}
+              className="sc-coord-row"
+              style={{ paddingLeft: depth * 18 }}
+            >
+              {hasChildren ? (
+                <button
+                  type="button"
+                  className="sc-coord-caret"
+                  aria-expanded={open}
+                  aria-label={`${open ? 'Collapse' : 'Expand'} ${node.name}`}
+                  onClick={() => toggle(node.id)}
+                >
+                  {open ? '▾' : '▸'}
+                </button>
+              ) : (
+                <span className="sc-coord-caret" aria-hidden="true" />
+              )}
+              <button
+                type="button"
+                className="sc-coord-node"
+                aria-current={node.id === selected?.id ? 'true' : undefined}
+                onClick={() => setPicked(node.id)}
+              >
+                <LevelBadge level={node.level} />
+                {node.name}
+              </button>
+            </div>
+          );
+        })}
         {!rows.length && <div className="sc-muted">Nothing matches.</div>}
       </nav>
       {selected && (
@@ -94,54 +132,56 @@ function Coordinates({
 function Resolved({ nodes, node }: { nodes: NodeView[]; node: NodeView }) {
   const rows = resolvedAt(nodes, node.id);
   return (
-    <section className="sc-card sc-coord-panel sc-coord-wide">
-      <div className="sc-coord-panel-head">
-        <div>
-          <h2>Resolved config at {node.name}</h2>
-          <p className="sc-muted">
-            {rows.length} key{rows.length === 1 ? '' : 's'} · deeper levels win
-          </p>
-        </div>
-        {node.level === 'environment' && (
-          <CopyQuery nodes={nodes} node={node} />
-        )}
-      </div>
-      {rows.length ? (
-        <div className="sc-table-wrap">
-          <table className="sc-table sc-coord-table">
-            <thead>
-              <tr>
-                <th>Key</th>
-                <th>Value</th>
-                <th>Set at</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(r => (
-                <tr key={r.key}>
-                  <td className="sc-mono">{r.key}</td>
-                  <td>
-                    <b>{show(r.value)}</b>
-                    {r.replaced && (
-                      <>
-                        {' '}
-                        <s className="sc-muted">{show(r.replaced.value)}</s>
-                      </>
-                    )}
-                  </td>
-                  <td className={r.replaced ? 'sc-coord-over' : 'sc-muted'}>
-                    {r.from}
-                    {r.replaced && ` · overrides ${r.replaced.from}`}
-                  </td>
+    <Card className="sc-coord-panel sc-coord-wide">
+      <CardHeader
+        title={`Resolved config at ${node.name}`}
+        description={`${rows.length} key${
+          rows.length === 1 ? '' : 's'
+        } · deeper levels win`}
+        action={
+          node.level === 'environment' && (
+            <CopyQuery nodes={nodes} node={node} />
+          )
+        }
+      />
+      <CardBody>
+        {rows.length ? (
+          <div className="sc-table-wrap">
+            <table className="sc-table sc-coord-table">
+              <thead>
+                <tr>
+                  <th>Key</th>
+                  <th>Value</th>
+                  <th>Set at</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <div className="sc-muted">Nothing set on this path.</div>
-      )}
-    </section>
+              </thead>
+              <tbody>
+                {rows.map(r => (
+                  <tr key={r.key}>
+                    <td className="sc-mono">{r.key}</td>
+                    <td>
+                      <b>{show(r.value)}</b>
+                      {r.replaced && (
+                        <>
+                          {' '}
+                          <s className="sc-muted">{show(r.replaced.value)}</s>
+                        </>
+                      )}
+                    </td>
+                    <td className={r.replaced ? 'sc-coord-over' : 'sc-muted'}>
+                      {r.from}
+                      {r.replaced && ` · overrides ${r.replaced.from}`}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="sc-muted">Nothing set on this path.</div>
+        )}
+      </CardBody>
+    </Card>
   );
 }
 
@@ -167,44 +207,44 @@ function Naming({
     ),
   ];
   return (
-    <section className="sc-card sc-coord-panel">
-      <div className="sc-coord-panel-head">
-        <h2>Naming tokens on this path</h2>
-      </div>
-      <div className="sc-table-wrap">
-        <table className="sc-table sc-coord-table">
-          <thead>
-            <tr>
-              <th>Level</th>
-              {cols.map(c => (
-                <th key={c}>{c}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {path.map((n, i) => {
-              const t = tokens[i];
-              return (
-                <tr key={n.id}>
-                  <td>{n.level}</td>
-                  {t === undefined || typeof t !== 'object' ? (
-                    <td colSpan={Math.max(cols.length, 1)}>
-                      {t === undefined ? '—' : show(t)}
-                    </td>
-                  ) : (
-                    cols.map(c => (
-                      <td key={c}>
-                        {show((t as Record<string, unknown>)[c] ?? '—')}
+    <Card className="sc-coord-panel">
+      <CardHeader title="Naming tokens on this path" />
+      <CardBody>
+        <div className="sc-table-wrap">
+          <table className="sc-table sc-coord-table">
+            <thead>
+              <tr>
+                <th>Level</th>
+                {cols.map(c => (
+                  <th key={c}>{c}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {path.map((n, i) => {
+                const t = tokens[i];
+                return (
+                  <tr key={n.id}>
+                    <td>{n.level}</td>
+                    {t === undefined || typeof t !== 'object' ? (
+                      <td colSpan={Math.max(cols.length, 1)}>
+                        {t === undefined ? '—' : show(t)}
                       </td>
-                    ))
-                  )}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </section>
+                    ) : (
+                      cols.map(c => (
+                        <td key={c}>
+                          {show((t as Record<string, unknown>)[c] ?? '—')}
+                        </td>
+                      ))
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </CardBody>
+    </Card>
   );
 }
 

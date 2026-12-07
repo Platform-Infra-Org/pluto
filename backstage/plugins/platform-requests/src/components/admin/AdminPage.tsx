@@ -1,7 +1,6 @@
 import { Route, Routes } from 'react-router-dom';
 import { Link } from 'react-router-dom';
 import { CardHeader, Page, PageHeader } from '@internal/plugin-platform-ui';
-import { NamingPage } from './NamingPage';
 import { ProjectsPage } from './ProjectsPage';
 import { CoordinatesPage } from './CoordinatesPage';
 
@@ -24,7 +23,6 @@ const SECTIONS: Section[] = [
       'Coordinates, cascading config and naming tokens served at /api/config',
     links: [
       { label: 'Coordinates', to: '/admin/coordinates' },
-      { label: 'Naming conventions', to: '/admin/naming' },
       { label: 'Projects', to: '/admin/projects' },
     ],
   },
@@ -85,7 +83,6 @@ export function AdminPage() {
     <Routes>
       <Route index element={<AdminHub />} />
       <Route path="coordinates" element={<CoordinatesPage />} />
-      <Route path="naming" element={<NamingPage />} />
       <Route path="projects" element={<ProjectsPage />} />
     </Routes>
   );

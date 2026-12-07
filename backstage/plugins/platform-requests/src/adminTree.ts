@@ -42,25 +42,33 @@ export function resolvedAt(nodes: NodeView[], id: number): ResolvedRow[] {
   return [...rows.values()].sort((a, b) => a.key.localeCompare(b.key));
 }
 
+export type TreeRow = { node: NodeView; depth: number; hasChildren: boolean };
+
 /**
  * The tree as an indented list: depth-first, siblings by name, root left out.
- * A filter keeps nodes whose name contains it, plus the branch above them.
+ * With `expanded`, children show only under expanded nodes. A filter keeps
+ * nodes whose name contains it plus the branch above them, and while
+ * filtering every match shows, expanded or not.
  */
 export function treeRows(
   nodes: NodeView[],
   filter: string,
-): { node: NodeView; depth: number }[] {
+  expanded?: Set<number>,
+): TreeRow[] {
   const q = filter.trim().toLowerCase();
-  const out: { node: NodeView; depth: number }[] = [];
+  const childrenOf = (id: number) =>
+    nodes
+      .filter(n => n.parentId === id)
+      .sort((a, b) => a.name.localeCompare(b.name));
+  const out: TreeRow[] = [];
   const walk = (parentId: number, depth: number): boolean => {
     let any = false;
-    const kids = nodes
-      .filter(n => n.parentId === parentId)
-      .sort((a, b) => a.name.localeCompare(b.name));
-    for (const node of kids) {
+    for (const node of childrenOf(parentId)) {
+      const kids = childrenOf(node.id);
       const at = out.length;
-      out.push({ node, depth });
-      const below = walk(node.id, depth + 1);
+      out.push({ node, depth, hasChildren: kids.length > 0 });
+      const open = q !== '' || !expanded || expanded.has(node.id);
+      const below = open && walk(node.id, depth + 1);
       if (below || node.name.toLowerCase().includes(q)) any = true;
       else out.length = at; // nothing here or below matches: drop the branch
     }

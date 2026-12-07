@@ -51,6 +51,21 @@ describe('treeRows', () => {
     ]);
   });
 
+  it('hides what is under a collapsed node and says which nodes have children', () => {
+    const rows = treeRows(SEED_NODES, '', new Set([2, 3]));
+    expect(rows.map(r => [r.node.name, r.hasChildren])).toEqual([
+      ['core-infrastructure', true],
+      ['backbone-net', true],
+      ['us-east', true],
+    ]);
+  });
+
+  it('shows every match while filtering, collapsed or not', () => {
+    expect(
+      treeRows(SEED_NODES, 'stag', new Set()).map(r => r.node.name),
+    ).toContain('staging');
+  });
+
   it('keeps matches and the branch leading to them', () => {
     expect(treeRows(SEED_NODES, 'STAG').map(r => r.node.name)).toEqual([
       'core-infrastructure',

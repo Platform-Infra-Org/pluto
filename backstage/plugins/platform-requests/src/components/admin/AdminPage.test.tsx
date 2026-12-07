@@ -60,8 +60,8 @@ describe('AdminPage hub', () => {
       within(infra).getByRole('link', { name: 'Coordinates' }),
     ).toHaveAttribute('href', '/admin/coordinates');
     expect(
-      within(infra).getByRole('link', { name: 'Naming conventions' }),
-    ).toHaveAttribute('href', '/admin/naming');
+      within(infra).queryByRole('link', { name: /Naming/ }),
+    ).not.toBeInTheDocument();
     expect(
       within(infra).getByRole('link', { name: 'Projects' }),
     ).toHaveAttribute('href', '/admin/projects');
@@ -79,20 +79,6 @@ describe('AdminPage hub', () => {
 });
 
 describe('Admin sub-pages', () => {
-  it('lists naming tokens per level, string tokens included', async () => {
-    renderAt('/admin/naming');
-    const row = await screen.findByRole('row', { name: /production/ });
-    expect(row).toHaveTextContent('environment');
-    expect(row).toHaveTextContent('prd');
-    expect(
-      screen.getByRole('row', { name: /core-infrastructure/ }),
-    ).toHaveTextContent('core.internal');
-    expect(screen.getByRole('link', { name: 'Admin' })).toHaveAttribute(
-      'href',
-      '/admin',
-    );
-  });
-
   it('lists the projects with links to their groups', async () => {
     renderAt('/admin/projects');
     expect(
@@ -103,9 +89,7 @@ describe('Admin sub-pages', () => {
   it('opens on the first environment and follows the tree', async () => {
     renderAt('/admin/coordinates');
     expect(
-      await screen.findByRole('heading', {
-        name: 'Resolved config at production',
-      }),
+      await screen.findByText('Resolved config at production'),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /production/ })).toHaveAttribute(
       'aria-current',
@@ -129,13 +113,32 @@ describe('Admin sub-pages', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: /staging/ }));
-    expect(
-      screen.getByRole('heading', { name: 'Resolved config at staging' }),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Resolved config at staging')).toBeInTheDocument();
     expect(screen.getByRole('row', { name: /cluster_size/ })).toHaveTextContent(
       'island',
     );
   }, 20_000);
+
+  it('collapses and expands branches of the tree', async () => {
+    renderAt('/admin/coordinates');
+    const tree = await screen.findByRole('navigation', {
+      name: 'Coordinate tree',
+    });
+    const toggle = within(tree).getByRole('button', {
+      name: 'Collapse compute-island-a',
+    });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(toggle);
+    expect(
+      within(tree).queryByRole('button', { name: /staging/ }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(
+      within(tree).getByRole('button', { name: 'Expand compute-island-a' }),
+    );
+    expect(
+      within(tree).getByRole('button', { name: /staging/ }),
+    ).toBeInTheDocument();
+  });
 
   it('filters the tree, keeping the branch above a match', async () => {
     renderAt('/admin/coordinates');
@@ -144,7 +147,7 @@ describe('Admin sub-pages', () => {
     });
     const tree = screen.getByRole('navigation', { name: 'Coordinate tree' });
     expect(
-      within(tree).getByRole('button', { name: /us-east/ }),
+      within(tree).getByRole('button', { name: 'Collapse us-east' }),
     ).toBeInTheDocument();
     expect(
       within(tree).queryByRole('button', { name: /production/ }),

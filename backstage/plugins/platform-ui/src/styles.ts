@@ -3229,11 +3229,6 @@ tr[id^="cleanup-target-"] { scroll-margin-top: 24px; }
 .sc .sc-request-catalog-state { padding: 24px; border: 1px dashed hsl(var(--sc-border)); border-radius: var(--sc-radius); color: hsl(var(--sc-muted-fg)); text-align: center; }
 .sc-language-options { display: flex; flex-wrap: wrap; gap: 10px; }
 .sc-language-note { margin: 12px 0 0; }
-.sc-page[dir="rtl"] .sc-header,
-.sc-page[dir="rtl"] .sc-card-h,
-.sc-page[dir="rtl"] .sc-request-catalog-step-heading { text-align: right; }
-.sc-page[dir="rtl"] .sc-table { direction: rtl; }
-.sc-page[dir="rtl"] :is(input, textarea, select)[dir="auto"] { text-align: start; }
 @media (max-width: 640px) {
   .sc-template-return-wrap { padding: 12px 16px 0; }
   .sc .sc-request-catalog .sc-header { margin-bottom: 18px; }
@@ -3263,13 +3258,19 @@ tr[id^="cleanup-target-"] { scroll-margin-top: 24px; }
    is the shorter one. Selection is a fill plus bold text and aria-current,
    never colour alone; the level is a letter badge and its name as a title. */
 .sc-coord { display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch; }
-.sc-coord-tree { flex: 1 1 260px; max-width: 320px; padding: 10px; display: flex;
+.sc-coord-tree { flex: 1 1 260px; max-width: 340px; padding: 12px; display: flex;
   flex-direction: column; gap: 2px; }
 .sc-coord-tree .sc-input { margin-bottom: 8px; }
-.sc-coord-label { font-size: 12px; font-weight: 600; margin: 4px 6px 6px; }
-.sc-coord-node { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px;
-  padding: 8px 10px; border: 0; border-radius: var(--sc-radius-sm); background: none;
-  color: hsl(var(--sc-fg)); font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+.sc-coord-label { font-size: 15px; font-weight: 600; margin: 2px 4px 6px; }
+.sc-coord-row { display: flex; align-items: center; gap: 2px; }
+.sc-coord-caret { flex: 0 0 28px; height: 28px; display: inline-flex; align-items: center;
+  justify-content: center; border: 0; border-radius: var(--sc-radius-sm); background: none;
+  color: hsl(var(--sc-muted-fg)); font: inherit; font-size: 14px; cursor: pointer; }
+button.sc-coord-caret:hover { background: hsl(var(--sc-muted)); color: hsl(var(--sc-fg)); }
+button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); outline-offset: -2px; }
+.sc-coord-node { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0;
+  min-height: 40px; padding: 6px 10px; border: 0; border-radius: var(--sc-radius-sm);
+  background: none; color: hsl(var(--sc-fg)); font: inherit; text-align: left; cursor: pointer;
   overflow-wrap: anywhere; }
 .sc-coord-node:hover { background: hsl(var(--sc-muted)); }
 .sc-coord-node:focus-visible { outline: 2px solid hsl(var(--sc-ring)); outline-offset: -2px; }
@@ -3283,15 +3284,10 @@ tr[id^="cleanup-target-"] { scroll-margin-top: 24px; }
 .sc-coord-badge[data-level="environment"] { background: #e0e7ff; color: #3730a3; }
 .sc-coord-main { flex: 999 1 640px; min-width: 0; display: flex; flex-wrap: wrap; gap: 16px;
   align-items: flex-start; }
-.sc-coord-panel { flex: 1 1 280px; min-width: 0; padding: 18px 20px; }
-.sc-coord-wide { flex: 999 1 420px; }
-.sc-coord-panel-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px;
-  justify-content: space-between; margin-bottom: 10px; }
-.sc-coord-panel-head h2 { margin: 0 0 4px; font-size: 16px; }
-.sc-coord-panel-head p { margin: 0; font-size: 13px; }
-.sc-coord-table { font-size: 13px; }
-.sc-coord-table th, .sc-coord-table td { white-space: nowrap; padding: 9px 12px; }
-.sc-coord-table .sc-mono { font-family: var(--sc-font-mono, ui-monospace, monospace); }
+.sc-coord-panel { flex: 1 1 300px; min-width: 0; }
+.sc-coord-wide { flex: 999 1 460px; }
+.sc-coord-table th, .sc-coord-table td { white-space: nowrap; }
+.sc-coord-table .sc-mono { font-family: var(--sc-font-mono, ui-monospace, monospace); font-size: .92em; }
 .sc-coord-over { color: #8a4b0f; }
 .sc-dark .sc-coord-over { color: #f2b56b; }
 `;
