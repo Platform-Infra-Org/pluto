@@ -344,6 +344,8 @@ const REQUEST_ID = 'platform.io/request-id';
 const RUN_ID = 'run_id';
 const PARENT_WORKFLOW_UID = 'platform.io/parent-workflow-uid';
 const PARENT_NODE = 'platform.io/parent-node';
+// Bounds Argo reads behind the request page, so a hung connection fails fast.
+const ARGO_READ_TIMEOUT_MS = 10_000;
 const RESUBMITTED_FROM = 'workflows.argoproj.io/resubmitted-from-workflow';
 
 interface ArgoGraphWorkflow {
@@ -651,7 +653,7 @@ export class ArgoClient {
     )}`;
     const res = await fetch(
       `${collection}/${encodeURIComponent(workflowName)}`,
-      { headers },
+      { headers, signal: AbortSignal.timeout(ARGO_READ_TIMEOUT_MS) },
     );
     if (res.status === 404) return { name: workflowName, nodes: [] };
     if (!res.ok) throw new Error(`argo workflow read failed: ${res.status}`);
@@ -674,7 +676,7 @@ export class ArgoClient {
           const selector = encodeURIComponent(`${key}=${value}`);
           const list = await fetch(
             `${collection}?listOptions.labelSelector=${selector}`,
-            { headers },
+            { headers, signal: AbortSignal.timeout(ARGO_READ_TIMEOUT_MS) },
           );
           if (!list.ok)
             throw new Error(`argo child workflow list failed: ${list.status}`);
@@ -757,7 +759,7 @@ export class ArgoClient {
           try {
             const detail = await fetch(
               `${collection}/${encodeURIComponent(child.name)}`,
-              { headers },
+              { headers, signal: AbortSignal.timeout(ARGO_READ_TIMEOUT_MS) },
             );
             if (!detail.ok) return;
             const workflow = (await detail.json()) as ArgoGraphWorkflow;
@@ -855,7 +857,7 @@ export class ArgoClient {
     const path = [namespace, workflowName].map(encodeURIComponent).join('/');
     const res = await fetch(`${base}/api/v1/workflows/${path}/log?${query}`, {
       headers,
-      signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.timeout(ARGO_READ_TIMEOUT_MS),
     });
     if (res.status === 404)
       throw new NotFoundError('Pod logs are unavailable in Argo');

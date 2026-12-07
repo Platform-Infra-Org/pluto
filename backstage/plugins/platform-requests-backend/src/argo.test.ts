@@ -590,6 +590,10 @@ describe('ArgoClient.workflowGraphFor', () => {
       'http://argo/api/v1/workflows/resources?listOptions.labelSelector=platform.io%2Froot-workflow-uid%3Droot-uid',
       'http://argo/api/v1/workflows/resources/resource',
     ]);
+    // A hung Argo connection must fail the read, not stall the request page.
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+    }
     expect(graph.nodes[0]).toMatchObject({
       name: 'dispatcher',
       children: ['next'],

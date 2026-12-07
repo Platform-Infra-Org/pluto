@@ -188,6 +188,30 @@ describe('createRouter', () => {
     expect(podLogsFor).toHaveBeenCalledWith('create-vm', 'resolved-pod', 'vm');
   });
 
+  it('answers 503, not 404, for pod logs when the related workflows could not be loaded', async () => {
+    const workflowGraphFor = jest.fn().mockResolvedValue({
+      name: 'root',
+      nodes: [],
+      childWorkflowsUnavailable: true,
+    });
+    const podLogsFor = jest.fn();
+    const { app, store } = await makeApp({
+      result: AuthorizeResult.ALLOW,
+      workflowGraphFor,
+      podLogsFor,
+    });
+    const created = await request(app)
+      .post('/requests')
+      .send(NEW_REQUEST)
+      .expect(201);
+    await store.setWorkflow(created.body.id, { name: 'root', namespace: 'vm' });
+
+    await request(app)
+      .get(`/requests/${created.body.id}/workflow/create-vm/nodes/node-123/logs`)
+      .expect(503);
+    expect(podLogsFor).not.toHaveBeenCalled();
+  });
+
   it('only retries a failed resource workflow in the request for a platform admin', async () => {
     const workflowGraphFor = jest.fn();
     const retryWorkflow = jest.fn().mockResolvedValue('Running');

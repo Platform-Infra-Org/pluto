@@ -5,7 +5,13 @@ import {
   PermissionsService,
   RootConfigService,
 } from '@backstage/backend-plugin-api';
-import { ConflictError, InputError, NotAllowedError, NotFoundError } from '@backstage/errors';
+import {
+  ConflictError,
+  InputError,
+  NotAllowedError,
+  NotFoundError,
+  ServiceUnavailableError,
+} from '@backstage/errors';
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
 import {
   isDeletable,
@@ -693,6 +699,12 @@ export async function createRouter(
       const run = graph.childWorkflows?.find(
         child => child.name === req.params.workflow,
       );
+      // A missing child is only "not found" if the children actually loaded.
+      if (!run && graph.childWorkflowsUnavailable) {
+        throw new ServiceUnavailableError(
+          'Related workflows could not be read from Argo; try again',
+        );
+      }
       const node = run?.nodes.find(n => n.id === req.params.nodeId);
       if (
         !run ||
