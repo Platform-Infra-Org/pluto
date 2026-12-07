@@ -7,18 +7,66 @@
       "backbone-net": {
         "host": "bb",
         "cname": "net"
+      },
+      "mgmt-net": {
+        "host": "mg",
+        "cname": "mgmt"
+      },
+      "alpha-edge": {
+        "host": "ae",
+        "cname": "edge"
+      },
+      "lab-net": {
+        "host": "lb",
+        "cname": "lab"
       }
     },
     "region": {
       "us-east": {
         "host": "use1",
         "cname": "east"
+      },
+      "eu-west": {
+        "host": "euw1",
+        "cname": "west"
+      },
+      "eu-central": {
+        "host": "euc1",
+        "cname": "central"
+      },
+      "ap-south": {
+        "host": "aps1",
+        "cname": "south"
+      },
+      "us-west": {
+        "host": "usw2",
+        "cname": "west"
       }
     },
     "island": {
       "compute-island-a": {
         "host": "isla",
         "cname": "alpha"
+      },
+      "compute-island-b": {
+        "host": "islb",
+        "cname": "bravo"
+      },
+      "ops-island": {
+        "host": "ops",
+        "cname": "ops"
+      },
+      "edge-island-1": {
+        "host": "edg1",
+        "cname": "edge1"
+      },
+      "edge-island-2": {
+        "host": "edg2",
+        "cname": "edge2"
+      },
+      "lab-island": {
+        "host": "lab",
+        "cname": "lab"
       }
     },
     "environment": {
@@ -29,11 +77,20 @@
       "production": {
         "host": "prd",
         "cname": "prod"
+      },
+      "dev": {
+        "host": "dev",
+        "cname": "dev"
+      },
+      "sandbox": {
+        "host": "sbx",
+        "cname": "sandbox"
       }
     },
     "space": {
       "core-infrastructure": "core.internal",
-      "tenant-alpha": "alpha.tenant.com"
+      "tenant-alpha": "alpha.tenant.com",
+      "sandbox": "sandbox.internal"
     }
   }
 ]

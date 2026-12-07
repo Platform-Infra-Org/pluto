@@ -1,6 +1,6 @@
 import { Card, CardBody } from '@internal/plugin-platform-ui';
 import { AdminSubPage } from './AdminChrome';
-import { show } from './NodeDetails';
+import { show } from './CoordinatesPage';
 
 const ORDER = ['space', 'network', 'region', 'island', 'environment'];
 

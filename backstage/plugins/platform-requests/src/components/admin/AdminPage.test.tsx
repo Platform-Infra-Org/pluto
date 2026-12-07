@@ -1,7 +1,8 @@
 import '@testing-library/jest-dom';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { TestApiProvider } from '@backstage/test-utils';
+import { discoveryApiRef } from '@backstage/core-plugin-api';
 import { platformConfigApiRef } from '../../platformConfigApi';
 import { SEED_NODES } from '../../adminFixtures';
 import { AdminPage } from './AdminPage';
@@ -31,7 +32,17 @@ function renderAt(
     getProjects: async () => projects,
   };
   return render(
-    <TestApiProvider apis={[[platformConfigApiRef, api]] as never}>
+    <TestApiProvider
+      apis={
+        [
+          [platformConfigApiRef, api],
+          [
+            discoveryApiRef,
+            { getBaseUrl: async () => 'http://pluto/api/config' },
+          ],
+        ] as never
+      }
+    >
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/admin/*" element={<AdminPage />} />
@@ -46,8 +57,8 @@ describe('AdminPage hub', () => {
     renderAt('/admin');
     const infra = screen.getByRole('region', { name: 'Infrastructure config' });
     expect(
-      within(infra).getByRole('link', { name: 'Coordinates topology' }),
-    ).toHaveAttribute('href', '/admin/topology');
+      within(infra).getByRole('link', { name: 'Coordinates' }),
+    ).toHaveAttribute('href', '/admin/coordinates');
     expect(
       within(infra).getByRole('link', { name: 'Naming conventions' }),
     ).toHaveAttribute('href', '/admin/naming');
@@ -89,8 +100,59 @@ describe('Admin sub-pages', () => {
     ).toHaveAttribute('href', '/catalog/default/group/payments');
   });
 
-  it('explains an empty topology', async () => {
-    renderAt('/admin/topology', { nodes: [], projects: [] });
+  it('opens on the first environment and follows the tree', async () => {
+    renderAt('/admin/coordinates');
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Resolved config at production',
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /production/ })).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+    const row = screen.getByRole('row', { name: /cluster_size/ });
+    expect(row).toHaveTextContent('20');
+    expect(row).toHaveTextContent('overrides island');
+    expect(screen.getByRole('row', { name: /^environment/ })).toHaveTextContent(
+      'prd',
+    );
+
+    const writeText = jest.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+    fireEvent.click(screen.getByRole('button', { name: 'Copy API query' }));
+    expect(
+      await screen.findByRole('button', { name: 'Copied' }),
+    ).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledWith(
+      'http://pluto/api/config/config?space=core-infrastructure&network=backbone-net&region=us-east&island=compute-island-a&environment=production&project=',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /staging/ }));
+    expect(
+      screen.getByRole('heading', { name: 'Resolved config at staging' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /cluster_size/ })).toHaveTextContent(
+      'island',
+    );
+  }, 20_000);
+
+  it('filters the tree, keeping the branch above a match', async () => {
+    renderAt('/admin/coordinates');
+    fireEvent.change(await screen.findByLabelText('Filter'), {
+      target: { value: 'stag' },
+    });
+    const tree = screen.getByRole('navigation', { name: 'Coordinate tree' });
+    expect(
+      within(tree).getByRole('button', { name: /us-east/ }),
+    ).toBeInTheDocument();
+    expect(
+      within(tree).queryByRole('button', { name: /production/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('explains an empty tree', async () => {
+    renderAt('/admin/coordinates', { nodes: [], projects: [] });
     expect(
       await screen.findByText('No coordinates loaded yet'),
     ).toBeInTheDocument();

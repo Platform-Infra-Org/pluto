@@ -1,6 +1,7 @@
 import { mockServices, TestDatabases } from '@backstage/backend-test-utils';
 import { ConfigStore } from './store';
 import { importOnce } from './importOnce';
+import { resolvePackagePath } from '@backstage/backend-plugin-api';
 import { seedDir as dir } from './testSeed';
 
 jest.setTimeout(60_000);
@@ -17,6 +18,17 @@ describe('importOnce', () => {
     const s = await store();
     expect(await importOnce(s, dir)).toEqual({ nodes: 7, naming: 7 });
     expect(await s.loadNodes()).toHaveLength(7);
+  });
+
+  it("imports the dev stack's larger tree", async () => {
+    const devDir = resolvePackagePath(
+      '@internal/backstage-plugin-platform-config-backend',
+      '../../../deploy/dev/config-api',
+    );
+    expect(await importOnce(await store(), devDir)).toEqual({
+      nodes: 30,
+      naming: 22,
+    });
   });
 
   it('never touches tables that already hold data', async () => {

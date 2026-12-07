@@ -2,10 +2,14 @@ import fs from 'fs';
 import path from 'path';
 import { resolvePackagePath } from '@backstage/backend-plugin-api';
 
-/** The dev stack's import directory: config-api's canonical seed data. */
+/**
+ * config-api's canonical seed, as `mongoexport --jsonArray` writes it. The
+ * route and import tests assert config-api's own answers against it, so it
+ * stays fixed; the dev stack imports the larger tree in deploy/dev/config-api.
+ */
 export const seedDir = resolvePackagePath(
   '@internal/backstage-plugin-platform-config-backend',
-  '../../../deploy/dev/config-api',
+  'src/__fixtures__',
 );
 
 /** As `mongoexport --jsonArray` output. */

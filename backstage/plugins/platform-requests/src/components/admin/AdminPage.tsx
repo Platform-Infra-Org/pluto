@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { CardHeader, Page, PageHeader } from '@internal/plugin-platform-ui';
 import { NamingPage } from './NamingPage';
 import { ProjectsPage } from './ProjectsPage';
-import { TopologyPage } from './TopologyPage';
+import { CoordinatesPage } from './CoordinatesPage';
 
 type Section = {
   title: string;
@@ -23,7 +23,7 @@ const SECTIONS: Section[] = [
     description:
       'Coordinates, cascading config and naming tokens served at /api/config',
     links: [
-      { label: 'Coordinates topology', to: '/admin/topology' },
+      { label: 'Coordinates', to: '/admin/coordinates' },
       { label: 'Naming conventions', to: '/admin/naming' },
       { label: 'Projects', to: '/admin/projects' },
     ],
@@ -84,7 +84,7 @@ export function AdminPage() {
   return (
     <Routes>
       <Route index element={<AdminHub />} />
-      <Route path="topology" element={<TopologyPage />} />
+      <Route path="coordinates" element={<CoordinatesPage />} />
       <Route path="naming" element={<NamingPage />} />
       <Route path="projects" element={<ProjectsPage />} />
     </Routes>

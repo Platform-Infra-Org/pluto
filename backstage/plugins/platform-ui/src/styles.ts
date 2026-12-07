@@ -3244,10 +3244,6 @@ tr[id^="cleanup-target-"] { scroll-margin-top: 24px; }
   .sc .sc-request-catalog-template-copy { flex-basis: calc(100% - 30px); }
 }
 
-.sc-coord-section { margin-top: 18px; }
-.sc-coord-section:first-child { margin-top: 0; }
-.sc-coord-section h3 { font-family: var(--sc-font-ui); font-size: 12px; text-transform: uppercase;
-  color: hsl(var(--sc-muted-fg)); margin: 0 0 8px; }
 
 /* Admin hub: a settings index. A card per area, its links as full-width rows
    with a rule between them, the way settings indexes read. */
@@ -3262,42 +3258,40 @@ tr[id^="cleanup-target-"] { scroll-margin-top: 24px; }
 .sc-settings-links a:hover { background: hsl(var(--sc-muted) / .5); text-decoration: underline; }
 .sc-settings-links a:focus-visible { outline: 2px solid hsl(var(--sc-primary)); outline-offset: -2px; }
 
-/* Admin -> Coordinates topology, after OpenShift's topology view: groups drawn
-   around their children with the label on the bottom edge, environments as
-   circles with a name pill, a kind badge on every name, a details drawer.
-   Selection is a thicker accent border plus the drawer — never colour alone. */
-.sc-topo { display: flex; gap: 16px; align-items: stretch; height: 72vh; min-height: 480px; }
-.sc-topo-canvas { flex: 1 1 auto; min-width: 0; }
-.sc-topo-drawer { flex: 0 0 380px; overflow: auto; }
-.react-flow__node-group, .react-flow__node-env { background: transparent !important;
-  border: 0 !important; padding: 0 !important; box-shadow: none !important; }
-.sc-topo-group { position: relative; width: 100%; height: 100%;
-  border: 2px solid #4b4860; border-radius: 10px; background: rgba(255, 255, 255, .03); }
-.sc-topo-group.is-selected { border: 3px solid hsl(var(--sc-primary)); }
-.sc-topo-group-label { position: absolute; left: 10px; bottom: 6px; display: flex;
-  align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #e7e7ef;
-  white-space: nowrap; }
-.sc-topo-env { display: flex; flex-direction: column; align-items: center; gap: 8px;
-  width: 100%; height: 100%; cursor: pointer; }
-.sc-topo-env-circle { width: 68px; height: 68px; border-radius: 50%; flex: 0 0 auto;
-  display: flex; align-items: center; justify-content: center; background: #17171f;
-  border: 3px solid #5b5870; font-family: var(--sc-font-ui); font-size: 11px; color: #e7e7ef; }
-.sc-topo-env.is-selected .sc-topo-env-circle { border: 5px solid hsl(var(--sc-primary)); }
-.sc-topo-env-label { display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
-  padding: 2px 8px 2px 2px; border-radius: 12px; background: #17171f;
-  border: 1px solid #32303e; font-size: 12px; color: #e7e7ef; overflow: hidden;
-  text-overflow: ellipsis; white-space: nowrap; }
-.sc-topo-badge { display: inline-flex; align-items: center; justify-content: center;
-  width: 20px; height: 20px; border-radius: 50%; flex: 0 0 auto; color: #fff;
-  font-family: var(--sc-font-ui); font-size: 10px; background: #6a6880; }
-.sc-topo-badge[data-level="space"] { background: #7b4fc9; }
-.sc-topo-badge[data-level="network"] { background: #2b7bb9; }
-.sc-topo-badge[data-level="region"] { background: #2e8f6d; }
-.sc-topo-badge[data-level="island"] { background: #b8732a; }
-.sc-topo-badge[data-level="environment"] { background: #3a6fd8; }
-@media (max-width: 900px) {
-  .sc-topo { flex-direction: column; height: auto; }
-  .sc-topo-canvas { height: 60vh; }
-  .sc-topo-drawer { flex: none; }
-}
+/* Admin -> Coordinates: the tree on the left, what resolves at the picked
+   place on the right. The tree panel stretches to the tables' height when it
+   is the shorter one. Selection is a fill plus bold text and aria-current,
+   never colour alone; the level is a letter badge and its name as a title. */
+.sc-coord { display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch; }
+.sc-coord-tree { flex: 1 1 260px; max-width: 320px; padding: 10px; display: flex;
+  flex-direction: column; gap: 2px; }
+.sc-coord-tree .sc-input { margin-bottom: 8px; }
+.sc-coord-label { font-size: 12px; font-weight: 600; margin: 4px 6px 6px; }
+.sc-coord-node { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px;
+  padding: 8px 10px; border: 0; border-radius: var(--sc-radius-sm); background: none;
+  color: hsl(var(--sc-fg)); font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+  overflow-wrap: anywhere; }
+.sc-coord-node:hover { background: hsl(var(--sc-muted)); }
+.sc-coord-node:focus-visible { outline: 2px solid hsl(var(--sc-ring)); outline-offset: -2px; }
+.sc-coord-node[aria-current="true"] { background: hsl(var(--sc-primary) / .12); font-weight: 600; }
+.sc-coord-badge { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  width: 20px; height: 20px; border-radius: 50%; font-size: 11px; font-weight: 700; }
+.sc-coord-badge[data-level="space"] { background: #ede9fe; color: #5b21b6; }
+.sc-coord-badge[data-level="network"] { background: #e0f2fe; color: #075985; }
+.sc-coord-badge[data-level="region"] { background: #dcfce7; color: #166534; }
+.sc-coord-badge[data-level="island"] { background: #ffedd5; color: #9a3412; }
+.sc-coord-badge[data-level="environment"] { background: #e0e7ff; color: #3730a3; }
+.sc-coord-main { flex: 999 1 640px; min-width: 0; display: flex; flex-wrap: wrap; gap: 16px;
+  align-items: flex-start; }
+.sc-coord-panel { flex: 1 1 280px; min-width: 0; padding: 18px 20px; }
+.sc-coord-wide { flex: 999 1 420px; }
+.sc-coord-panel-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px;
+  justify-content: space-between; margin-bottom: 10px; }
+.sc-coord-panel-head h2 { margin: 0 0 4px; font-size: 16px; }
+.sc-coord-panel-head p { margin: 0; font-size: 13px; }
+.sc-coord-table { font-size: 13px; }
+.sc-coord-table th, .sc-coord-table td { white-space: nowrap; padding: 9px 12px; }
+.sc-coord-table .sc-mono { font-family: var(--sc-font-mono, ui-monospace, monospace); }
+.sc-coord-over { color: #8a4b0f; }
+.sc-dark .sc-coord-over { color: #f2b56b; }
 `;

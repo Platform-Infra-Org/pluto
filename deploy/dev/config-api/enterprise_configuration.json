@@ -44,6 +44,172 @@
                     }
                   }
                 }
+              },
+              "eu-west": {
+                "config": {
+                  "aws_vpc_id": "vpc-0e4f5a6b",
+                  "data_residency": "eu"
+                },
+                "island": {
+                  "compute-island-b": {
+                    "config": {
+                      "cluster_size": 3,
+                      "instance_family": "m6i"
+                    },
+                    "environment": {
+                      "dev": {
+                        "config": {
+                          "cluster_size": 1,
+                          "debug_mode": true
+                        }
+                      },
+                      "staging": {
+                        "config": {}
+                      },
+                      "production": {
+                        "config": {
+                          "cluster_size": 12,
+                          "instance_family": "m6i.2xlarge",
+                          "backup_retention_days": 35
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "mgmt-net": {
+            "config": {
+              "ntp_server": "ntp.mgmt.internal",
+              "dns_servers": [
+                "10.8.0.53"
+              ]
+            },
+            "region": {
+              "us-east": {
+                "config": {
+                  "aws_vpc_id": "vpc-0c9d8e7f"
+                },
+                "island": {
+                  "ops-island": {
+                    "config": {
+                      "cluster_size": 2,
+                      "monitoring_tier": "enhanced"
+                    },
+                    "environment": {
+                      "production": {
+                        "config": {
+                          "on_call_rotation": "platform-ops"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "tenant-alpha": {
+        "config": {
+          "space_policy_class": "tier-2-shared",
+          "monitoring_provider": "prometheus"
+        },
+        "network": {
+          "alpha-edge": {
+            "config": {
+              "ntp_server": "time.alpha.tenant.com",
+              "cdn_enabled": true
+            },
+            "region": {
+              "eu-central": {
+                "config": {
+                  "aws_vpc_id": "vpc-1a2b3c4d",
+                  "data_residency": "eu"
+                },
+                "island": {
+                  "edge-island-1": {
+                    "config": {
+                      "cluster_size": 4
+                    },
+                    "environment": {
+                      "dev": {
+                        "config": {
+                          "cluster_size": 1,
+                          "debug_mode": true,
+                          "feature_flags": [
+                            "beta-ui"
+                          ]
+                        }
+                      },
+                      "production": {
+                        "config": {
+                          "cluster_size": 8,
+                          "rate_limit_rps": 2500
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "ap-south": {
+                "config": {
+                  "aws_vpc_id": "vpc-5e6f7a8b"
+                },
+                "island": {
+                  "edge-island-2": {
+                    "config": {
+                      "cluster_size": 4,
+                      "instance_family": "c7g"
+                    },
+                    "environment": {
+                      "production": {
+                        "config": {
+                          "rate_limit_rps": 1200
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "sandbox": {
+        "config": {
+          "space_policy_class": "tier-3-experimental",
+          "global_timeout_ms": 10000
+        },
+        "network": {
+          "lab-net": {
+            "config": {
+              "dns_servers": [
+                "10.99.0.2"
+              ]
+            },
+            "region": {
+              "us-west": {
+                "config": {
+                  "aws_vpc_id": "vpc-9f8e7d6c",
+                  "auto_shutdown": "20:00"
+                },
+                "island": {
+                  "lab-island": {
+                    "config": {
+                      "cluster_size": 1
+                    },
+                    "environment": {
+                      "sandbox": {
+                        "config": {
+                          "debug_mode": true,
+                          "ttl_hours": 72
+                        }
+                      }
+                    }
+                  }
+                }
               }
             }
           }
