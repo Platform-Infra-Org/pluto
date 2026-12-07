@@ -3241,9 +3241,11 @@ tr[id^="cleanup-target-"] { scroll-margin-top: 24px; }
 
 
 /* Admin sub-page title: gear, the hub as a link, a chevron, the page. One
-   line at heading size, the link marked by colour and underline on hover. */
-.sc-crumbs { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.sc-crumbs a { color: hsl(var(--sc-primary)); text-decoration: none; font-weight: 600; }
+   line, settings-breadcrumb size (18px) rather than a 30px page title; the
+   link is marked by colour and underline on hover. */
+.sc-h1:has(> .sc-crumbs) { font-size: 18px; line-height: 1.4; letter-spacing: 0; }
+.sc-crumbs { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 500; }
+.sc-crumbs a { color: hsl(var(--sc-primary)); text-decoration: none; }
 .sc-crumbs a:hover { text-decoration: underline; }
 .sc-crumbs a:focus-visible { outline: 2px solid hsl(var(--sc-ring)); outline-offset: 3px; border-radius: 4px; }
 .sc-crumbs-icon { font-size: 1em !important; color: hsl(var(--sc-muted-fg)); }
