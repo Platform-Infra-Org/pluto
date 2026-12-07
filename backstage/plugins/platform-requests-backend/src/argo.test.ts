@@ -616,6 +616,51 @@ describe('ArgoClient.workflowGraphFor', () => {
     ]);
   });
 
+  it('marks a child replaced when its launching step was re-run after it was created', async () => {
+    const launched = (name: string, creationTimestamp: string) => ({
+      metadata: {
+        name,
+        uid: `${name}-uid`,
+        creationTimestamp,
+        labels,
+        annotations: { 'platform.io/parent-node': 'root.migrate' },
+      },
+      status: { phase: name === 'old' ? 'Failed' : 'Succeeded' },
+    });
+    jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce(
+        ok({
+          metadata: { uid: 'root-uid' },
+          status: {
+            nodes: {
+              migrate: {
+                id: 'migrate',
+                name: 'root.migrate',
+                // Argo restamps the node when a retry re-runs it.
+                startedAt: '2026-12-07T10:41:05Z',
+              },
+            },
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        ok({
+          items: [
+            launched('old', '2026-12-07T10:29:52Z'),
+            launched('new', '2026-12-07T10:41:10Z'),
+          ],
+        }),
+      );
+
+    const { childWorkflows } = await client.workflowGraphFor('root');
+    expect(childWorkflows).toMatchObject([
+      { name: 'old', parentNodeId: 'migrate', replaced: true },
+      { name: 'new', parentNodeId: 'migrate' },
+    ]);
+    expect(childWorkflows?.[1].replaced).toBeUndefined();
+  });
+
   it('keeps the root graph when the child lookup fails', async () => {
     jest
       .spyOn(global, 'fetch')

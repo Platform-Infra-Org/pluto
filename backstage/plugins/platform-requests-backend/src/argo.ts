@@ -241,6 +241,7 @@ export interface ArgoStatusNode {
   templateName?: string;
   templateRef?: { template?: string };
   podName?: string;
+  startedAt?: string;
   children?: string[];
   inputs?: { parameters?: Array<{ name?: string; value?: string }> };
   outputs?: {
@@ -383,6 +384,18 @@ function failedPodName(
     hash = Math.imul(hash ^ byte, 0x01000193);
   }
   return `${prefix.slice(0, 242)}-${hash >>> 0}`;
+}
+
+// A retry restamps the launching node, so a run created before the node's
+// current start came from an earlier attempt. ISO-8601 UTC compares as text.
+function isReplaced(
+  wf: ArgoGraphWorkflow,
+  launchNode: ArgoStatusNode | undefined,
+): boolean {
+  const created = wf.metadata?.creationTimestamp;
+  return Boolean(
+    created && launchNode?.startedAt && created < launchNode.startedAt,
+  );
 }
 
 function graphNodes(wf: ArgoGraphWorkflow): WorkflowNode[] {
@@ -796,6 +809,7 @@ export class ArgoClient {
             nodes: graphNodes(workflow),
             parentName: parent.name,
             parentNodeId: parentNode?.id,
+            ...(isReplaced(workflow, parentNode) ? { replaced: true } : {}),
           });
           queue.push(child);
         }

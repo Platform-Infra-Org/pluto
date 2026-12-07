@@ -155,3 +155,32 @@ it('folds another preparation workflow with the same request ID into the first b
     { name: 'delete-vm-2', phase: 'Running' },
   ]);
 });
+
+it('nests a workflow under the run that launched it and keeps a replaced run visible', () => {
+  const run = (name: string, parentName: string, phase: string) => ({
+    name,
+    parentName,
+    parentNodeId: 'launch',
+    phase,
+    nodes: [],
+  });
+  const database = run('database', root.name!, 'Succeeded');
+  const cache = run('cache', root.name!, 'Succeeded');
+  const retried = { ...run('migrations-old', 'database', 'Failed'), replaced: true };
+  const current = run('migrations-new', 'database', 'Succeeded');
+
+  const summary = summarize({
+    ...root,
+    nodes: [],
+    childWorkflows: [database, cache, retried, current],
+  });
+  expect(summary).toMatchObject([
+    { name: 'Preparation', children: ['database', 'cache'] },
+    { name: 'database', children: ['migrations-old', 'migrations-new'] },
+    { name: 'cache', children: [] },
+    // The record keeps its phase and its logs; the retry is decoration.
+    { name: 'migrations-old', phase: 'Failed', replaced: true, logWorkflow: retried },
+    { name: 'migrations-new', phase: 'Succeeded' },
+  ]);
+  expect(summary?.[4].replaced).toBeUndefined();
+});

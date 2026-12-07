@@ -117,6 +117,11 @@ export interface ChildWorkflow {
   nodes: WorkflowNode[];
   parentName: string;
   parentNodeId?: string;
+  /**
+   * The launching step was re-run (an Argo retry) after this run was created,
+   * so a newer sibling from the same step supersedes it. Its phase is untouched.
+   */
+  replaced?: boolean;
 }
 
 export function isGenericLaunchStep(name: string): boolean {

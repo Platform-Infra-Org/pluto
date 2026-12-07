@@ -148,6 +148,7 @@ function toFlow(
         </span>
         <span style={{ ...LINE, opacity: 0.75 }}>
           {n.type === 'Workflow' && !compact ? `Workflow · ${phase}` : status}
+          {n.replaced && ' · replaced'}
           {logWorkflow && ' · View pod logs'}
         </span>
       </>
@@ -204,6 +205,9 @@ function toFlow(
           PHASE_COLOR[phase ?? 'Pending'] ?? 'hsl(var(--sc-muted-fg))'
         }`,
         background: n.type === 'Workflow' ? '#292940' : '#17171f',
+        // Superseded by a retry of its launching step: still a record (phase
+        // and logs intact), just visually behind the run that replaced it.
+        opacity: n.replaced ? 0.55 : undefined,
         color: '#e7e7ef',
         borderRadius: 8,
         // The box has to hold exactly two lines of 12px text. `styles.ts` sets

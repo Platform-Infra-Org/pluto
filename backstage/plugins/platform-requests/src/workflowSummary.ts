@@ -9,6 +9,7 @@ import {
 
 export interface SummaryNode extends WorkflowNode {
   logWorkflow?: ChildWorkflow;
+  replaced?: boolean;
 }
 
 export function requestWorkflowSummary(
@@ -39,13 +40,19 @@ export function requestWorkflowSummary(
   else if (failedPreparation?.phase) prepPhase = failedPreparation.phase;
   else if (runs.length > 0) prepPhase = 'Succeeded';
 
+  // A run hangs off the run that launched it. One launched by the root or by
+  // a preparation workflow has no box of its own to hang off: Preparation.
+  const boxed = new Set(runs.map(run => run.name));
+  const launchedBy = (parent: string) =>
+    runs.filter(run => run.parentName === parent).map(run => run.name);
   const executionNodes: SummaryNode[] = runs.map(run => ({
     id: run.name,
     name: run.name,
     type: 'Workflow',
     phase: run.phase ?? 'Pending',
-    children: [],
+    children: launchedBy(run.name),
     logWorkflow: isWorkflowFailure(run.phase) ? run : undefined,
+    ...(run.replaced ? { replaced: true } : {}),
   }));
   const expectsExecution =
     wf.runId ||
@@ -66,7 +73,12 @@ export function requestWorkflowSummary(
       name: 'Preparation',
       type: 'Workflow',
       phase: prepPhase,
-      children: executionNodes.map(run => run.id),
+      children: executionNodes
+        .filter(node => {
+          const run = runs.find(r => r.name === node.id);
+          return !run || !boxed.has(run.parentName);
+        })
+        .map(node => node.id),
     },
     ...executionNodes,
   ];
