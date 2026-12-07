@@ -141,6 +141,8 @@ data:
         proxyPath: {{ .Values.argo.proxyPath }}
       rbac:
         {{- toYaml .Values.platform.rbac | nindent 8 }}
+      cleanup:
+        enabled: {{ .Values.platform.cleanup.enabled }}
       secrets:
         enabled: {{ .Values.platform.secrets.enabled }}
         namespace: {{ .Values.platform.secrets.namespace }}

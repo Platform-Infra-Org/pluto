@@ -25,14 +25,23 @@ const ROUTES: Array<{ prefix: string; className: string }> = [
   { prefix: '/catalog-import', className: 'sc-route-import' },
 ];
 
+const TEMPLATE_CATALOG_PATH = '/create/templates';
+const TEMPLATE_CATALOG_CLASS = 'sc-route-template-catalog';
+
 export function routeClassFor(pathname: string): string | undefined {
   // Trailing slash stripped so '/create/' and '/create' agree; the boundary
   // check is what keeps '/created' from matching '/create'.
   const path = pathname.replace(/\/+$/, '') || '/';
-  return ROUTES.find(
-    r => path === r.prefix || path.startsWith(`${r.prefix}/`),
-  )?.className;
+  // The scaffolder template list and the selected-template form share the
+  // /create/templates prefix. Only the exact list route gets the compact
+  // catalog treatment; deeper paths keep the existing request-form styling.
+  if (path === TEMPLATE_CATALOG_PATH) return TEMPLATE_CATALOG_CLASS;
+  return ROUTES.find(r => path === r.prefix || path.startsWith(`${r.prefix}/`))
+    ?.className;
 }
 
 /** Every class this module can set, for cleanup before applying the next. */
-export const ALL_ROUTE_CLASSES = ROUTES.map(r => r.className);
+export const ALL_ROUTE_CLASSES = [
+  ...ROUTES.map(r => r.className),
+  TEMPLATE_CATALOG_CLASS,
+];

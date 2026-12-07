@@ -125,6 +125,7 @@ export function FileFieldComponent(props: any) {
           {name ?? 'Uploaded'} — {String(formData)}{' '}
           <button
             type="button"
+            className="sc-btn sc-btn-outline sc-btn-sm"
             onClick={() => {
               setName(undefined);
               onChange(undefined);
@@ -135,7 +136,9 @@ export function FileFieldComponent(props: any) {
         </div>
       )}
       {err && (
-        <div style={{ color: 'hsl(var(--sc-destructive))', fontSize: 12 }}>{err}</div>
+        <div style={{ color: 'hsl(var(--sc-destructive))', fontSize: 12 }}>
+          {err}
+        </div>
       )}
       {schema?.description && (
         <div className="sc-muted" style={{ fontSize: 12, marginTop: 4 }}>

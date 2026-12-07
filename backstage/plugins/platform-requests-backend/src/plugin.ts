@@ -1,3 +1,10 @@
+import { createCleanupOriginResolver } from './cleanupOrigin';
+import { createCleanupBatchController } from './cleanupBatch';
+import {
+  createConfigMapReader,
+  createCleanupRegistrySync,
+} from './cleanupRegistry';
+import { createResourceProvenanceResolver } from './resourceProvenance';
 import {
   BackstageCredentials,
   coreServices,
@@ -148,9 +155,7 @@ export const platformRequestsPlugin = createBackendPlugin({
               ? profile.displayName
               : undefined;
           } catch (e) {
-            logger.warn(
-              `requesterDisplayName failed for '${requester}': ${e}`,
-            );
+            logger.warn(`requesterDisplayName failed for '${requester}': ${e}`);
             return undefined;
           }
         };
@@ -297,7 +302,9 @@ export const platformRequestsPlugin = createBackendPlugin({
         // ponytail: same short TTL as the policy's cache (30s) — long enough to
         // spare a catalog query on every bulk delete, short enough that a
         // template edit lands quickly.
-        let cachedServiceOwners: { map: ServiceOwnerMap; expiresAt: number } | undefined;
+        let cachedServiceOwners:
+          | { map: ServiceOwnerMap; expiresAt: number }
+          | undefined;
         const SERVICE_OWNERS_TTL_MS = 30_000;
         const serviceOwners = async (): Promise<ServiceOwnerMap> => {
           const now = Date.now();
@@ -317,11 +324,16 @@ export const platformRequestsPlugin = createBackendPlugin({
                 },
                 spec: {
                   owner:
-                    typeof t.spec?.owner === 'string' ? t.spec.owner : undefined,
+                    typeof t.spec?.owner === 'string'
+                      ? t.spec.owner
+                      : undefined,
                 },
               })),
             );
-            cachedServiceOwners = { map, expiresAt: now + SERVICE_OWNERS_TTL_MS };
+            cachedServiceOwners = {
+              map,
+              expiresAt: now + SERVICE_OWNERS_TTL_MS,
+            };
             return map;
           } catch (e) {
             logger.warn(`serviceOwners failed to fetch templates: ${e}`);
@@ -411,7 +423,10 @@ export const platformRequestsPlugin = createBackendPlugin({
         ): Promise<string | undefined> => {
           if (!r.resultOutput || !r.workflowName) return undefined;
           try {
-            const outs = await argo.outputsFor(r.workflowName, r.workflowNamespace);
+            const outs = await argo.outputsFor(
+              r.workflowName,
+              r.workflowNamespace,
+            );
             return outs[r.resultOutput];
           } catch (e) {
             logger.warn(`readResult failed for request ${r.id}: ${e}`);
@@ -423,7 +438,7 @@ export const platformRequestsPlugin = createBackendPlugin({
         // task runs this per non-terminal request; the re-check endpoint runs
         // the same thing on demand for a FAILED one. One copy, so the two
         // cannot drift apart on the next lifecycle change.
-        const reconcileRequest = async (
+        const reconcileSingleRequest = async (
           r: PlatformRequest,
         ): Promise<ReconcileOutcome> => {
           const { name, phase, message, suspendedNodes } = await argo.statusFor(
@@ -517,6 +532,94 @@ export const platformRequestsPlugin = createBackendPlugin({
           };
         };
 
+        const cleanupBatch = createCleanupBatchController({
+          store,
+          resolveResource,
+          submitWorkflow,
+          reconcileChild: reconcileSingleRequest,
+        });
+        const reconcileRequest = async (
+          r: PlatformRequest,
+        ): Promise<ReconcileOutcome> => {
+          if (r.cleanupTargets) {
+            const result = await cleanupBatch.reconcile(r);
+            if (
+              result.changed &&
+              ['SUCCEEDED', 'FAILED'].includes(result.state)
+            )
+              await notify.finished(r, result.state === 'SUCCEEDED');
+            return result;
+          }
+          return reconcileSingleRequest(r);
+        };
+        const provenanceResolver = createResourceProvenanceResolver({
+          catalog,
+          auth,
+          catalogNamespace,
+          creationRequests: type => store.creationRequests(type),
+        });
+        let cleanupRegistry:
+          | ReturnType<typeof createCleanupRegistrySync>
+          | undefined;
+        if (config.getOptionalBoolean('platform.cleanup.enabled')) {
+          const cleanupConfig = {
+            namespace:
+              config.getOptionalString('platform.cleanup.namespace') ??
+              'argo-workflows',
+            configMap:
+              config.getOptionalString('platform.cleanup.configMap') ??
+              'cleanup-registry',
+            context: config.getOptionalString('platform.cleanup.context'),
+            resourceIdPath:
+              config.getOptionalString('platform.cleanup.resourceIdPath') ??
+              'resource_id',
+            typeAliases:
+              config.getOptional<Record<string, string>>(
+                'platform.cleanup.typeAliases',
+              ) ?? {},
+          };
+          const reader = createConfigMapReader(cleanupConfig);
+          cleanupRegistry = createCleanupRegistrySync({
+            config: cleanupConfig,
+            ...reader,
+            catalog,
+            auth,
+            catalogNamespace,
+            store,
+            logger,
+            ownerResolver,
+            verbConfigResolver,
+            provenanceResolver,
+            originResolver: createCleanupOriginResolver({
+              store,
+              catalog,
+              auth,
+              catalogNamespace,
+              namespace:
+                config.getOptionalString('platform.argo.namespace') ?? 'argo',
+              projectOwnerPath:
+                config.getOptionalString(
+                  'platform.cleanup.originProjectOwnerPath',
+                ) ?? 'owner',
+              projectOwnerPaths: config.getOptional<Record<string, string>>(
+                'platform.cleanup.originProjectOwnerPaths',
+              ),
+              workflow: name => argo.originFor(name),
+            }),
+            onCreated: notify.approvalNeeded,
+          });
+          await scheduler.scheduleTask({
+            id: 'platform-cleanup-registry-sync',
+            frequency: {
+              seconds:
+                config.getOptionalNumber('platform.cleanup.pollSeconds') ?? 30,
+            },
+            timeout: { seconds: 60 },
+            initialDelay: { seconds: 5 },
+            fn: () => cleanupRegistry!.sync(),
+          });
+        }
+
         httpRouter.use(
           await createRouter({
             httpAuth,
@@ -524,10 +627,14 @@ export const platformRequestsPlugin = createBackendPlugin({
             store,
             logger,
             config,
-            submitWorkflow,
+            submitWorkflow: request =>
+              request.cleanupTargets
+                ? cleanupBatch.start(request)
+                : submitWorkflow(request),
             onCreated: notify.approvalNeeded,
             onDecided: notify.decided,
-            workflowNodesFor: (name, namespace) => argo.nodesFor(name, namespace),
+            workflowNodesFor: (name, namespace) =>
+              argo.nodesFor(name, namespace),
             suspendedNodesFor: (name, namespace) =>
               argo.suspendedNodesFor(name, namespace),
             resumeNode: (name, nodeId, opts) =>
@@ -538,6 +645,8 @@ export const platformRequestsPlugin = createBackendPlugin({
             adminLookup,
             mayDeleteLookup,
             ownerResolver,
+            cleanupRegistry,
+            cleanupProvenanceResolver: provenanceResolver,
             verbConfigResolver,
             resourceDataFor,
             resourceVisibleTo,
@@ -560,7 +669,9 @@ export const platformRequestsPlugin = createBackendPlugin({
               ...(await store.list({ state: 'IN_PROGRESS' })),
               ...(await store.list({ state: 'AWAITING_INPUT' })),
             ];
-            for (const r of inProgress) {
+            // A grouped cleanup reconciles its own children, so do not poll
+            // those rows again and send duplicate completion notifications.
+            for (const r of inProgress.filter(row => !row.parentCleanupId)) {
               try {
                 await reconcileRequest(r);
               } catch (e) {
@@ -604,7 +715,7 @@ export const platformRequestsPlugin = createBackendPlugin({
             fn: async () => {
               try {
                 // Keep the Secret of every request whose workflow may still need
-                // it (SECRET_ACTIVE_STATES) — not just the running ones. Anything
+                // the secret (SECRET_ACTIVE_STATES), including pre-submit requests. Anything
                 // else labelled ours is orphaned. maxAgeMs still applies to all of
                 // them: it is the backstop for a workflow with no ttlStrategy.
                 const active = await Promise.all(

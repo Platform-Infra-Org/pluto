@@ -7,10 +7,28 @@ files a request and submits an Argo workflow.
 
 Add `templates/<name>/template.yaml` to the software-templates repo. The minimum:
 
+### Template catalog tags
+
+Pluto groups the template catalog by category, then operation. Keep the first
+three `metadata.tags` in this order: operation (`create` or `delete`),
+category (`vm`, `db`, `ad`, or `general`), and resource (for example
+`virtual-machine`, `postgres`, or `git-resource`). For example:
+
+```yaml
+metadata:
+  tags:
+    - create
+    - db
+    - postgres
+```
+
+The catalog shows category-operation sections such as `DB / Create` and
+`DB / Delete`. Additional tags can follow the first three.
+
 ### Catalog user and group selectors
 
-For fields that should show a friendly Catalog display name but submit only the
-entity's short name, use Pluto's `CatalogUserPicker` or `CatalogGroupPicker`:
+For fields that should select Catalog identities but submit only the entity's
+short name, use Pluto's `CatalogUserPicker` or `CatalogGroupPicker`:
 
 ```yaml
 parameters:
@@ -30,14 +48,32 @@ parameters:
           showCatalogOnlyToggle: true
 ```
 
-Both fields display `spec.profile.displayName` or the catalog title (falling
-back to the entity name), while their form values are simple names such as
-`gaia` or `platform`. Both selectors only include entities from the `default`
-namespace. With `showCatalogOnlyToggle: true`, each field has a switch that is
-on by default and restricts entry to catalog choices; switching it off allows
-manual text. Forward those values from the template's submit step in the usual
-way, for example
+The user selector displays the Catalog username; the group selector displays
+`spec.profile.displayName` or the catalog title (falling back to its entity
+name). Both form values are simple names such as `gaia` or `platform`. Both
+selectors only include entities from the `default` namespace. With
+`showCatalogOnlyToggle: true`, each field has a switch that is on by default
+and restricts entry to catalog choices; switch it off to enter free text.
+Choose a different visible label per field with `displayField`. Supported
+values are `metadata.name`, `metadata.title`, `spec.profile.displayName`, and
+`entityRef`. If the selected property is missing, the picker falls back to the
+entity's display name or short name. This changes only the option label; the
+submitted value stays `metadata.name`.
+Forward those values from the template's submit step in the usual way, for
+example
 `params.member: ${{ parameters.member }}`.
+
+For example, to show a user's Catalog display name instead of their username:
+
+```yaml
+member:
+  type: string
+  title: User to add
+  ui:field: CatalogUserPicker
+  ui:options:
+    showCatalogOnlyToggle: true
+    displayField: spec.profile.displayName
+```
 
 ```yaml
 apiVersion: scaffolder.backstage.io/v1beta3

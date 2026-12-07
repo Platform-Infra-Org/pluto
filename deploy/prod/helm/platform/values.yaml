@@ -149,6 +149,9 @@ argo:
 
 # -- Platform behaviour ------------------------------------------------------
 platform:
+  cleanup:
+    # Enables cleanup registry polling and cleanup queues/actions in Pluto.
+    enabled: true
   rbac:
     adminGroups: [group:default/platform-admins]
     auditorGroups: [group:default/platform-auditors]
@@ -173,18 +176,14 @@ platform:
       rejectedDays: 30
       expiredDays: 30
   home:
-    title: Welcome to Platform
-    subtitle: Your resources and open requests at a glance
+    title: Welcome to Pluto
+    subtitle: Start and track infrastructure requests, or review requests that need your input.
     sections:
       - quickActions
+      - awaitingCleanup
       - standingRequests
       - pendingApprovals
-      - ownedResources
-      - recentlyVisited
       - favouriteTemplates
-      # Decoration, filling the grid's spare cell. Drop it and the cell is
-      # simply empty — nothing else moves.
-      - pluto
     maxItems: 8
   # Existing Grafana dashboard, embedded on /dashboard and on request pages
   # (scoped to that request's own time window). Empty by default — with no

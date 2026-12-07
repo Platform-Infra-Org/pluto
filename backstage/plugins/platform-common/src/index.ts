@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+export { mayAccessCleanup, cleanupOwnerGroups } from './cleanup';
+
 export {
   DEFAULT_NAMESPACE,
   resourceRef,
@@ -41,13 +43,11 @@ export type RequestKind = 'CREATE' | 'UPDATE' | 'DELETE';
 
 /**
  * How many approvals a request needs (all subject to the owning-team gate:
- * only an admin or a member of the request's owning team may approve).
+ * admins and owning-team members may approve; cleanup is platform-admin-only).
  * - `SINGLE`: one approval.
  * - `N_OF_M`: `n` distinct approvals.
  */
-export type ApprovalPolicy =
-  | { mode: 'SINGLE' }
-  | { mode: 'N_OF_M'; n: number };
+export type ApprovalPolicy = { mode: 'SINGLE' } | { mode: 'N_OF_M'; n: number };
 
 /** A single approve/reject decision recorded against a request. */
 export interface Approval {
@@ -181,8 +181,51 @@ export interface SuppliedOutput {
   required: boolean;
 }
 
+/** One independently deletable root, resolved from a cleanup registry entry. */
+export interface CleanupOrigin {
+  workflowName: string;
+  namespace?: string;
+  uid?: string;
+  requestId?: number;
+}
+
+export interface CleanupTarget {
+  /** Exact root DELETE scheme captured from request-json. Absent on legacy entries. */
+  requestJson?: Record<string, unknown>;
+  resourceName: string;
+  resourceType: string;
+  ownerGroup?: string;
+  resourceOwnerRefs: string[];
+  resourceRequester?: string;
+  sourceRequestId?: number;
+  argoSubmit: ArgoSubmitSpec;
+  resultOutput?: string;
+}
+
 /** A resource request tracked through approval + workflow execution. */
 export interface Request {
+  /** Explicit requesting group declared by the trusted cleanup registry. */
+  cleanupRequestGroup?: string;
+  cleanupOrigin?: CleanupOrigin;
+  cleanupRegistryEntry?: string;
+  cleanupPayloadHash?: string;
+  /** Requester/admin explicitly submitted discovered cleanup for admin approval. */
+  cleanupRequestedAt?: string;
+  cleanupRequestedBy?: string;
+  /** One registry entry is one approval containing multiple root deletions. */
+  cleanupTargets?: CleanupTarget[];
+  /** DELETE child authorized by the parent cleanup's approval. */
+  parentCleanupId?: number;
+  /** Child DELETE requests and their individual execution outcomes. */
+  cleanupChildren?: Request[];
+  /** Registry entry identity; present only for cleanup DELETE requests. */
+  cleanupKey?: string;
+  /** Catalog Resource owners, separate from the owning Template team. */
+  resourceOwnerRefs?: string[];
+  /** Verified successful CREATE request for this resource, when history exists. */
+  sourceRequestId?: number;
+  /** Original resource requester; separate from the cleanup importer in requester. */
+  resourceRequester?: string;
   id: number;
   kind: RequestKind;
   resourceType: string;
@@ -204,10 +247,9 @@ export interface Request {
   requester: string;
   approvals: Approval[];
   /**
-   * The owning service team (a group entityRef), resolved at creation from the
-   * owner of the Scaffolder Template for this resourceType. Only a member of
-   * this group (the service owner) — or an admin — may approve/reject. Absent
-   * when no owning template was found (then only admins can decide).
+   * The owning Template's team for ordinary requests. For cleanup this is
+   * metadata only: only Resource project owners/admins may view it, and
+   * only platform admins may approve.
    */
   ownerGroup?: string;
   /** Per-request Argo submit spec; absent = default behavior. */
@@ -249,6 +291,8 @@ export interface Request {
 
 /** Body accepted by `POST /requests`. */
 export interface NewRequest {
+  /** Stable registry entry identity. Cleanup requests require an admin requester. */
+  cleanupKey?: string;
   kind: RequestKind;
   resourceType: string;
   /** Required unless `resourceNames` is given. */

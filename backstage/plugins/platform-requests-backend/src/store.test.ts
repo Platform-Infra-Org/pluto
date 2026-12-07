@@ -8,6 +8,228 @@ import { RequestsStore } from './store';
 jest.setTimeout(60_000);
 
 describe('RequestsStore', () => {
+  it('adopts owner metadata only for an unsubmitted, unreviewed cleanup and exposes it to the owning group', async () => {
+    const store = await createStore('SQLITE_3');
+    const create = (key: string) =>
+      store.create({
+        kind: 'DELETE',
+        resourceType: 'vm',
+        resourceName: key,
+        requester: 'importer',
+        cleanupKey: key,
+        cleanupPayloadHash: 'old',
+      });
+    const fresh = await create('fresh');
+    expect(
+      await store.adoptCleanupRequestGroup(
+        fresh.id,
+        'group:default/payments',
+        'new',
+      ),
+    ).toBe(true);
+    expect((await store.get(fresh.id))?.cleanupRequestGroup).toBe(
+      'group:default/payments',
+    );
+    expect(
+      (await store.list({ ownerGroups: ['group:default/payments'] })).map(
+        row => row.id,
+      ),
+    ).toContain(fresh.id);
+    expect(
+      await store.adoptCleanupRequestGroup(
+        fresh.id,
+        'group:default/checkout',
+        'other',
+      ),
+    ).toBe(false);
+    const submitted = await create('submitted');
+    await store.requestCleanup(submitted.id, 'pat');
+    expect(
+      await store.adoptCleanupRequestGroup(
+        submitted.id,
+        'group:default/payments',
+        'new',
+      ),
+    ).toBe(false);
+    const reviewed = await create('reviewed');
+    await store.addApproval(reviewed.id, {
+      approver: 'admin',
+      decision: 'approve',
+      at: new Date().toISOString(),
+    });
+    expect(
+      await store.adoptCleanupRequestGroup(
+        reviewed.id,
+        'group:default/payments',
+        'new',
+      ),
+    ).toBe(false);
+  });
+
+  it('does not expose a historical child to other projects inherited from its parent batch', async () => {
+    const store = await createStore('SQLITE_3');
+    const targets = [
+      {
+        resourceName: 'vm-a',
+        resourceType: 'vm',
+        resourceOwnerRefs: ['group:default/a'],
+        argoSubmit: { workflowTemplate: 'delete-vm' },
+      },
+      {
+        resourceName: 'vm-b',
+        resourceType: 'vm',
+        resourceOwnerRefs: ['group:default/b'],
+        argoSubmit: { workflowTemplate: 'delete-vm' },
+      },
+    ];
+    const parent = await store.create({
+      kind: 'DELETE',
+      cleanupKey: 'batch/legacy-child',
+      cleanupTargets: targets,
+      resourceType: 'cleanup-batch',
+      resourceName: 'vm-a, vm-b',
+      requester: 'importer',
+      resourceOwnerRefs: [
+        'group:default/a',
+        'group:default/b',
+        'group:default/service',
+      ],
+    });
+    const child = await store.create({
+      kind: 'DELETE',
+      cleanupKey: `cleanup-child:${parent.id}:vm-a`,
+      parentCleanupId: parent.id,
+      resourceType: 'vm',
+      resourceName: 'vm-a',
+      requester: 'importer',
+      resourceOwnerRefs: [
+        'group:default/a',
+        'group:default/b',
+        'group:default/service',
+      ],
+    });
+    expect(child.resourceOwnerRefs).toEqual(['group:default/a']);
+    expect((await store.get(parent.id))?.resourceOwnerRefs).toEqual([
+      'group:default/a',
+      'group:default/b',
+    ]);
+  });
+
+  it('makes cleanup visible to the original requester, resource user/group owners, and Template owning team', async () => {
+    const store = await createStore('SQLITE_3');
+    const row = await store.create({
+      kind: 'DELETE',
+      cleanupKey: 'new/owners',
+      resourceName: 'parent',
+      resourceType: 'vm',
+      requester: 'cleanup-registry:argo-workflows/cleanup-registry',
+      resourceRequester: 'alice',
+      ownerGroup: 'group:default/service',
+      resourceOwnerRefs: ['user:default/bob', 'group:default/cloudcore'],
+    });
+    for (const actor of ['alice', 'bob']) {
+      expect((await store.list({ requester: actor })).map(r => r.id)).toContain(
+        row.id,
+      );
+    }
+    for (const group of ['group:default/cloudcore', 'group:default/service']) {
+      expect(
+        (await store.list({ ownerGroups: [group] })).map(r => r.id),
+      ).toContain(row.id);
+    }
+    expect(
+      await store.list({
+        visibleTo: { requester: 'outsider', ownerGroups: [] },
+      }),
+    ).toEqual([]);
+  });
+
+  it('keeps importer and original requester separate, including personal/team queries', async () => {
+    const store = await createStore('SQLITE_3');
+    const source = await store.create({
+      kind: 'CREATE',
+      resourceType: 'virtual-machine',
+      resourceName: 'client-portal',
+      requester: 'casey',
+    });
+    await store.setState(source.id, 'SUCCEEDED');
+    expect(await store.creationRequests('virtual-machine')).toHaveLength(1);
+    const body = {
+      kind: 'DELETE' as const,
+      cleanupKey: 'registry/client-portal',
+      resourceType: 'virtual-machine',
+      resourceName: 'client-portal',
+      requester: 'admin',
+    };
+    const pending = await store.create(body);
+    const linked = await store.create({
+      ...body,
+      sourceRequestId: source.id,
+      resourceRequester: 'casey',
+    });
+    expect(linked.id).toBe(pending.id);
+    expect(linked.requester).toBe('admin');
+    expect(linked.resourceRequester).toBe('casey');
+    expect(linked.sourceRequestId).toBe(source.id);
+    expect((await store.list({ requester: 'casey' })).map(r => r.id)).toContain(
+      linked.id,
+    );
+    expect(
+      (
+        await store.list({ visibleTo: { requester: 'casey', ownerGroups: [] } })
+      ).map(r => r.id),
+    ).toContain(linked.id);
+    const unchanged = await store.create({
+      ...body,
+      sourceRequestId: 999,
+      resourceRequester: 'attacker',
+    });
+    expect(unchanged.sourceRequestId).toBe(source.id);
+    expect(unchanged.resourceRequester).toBe('casey');
+  });
+
+  it('does not rewrite provenance after an approval has been recorded', async () => {
+    const store = await createStore('SQLITE_3');
+    const body = {
+      kind: 'DELETE' as const,
+      cleanupKey: 'registry/reviewed',
+      resourceType: 'vm',
+      resourceName: 'vm',
+      requester: 'admin',
+    };
+    const row = await store.create(body);
+    await store.addApproval(row.id, {
+      approver: 'owner',
+      decision: 'approve',
+      at: new Date().toISOString(),
+    });
+    const again = await store.create({
+      ...body,
+      sourceRequestId: 123,
+      resourceRequester: 'casey',
+    });
+    expect(again.resourceRequester).toBeUndefined();
+  });
+
+  it('deduplicates concurrent cleanup imports without changing the approved snapshot', async () => {
+    const store = await createStore('SQLITE_3');
+    const body = {
+      kind: 'DELETE' as const,
+      resourceType: 'lab-postgres',
+      resourceName: 'lab-postgres',
+      requester: 'admin',
+      cleanupKey: 'lab/registry/key',
+      params: { 'state-json': { $: 'lab-postgres' } },
+    };
+    const results = await Promise.all([store.create(body), store.create(body)]);
+    expect(results[0].id).toBe(results[1].id);
+    await store.setState(results[0].id, 'REJECTED');
+    const again = await store.create({ ...body, params: { changed: true } });
+    expect(again.state).toBe('REJECTED');
+    expect(again.params).toEqual(body.params);
+    expect(await store.list()).toHaveLength(1);
+  });
+
   // ponytail: SQLite only — docker PG/MySQL made the suite 195s and flaky.
   // The store is portable knex (unsigned FK); point this at PG when it matters.
   const databases = TestDatabases.create({ disableDocker: true });
@@ -56,12 +278,10 @@ describe('RequestsStore', () => {
         created.id,
         defaulted.id,
       ]);
-      expect((await store.list({ requester: 'alice' })).map(r => r.id)).toEqual([
-        created.id,
-      ]);
-      expect(
-        (await store.list({ state: 'PENDING_APPROVAL' })).length,
-      ).toBe(2);
+      expect((await store.list({ requester: 'alice' })).map(r => r.id)).toEqual(
+        [created.id],
+      );
+      expect((await store.list({ state: 'PENDING_APPROVAL' })).length).toBe(2);
 
       // approvals append + get returns them
       await store.addApproval(created.id, {
@@ -118,7 +338,10 @@ describe('RequestsStore', () => {
       // absent argoSubmit stays undefined
       expect(created.argoSubmit).toBeUndefined();
 
-      await store.setWorkflow(withSpec.id, { name: 'wf-9', namespace: 'team-a' });
+      await store.setWorkflow(withSpec.id, {
+        name: 'wf-9',
+        namespace: 'team-a',
+      });
       const routed = await store.get(withSpec.id);
       expect(routed!.workflowName).toBe('wf-9');
       expect(routed!.workflowNamespace).toBe('team-a');
@@ -356,7 +579,9 @@ describe('RequestsStore', () => {
 
       // Both delete paths take the gate rows with them (the FK would refuse
       // the request delete otherwise).
-      await store.setWorkflow(other.id, { suspendedNodes: [node('x', payments)] });
+      await store.setWorkflow(other.id, {
+        suspendedNodes: [node('x', payments)],
+      });
       await expect(store.deleteById(gated.id)).resolves.toBe(1);
       await store.setState(other.id, 'SUCCEEDED');
       await store.testOnlySetUpdatedAt(other.id, '2000-01-01T00:00:00.000Z');

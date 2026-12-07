@@ -1,23 +1,47 @@
 # How-to: customise the home page
 
-The home page is a list of cards in config. Reorder them, drop the ones you do
-not want, and the page follows.
+The homepage greets the signed-in user and shows their platform projects above
+the configured dashboard cards. The greeting uses the directory display name
+from the Backstage User entity when available, with the sign-in profile and
+account name as fallbacks. Names can use Hebrew, English, or both.
+
+## Configure project onboarding
+
+Backstage reads the signed-in user's group ownership references from the
+existing directory integration. The dashboard displays group names beginning
+with `PLATFORM_`, matched without regard to case. When available, it shows the
+group's directory display name.
+
+For users without platform projects, **Create a project** opens the request
+template list with the text filter `platform project`. **Join an existing
+project** opens the list with the text filter `member`, which also finds
+`members`. Users can change the filter and select the template they need.
+
+Set `platform.home.createProjectUrl` or `platform.home.joinProjectUrl` to
+override a shortcut. When the join override opens a specific local Scaffolder
+form, Pluto prefills the `member` parameter with the signed-in user's catalog
+reference, for example `user:default/gaia`. Set
+`platform.home.joinProjectUserField` to use a different parameter name or
+`platform.home.joinProjectUserValue: username` to send a bare username.
+The default filtered list does not carry member data into the selected form.
+
+The development LDAP fixture uses team names like `checkout`, so it shows the
+no-project state by default. Search results depend on the templates published
+to the catalog.
 
 ## Choose the cards
 
 ```yaml
 platform:
   home:
-    title: Welcome to Platform
-    subtitle: Your resources and open requests at a glance
+    title: Welcome to Pluto
+    subtitle: Start and track infrastructure requests, or review requests that need your input.
     sections:
       - quickActions
+      - awaitingCleanup
       - standingRequests
       - pendingApprovals
-      - ownedResources
-      - recentlyVisited
       - favouriteTemplates
-      - pluto
     maxItems: 8
 ```
 
@@ -26,16 +50,21 @@ That includes new cards after an upgrade: add the key or it will not appear.
 
 | Section | Shows |
 |---|---|
-| `quickActions` | links, plus the **Take the tour** button |
-| `ownedResources` | catalog resources owned by your groups |
+| `quickActions` | makes the **Requests** card on Home clickable |
+| `ownedResources` | a count and summary cards for catalog resources you own |
 | `standingRequests` | your requests still in flight |
 | `pendingApprovals` | requests you may decide |
+| `awaitingCleanup` | a prominent notice for cleanup requests pending approval |
 | `recentlyVisited` | pages you opened, newest first (5) |
-| `favouriteTemplates` | templates you starred on New Request (6) |
-| `pluto` | decoration — the planet, filling the grid's spare cell. Says nothing, links nowhere |
+| `favouriteTemplates` | up to 6 starred templates under **Requests → My requests** |
+| `pluto` | decorative planet |
 
-Order in the list is the order on the page. Cards use a responsive grid and
-stay aligned as the available width changes. Team approval work is available
+Cards follow the configured order in a responsive grid. The **Requests** card
+sits below the greeting and project memberships. The cleanup notice spans the full width above the request
+queues by default. My resources and Recently visited are optional sections.
+The open requests card shows a message when there are no open requests.
+Reviews, resources, and cleanup appear when they have items or a status to
+report. Team approval work is available
 from the Requests page's **For approval** tab, including both initial approvals
 and suspended workflow inputs the current user may handle.
 
@@ -45,9 +74,10 @@ Neither needs enabling beyond the section key.
 
 - **Recently visited** records a page about a second after you land on it,
   deduped by path so a page you bounce through repeatedly does not crowd out
-  others. Home itself and the sign-in handshake are not recorded.
+  others. Home itself and the sign-in handshake are not recorded. Template
+  pages are omitted from the Home card.
 - **Favourite templates** reads the same stars the Create page already writes.
-  Star a template there and it appears here; there is no separate favourites
+  Star a template there and it appears under **Requests → My requests**. There is no separate favourites
   list to maintain.
 
 Both are stored **per user** in the user-settings backend, not in the browser,
@@ -58,7 +88,7 @@ default in `packages/backend/src/index.ts`).
 ## The quickstart tour
 
 The tour runs **once per user** and can be replayed from **Take the tour**,
-beside the page title.
+at the top right of Home.
 
 It is versioned rather than a boolean: raising `QUICKSTART_VERSION` in
 `plugins/platform-ui/src/quickstart/steps.ts` offers a materially changed tour

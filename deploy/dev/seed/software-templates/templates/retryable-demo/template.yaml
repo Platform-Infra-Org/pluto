@@ -17,8 +17,9 @@ metadata:
     re-runs from the workflow's stored spec, so patching parameters before a
     retry has no effect.
   tags:
-    - platform
-    - demo
+    - create
+    - general
+    - git-resource
   # No platform.io/resource-type: this must not shadow the real git-resource
   # template, which is how a request's owning team is resolved.
 spec:

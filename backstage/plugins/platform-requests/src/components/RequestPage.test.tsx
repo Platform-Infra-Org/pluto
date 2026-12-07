@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ConfigReader } from '@backstage/config';
 import { configApiRef, identityApiRef } from '@backstage/core-plugin-api';
@@ -38,28 +38,33 @@ const REQUEST: Request = {
 function renderWith(
   config: Record<string, unknown>,
   request: Partial<Request> = {},
+  ownershipEntityRefs: string[] = [],
 ) {
   const value = { ...REQUEST, ...request };
-  return render(
+  const requestsApi = {
+    get: jest.fn().mockResolvedValue(value),
+    approve: jest.fn().mockResolvedValue(value),
+    requestCleanup: jest.fn().mockResolvedValue({
+      ...value,
+      cleanupRequestedAt: '2026-11-24T00:00:00.000Z',
+    }),
+    // ExperienceBar and the Workflow card both poll this once the fixture
+    // carries a workflowName; unstubbed it throws inside a passive effect.
+    getWorkflow: jest.fn().mockResolvedValue({ nodes: [] }),
+  };
+  const view = render(
     <MemoryRouter>
       <TestApiProvider
         apis={[
           [
             requestsApiRef,
-            {
-              get: jest.fn().mockResolvedValue(value),
-              // ExperienceBar and the Workflow card both poll this once the
-              // fixture carries a workflowName; unstubbed it throws inside a
-              // passive effect and jsdom reports that as an uncaught
-              // exception, failing the test though the assertions never ran.
-              getWorkflow: jest.fn().mockResolvedValue({ nodes: [] }),
-            } as never,
+            requestsApi as never,
           ],
           [
             identityApiRef,
             {
               getBackstageIdentity: jest.fn().mockResolvedValue({
-                ownershipEntityRefs: [],
+                ownershipEntityRefs,
                 userEntityRef: 'user:default/dana',
               }),
             } as never,
@@ -75,6 +80,7 @@ function renderWith(
       </TestApiProvider>
     </MemoryRouter>,
   );
+  return { ...view, requestsApi };
 }
 
 describe('RequestPage — Metrics card', () => {
@@ -228,5 +234,88 @@ describe('RequestPage — suspended input team', () => {
     });
     expect(await screen.findByText('Awaiting Input by Cloudcore'))
       .toBeInTheDocument();
+  });
+});
+
+describe('RequestPage — cleanup approval', () => {
+  it('requires resource review acknowledgement before DELETE starts cleanup workflows', async () => {
+    const adminGroup = 'group:default/platform_platform-admins';
+    const { requestsApi } = renderWith(
+      {
+        platform: {
+          cleanup: { enabled: true },
+          rbac: { adminGroups: [adminGroup] },
+        },
+      },
+      {
+        kind: 'DELETE',
+        state: 'PENDING_APPROVAL',
+        resourceType: 'cleanup-batch',
+        resourceName: 'failed-create-1',
+        cleanupKey: 'registry/failed-create-1',
+        cleanupRequestGroup: 'group:default/payments',
+        resourceOwnerRefs: ['group:default/payments'],
+        cleanupRequestedAt: '2026-11-24T00:00:00.000Z',
+        cleanupTargets: [
+          {
+            resourceName: 'payments-db',
+            resourceType: 'postgres',
+            resourceOwnerRefs: ['group:default/payments'],
+            argoSubmit: {},
+            requestJson: { resource_id: 'db-123' },
+          },
+        ],
+      },
+      [adminGroup],
+    );
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Approve DELETE' }),
+    );
+    const dialog = screen.getByRole('dialog', {
+      name: 'Confirm cleanup DELETE',
+    });
+    expect(dialog).toHaveTextContent('payments-db');
+    expect(
+      screen.getByRole('link', { name: 'Review resource and payload' }),
+    ).toHaveAttribute('href', '/#cleanup-target-payments-db');
+    const deleteButton = screen.getByRole('button', { name: 'DELETE' });
+    expect(deleteButton).toBeDisabled();
+
+    fireEvent.click(
+      screen.getByLabelText(
+        'I reviewed the resources and their DELETE payloads.',
+      ),
+    );
+    expect(deleteButton).toBeEnabled();
+    fireEvent.click(deleteButton);
+    await waitFor(() =>
+      expect(requestsApi.approve).toHaveBeenCalledWith(42, undefined),
+    );
+  });
+
+  it('places Request DELETE in the page header for a project member', async () => {
+    const { requestsApi } = renderWith(
+      { platform: { cleanup: { enabled: true } } },
+      {
+        kind: 'DELETE',
+        state: 'PENDING_APPROVAL',
+        resourceType: 'cleanup-batch',
+        resourceName: 'failed-create-1',
+        cleanupKey: 'registry/failed-create-1',
+        cleanupRequestGroup: 'group:default/payments',
+        resourceOwnerRefs: ['group:default/payments'],
+        cleanupTargets: [],
+      },
+      ['group:default/payments'],
+    );
+    const button = await screen.findByRole('button', {
+      name: 'Request DELETE',
+    });
+    expect(button.closest('.sc-request-head-actions')).not.toBeNull();
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(requestsApi.requestCleanup).toHaveBeenCalledWith(42),
+    );
   });
 });
