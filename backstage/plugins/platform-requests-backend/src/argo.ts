@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   AuthService,
   DiscoveryService,
@@ -463,6 +464,7 @@ export class ArgoClient {
 
     // request-id label always wins (correlation key for status/completion).
     const labels = {
+      [RUN_ID]: randomUUID(),
       ...resolveMap(spec?.labels, ctx),
       [REQUEST_ID]: String(ctx.requestId),
     };
@@ -786,6 +788,7 @@ export class ArgoClient {
             : undefined;
           childWorkflows.push({
             name,
+            uid,
             requestIdLabel: workflow.metadata?.labels?.[REQUEST_ID],
             phase: workflow.status?.phase,
             nodes: graphNodes(workflow),
@@ -807,6 +810,7 @@ export class ArgoClient {
   async retryWorkflow(
     workflowName: string,
     namespace = this.cfg.namespace,
+    expectedUid?: string,
   ): Promise<string | undefined> {
     const { base, headers } = await this.endpoint();
     const path = [namespace, workflowName].map(encodeURIComponent).join('/');
@@ -825,6 +829,12 @@ export class ArgoClient {
     if (res.status === 409) throw new ConflictError('Workflow changed in Argo');
     if (!res.ok) throw new Error(`Argo workflow retry failed: ${res.status}`);
     const workflow = (await res.json()) as ArgoGraphWorkflow;
+    if (
+      workflow.metadata?.name !== workflowName ||
+      (expectedUid && workflow.metadata?.uid !== expectedUid)
+    ) {
+      throw new ConflictError('Argo returned a different Workflow after retry');
+    }
     return workflow.status?.phase;
   }
 

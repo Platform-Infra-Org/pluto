@@ -137,7 +137,7 @@ export interface RouterOptions {
   onDecided?: (request: PlatformRequest) => Promise<void>;
   /** Resolve the request's workflow graph from Argo. */
   workflowGraphFor?: (name: string, namespace?: string) => Promise<WorkflowInfo>;
-  retryWorkflow?: (name: string, namespace?: string) => Promise<string | undefined>;
+  retryWorkflow?: (name: string, namespace?: string, uid?: string) => Promise<string | undefined>;
   podLogsFor?: (workflow: string, pod: string, namespace?: string) => Promise<string>;
   /** Read the suspend steps currently waiting, straight from Argo. */
   suspendedNodesFor?: (
@@ -750,6 +750,7 @@ export async function createRouter(
     const phase = await options.retryWorkflow(
       run.name,
       found.workflowNamespace,
+      run.uid,
     );
     res.json({ phase });
   });

@@ -111,6 +111,7 @@ export function isWorkflowFailure(phase?: string): boolean {
 
 export interface ChildWorkflow {
   name: string;
+  uid?: string;
   requestIdLabel?: string;
   phase?: string;
   nodes: WorkflowNode[];

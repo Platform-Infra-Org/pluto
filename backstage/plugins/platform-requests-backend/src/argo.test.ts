@@ -203,7 +203,7 @@ describe('ArgoClient.submitSpec', () => {
       'region=eu-west-1',
       'size=10',
     ]);
-    expect(body.submitOptions.labels).toBe('platform.io/request-id=42');
+    expect(body.submitOptions.labels).toMatch(/^run_id=[0-9a-f-]{36},platform\.io\/request-id=42$/);
     expect(body.submitOptions.annotations).toBeUndefined();
   });
 
@@ -236,8 +236,8 @@ describe('ArgoClient.submitSpec', () => {
       'size=10',
     ]);
     // request-id keeps its original key position but wins on value (42, not SHOULD-LOSE).
-    expect(body.submitOptions.labels).toBe(
-      'platform.io/request-id=42,owner=alice',
+    expect(body.submitOptions.labels).toMatch(
+      /^run_id=[0-9a-f-]{36},platform\.io\/request-id=42,owner=alice$/,
     );
     expect(body.submitOptions.annotations).toBe('note=for my-bucket');
   });
@@ -699,6 +699,7 @@ describe('ArgoClient.workflowGraphFor', () => {
       expect(graph.childWorkflows).toEqual(
         children.map(({ metadata, status }) => ({
           name: metadata.name,
+          uid: metadata.uid,
           requestIdLabel: metadata.labels['platform.io/request-id'],
           phase: status.phase,
           nodes: [],
@@ -779,9 +780,13 @@ describe('ArgoClient failed pod logs', () => {
 
   it('calls Argo retry for the selected workflow with successful steps retained', async () => {
     const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ status: { phase: 'Running' } })),
+      new Response(JSON.stringify({
+        metadata: { name: 'delete-db', uid: 'original-uid' },
+        status: { phase: 'Running' },
+      })),
     );
-    await expect(client.retryWorkflow('delete-db', 'resources')).resolves.toBe('Running');
+    await expect(client.retryWorkflow('delete-db', 'resources', 'original-uid')).resolves.toBe('Running');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('http://argo/api/v1/workflows/resources/delete-db/retry');
     expect(init?.method).toBe('PUT');
@@ -791,6 +796,18 @@ describe('ArgoClient failed pod logs', () => {
       restartSuccessful: false,
     });
   });
+  it('rejects a retry response for a replacement workflow with the same name', async () => {
+    jest.spyOn(global, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({
+        metadata: { name: 'delete-db', uid: 'replacement-uid' },
+        status: { phase: 'Running' },
+      })),
+    );
+    await expect(
+      client.retryWorkflow('delete-db', 'resources', 'original-uid'),
+    ).rejects.toThrow('Argo returned a different Workflow after retry');
+  });
+
 });
 
 describe('suspendedNodesOf', () => {

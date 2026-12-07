@@ -1,0 +1,66 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: pluto-retry-test
+spec:
+  entrypoint: prepare
+  templates:
+    - name: prepare
+      steps:
+        - - name: check-resources
+            template: check
+        - - name: await-approval
+            template: approval
+        - - name: dispatch
+            template: launch-resource
+            arguments:
+              parameters:
+                - name: resource
+                  value: "{{item}}"
+            withItems: [archive, reporting]
+    - name: check
+      container:
+        image: busybox:1.37
+        command: [echo, "Test inputs validated"]
+    - name: approval
+      suspend: {}
+    - name: launch-resource
+      inputs:
+        parameters:
+          - name: resource
+      resource:
+        action: create
+        setOwnerReference: true
+        successCondition: status.phase == Succeeded
+        failureCondition: status.phase in (Failed, Error)
+        manifest: |
+          apiVersion: argoproj.io/v1alpha1
+          kind: Workflow
+          metadata:
+            generateName: pluto-test-{{inputs.parameters.resource}}-
+            labels:
+              run_id: "{{workflow.labels.run_id}}"
+          spec:
+            entrypoint: test-resource
+            templates:
+              - name: test-resource
+                steps:
+                  - - name: prepare-resource
+                      template: prepare-resource
+                  - - name: fail-resource
+                      template: fail-resource
+              - name: prepare-resource
+                container:
+                  image: busybox:1.37
+                  command: [echo, "Prepared {{inputs.parameters.resource}}"]
+              - name: fail-resource
+                container:
+                  image: busybox:1.37
+                  command: [sh, -c]
+                  args:
+                    - |
+                      for i in $(seq 1 90); do
+                        echo "Check $i for {{inputs.parameters.resource}}: simulated storage validation output for horizontal and vertical scrolling in Pluto"
+                      done
+                      echo "ERROR: simulated {{inputs.parameters.resource}} failure" >&2
+                      exit 1

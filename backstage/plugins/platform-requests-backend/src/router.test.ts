@@ -214,7 +214,7 @@ describe('createRouter', () => {
     workflowGraphFor.mockResolvedValue({
       requestIdLabel: String(created.body.id),
       childWorkflows: [
-        { name: 'delete-db-a', phase: 'Failed', nodes: [] },
+        { name: 'delete-db-a', uid: 'db-a-uid', phase: 'Failed', nodes: [] },
         { name: 'delete-db-b', phase: 'Succeeded', nodes: [] },
         {
           name: 'preparation',
@@ -245,7 +245,7 @@ describe('createRouter', () => {
       .set('Authorization', asAdmin)
       .expect(200, { phase: 'Running' });
     expect(retryWorkflow).toHaveBeenCalledTimes(1);
-    expect(retryWorkflow).toHaveBeenCalledWith('delete-db-a', 'postgres');
+    expect(retryWorkflow).toHaveBeenCalledWith('delete-db-a', 'postgres', 'db-a-uid');
   });
 
   it('creates a request (201, PENDING_APPROVAL, requester = actor)', async () => {

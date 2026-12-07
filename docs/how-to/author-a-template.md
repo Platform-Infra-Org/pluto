@@ -133,8 +133,10 @@ same name; `forwardParams: false` suppresses the forwarding entirely. See
 Pluto's request graph can follow separate Argo Workflows created by a
 dispatcher or a provisioning step. In the same namespace, Pluto groups
 Workflows whose `metadata.labels.run_id` matches the non-empty `run_id` on
-the request's root Workflow. Use a unique value for each run. Without launcher
-metadata, Pluto shows the matching Workflows alongside one another.
+the request's root Workflow. Pluto generates a unique `run_id` for each
+submission unless the template's Argo submit spec supplies one. A launcher can
+copy it to its children with `run_id: "{{workflow.labels.run_id}}"`. Without
+launcher metadata, Pluto shows the matching Workflows alongside one another.
 
 Workflows may also be linked using `platform.io/root-workflow-uid` on the
 child Workflow objects. For children of the root, Argo's
@@ -183,12 +185,22 @@ resource Workflows the shared `run_id` or root Workflow UID so each appears in
 its own box. The same metadata works for create, update and delete requests
 across resource kinds.
 Failed resource runs open a tab below the graph with the failed Pod's recent
-main-container logs. The
-Argo identity used by the Pluto backend needs permission to read Pod logs in
-the workflow namespace, and the logs must still be available to Argo.
+main-container logs. The Argo identity used by the Pluto backend needs
+permission to read Pod logs in the workflow namespace, and the logs must still
+be available to Argo.
 Platform admins can retry the failed resource Workflow from that tab.
-Pluto uses Argo's retry operation on the selected run with successful steps
-retained.
+Pluto uses Argo's retry operation on the selected run and verifies that Argo
+returns the same Workflow name and UID. Argo reruns failed steps in new Pods
+and retains successful steps.
+
+For a manual test, install
+`backstage/plugins/platform-requests-backend/test-fixtures/argo-retry.yaml`
+in a test namespace and set the test request's Argo submit spec to
+`workflowTemplate: pluto-retry-test` and `forwardParams: false`. The Workflow
+service account needs permission to create and watch Workflows in that
+namespace. Resume the approval step in Pluto and open both failed resource
+tabs. Retry either child as a platform admin and compare its name and UID in
+Argo before and after. Each child deliberately fails on every attempt.
 
 ### Worked examples you can run
 
