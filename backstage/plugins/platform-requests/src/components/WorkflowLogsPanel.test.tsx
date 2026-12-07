@@ -41,6 +41,8 @@ it('shows the selected pod logs inline and offers retry only when enabled', asyn
     </TestApiProvider>
   );
   const { rerender } = render(panel());
+  expect(screen.getByRole('heading', { name: 'Delete database' })).toBeVisible();
+  expect(screen.getByText('failed-pod')).toBeVisible();
   expect(
     await screen.findByText('Failed to delete the database'),
   ).toBeInTheDocument();

@@ -1308,12 +1308,31 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
 
 .sc-pod-log-title { min-width: 0; }
 
+.sc-pod-log-panel .sc-pod-log-failure-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 5px;
+  color: #ffadb4;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sc-pod-log-failure-label::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
 .sc-pod-log-panel .sc-pod-log-title h3 {
-  margin: 0 0 5px;
+  margin: 0 0 6px;
   color: #f1f5fb;
-  font-size: 15px;
+  font-size: 19px;
   font-weight: 650;
   line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 .sc-pod-log-panel .sc-pod-log-meta {

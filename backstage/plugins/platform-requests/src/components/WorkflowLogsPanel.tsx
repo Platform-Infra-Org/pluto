@@ -69,16 +69,23 @@ export function WorkflowLogsPanel({
     <div className="sc-pod-log-panel">
       <div className="sc-pod-log-heading">
         <div className="sc-pod-log-title">
-          <h3>Pod logs</h3>
-          {selected && (
-            <div className="sc-pod-log-meta">
-              <code>{selected.podName}</code>
-              {lineCount > 0 && (
+          {selected ? (
+            <>
+              <span className="sc-pod-log-failure-label">Failed step</span>
+              <h3>{selected.name}</h3>
+              <div className="sc-pod-log-meta">
                 <span>
-                  {lineCount} {lineCount === 1 ? 'line' : 'lines'}
+                  Pod <code>{selected.podName}</code>
                 </span>
-              )}
-            </div>
+                {lineCount > 0 && (
+                  <span>
+                    {lineCount} {lineCount === 1 ? 'line' : 'lines'}
+                  </span>
+                )}
+              </div>
+            </>
+          ) : (
+            <h3>Pod logs</h3>
           )}
         </div>
         {onRetried && (
@@ -101,7 +108,7 @@ export function WorkflowLogsPanel({
           >
             {pods.map(pod => (
               <option key={pod.id} value={pod.id}>
-                {pod.name}
+                {pod.name} · {pod.podName}
               </option>
             ))}
           </Select>
