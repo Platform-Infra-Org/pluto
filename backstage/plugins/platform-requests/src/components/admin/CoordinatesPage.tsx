@@ -32,11 +32,7 @@ function LevelBadge({ level }: { level: string }) {
 
 export function CoordinatesPage() {
   return (
-    <AdminSubPage
-      title="Coordinates"
-      subtitle="Pick a place in the tree to see what /api/config/config resolves to there."
-      needsTree
-    >
+    <AdminSubPage title="Coordinates" needsTree>
       {({ nodes, naming }) => <Coordinates nodes={nodes} naming={naming} />}
     </AdminSubPage>
   );

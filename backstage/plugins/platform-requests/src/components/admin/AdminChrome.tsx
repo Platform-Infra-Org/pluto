@@ -1,5 +1,6 @@
 import { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
+import { PluginHeader } from '@backstage/ui';
 import VerifiedUserIcon from '@material-ui/icons/VerifiedUser';
 import {
   Badge,
@@ -17,54 +18,49 @@ import { ConfigData, useConfigData } from './useConfigData';
  */
 export function AdminSubPage({
   title,
-  subtitle,
   needsTree = false,
   children,
 }: {
   title: string;
-  subtitle?: string;
   /** Show the empty state when no coordinates are loaded. */
   needsTree?: boolean;
   children: (data: ConfigData) => ReactNode;
 }) {
   const { data, error } = useConfigData();
+  const { pathname } = useLocation();
   return (
-    <Page>
-      {/* A settings breadcrumb, not a 30px page title: body-size, like the
-          catalog's own header links. */}
-      <div className="sc-header">
-        <div>
-          <h1 className="sc-crumbs">
-            <VerifiedUserIcon aria-hidden="true" className="sc-crumbs-icon" />
-            <Link to="/admin">Admin settings</Link>
-            <span className="sc-crumbs-sep" aria-hidden="true">
-              ›
-            </span>
-            <span aria-current="page">{title}</span>
-          </h1>
-          {subtitle && <div className="sc-sub">{subtitle}</div>}
-        </div>
-      </div>
-      {error && (
-        <Card>
-          <CardBody>
-            <Badge tone="destructive">Could not load the config API</Badge>{' '}
-            <span className="sc-muted">{error}</span>
-          </CardBody>
-        </Card>
-      )}
-      {data && needsTree && !data.nodes.length && (
-        <Card>
-          <CardBody>
-            <EmptyState
-              sprite={TEMPLE}
-              title="No coordinates loaded yet"
-              hint='Pluto imports them once from config-api — see "Migrate from config-api" in the docs.'
-            />
-          </CardBody>
-        </Card>
-      )}
-      {data && (!needsTree || data.nodes.length > 0) && children(data)}
-    </Page>
+    <>
+      {/* Backstage's own page bar, as on Settings: "Admin settings › Page". */}
+      <PluginHeader
+        icon={<VerifiedUserIcon />}
+        title="Admin settings"
+        breadcrumbs={[
+          { label: 'Admin settings', href: '/admin' },
+          { label: title, href: pathname },
+        ]}
+      />
+      <Page>
+        {error && (
+          <Card>
+            <CardBody>
+              <Badge tone="destructive">Could not load the config API</Badge>{' '}
+              <span className="sc-muted">{error}</span>
+            </CardBody>
+          </Card>
+        )}
+        {data && needsTree && !data.nodes.length && (
+          <Card>
+            <CardBody>
+              <EmptyState
+                sprite={TEMPLE}
+                title="No coordinates loaded yet"
+                hint='Pluto imports them once from config-api — see "Migrate from config-api" in the docs.'
+              />
+            </CardBody>
+          </Card>
+        )}
+        {data && (!needsTree || data.nodes.length > 0) && children(data)}
+      </Page>
+    </>
   );
 }

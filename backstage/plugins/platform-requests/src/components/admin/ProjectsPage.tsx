@@ -4,10 +4,7 @@ import { AdminSubPage } from './AdminChrome';
 
 export function ProjectsPage() {
   return (
-    <AdminSubPage
-      title="Projects"
-      subtitle="The catalog's groups — the project coordinate accepts these. Managed in the directory, not here."
-    >
+    <AdminSubPage title="Projects">
       {({ projects }) => (
         <Card>
           <CardBody>

@@ -5701,6 +5701,7 @@ __metadata:
     "@backstage/frontend-plugin-api": "npm:*"
     "@backstage/plugin-catalog-react": "npm:*"
     "@backstage/test-utils": "npm:*"
+    "@backstage/ui": "npm:^0.17.0"
     "@internal/plugin-platform-common": "workspace:^"
     "@internal/plugin-platform-ui": "workspace:^"
     "@material-ui/core": "npm:^4.12.2"

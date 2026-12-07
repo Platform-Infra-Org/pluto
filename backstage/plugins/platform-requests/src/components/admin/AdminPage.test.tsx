@@ -85,8 +85,9 @@ describe('Admin sub-pages', () => {
       screen.getByRole('link', { name: 'Admin settings' }),
     ).toHaveAttribute('href', '/admin');
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-      'Admin settings›Projects',
+      'Admin settings',
     );
+    expect(screen.getAllByText('Projects').length).toBeGreaterThan(0);
     expect(
       await screen.findByRole('link', { name: 'payments' }),
     ).toHaveAttribute('href', '/catalog/default/group/payments');
