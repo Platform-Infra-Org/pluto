@@ -10,7 +10,7 @@ import DashboardIcon from '@material-ui/icons/Dashboard';
 import HomeIcon from '@material-ui/icons/Home';
 import StorageIcon from '@material-ui/icons/Storage';
 import AddCircleOutlineIcon from '@material-ui/icons/AddCircleOutline';
-import SettingsIcon from '@material-ui/icons/Settings';
+import VerifiedUserIcon from '@material-ui/icons/VerifiedUser';
 import { requestsApiRef, RequestsClient } from './api';
 import {
   platformConfigApiRef,
@@ -125,9 +125,9 @@ const adminPage = PageBlueprint.make({
   name: 'admin',
   params: {
     path: '/admin',
-    title: 'Admin',
+    title: 'Admin settings',
     noHeader: true,
-    icon: <SettingsIcon />,
+    icon: <VerifiedUserIcon />,
     routeRef: adminRouteRef,
     loader: () =>
       import('./components/admin/AdminPage').then(m => <m.AdminPage />),

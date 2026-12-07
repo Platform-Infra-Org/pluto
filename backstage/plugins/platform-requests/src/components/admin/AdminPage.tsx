@@ -46,7 +46,7 @@ function AdminHub() {
   return (
     <Page>
       <PageHeader
-        title="Admin"
+        title="Admin settings"
         subtitle="Platform settings and operator tools"
       />
       <div className="sc-settings-grid">

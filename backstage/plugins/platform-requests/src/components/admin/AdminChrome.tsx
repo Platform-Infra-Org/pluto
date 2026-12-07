@@ -1,6 +1,6 @@
 import { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import SettingsIcon from '@material-ui/icons/Settings';
+import VerifiedUserIcon from '@material-ui/icons/VerifiedUser';
 import {
   Badge,
   Card,
@@ -34,8 +34,8 @@ export function AdminSubPage({
       <PageHeader
         title={
           <span className="sc-crumbs">
-            <SettingsIcon aria-hidden="true" className="sc-crumbs-icon" />
-            <Link to="/admin">Admin</Link>
+            <VerifiedUserIcon aria-hidden="true" className="sc-crumbs-icon" />
+            <Link to="/admin">Admin settings</Link>
             <span className="sc-crumbs-sep" aria-hidden="true">
               ›
             </span>
