@@ -3241,18 +3241,19 @@ tr[id^="cleanup-target-"] { scroll-margin-top: 24px; }
 
 
 /* Admin sub-page title: gear, the hub as a link, a chevron, the page. One
-   line at body size (17px) rather than a 30px page title; the
+   line at the size of Backstage's own page bar rather than a page title; the
    link is marked by colour and underline on hover. */
 .sc .sc-crumbs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0;
-  font-weight: 500; color: hsl(var(--sc-fg)); }
+  font-weight: 600; letter-spacing: -0.025em; color: hsl(var(--sc-fg)); }
 /* It is the page's h1 (for screen readers), and every h1 is forced to 29px
    with !important near the top of this sheet; only a more specific
-   !important brings this one back to body size. */
-.sc h1.sc-crumbs { font-size: 17px !important; line-height: 1.4 !important; }
+   !important brings it down. 14px with a 16px icon is what Backstage's own
+   page bar uses (body-medium, as on Catalog), so the two read as one size. */
+.sc h1.sc-crumbs { font-size: 14px !important; line-height: 1.4 !important; }
 .sc-crumbs a { color: hsl(var(--sc-primary)); text-decoration: none; }
 .sc-crumbs a:hover { text-decoration: underline; }
 .sc-crumbs a:focus-visible { outline: 2px solid hsl(var(--sc-ring)); outline-offset: 3px; border-radius: 4px; }
-.sc .sc-crumbs-icon { font-size: 20px; }
+.sc .sc-crumbs-icon { font-size: 16px; }
 .sc-crumbs-sep { color: hsl(var(--sc-muted-fg)); font-weight: 400; }
 
 /* Admin hub: a settings index. A card per area, its links as full-width rows
