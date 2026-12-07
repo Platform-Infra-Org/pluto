@@ -37,6 +37,7 @@ function renderHome(
             configApiRef,
             new ConfigReader({
               platform: {
+                cleanup: { enabled: showCleanup },
                 home: {
                   sections: [
                     'quickActions',
@@ -229,7 +230,9 @@ it('shows the no-open-requests message and hides the other empty work cards', as
   expect(
     screen.queryByRole('link', { name: 'Review cleanup requests' }),
   ).not.toBeInTheDocument();
-  expect(await screen.findByText('You have no open requests.')).toBeVisible();
+  expect(
+    await screen.findByText('You or your teams have no open requests.'),
+  ).toBeVisible();
   expect(screen.getByRole('link', { name: 'Create a request' })).toBeVisible();
 });
 

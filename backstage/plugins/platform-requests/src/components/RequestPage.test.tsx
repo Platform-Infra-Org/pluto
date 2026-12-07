@@ -243,6 +243,7 @@ describe('RequestPage — cleanup approval', () => {
     const { requestsApi } = renderWith(
       {
         platform: {
+          cleanup: { enabled: true },
           rbac: { adminGroups: [adminGroup] },
         },
       },
@@ -295,7 +296,7 @@ describe('RequestPage — cleanup approval', () => {
 
   it('places Request DELETE in the page header for a project member', async () => {
     const { requestsApi } = renderWith(
-      {},
+      { platform: { cleanup: { enabled: true } } },
       {
         kind: 'DELETE',
         state: 'PENDING_APPROVAL',

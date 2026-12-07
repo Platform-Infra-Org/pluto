@@ -13565,11 +13565,13 @@ __metadata:
   resolution: "backend@workspace:packages/backend"
   dependencies:
     "@backstage/backend-defaults": "npm:^0.17.5"
+    "@backstage/backend-plugin-api": "npm:^1.9.3"
     "@backstage/cli": "npm:^0.36.4"
     "@backstage/plugin-app-backend": "npm:^0.5.16"
     "@backstage/plugin-auth-backend": "npm:^0.29.2"
     "@backstage/plugin-auth-backend-module-guest-provider": "npm:^0.2.21"
     "@backstage/plugin-auth-backend-module-oidc-provider": "npm:^0.4.18"
+    "@backstage/plugin-auth-node": "npm:^0.7.3"
     "@backstage/plugin-catalog-backend": "npm:^3.8.1"
     "@backstage/plugin-catalog-backend-module-ldap": "npm:^0.12.7"
     "@backstage/plugin-catalog-backend-module-logs": "npm:^0.1.24"

@@ -10,11 +10,11 @@ import { CleanupWarning, CleanupRelationships } from './CleanupWarning';
 
 it('explains partial provisioning and admin approval without inventing a failure cause', () => {
   render(<CleanupWarning />);
-  expect(screen.getByLabelText('אזהרת ניקוי')).toHaveTextContent(
-    'שלם או מוגדר באופן חלקי',
+  expect(screen.getByLabelText('Cleanup warning')).toHaveTextContent(
+    'complete or only partially configured',
   );
-  expect(screen.getByLabelText('אזהרת ניקוי')).toHaveTextContent(
-    'Admin approval is required.',
+  expect(screen.getByLabelText('Cleanup warning')).toHaveTextContent(
+    'Platform admin approval is required.',
   );
 });
 it('links existing root and nested entities while retaining missing resource IDs as plain text', async () => {
@@ -74,14 +74,14 @@ it('links existing root and nested entities while retaining missing resource IDs
     </MemoryRouter>,
   );
   const region = screen.getByRole('region', {
-    name: 'משאבים קשורים לניקוי',
+    name: 'Resources related to cleanup',
   });
-  expect(region).toHaveTextContent('2 בקשות מחיקה למשאבים ראשיים');
+  expect(region).toHaveTextContent('2 DELETE requests for root resources');
   expect(within(region).getAllByText('vm1', { exact: true })).toHaveLength(1);
   expect(region).toHaveTextContent('vm1-a');
   expect(region).toHaveTextContent('vm1-cname');
   expect(region).toHaveTextContent('orphan-a');
-  expect(region).toHaveTextContent('לא יקבלו בקשות מחיקה נפרדות');
+  expect(region).toHaveTextContent('do not receive separate DELETE requests');
   expect(
     await within(region).findByRole('link', { name: 'vm1-a' }),
   ).toHaveAttribute('href', '/catalog/default/resource/vm1-a');

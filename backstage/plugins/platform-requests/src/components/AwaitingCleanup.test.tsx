@@ -59,7 +59,10 @@ function setup({
         apis={
           [
             [requestsApiRef, api],
-            [configApiRef, new ConfigReader({})],
+            [
+              configApiRef,
+              new ConfigReader({ platform: { cleanup: { enabled: true } } }),
+            ],
             [
               identityApiRef,
               {

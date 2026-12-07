@@ -8,21 +8,50 @@ export function CleanupWarning({ compact = false }: { compact?: boolean }) {
   const { isHebrew } = usePlutoLanguage();
   const explanation = (
     <>
-      {isHebrew ? <p>
-        משאבים יתומים עלולים להישאר כאשר תהליך היצירה נכשל או נעצר באמצע. המשאב
-        עשוי להיות שלם או מוגדר באופן חלקי.
-      </p> : <p>Orphaned resources can remain when a provisioning workflow fails or stops partway through. A resource may be complete or only partially configured.</p>}
-      {compact ? (
-        <p>{isHebrew ? 'פעולת הניקוי עלולה למחוק לצמיתות את המשאבים ואת משאבי המשנה שלהם.' : 'Cleanup permanently deletes selected resources and their child resources.'}</p>
+      {isHebrew ? (
+        <p>
+          משאבים יתומים עלולים להישאר כאשר תהליך היצירה נכשל או נעצר באמצע.
+          המשאב עשוי להיות שלם או מוגדר באופן חלקי.
+        </p>
       ) : (
-        <p>{isHebrew ? <>
-          לכל משאב ראשי שנבחר יופעל תהליך מחיקה נפרד, שיטפל גם במשאבי המשנה
-          הכלולים במטען המחיקה שלו. לפני בקשת ניקוי יש לבדוק את הקשרים בין
-          המשאבים. הצוות שבבעלותו המשאבים יכול לבקש מחיקה.
-        </> : <>A separate DELETE workflow runs for each selected root resource and handles its child resources from the captured payload. Review resource relationships before requesting cleanup. The owning team can request deletion.</>}</p>
+        <p>
+          Orphaned resources can remain when a provisioning workflow fails or
+          stops partway through. A resource may be complete or only partially
+          configured.
+        </p>
       )}
-      <p lang={isHebrew ? 'he' : 'en'} dir={isHebrew ? 'rtl' : 'ltr'} className="sc-cleanup-approval-notice">
-        {isHebrew ? 'נדרש אישור של מנהלי הפלטפורמה.' : 'Platform admin approval is required.'}
+      {compact ? (
+        <p>
+          {isHebrew
+            ? 'פעולת הניקוי עלולה למחוק לצמיתות את המשאבים ואת משאבי המשנה שלהם.'
+            : 'Cleanup permanently deletes selected resources and their child resources.'}
+        </p>
+      ) : (
+        <p>
+          {isHebrew ? (
+            <>
+              לכל משאב ראשי שנבחר יופעל תהליך מחיקה נפרד, שיטפל גם במשאבי המשנה
+              הכלולים במטען המחיקה שלו. לפני בקשת ניקוי יש לבדוק את הקשרים בין
+              המשאבים. הצוות שבבעלותו המשאבים יכול לבקש מחיקה.
+            </>
+          ) : (
+            <>
+              A separate DELETE workflow runs for each selected root resource
+              and handles its child resources from the captured payload. Review
+              resource relationships before requesting cleanup. The owning team
+              can request deletion.
+            </>
+          )}
+        </p>
+      )}
+      <p
+        lang={isHebrew ? 'he' : 'en'}
+        dir={isHebrew ? 'rtl' : 'ltr'}
+        className="sc-cleanup-approval-notice"
+      >
+        {isHebrew
+          ? 'נדרש אישור של מנהלי הפלטפורמה.'
+          : 'Platform admin approval is required.'}
       </p>
     </>
   );
@@ -39,7 +68,10 @@ export function CleanupWarning({ compact = false }: { compact?: boolean }) {
         <details>
           <summary className="sc-cleanup-warning-toggle">
             <span className="sc-cleanup-warning-title">
-              <WarningOutlinedIcon aria-hidden="true" fontSize="small" /> {isHebrew ? 'הסבר על משאבים יתומים' : 'Why orphaned resources matter'}
+              <WarningOutlinedIcon aria-hidden="true" fontSize="small" />{' '}
+              {isHebrew
+                ? 'הסבר על משאבים יתומים'
+                : 'Why orphaned resources matter'}
             </span>
           </summary>
           <div className="sc-cleanup-warning-explanation">{explanation}</div>
@@ -157,15 +189,32 @@ export function CleanupRelationships({
   return (
     <section
       className="sc-cleanup-relations"
-      aria-label={isHebrew ? 'משאבים קשורים לניקוי' : 'Resources related to cleanup'}
+      aria-label={
+        isHebrew ? 'משאבים קשורים לניקוי' : 'Resources related to cleanup'
+      }
       lang={isHebrew ? 'he' : 'en'}
       dir={isHebrew ? 'rtl' : 'ltr'}
     >
       <h3>
-        <WarningOutlinedIcon aria-hidden="true" fontSize="small" /> {isHebrew ? 'משאבים והקשרים ביניהם' : 'Resources and their relationships'}
+        <WarningOutlinedIcon aria-hidden="true" fontSize="small" />{' '}
+        {isHebrew
+          ? 'משאבים והקשרים ביניהם'
+          : 'Resources and their relationships'}
       </h3>
       <p>
-        {isHebrew ? <>אישור אחד מאפשר הפעלה של {request.cleanupTargets.length} בקשות מחיקה למשאבים ראשיים. משאבי המשנה מטופלים בתהליך המחיקה של המשאב הראשי, ולא יקבלו בקשות מחיקה נפרדות.</> : <>One approval starts {request.cleanupTargets.length} DELETE requests for root resources. Child resources are handled by their root workflow and do not receive separate DELETE requests.</>}
+        {isHebrew ? (
+          <>
+            אישור אחד מאפשר הפעלה של {request.cleanupTargets.length} בקשות מחיקה
+            למשאבים ראשיים. משאבי המשנה מטופלים בתהליך המחיקה של המשאב הראשי,
+            ולא יקבלו בקשות מחיקה נפרדות.
+          </>
+        ) : (
+          <>
+            One approval starts {request.cleanupTargets.length} DELETE requests
+            for root resources. Child resources are handled by their root
+            workflow and do not receive separate DELETE requests.
+          </>
+        )}
       </p>
       {request.cleanupOrigin && (
         <p>
@@ -177,30 +226,50 @@ export function CleanupRelationships({
       )}
       <ul className="sc-cleanup-roots">
         {roots.map(({ target, children }) => {
+          let childHint: string;
+          if (target.requestJson) {
+            childHint = isHebrew
+              ? 'לא מופיעים משאבי משנה במטען המחיקה של משאב זה.'
+              : 'No child resources are listed in this resource’s captured DELETE payload.';
+          } else {
+            childHint = isHebrew
+              ? 'יש לבדוק את נתוני המשאב המקושרים כדי לראות את משאבי המשנה.'
+              : 'Review the linked resource data to see its child resources.';
+          }
           return (
             <li key={target.resourceName}>
               <strong>
                 <EntityId id={target.resourceName} matches={matches} />
               </strong>{' '}
               <span className="sc-cleanup-related-label">
-                (<bdi dir="ltr">{target.resourceType}</bdi>) · {isHebrew ? 'משאב ראשי למחיקה' : 'root resource for deletion'}
+                (<bdi dir="ltr">{target.resourceType}</bdi>) ·{' '}
+                {isHebrew ? 'משאב ראשי למחיקה' : 'root resource for deletion'}
               </span>
               {!!children.length && (
                 <Children nodes={children} matches={matches} />
               )}
-              {!children.length && (
-                <p className="sc-muted">
-                  {target.requestJson
-                    ? isHebrew ? 'לא מופיעים משאבי משנה במטען המחיקה של משאב זה.' : 'No child resources are listed in this resource’s captured DELETE payload.'
-                    : isHebrew ? 'יש לבדוק את נתוני המשאב המקושרים כדי לראות את משאבי המשנה.' : 'Review the linked resource data to see its child resources.'}
-                </p>
-              )}
+              {!children.length && <p className="sc-muted">{childHint}</p>}
             </li>
           );
         })}
       </ul>
       <p>
-        {isHebrew ? <>מזהים עם קישור פותחים את הישות הקיימת בקטלוג ואת קשריה. הופעה בקטלוג אינה מעידה שתהליך היצירה הושלם בהצלחה. התרשים הוא סיכום. ניתן לפתוח את <bdi dir="ltr">Review captured payload</bdi> בהמשך כדי לבדוק את מטען המחיקה המלא, כולל משאבי משנה עמוקים יותר.</> : <>Linked IDs open the existing catalog entity and its relationships. A catalog entry does not mean provisioning completed successfully. This diagram is a summary; open <bdi dir="ltr">Review captured payload</bdi> below to inspect the full DELETE payload, including deeper child resources.</>}
+        {isHebrew ? (
+          <>
+            מזהים עם קישור פותחים את הישות הקיימת בקטלוג ואת קשריה. הופעה בקטלוג
+            אינה מעידה שתהליך היצירה הושלם בהצלחה. התרשים הוא סיכום. ניתן לפתוח
+            את <bdi dir="ltr">Review captured payload</bdi> בהמשך כדי לבדוק את
+            מטען המחיקה המלא, כולל משאבי משנה עמוקים יותר.
+          </>
+        ) : (
+          <>
+            Linked IDs open the existing catalog entity and its relationships. A
+            catalog entry does not mean provisioning completed successfully.
+            This diagram is a summary; open{' '}
+            <bdi dir="ltr">Review captured payload</bdi> below to inspect the
+            full DELETE payload, including deeper child resources.
+          </>
+        )}
       </p>
     </section>
   );

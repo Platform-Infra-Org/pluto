@@ -189,7 +189,7 @@ describe('App', () => {
     );
     Reflect.deleteProperty(window, '__@backstage/discovered__');
     const navigation = within(sidebar).getByRole('navigation', {
-      name: 'Main',
+      name: 'Main navigation',
     });
     expect(
       within(navigation)

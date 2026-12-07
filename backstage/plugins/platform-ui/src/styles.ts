@@ -532,7 +532,7 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
   transform: none;
   box-shadow: inset 0 0 0 2em hsl(var(--sc-fg) / .14) !important;
 }
-.MuiIconButton-root, [class*="MuiIconButton-root"] { border: none !important; box-shadow: none !important; }
+[class*="MuiIconButton-root"] { border: none !important; box-shadow: none !important; }
 [class*="MuiButton-text"], [class*="MuiButton-textPrimary"] {
   border: var(--sc-border-w) solid hsl(var(--sc-border)) !important;
   background: hsl(var(--sc-card)) !important;
@@ -542,7 +542,7 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
   border-color: hsl(var(--sc-primary) / .7) !important;
   background: hsl(var(--sc-accent)) !important;
 }
-.MuiIconButton-root, [class*="MuiIconButton-root"] {
+[class*="MuiIconButton-root"] {
   min-width: 36px;
   min-height: 36px;
   border: 1px solid hsl(var(--sc-border)) !important;
@@ -550,7 +550,7 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
   background: hsl(var(--sc-card)) !important;
   box-shadow: 0 1px 2px hsl(var(--sc-fg) / .06) !important;
 }
-.MuiIconButton-root:hover, [class*="MuiIconButton-root"]:hover {
+[class*="MuiIconButton-root"]:hover {
   border-color: hsl(var(--sc-primary) / .7) !important;
   background: hsl(var(--sc-accent)) !important;
 }
@@ -3028,7 +3028,7 @@ h1, h2, h3, h4, h5, h6,
 [class*="MuiButton-textPrimary"]:not(.Mui-disabled):hover {
   box-shadow: 0 2px 5px hsl(var(--sc-fg) / .12) !important;
 }
-.MuiIconButton-root:hover, [class*="MuiIconButton-root"]:hover { box-shadow: 0 2px 5px hsl(var(--sc-fg) / .12) !important; }
+[class*="MuiIconButton-root"]:hover { box-shadow: 0 2px 5px hsl(var(--sc-fg) / .12) !important; }
 .sc-btn:focus-visible,
 .sc-input:focus-visible, .sc-select:focus-visible {
   outline: var(--sc-border-w) solid hsl(var(--sc-ring));

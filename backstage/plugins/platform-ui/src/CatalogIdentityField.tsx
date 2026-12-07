@@ -45,14 +45,13 @@ export function identityOption(
       ? 'metadata.name'
       : 'spec.profile.displayName';
   const selectedField = displayField ?? defaultField;
-  const selectedLabel =
-    selectedField === 'metadata.name'
-      ? entity.metadata.name
-      : selectedField === 'metadata.title'
-        ? entity.metadata.title
-        : selectedField === 'spec.profile.displayName'
-          ? profile?.displayName
-          : stringifyEntityRef(entity);
+  const selectedLabels: Record<IdentityDisplayField, unknown> = {
+    'metadata.name': entity.metadata.name,
+    'metadata.title': entity.metadata.title,
+    'spec.profile.displayName': profile?.displayName,
+    entityRef: stringifyEntityRef(entity),
+  };
+  const selectedLabel = selectedLabels[selectedField];
 
   return {
     label:

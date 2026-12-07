@@ -52,7 +52,12 @@ function AnswerField({
       label={
         <>
           {spec.name}
-          {spec.required && <span className="sc-req" title={t('Required')}> *</span>}
+          {spec.required && (
+            <span className="sc-req" title={t('Required')}>
+              {' '}
+              *
+            </span>
+          )}
         </>
       }
     >
@@ -92,21 +97,24 @@ function gateOwnerOf(
   isHebrew = false,
 ): string {
   if (approverGroup === undefined) {
-    return ownerGroup
-      ? isHebrew
+    if (ownerGroup) {
+      return isHebrew
         ? `למענה: ${teamName(ownerGroup)}, הצוות האחראי`
-        : `Answered by ${teamName(ownerGroup)}, the owning team`
-      : isHebrew
-        ? 'למענה: מנהלים — לא הוגדר צוות אחראי לבקשה'
-        : 'Answered by admins — this request names no owning team';
+        : `Answered by ${teamName(ownerGroup)}, the owning team`;
+    }
+    return isHebrew
+      ? 'למענה: מנהלים — לא הוגדר צוות אחראי לבקשה'
+      : 'Answered by admins — this request names no owning team';
   }
-  return approverGroup.trim() === ''
-    ? isHebrew
+  const group = approverGroup.trim();
+  if (!group) {
+    return isHebrew
       ? 'לא ניתן לזהות את קבוצת המאשרים — רק מנהל יכול להשיב לשלב הזה'
-      : 'Approver group unresolved — this step names a team that could not be resolved, so only an admin can answer it'
-    : isHebrew
-      ? `למענה: ${teamName(approverGroup.trim())}`
-      : `Answered by ${teamName(approverGroup.trim())}`;
+      : 'Approver group unresolved — this step names a team that could not be resolved, so only an admin can answer it';
+  }
+  return isHebrew
+    ? `למענה: ${teamName(group)}`
+    : `Answered by ${teamName(group)}`;
 }
 
 /**
@@ -250,7 +258,9 @@ export function SuspendPanel({
                       key={spec.name}
                       spec={spec}
                       value={answers[spec.name] ?? ''}
-                      onChange={v => setAnswers(a => ({ ...a, [spec.name]: v }))}
+                      onChange={v =>
+                        setAnswers(a => ({ ...a, [spec.name]: v }))
+                      }
                     />
                   ))}
                   <Input

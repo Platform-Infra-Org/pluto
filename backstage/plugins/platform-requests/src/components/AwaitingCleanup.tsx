@@ -74,29 +74,34 @@ export function AwaitingCleanup() {
   const count = rows?.length ?? 0;
   if (!cleanupEnabled || (!error && count === 0)) return null;
 
-  const title = error
-    ? t('Cleanup status unavailable')
-    : isHebrew
-      ? count === 1
+  let title: string;
+  if (error) {
+    title = t('Cleanup status unavailable');
+  } else if (isHebrew) {
+    title =
+      count === 1
         ? 'בקשת ניקוי אחת ממתינה לאישור'
-        : `${count.toLocaleString()} בקשות ניקוי ממתינות לאישור`
-      : `${count.toLocaleString()} cleanup ${count === 1 ? 'request' : 'requests'} pending approval`;
+        : `${count.toLocaleString()} בקשות ניקוי ממתינות לאישור`;
+  } else {
+    title = `${count.toLocaleString()} cleanup ${
+      count === 1 ? 'request' : 'requests'
+    } pending approval`;
+  }
 
   return (
     <section
       className="sc-home-cleanup-area"
       aria-labelledby="home-cleanup-title"
     >
-      <WarningIcon
-        className="sc-home-cleanup-icon"
-        aria-hidden="true"
-      />
+      <WarningIcon className="sc-home-cleanup-icon" aria-hidden="true" />
       <div className="sc-home-cleanup-copy">
         <h2 id="home-cleanup-title">{title}</h2>
         <p>
           {error
             ? t('Open the cleanup queue to check the latest requests.')
-            : t('Review promptly. Resources from failed or stopped requests may still exist. A platform admin must approve cleanup.')}
+            : t(
+                'Review promptly. Resources from failed or stopped requests may still exist. A platform admin must approve cleanup.',
+              )}
         </p>
       </div>
       <Link
