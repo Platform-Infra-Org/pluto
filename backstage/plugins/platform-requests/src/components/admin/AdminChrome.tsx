@@ -1,5 +1,6 @@
 import { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import SettingsIcon from '@material-ui/icons/Settings';
 import {
   Badge,
   Card,
@@ -30,11 +31,19 @@ export function AdminSubPage({
   const { data, error } = useConfigData();
   return (
     <Page>
-      {/* Same back link as New Request's steps, above a plain title. */}
-      <Link className="sc-request-catalog-back" to="/admin">
-        ← Admin
-      </Link>
-      <PageHeader title={title} subtitle={subtitle} />
+      <PageHeader
+        title={
+          <span className="sc-crumbs">
+            <SettingsIcon aria-hidden="true" className="sc-crumbs-icon" />
+            <Link to="/admin">Admin</Link>
+            <span className="sc-crumbs-sep" aria-hidden="true">
+              ›
+            </span>
+            <span aria-current="page">{title}</span>
+          </span>
+        }
+        subtitle={subtitle}
+      />
       {error && (
         <Card>
           <CardBody>
