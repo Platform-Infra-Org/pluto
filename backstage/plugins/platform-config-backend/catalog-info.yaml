@@ -304,6 +304,7 @@ spec:
           required: true
           schema:
             type: string
+            title: Space
           example: core-infrastructure
         network:
           name: network
@@ -311,6 +312,7 @@ spec:
           required: true
           schema:
             type: string
+            title: Network
           example: backbone-net
         region:
           name: region
@@ -318,6 +320,7 @@ spec:
           required: true
           schema:
             type: string
+            title: Region
           example: us-east
         island:
           name: island
@@ -325,6 +328,7 @@ spec:
           required: true
           schema:
             type: string
+            title: Island
           example: compute-island-a
         environment:
           name: environment
@@ -332,6 +336,7 @@ spec:
           required: true
           schema:
             type: string
+            title: Environment
           example: production
         project:
           name: project
@@ -339,6 +344,7 @@ spec:
           required: true
           schema:
             type: string
+            title: Project
           example: payments
           description: A catalog group in the default namespace
         spaceOptional:
@@ -346,33 +352,40 @@ spec:
           in: query
           schema:
             type: string
+            title: Space
         networkOptional:
           name: network
           in: query
           schema:
             type: string
+            title: Network
         regionOptional:
           name: region
           in: query
           schema:
             type: string
+            title: Region
         islandOptional:
           name: island
           in: query
           schema:
             type: string
+            title: Island
         environmentOptional:
           name: environment
           in: query
           schema:
             type: string
+            title: Environment
         projectOptional:
           name: project
           in: query
           schema:
             type: string
+            title: Project
       schemas:
         AllProjectsResponse:
+          title: AllProjectsResponse
           type: object
           required:
             - projects
@@ -381,7 +394,9 @@ spec:
               type: array
               items:
                 type: string
+              title: Projects
         ConfigResolutionResponse:
+          title: ConfigResolutionResponse
           type: object
           required:
             - metadata
@@ -392,7 +407,9 @@ spec:
             configurations:
               type: object
               additionalProperties: true
+              title: Configurations
         CoordinateCatalogResponse:
+          title: CoordinateCatalogResponse
           type: object
           required:
             - space
@@ -406,27 +423,34 @@ spec:
               type: array
               items:
                 type: string
+              title: Space
             network:
               type: array
               items:
                 type: string
+              title: Network
             region:
               type: array
               items:
                 type: string
+              title: Region
             island:
               type: array
               items:
                 type: string
+              title: Island
             environment:
               type: array
               items:
                 type: string
+              title: Environment
             projects:
               type: array
               items:
                 type: string
+              title: Projects
         CoordinateTreeResponse:
+          title: CoordinateTreeResponse
           type: object
           required:
             - coordinates
@@ -436,40 +460,52 @@ spec:
               type: object
               additionalProperties: true
               description: space → network → region → island → [environment]
+              title: Coordinates
             projects:
               type: array
               items:
                 type: string
+              title: Projects
         HTTPValidationError:
+          title: HTTPValidationError
           type: object
           properties:
             detail:
               type: array
               items:
                 $ref: "#/components/schemas/ValidationError"
+              title: Detail
         InfraMetadata:
+          title: InfraMetadata
           type: object
           description: Echoes all six coordinates, null where not supplied.
           properties:
             space:
               type: string
               nullable: true
+              title: Space
             network:
               type: string
               nullable: true
+              title: Network
             region:
               type: string
               nullable: true
+              title: Region
             island:
               type: string
               nullable: true
+              title: Island
             environment:
               type: string
               nullable: true
+              title: Environment
             project:
               type: string
               nullable: true
+              title: Project
         NamingConventionResponse:
+          title: NamingConventionResponse
           type: object
           required:
             - metadata
@@ -480,7 +516,9 @@ spec:
             naming_parts:
               type: object
               additionalProperties: true
+              title: Naming Parts
         NodesResponse:
+          title: NodesResponse
           type: object
           required:
             - nodes
@@ -499,9 +537,11 @@ spec:
                 properties:
                   id:
                     type: integer
+                    title: Id
                   parentId:
                     type: integer
                     nullable: true
+                    title: ParentId
                   level:
                     type: string
                     enum:
@@ -511,11 +551,15 @@ spec:
                       - region
                       - island
                       - environment
+                    title: Level
                   name:
                     type: string
+                    title: Name
                   config:
                     type: object
                     additionalProperties: true
+                    title: Config
+              title: Nodes
             naming:
               type: array
               items:
@@ -527,10 +571,15 @@ spec:
                 properties:
                   level:
                     type: string
+                    title: Level
                   name:
                     type: string
-                  tokens: {}
+                    title: Name
+                  tokens:
+                    title: Tokens
+              title: Naming
         ValidationError:
+          title: ValidationError
           type: object
           required:
             - loc
@@ -545,16 +594,20 @@ spec:
               example:
                 - query
                 - project
+              title: Loc
             msg:
               type: string
               example: Value error, 'intruder-app' is not a valid project
+              title: Msg
             type:
               type: string
               enum:
                 - missing
                 - value_error
+              title: Type
             input:
               nullable: true
+              title: Input
       responses:
         Unauthorized:
           description: |
