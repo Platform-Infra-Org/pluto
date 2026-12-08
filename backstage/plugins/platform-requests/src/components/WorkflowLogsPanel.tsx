@@ -6,15 +6,17 @@ import {
   isWorkflowFailure,
 } from '@internal/plugin-platform-common';
 import { requestsApiRef } from '../api';
+import { WorkflowNodeMenu } from './WorkflowNodeMenu';
 
 export function WorkflowLogsPanel({
   requestId,
   workflow,
-  onRetried,
+  onRetry,
 }: {
   requestId: number;
   workflow: ChildWorkflow;
-  onRetried?: (phase?: string) => void;
+  /** Retry this child workflow; present only for an admin on a failed run. */
+  onRetry?: () => void;
 }) {
   const api = useApi(requestsApiRef);
   const pods = workflow.nodes.filter(
@@ -24,28 +26,7 @@ export function WorkflowLogsPanel({
   const [nodeId, setNodeId] = useState(pods[0]?.id);
   const [logs, setLogs] = useState<string>();
   const [failed, setFailed] = useState(false);
-  const [retrying, setRetrying] = useState(false);
-  const [retryFailed, setRetryFailed] = useState(false);
-  const [retryRequested, setRetryRequested] = useState(false);
-
-  const retry = async () => {
-    if (!onRetried || retrying) return;
-    setRetrying(true);
-    setRetryFailed(false);
-    setRetryRequested(false);
-    try {
-      const { phase } = await api.retryResourceWorkflow(
-        requestId,
-        workflow.name,
-      );
-      setRetryRequested(true);
-      onRetried(phase);
-    } catch {
-      setRetryFailed(true);
-    } finally {
-      setRetrying(false);
-    }
-  };
+  const [retryAnchor, setRetryAnchor] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!nodeId) return undefined;
@@ -88,17 +69,29 @@ export function WorkflowLogsPanel({
             <h3>Pod logs</h3>
           )}
         </div>
-        {onRetried && (
+        {onRetry && (
           <Button
             className="sc-pod-log-retry"
             variant="outline"
-            onClick={retry}
-            disabled={retrying}
+            onClick={event => setRetryAnchor(event.currentTarget)}
+            aria-label={`Retry child workflow ${workflow.name}`}
           >
-            {retrying ? 'Retrying…' : 'Retry workflow'}
+            Retry child workflow
           </Button>
         )}
       </div>
+      {onRetry && retryAnchor && (
+        <WorkflowNodeMenu
+          anchorEl={retryAnchor}
+          workflow={workflow.name}
+          actions={['retry-child']}
+          onRetry={() => {
+            setRetryAnchor(null);
+            onRetry();
+          }}
+          onClose={() => setRetryAnchor(null)}
+        />
+      )}
       <div className="sc-pod-log-body">
         {pods.length > 1 && (
           <Select
@@ -117,13 +110,6 @@ export function WorkflowLogsPanel({
           <p>Argo did not report a failed pod for this workflow.</p>
         )}
         {selected && failed && <p role="alert">Pod logs are unavailable.</p>}
-        {retryFailed && (
-          <p role="alert">
-            Could not retry the workflow. Check its current status and try
-            again.
-          </p>
-        )}
-        {retryRequested && <p role="status">Retry requested in Argo.</p>}
         {selected && !failed && logs === undefined && (
           <p role="status">Loading pod logs…</p>
         )}

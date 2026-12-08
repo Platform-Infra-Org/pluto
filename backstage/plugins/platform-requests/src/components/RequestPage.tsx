@@ -536,6 +536,7 @@ export function RequestPage() {
                   id={request.id}
                   isAdmin={isAdmin}
                   live={!isTerminal(request.state)}
+                  onRequestChanged={setRequest}
                 />
               </CardBody>
             </Card>

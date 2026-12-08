@@ -22,11 +22,13 @@ import CloseIcon from '@material-ui/icons/Close';
 import {
   ChildWorkflow,
   isWorkflowFailure,
+  Request,
 } from '@internal/plugin-platform-common';
 import { requestsApiRef, WorkflowInfo, WorkflowNode } from '../api';
 import { nodeLabel } from '../nodeLabel';
 import { requestWorkflowSummary, SummaryNode } from '../workflowSummary';
 import { WorkflowLogsPanel } from './WorkflowLogsPanel';
+import { NodeAction, RetryKind, WorkflowNodeMenu } from './WorkflowNodeMenu';
 
 const PHASE_COLOR: Record<string, string> = {
   Succeeded: 'hsl(var(--sc-success))',
@@ -68,6 +70,30 @@ const LINE: CSSProperties = {
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
 };
+
+/**
+ * What clicking a node offers. A failed child: its pod logs, and its retry for
+ * an admin. The main workflow's node (Preparation, or the root step when there
+ * are no children): its retry for an admin once the main workflow has failed.
+ * The main retry follows the main workflow's own phase, which is what the
+ * main node shows unless a waiting gate or a failed preparation run overrides it.
+ */
+export function nodeActions(
+  node: SummaryNode,
+  main: { name?: string; phase?: string },
+  isAdmin: boolean,
+): NodeAction[] {
+  const actions: NodeAction[] = [];
+  if (node.logWorkflow) {
+    actions.push('logs');
+    if (isAdmin) actions.push('retry-child');
+  }
+  const isMain = node.id === 'preparation' || node.id === main.name;
+  if (isMain && isAdmin && isWorkflowFailure(main.phase)) {
+    actions.push('retry-main');
+  }
+  return actions;
+}
 
 export function workflowGraphNodes(wf: WorkflowInfo): WorkflowNode[] {
   if (!wf.name || !wf.childWorkflows?.length) return wf.nodes;
@@ -113,7 +139,8 @@ export function workflowGraphNodes(wf: WorkflowInfo): WorkflowNode[] {
 function toFlow(
   graph: SummaryNode[],
   direction: Direction,
-  openLogs: (run: ChildWorkflow) => void,
+  actionsFor: (n: SummaryNode) => NodeAction[],
+  onNodeClick: (n: SummaryNode, anchor: HTMLElement) => void,
   compact: boolean,
 ): { nodes: Node[]; edges: Edge[] } {
   const byId = new Map(graph.map(n => [n.id, n]));
@@ -138,7 +165,7 @@ function toFlow(
   const handles = handlePositions(direction);
   const nodes: Node[] = graph.map(n => {
     const phase = displayPhase(n);
-    const logWorkflow = n.logWorkflow;
+    const actions = actionsFor(n);
     const status =
       phase === 'Suspended' && compact ? 'Awaiting approval' : phase;
     const label = (
@@ -149,13 +176,14 @@ function toFlow(
         <span style={{ ...LINE, opacity: 0.75 }}>
           {n.type === 'Workflow' && !compact ? `Workflow · ${phase}` : status}
           {n.replaced && ' · replaced'}
-          {logWorkflow && ' · View pod logs'}
+          {actions.includes('logs') && ' · View pod logs'}
+          {actions.includes('retry-main') && ' · Retry main'}
         </span>
       </>
     );
     return {
       id: n.id,
-      className: logWorkflow ? 'sc-workflow-failed-node' : undefined,
+      className: actions.length ? 'sc-workflow-failed-node' : undefined,
       position: pos.get(n.id) ?? { x: 0, y: 0 },
       data: {
         // The untruncated name stays reachable on hover: for a loop iteration
@@ -168,7 +196,7 @@ function toFlow(
         // targets every descendant, and a direct rule beats inheritance, so in
         // light mode the span took the page's dark text and vanished into the
         // node. Wrapping a plain string in an element is what exposed it.
-        label: logWorkflow ? (
+        label: actions.length ? (
           <Tooltip
             title={n.name}
             placement="top"
@@ -177,8 +205,12 @@ function toFlow(
             <button
               type="button"
               className="nodrag nopan sc-workflow-node-log-button"
-              aria-label={`View pod logs for ${n.name}`}
-              onClick={() => openLogs(logWorkflow)}
+              aria-label={
+                actions.length === 1 && actions[0] === 'logs'
+                  ? `View pod logs for ${n.name}`
+                  : `Actions for ${n.name}`
+              }
+              onClick={event => onNodeClick(n, event.currentTarget)}
             >
               {label}
             </button>
@@ -239,10 +271,13 @@ export function WorkflowGraph({
   live,
   isAdmin,
   direction,
+  onRequestChanged,
 }: {
   id: number;
   live: boolean;
   isAdmin: boolean;
+  /** A main-workflow retry moves the request; the page shows the new state. */
+  onRequestChanged?: (request: Request) => void;
   /** Owned by the page, so its control can sit in the card header. */
   direction: Direction;
 }) {
@@ -252,6 +287,12 @@ export function WorkflowGraph({
   const [logTabs, setLogTabs] = useState<LogTabs>({ entries: [] });
   const logsSection = useRef<HTMLElement>(null);
   const [lastRetryAt, setLastRetryAt] = useState(0);
+  const [menu, setMenu] = useState<{
+    anchor: HTMLElement;
+    node: SummaryNode;
+    actions: NodeAction[];
+  }>();
+  const [retrySaid, setRetrySaid] = useState<string>();
   const openLogs = (workflow: ChildWorkflow) => {
     setLogTabs(previous => {
       const entry = previous.entries.find(
@@ -285,6 +326,25 @@ export function WorkflowGraph({
       ?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
       ?.focus();
   }, [logTabs.active]);
+
+  // Every outcome names the workflow, so nobody wonders which one restarted.
+  const retry = async (kind: RetryKind, name: string) => {
+    setMenu(undefined);
+    setRetrySaid(`Retrying ${kind} workflow ${name}…`);
+    try {
+      if (kind === 'main') {
+        const res = await api.retryMainWorkflow(id);
+        onRequestChanged?.(res.request);
+        setLastRetryAt(Date.now());
+      } else {
+        const { phase } = await api.retryResourceWorkflow(id, name);
+        afterRetry(name, phase);
+      }
+      setRetrySaid(`Retry of ${kind} workflow ${name} requested in Argo.`);
+    } catch (e) {
+      setRetrySaid(`Could not retry ${kind} workflow ${name}: ${e}`);
+    }
+  };
 
   const afterRetry = (name: string, phase?: string) => {
     setWf(
@@ -350,7 +410,24 @@ export function WorkflowGraph({
       </Typography>
     );
   }
-  const { nodes, edges } = toFlow(graph, direction, openLogs, Boolean(summary));
+  const main = { name: wf?.name, phase: wf?.phase };
+  const actionsFor = (n: SummaryNode) => nodeActions(n, main, isAdmin);
+  const onNodeClick = (n: SummaryNode, anchor: HTMLElement) => {
+    const actions = actionsFor(n);
+    // Logs alone need no menu: open them, as a click always has.
+    if (actions.length === 1 && actions[0] === 'logs' && n.logWorkflow) {
+      openLogs(n.logWorkflow);
+    } else if (actions.length) {
+      setMenu({ anchor, node: n, actions });
+    }
+  };
+  const { nodes, edges } = toFlow(
+    graph,
+    direction,
+    actionsFor,
+    onNodeClick,
+    Boolean(summary),
+  );
   const childCount = wf?.childWorkflows?.length ?? 0;
   const fullHeight = childCount > 0 ? 480 : 300;
   const height = summary
@@ -374,6 +451,32 @@ export function WorkflowGraph({
             ? 'Could not refresh the workflow graph.'
             : 'Could not refresh child workflows.'}
         </Typography>
+      )}
+      {retrySaid && (
+        <Typography role="status" variant="body2" color="textSecondary">
+          {retrySaid}
+        </Typography>
+      )}
+      {menu && (
+        <WorkflowNodeMenu
+          anchorEl={menu.anchor}
+          // The main node is drawn as Preparation; name the real workflow.
+          workflow={
+            menu.actions.includes('retry-main') ? main.name ?? '' : menu.node.name
+          }
+          actions={menu.actions}
+          onLogs={() => {
+            if (menu.node.logWorkflow) openLogs(menu.node.logWorkflow);
+            setMenu(undefined);
+          }}
+          onRetry={kind =>
+            retry(
+              kind,
+              kind === 'main' ? main.name ?? '' : menu.node.name,
+            )
+          }
+          onClose={() => setMenu(undefined)}
+        />
       )}
       <div className="sc-graph-canvas" style={{ height }}>
         <ReactFlow
@@ -460,9 +563,9 @@ export function WorkflowGraph({
                 key={revision}
                 requestId={id}
                 workflow={workflow}
-                onRetried={
+                onRetry={
                   isAdmin && retryable.has(workflow.name)
-                    ? phase => afterRetry(workflow.name, phase)
+                    ? () => retry('child', workflow.name)
                     : undefined
                 }
               />

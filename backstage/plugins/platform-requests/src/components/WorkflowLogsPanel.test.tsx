@@ -22,22 +22,13 @@ const workflow: ChildWorkflow = {
 };
 
 it('shows the selected pod logs inline and offers retry only when enabled', async () => {
-  const retryResourceWorkflow = jest
-    .fn()
-    .mockResolvedValue({ phase: 'Running' });
-  const afterRetry = jest.fn();
+  const onRetry = jest.fn();
   const getWorkflowPodLogs = jest
     .fn()
     .mockResolvedValue({ logs: 'Failed to delete the database' });
-  const panel = (onRetried?: (phase?: string) => void) => (
-    <TestApiProvider
-      apis={[[requestsApiRef, { retryResourceWorkflow, getWorkflowPodLogs }]]}
-    >
-      <WorkflowLogsPanel
-        requestId={42}
-        workflow={workflow}
-        onRetried={onRetried}
-      />
+  const panel = (retry?: () => void) => (
+    <TestApiProvider apis={[[requestsApiRef, { getWorkflowPodLogs }]]}>
+      <WorkflowLogsPanel requestId={42} workflow={workflow} onRetry={retry} />
     </TestApiProvider>
   );
   const { rerender } = render(panel());
@@ -53,10 +44,14 @@ it('shows the selected pod logs inline and offers retry only when enabled', asyn
     expect.anything(),
   );
   expect(
-    screen.queryByRole('button', { name: 'Retry workflow' }),
+    screen.queryByRole('button', { name: /Retry child workflow/ }),
   ).not.toBeInTheDocument();
-  rerender(panel(afterRetry));
-  fireEvent.click(screen.getByRole('button', { name: 'Retry workflow' }));
-  expect(retryResourceWorkflow).toHaveBeenCalledWith(42, 'delete-db-a');
-  await waitFor(() => expect(afterRetry).toHaveBeenCalledWith('Running'));
+  rerender(panel(onRetry));
+  // The button opens the same small confirmation the graph uses.
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Retry child workflow delete-db-a' }),
+  );
+  expect(onRetry).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry delete-db-a' }));
+  await waitFor(() => expect(onRetry).toHaveBeenCalled());
 });

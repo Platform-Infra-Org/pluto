@@ -272,6 +272,62 @@ describe('createRouter', () => {
     expect(retryWorkflow).toHaveBeenCalledWith('delete-db-a', 'postgres', 'db-a-uid');
   });
 
+  it('retries the failed main workflow for a platform admin and puts the request back in progress', async () => {
+    const workflowGraphFor = jest.fn();
+    const retryWorkflow = jest.fn().mockResolvedValue('Running');
+    const reconcileRequest = jest.fn().mockResolvedValue({
+      state: 'IN_PROGRESS',
+      changed: true,
+      reason: 'moved-to-in-progress',
+    } as ReconcileOutcome);
+    const auth = mockServices.auth();
+    const { app, store } = await makeApp({
+      result: AuthorizeResult.ALLOW,
+      principalResolver: async credentials => ({
+        isAdmin:
+          auth.isPrincipal(credentials, 'user') &&
+          credentials.principal.userEntityRef === 'user:default/admin',
+        groups: [],
+      }),
+      workflowGraphFor,
+      retryWorkflow,
+      reconcileRequest,
+    });
+    const created = await request(app)
+      .post('/requests')
+      .send(NEW_REQUEST)
+      .expect(201);
+    const id = created.body.id;
+    await store.setWorkflow(id, { name: 'orchestrator', namespace: 'postgres' });
+    await store.setState(id, 'FAILED');
+    const main = {
+      name: 'orchestrator',
+      requestIdLabel: String(id),
+      nodes: [],
+    };
+    const url = `/requests/${id}/workflow/retry`;
+
+    workflowGraphFor.mockResolvedValue({ ...main, phase: 'Failed' });
+    await request(app).post(url).expect(403);
+    workflowGraphFor.mockResolvedValue({ ...main, phase: 'Running' });
+    await request(app).post(url).set('Authorization', asAdmin).expect(409);
+    expect(retryWorkflow).not.toHaveBeenCalled();
+
+    workflowGraphFor.mockResolvedValue({ ...main, phase: 'Failed' });
+    const res = await request(app)
+      .post(url)
+      .set('Authorization', asAdmin)
+      .expect(200);
+    expect(retryWorkflow).toHaveBeenCalledWith('orchestrator', 'postgres');
+    expect(reconcileRequest).toHaveBeenCalledTimes(1);
+    // The response names what was retried, so the page can say so.
+    expect(res.body).toMatchObject({
+      workflow: 'orchestrator',
+      phase: 'Running',
+      request: { id },
+    });
+  });
+
   it('creates a request (201, PENDING_APPROVAL, requester = actor)', async () => {
     const { app } = await makeApp({ result: AuthorizeResult.ALLOW });
     const res = await request(app).post('/requests').send(NEW_REQUEST);

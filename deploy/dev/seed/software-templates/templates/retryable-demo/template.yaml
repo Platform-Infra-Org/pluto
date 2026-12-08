@@ -4,18 +4,14 @@ metadata:
   name: retryable-demo
   title: Retryable Demo (fails on purpose)
   description: >
-    Raises a request whose workflow always fails. Approve it, watch it fail,
-    then flip the `retryable-demo-switch` ConfigMap to `pass`, retry the
-    workflow in Argo, and press "Re-check status" on the request — it should
-    come back to IN_PROGRESS and finish. Exists to exercise the re-check flow;
-    it provisions nothing.
-
-      kubectl patch configmap retryable-demo-switch -n argo \
-        --type merge -p '{"data":{"mode":"pass"}}'
-
-    The switch is a ConfigMap rather than a parameter because Argo's retry
-    re-runs from the workflow's stored spec, so patching parameters before a
-    retry has no effect.
+    Raises a request whose workflow launches one child resource workflow that
+    fails on its first attempt. Approve it, watch it fail, then use the retry
+    buttons on the request page as a platform admin. "Retry child workflow"
+    (in the child's pod-log tab) re-runs the child, which passes, but the main
+    workflow stays failed, so the request does too. "Retry main workflow"
+    (on the failed request) launches a fresh child, which passes, and the
+    request finishes. A retry within 60 seconds of the request starting fails
+    once more. It provisions nothing.
   tags:
     - platform
     - demo

@@ -48,6 +48,10 @@ export interface RequestsApi {
   reject(id: number, note?: string): Promise<Request>;
   getWorkflow(id: number): Promise<WorkflowInfo>;
   retryResourceWorkflow(id: number, workflow: string): Promise<{ phase?: string }>;
+  /** Retry the request's failed main workflow; names the workflow it retried. */
+  retryMainWorkflow(
+    id: number,
+  ): Promise<{ workflow: string; phase?: string; request: Request }>;
   getWorkflowPodLogs(
     id: number,
     workflow: string,
@@ -134,6 +138,17 @@ export class RequestsClient implements RequestsApi {
     return this.json(
       await this.opts.fetchApi.fetch(
         `${base}/requests/${id}/workflow/${encodeURIComponent(workflow)}/retry`,
+        { method: 'POST' },
+      ),
+    );
+  }
+
+  async retryMainWorkflow(
+    id: number,
+  ): Promise<{ workflow: string; phase?: string; request: Request }> {
+    return this.json(
+      await this.opts.fetchApi.fetch(
+        `${await this.base()}/requests/${id}/workflow/retry`,
         { method: 'POST' },
       ),
     );

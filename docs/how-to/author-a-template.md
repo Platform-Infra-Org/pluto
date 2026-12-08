@@ -178,20 +178,37 @@ progress until all child work completes, the root must wait for the child
 results and propagate their failures. Pluto reads the graphs from Argo, so
 their availability after completion depends on Argo's retention and archive.
 
-Pluto uses `platform.io/request-id` on the root Workflow to identify the
-request's preparation run. Related Workflows that carry the matching request
-label or act as generic launchers are summarized in **Preparation**. Give the
-resource Workflows the shared `run_id` or root Workflow UID so each appears in
-its own box. The same metadata works for create, update and delete requests
-across resource kinds.
+Pluto decides the request graph from labels only, never from Workflow or step
+names. The Workflow carrying the request's `platform.io/request-id` is the
+request's main Workflow, and it alone drives the request's status. Related
+Workflows with the same request label are folded into its **Preparation** box.
+Each resource Workflow, one that shares the main Workflow's `run_id` but has
+no request label, gets a box of its own. Until the first resource Workflow
+exists, the graph shows the main Workflow's own steps. The same labels work for
+create, update and delete requests across resource kinds.
 Failed resource runs open a tab below the graph with the failed Pod's recent
 main-container logs. The Argo identity used by the Pluto backend needs
 permission to read Pod logs in the workflow namespace, and the logs must still
 be available to Argo.
-Platform admins can retry the failed resource Workflow from that tab.
-Pluto uses Argo's retry operation on the selected run and verifies that Argo
-returns the same Workflow name and UID. Argo reruns failed steps in new Pods
-and retains successful steps.
+Platform admins have two retries, and each names the Workflow it restarts and
+asks for confirmation first. Both use Argo's retry operation, which reruns
+failed steps in new Pods and retains successful steps.
+
+- **Retry child workflow**, from a failed resource Workflow's box in the graph
+  or its pod-log tab, retries that child only. Pluto verifies that Argo returns the same Workflow name and UID.
+  It does not touch the main Workflow, so it does not change the request's
+  status. A main Workflow that launches and waits for its children in one step
+  has already failed with the child and stays failed.
+- **Retry main workflow**, from the main Workflow's box in the graph
+  (**Preparation**, or its top step when it has no children) once it has
+  failed, retries the main Workflow and moves the request back to in progress. A failed step that launches a child
+  Workflow runs again and launches a new child; the earlier child stays in the
+  graph. The request then follows the main Workflow to its outcome.
+
+A child that carries `platform.io/parent-node` is marked *replaced* in the
+graph when its launching step has run again since the child was created.
+Without that annotation Pluto cannot tell which step launched a child, so the
+earlier and the new child appear side by side.
 
 For a manual test, install
 `backstage/plugins/platform-requests-backend/test-fixtures/argo-retry.yaml`

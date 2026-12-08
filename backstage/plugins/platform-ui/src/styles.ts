@@ -1369,6 +1369,33 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
   background: #2a3546;
 }
 
+/* The popover a workflow node or a retry button opens: its actions, then a
+   one-line confirmation that names the workflow before anything restarts. */
+.sc-workflow-menu {
+  max-width: 300px;
+  padding: 8px;
+  font-size: 13px;
+}
+
+.sc-workflow-menu [role="group"] {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.sc-workflow-menu code {
+  font-family: var(--sc-log-mono, monospace) !important;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.sc-workflow-menu .sc-workflow-menu-hint {
+  color: hsl(var(--sc-muted-fg));
+  font-size: 12px;
+  line-height: 1.35;
+}
+
 .sc-pod-log-panel .sc-pod-log-body > p {
   margin: 12px 18px;
   color: var(--sc-log-text);

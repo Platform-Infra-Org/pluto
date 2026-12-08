@@ -725,6 +725,55 @@ export async function createRouter(
     },
   );
 
+  /**
+   * Retry the request's main workflow (the one carrying its request-id).
+   * Argo re-runs only its failed steps and keeps the rest; a failed step that
+   * launches a child workflow launches a new one. The request then follows the
+   * main workflow again, so it is moved back to IN_PROGRESS right away.
+   */
+  router.post('/requests/:id/workflow/retry', async (req, res) => {
+    const { credentials } = await actorOf(req);
+    const { isAdmin } = await principalResolver(credentials);
+    if (!isAdmin)
+      throw new NotAllowedError('Only platform admins can retry a workflow');
+
+    const found = await store.get(Number(req.params.id));
+    if (!found) throw new NotFoundError(`No request ${req.params.id}`);
+    if (
+      !found.workflowName ||
+      !options.workflowGraphFor ||
+      !options.retryWorkflow
+    ) {
+      throw new NotFoundError('No workflow is available for retry');
+    }
+    const graph = await options.workflowGraphFor(
+      found.workflowName,
+      found.workflowNamespace,
+    );
+    if (graph.requestIdLabel !== String(found.id)) {
+      throw new NotFoundError('Main workflow not found for this request');
+    }
+    if (!isWorkflowFailure(graph.phase)) {
+      throw new ConflictError('Only a failed main workflow can be retried');
+    }
+    const phase = await options.retryWorkflow(
+      found.workflowName,
+      found.workflowNamespace,
+    );
+    if (found.state === 'FAILED' && options.reconcileRequest) {
+      const outcome = await options.reconcileRequest(found);
+      // Same as a re-check: a running request must not show the old failure.
+      if (outcome.state === 'IN_PROGRESS') {
+        await store.setWorkflow(found.id, { error: '' });
+      }
+    }
+    res.json({
+      workflow: found.workflowName,
+      phase,
+      request: await store.get(found.id),
+    });
+  });
+
   router.post('/requests/:id/workflow/:workflow/retry', async (req, res) => {
     const { credentials } = await actorOf(req);
     const { isAdmin } = await principalResolver(credentials);
