@@ -387,6 +387,13 @@ catalog:
       target: http://localhost:3001/platform/software-templates/raw/branch/main/catalog-info.yaml
       rules:
         - allow: [Location, Template]
+    # The config API's own entity and OpenAPI spec, read from this repo
+    # (relative to packages/backend). Dev only: the production configs replace
+    # this list; see docs/reference/config-api.md for registering it there.
+    - type: file
+      target: ../../plugins/platform-config-backend/catalog-info.yaml
+      rules:
+        - allow: [API]
 
 kubernetes:
   # see https://backstage.io/docs/features/kubernetes/configuration for kubernetes configuration options

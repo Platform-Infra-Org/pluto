@@ -38,6 +38,26 @@ catalog group, for `project`). A level with nothing loaded accepts anything.
 If the catalog cannot be reached, routes that need projects answer
 `503 {"detail": "Catalog unavailable"}`.
 
+## OpenAPI (Swagger)
+
+The spec is hand-written, inline in
+`backstage/plugins/platform-config-backend/catalog-info.yaml`, which is also
+the API's catalog entity (`api:default/config-api`, owned by
+`platform-admins`). Open **API explorer** (`/api-docs`, also linked from
+Admin settings › Operator tools) → **Config API** → **Definition** for
+Swagger UI. *Try it out* needs a token in **Authorize**, as config-api's
+`/docs` did with auth on.
+
+`src/openapi.test.ts` validates the spec and fails when the router serves a
+route the spec does not describe, or the other way round: change both
+together.
+
+**Registering it.** The dev stack reads the entity straight from the repo (a
+`file` location in `app-config.yaml`). Production configs replace that
+location list, so there it is a manual step: copy `catalog-info.yaml` into the
+catalog repo and list it in that repo's Location, and allow `API` on that
+location's `rules` (they allow `Location, Resource, Group, User` by default).
+
 ## Auth
 
 Every route accepts either:

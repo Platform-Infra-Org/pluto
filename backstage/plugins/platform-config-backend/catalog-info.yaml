@@ -1,0 +1,365 @@
+# The config API as a catalog entity. Its page in the API explorer (/api-docs)
+# renders the OpenAPI spec below with Backstage's Swagger viewer.
+#
+# The spec is inline: a file location cannot resolve a relative $text. It is
+# hand-written (no FastAPI-style generator); src/openapi.test.ts fails if a
+# route is added to or removed from the router without updating it.
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: config-api
+  title: Config API
+  description: >
+    Infrastructure coordinates, the config that cascades down them, and naming
+    tokens. Served by pluto at /api/config.
+  tags: [config, coordinates]
+spec:
+  type: openapi
+  lifecycle: production
+  owner: group:default/platform-admins
+  definition: |
+    openapi: 3.0.3
+    info:
+      title: Config API
+      version: '1.0'
+      description: |
+        Infrastructure coordinates (space → network → region → island →
+        environment, plus project), the config that cascades down them, and naming
+        tokens. Read-only, served by pluto from its own database.
+
+        Drop-in replacement for the standalone config-api: bodies, status codes and
+        messages are the same, so callers only change their base URL from
+        `…/api/v1/infra` to `https://<pluto>/api/config`.
+
+        **Auth.** Send `Authorization: Bearer <token>` with either a pluto token
+        (a signed-in user, or a Backstage service token from
+        `backend.auth.externalAccess`) or, when `AUTH_ENABLED=true`, an SSO/OIDC
+        JWT. Nothing is open. `/nodes` accepts pluto tokens only.
+
+        **Projects** are the catalog's groups in the `default` namespace.
+    servers:
+      - url: /api/config
+    security:
+      - bearerAuth: []
+
+    paths:
+      /projects:
+        get:
+          summary: List projects
+          description: Names of the catalog's groups in the `default` namespace, sorted.
+          responses:
+            '200':
+              description: The projects
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    required: [projects]
+                    properties:
+                      projects: { $ref: '#/components/schemas/Names' }
+                  example: { projects: [checkout, payments, search] }
+            '401': { $ref: '#/components/responses/Unauthorized' }
+            '404':
+              description: No groups in the catalog
+              content:
+                application/json:
+                  schema: { $ref: '#/components/schemas/Detail' }
+                  example: { detail: The project inventory catalog is empty. }
+            '503': { $ref: '#/components/responses/CatalogUnavailable' }
+
+      /coordinates:
+        get:
+          summary: List every value per level
+          description: |
+            Every name used at each level anywhere in the tree, sorted and
+            de-duplicated, plus the projects. Empty arrays when nothing is loaded.
+          responses:
+            '200':
+              description: Values per level
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    required: [space, network, region, island, environment, projects]
+                    properties:
+                      space: { $ref: '#/components/schemas/Names' }
+                      network: { $ref: '#/components/schemas/Names' }
+                      region: { $ref: '#/components/schemas/Names' }
+                      island: { $ref: '#/components/schemas/Names' }
+                      environment: { $ref: '#/components/schemas/Names' }
+                      projects: { $ref: '#/components/schemas/Names' }
+                  example:
+                    space: [core-infrastructure, sandbox, tenant-alpha]
+                    network: [alpha-edge, backbone-net, lab-net, mgmt-net]
+                    region: [ap-south, eu-central, eu-west, us-east, us-west]
+                    island: [compute-island-a, compute-island-b, edge-island-1]
+                    environment: [dev, production, sandbox, staging]
+                    projects: [checkout, payments, search]
+            '401': { $ref: '#/components/responses/Unauthorized' }
+            '503': { $ref: '#/components/responses/CatalogUnavailable' }
+
+      /coordinates/tree:
+        get:
+          summary: The coordinate tree
+          description: |
+            Nested `space → network → region → island`, with each island's
+            environments as a sorted array. `{ coordinates: {}, projects: [] }`
+            when nothing is loaded. This is what cascading template fields read.
+          responses:
+            '200':
+              description: The tree
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    required: [coordinates, projects]
+                    properties:
+                      coordinates:
+                        type: object
+                        additionalProperties: true
+                        description: space → network → region → island → [environment]
+                      projects: { $ref: '#/components/schemas/Names' }
+                  example:
+                    coordinates:
+                      core-infrastructure:
+                        backbone-net:
+                          us-east:
+                            compute-island-a: [production, staging]
+                    projects: [checkout, payments]
+            '401': { $ref: '#/components/responses/Unauthorized' }
+            '503': { $ref: '#/components/responses/CatalogUnavailable' }
+
+      /config:
+        get:
+          summary: Resolve the config at a coordinate
+          description: |
+            Merges `config` from the root down through space, network, region,
+            island and environment; a deeper level overrides a shallower one
+            key by key (shallow merge). All six parameters are required, and each
+            must exist at its level somewhere in the tree (`project`: a catalog
+            group).
+          parameters:
+            - $ref: '#/components/parameters/space'
+            - $ref: '#/components/parameters/network'
+            - $ref: '#/components/parameters/region'
+            - $ref: '#/components/parameters/island'
+            - $ref: '#/components/parameters/environment'
+            - $ref: '#/components/parameters/project'
+          responses:
+            '200':
+              description: The merged config
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    required: [metadata, configurations]
+                    properties:
+                      metadata: { $ref: '#/components/schemas/Metadata' }
+                      configurations:
+                        type: object
+                        additionalProperties: true
+                  example:
+                    metadata:
+                      space: core-infrastructure
+                      network: backbone-net
+                      region: us-east
+                      island: compute-island-a
+                      environment: production
+                      project: payments
+                    configurations:
+                      global_timeout_ms: 3000
+                      monitoring_provider: datadog
+                      space_policy_class: tier-1-governed
+                      ntp_server: pool.ntp.org
+                      dns_servers: [10.0.0.1, 10.0.0.2]
+                      aws_vpc_id: vpc-0a1b2c3d
+                      cluster_size: 20
+                      debug_mode: false
+            '401': { $ref: '#/components/responses/Unauthorized' }
+            '404':
+              description: The path sets no config at all
+              content:
+                application/json:
+                  schema: { $ref: '#/components/schemas/Detail' }
+                  example: { detail: No matching configuration metrics located. }
+            '422': { $ref: '#/components/responses/ValidationError' }
+            '503': { $ref: '#/components/responses/CatalogUnavailable' }
+
+      /naming:
+        get:
+          summary: Naming tokens
+          description: |
+            Tokens for each level supplied, `{}` for a level not supplied or not
+            found. With no level given (`project` does not count), the whole
+            naming dictionary, by level and then by name. A space's tokens are a
+            bare string (its domain); other levels' are objects such as
+            `{ host, cname }`.
+          parameters:
+            - $ref: '#/components/parameters/spaceOptional'
+            - $ref: '#/components/parameters/networkOptional'
+            - $ref: '#/components/parameters/regionOptional'
+            - $ref: '#/components/parameters/islandOptional'
+            - $ref: '#/components/parameters/environmentOptional'
+            - $ref: '#/components/parameters/projectOptional'
+          responses:
+            '200':
+              description: The tokens
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    required: [metadata, naming_parts]
+                    properties:
+                      metadata: { $ref: '#/components/schemas/Metadata' }
+                      naming_parts:
+                        type: object
+                        additionalProperties: true
+                  example:
+                    metadata:
+                      space: core-infrastructure
+                      network: backbone-net
+                      region: null
+                      island: null
+                      environment: production
+                      project: null
+                    naming_parts:
+                      network: { host: bb, cname: net }
+                      region: {}
+                      island: {}
+                      environment: { host: prd, cname: prod }
+                      space: core.internal
+            '401': { $ref: '#/components/responses/Unauthorized' }
+            '404':
+              description: No naming data is loaded
+              content:
+                application/json:
+                  schema: { $ref: '#/components/schemas/Detail' }
+                  example: { detail: Target translation guidelines missing. }
+            '422': { $ref: '#/components/responses/ValidationError' }
+            '503': { $ref: '#/components/responses/CatalogUnavailable' }
+
+      /nodes:
+        get:
+          summary: Raw rows (pluto only)
+          description: |
+            Every tree node with its own `config`, and every naming row. Backs the
+            Admin settings › Coordinates page. Accepts pluto tokens only; an
+            external JWT gets 401.
+          responses:
+            '200':
+              description: The rows
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    required: [nodes, naming]
+                    properties:
+                      nodes:
+                        type: array
+                        items:
+                          type: object
+                          required: [id, parentId, level, name, config]
+                          properties:
+                            id: { type: integer }
+                            parentId: { type: integer, nullable: true }
+                            level:
+                              type: string
+                              enum: [root, space, network, region, island, environment]
+                            name: { type: string }
+                            config: { type: object, additionalProperties: true }
+                      naming:
+                        type: array
+                        items:
+                          type: object
+                          required: [level, name, tokens]
+                          properties:
+                            level: { type: string }
+                            name: { type: string }
+                            tokens: {}
+            '401': { $ref: '#/components/responses/Unauthorized' }
+
+    components:
+      securitySchemes:
+        bearerAuth:
+          type: http
+          scheme: bearer
+          description: A pluto token, or an SSO/OIDC JWT when AUTH_ENABLED=true.
+
+      parameters:
+        space: { name: space, in: query, required: true, schema: { type: string }, example: core-infrastructure }
+        network: { name: network, in: query, required: true, schema: { type: string }, example: backbone-net }
+        region: { name: region, in: query, required: true, schema: { type: string }, example: us-east }
+        island: { name: island, in: query, required: true, schema: { type: string }, example: compute-island-a }
+        environment: { name: environment, in: query, required: true, schema: { type: string }, example: production }
+        project: { name: project, in: query, required: true, schema: { type: string }, example: payments, description: A catalog group in the default namespace }
+        spaceOptional: { name: space, in: query, schema: { type: string } }
+        networkOptional: { name: network, in: query, schema: { type: string } }
+        regionOptional: { name: region, in: query, schema: { type: string } }
+        islandOptional: { name: island, in: query, schema: { type: string } }
+        environmentOptional: { name: environment, in: query, schema: { type: string } }
+        projectOptional: { name: project, in: query, schema: { type: string } }
+
+      schemas:
+        Names:
+          type: array
+          items: { type: string }
+        Detail:
+          type: object
+          required: [detail]
+          properties:
+            detail: { type: string }
+        Metadata:
+          type: object
+          description: Echoes all six coordinates, null where not supplied.
+          properties:
+            space: { type: string, nullable: true }
+            network: { type: string, nullable: true }
+            region: { type: string, nullable: true }
+            island: { type: string, nullable: true }
+            environment: { type: string, nullable: true }
+            project: { type: string, nullable: true }
+        ValidationIssue:
+          type: object
+          required: [loc, msg, type, input]
+          properties:
+            loc:
+              type: array
+              items: { type: string }
+              example: [query, project]
+            msg: { type: string, example: "Value error, 'intruder-app' is not a valid project" }
+            type: { type: string, enum: [missing, value_error] }
+            input: { nullable: true }
+
+      responses:
+        Unauthorized:
+          description: |
+            No credential, or one that does not verify. Messages: `Not
+            authenticated` (with `WWW-Authenticate: Bearer`), `Invalid token`,
+            `Token has expired`, `Invalid token audience`, `Invalid token issuer`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Detail' }
+              example: { detail: Not authenticated }
+        ValidationError:
+          description: A coordinate is missing (where required) or unknown at its level. FastAPI's shape.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [detail]
+                properties:
+                  detail:
+                    type: array
+                    items: { $ref: '#/components/schemas/ValidationIssue' }
+              example:
+                detail:
+                  - loc: [query, project]
+                    msg: "Value error, 'intruder-app' is not a valid project"
+                    type: value_error
+                    input: intruder-app
+        CatalogUnavailable:
+          description: The catalog could not be reached to list projects.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Detail' }
+              example: { detail: Catalog unavailable }
