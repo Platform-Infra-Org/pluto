@@ -71,7 +71,12 @@ spec:
               content:
                 application/json:
                   schema:
-                    $ref: "#/components/schemas/Detail"
+                    type: object
+                    required:
+                      - detail
+                    properties:
+                      detail:
+                        type: string
                   example:
                     detail: The project inventory catalog is empty.
             "503":
@@ -198,7 +203,12 @@ spec:
               content:
                 application/json:
                   schema:
-                    $ref: "#/components/schemas/Detail"
+                    type: object
+                    required:
+                      - detail
+                    properties:
+                      detail:
+                        type: string
                   example:
                     detail: No matching configuration metrics located.
             "422":
@@ -249,7 +259,12 @@ spec:
               content:
                 application/json:
                   schema:
-                    $ref: "#/components/schemas/Detail"
+                    type: object
+                    required:
+                      - detail
+                    properties:
+                      detail:
+                        type: string
                   example:
                     detail: Target translation guidelines missing.
             "422":
@@ -357,18 +372,82 @@ spec:
           schema:
             type: string
       schemas:
-        Names:
-          type: array
-          items:
-            type: string
-        Detail:
+        AllProjectsResponse:
           type: object
           required:
-            - detail
+            - projects
+          properties:
+            projects:
+              type: array
+              items:
+                type: string
+        ConfigResolutionResponse:
+          type: object
+          required:
+            - metadata
+            - configurations
+          properties:
+            metadata:
+              $ref: "#/components/schemas/InfraMetadata"
+            configurations:
+              type: object
+              additionalProperties: true
+        CoordinateCatalogResponse:
+          type: object
+          required:
+            - space
+            - network
+            - region
+            - island
+            - environment
+            - projects
+          properties:
+            space:
+              type: array
+              items:
+                type: string
+            network:
+              type: array
+              items:
+                type: string
+            region:
+              type: array
+              items:
+                type: string
+            island:
+              type: array
+              items:
+                type: string
+            environment:
+              type: array
+              items:
+                type: string
+            projects:
+              type: array
+              items:
+                type: string
+        CoordinateTreeResponse:
+          type: object
+          required:
+            - coordinates
+            - projects
+          properties:
+            coordinates:
+              type: object
+              additionalProperties: true
+              description: space → network → region → island → [environment]
+            projects:
+              type: array
+              items:
+                type: string
+        HTTPValidationError:
+          type: object
           properties:
             detail:
-              type: string
-        Metadata:
+              type: array
+              items:
+                $ref: "#/components/schemas/ValidationError"
+        InfraMetadata:
           type: object
           description: Echoes all six coordinates, null where not supplied.
           properties:
@@ -390,83 +469,6 @@ spec:
             project:
               type: string
               nullable: true
-        ValidationIssue:
-          type: object
-          required:
-            - loc
-            - msg
-            - type
-            - input
-          properties:
-            loc:
-              type: array
-              items:
-                type: string
-              example:
-                - query
-                - project
-            msg:
-              type: string
-              example: Value error, 'intruder-app' is not a valid project
-            type:
-              type: string
-              enum:
-                - missing
-                - value_error
-            input:
-              nullable: true
-        AllProjectsResponse:
-          type: object
-          required:
-            - projects
-          properties:
-            projects:
-              $ref: "#/components/schemas/Names"
-        CoordinateCatalogResponse:
-          type: object
-          required:
-            - space
-            - network
-            - region
-            - island
-            - environment
-            - projects
-          properties:
-            space:
-              $ref: "#/components/schemas/Names"
-            network:
-              $ref: "#/components/schemas/Names"
-            region:
-              $ref: "#/components/schemas/Names"
-            island:
-              $ref: "#/components/schemas/Names"
-            environment:
-              $ref: "#/components/schemas/Names"
-            projects:
-              $ref: "#/components/schemas/Names"
-        CoordinateTreeResponse:
-          type: object
-          required:
-            - coordinates
-            - projects
-          properties:
-            coordinates:
-              type: object
-              additionalProperties: true
-              description: space → network → region → island → [environment]
-            projects:
-              $ref: "#/components/schemas/Names"
-        ConfigResolutionResponse:
-          type: object
-          required:
-            - metadata
-            - configurations
-          properties:
-            metadata:
-              $ref: "#/components/schemas/Metadata"
-            configurations:
-              type: object
-              additionalProperties: true
         NamingConventionResponse:
           type: object
           required:
@@ -474,7 +476,7 @@ spec:
             - naming_parts
           properties:
             metadata:
-              $ref: "#/components/schemas/Metadata"
+              $ref: "#/components/schemas/InfraMetadata"
             naming_parts:
               type: object
               additionalProperties: true
@@ -528,6 +530,31 @@ spec:
                   name:
                     type: string
                   tokens: {}
+        ValidationError:
+          type: object
+          required:
+            - loc
+            - msg
+            - type
+            - input
+          properties:
+            loc:
+              type: array
+              items:
+                type: string
+              example:
+                - query
+                - project
+            msg:
+              type: string
+              example: Value error, 'intruder-app' is not a valid project
+            type:
+              type: string
+              enum:
+                - missing
+                - value_error
+            input:
+              nullable: true
       responses:
         Unauthorized:
           description: |
@@ -537,7 +564,12 @@ spec:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Detail"
+                type: object
+                required:
+                  - detail
+                properties:
+                  detail:
+                    type: string
               example:
                 detail: Not authenticated
         ValidationError:
@@ -545,14 +577,7 @@ spec:
           content:
             application/json:
               schema:
-                type: object
-                required:
-                  - detail
-                properties:
-                  detail:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/ValidationIssue"
+                $ref: "#/components/schemas/HTTPValidationError"
               example:
                 detail:
                   - loc:
@@ -566,7 +591,12 @@ spec:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Detail"
+                type: object
+                required:
+                  - detail
+                properties:
+                  detail:
+                    type: string
               example:
                 detail: Catalog unavailable
     tags:
