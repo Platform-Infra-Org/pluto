@@ -3258,20 +3258,22 @@ tr[id^="cleanup-target-"] { scroll-margin-top: 24px; }
    is the shorter one. Selection is a fill plus bold text and aria-current,
    never colour alone; the level is a letter badge and its name as a title. */
 .sc-coord { display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch; }
-.sc-coord-tree { flex: 1 1 260px; max-width: 340px; padding: 12px; display: flex;
+.sc-coord-tree { flex: 1 1 260px; max-width: 340px; min-width: 0; padding: 12px; display: flex;
   flex-direction: column; gap: 2px; }
+/* Names keep one line at their full length; the list scrolls sideways. */
+.sc-coord-tree-list { overflow-x: auto; display: flex; flex-direction: column; gap: 2px; }
 .sc-coord-tree .sc-input { margin-bottom: 8px; }
 .sc-coord-label { font-weight: 600; margin: 2px 4px 6px; }
-.sc-coord-row { display: flex; align-items: center; gap: 2px; }
+.sc-coord-row { display: flex; align-items: center; gap: 2px; width: max-content; min-width: 100%; }
 .sc-coord-caret { flex: 0 0 28px; height: 28px; display: inline-flex; align-items: center;
   justify-content: center; border: 0; border-radius: var(--sc-radius-sm); background: none;
   color: hsl(var(--sc-muted-fg)); font: inherit; font-size: 14px; cursor: pointer; }
 button.sc-coord-caret:hover { background: hsl(var(--sc-muted)); color: hsl(var(--sc-fg)); }
 button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); outline-offset: -2px; }
-.sc-coord-node { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0;
+.sc-coord-node { display: flex; align-items: center; gap: 8px; flex: 1 0 auto;
   min-height: 40px; padding: 6px 10px; border: 0; border-radius: var(--sc-radius-sm);
   background: none; color: hsl(var(--sc-fg)); font: inherit; text-align: left; cursor: pointer;
-  overflow-wrap: anywhere; }
+  white-space: nowrap; }
 .sc-coord-node:hover { background: hsl(var(--sc-muted)); }
 .sc-coord-node:focus-visible { outline: 2px solid hsl(var(--sc-ring)); outline-offset: -2px; }
 .sc-coord-node[aria-current="true"] { background: hsl(var(--sc-primary) / .12); font-weight: 600; }

@@ -80,39 +80,42 @@ function Coordinates({
           value={filter}
           onChange={e => setFilter(e.target.value)}
         />
-        {rows.map(({ node, depth, hasChildren }) => {
-          const open = filter.trim() !== '' || expanded.has(node.id);
-          return (
-            <div
-              key={node.id}
-              className="sc-coord-row"
-              style={{ paddingLeft: depth * 18 }}
-            >
-              {hasChildren ? (
+        {/* Scrolls sideways on its own; the filter above stays put. */}
+        <div className="sc-coord-tree-list">
+          {rows.map(({ node, depth, hasChildren }) => {
+            const open = filter.trim() !== '' || expanded.has(node.id);
+            return (
+              <div
+                key={node.id}
+                className="sc-coord-row"
+                style={{ paddingLeft: depth * 18 }}
+              >
+                {hasChildren ? (
+                  <button
+                    type="button"
+                    className="sc-coord-caret"
+                    aria-expanded={open}
+                    aria-label={`${open ? 'Collapse' : 'Expand'} ${node.name}`}
+                    onClick={() => toggle(node.id)}
+                  >
+                    {open ? '▾' : '▸'}
+                  </button>
+                ) : (
+                  <span className="sc-coord-caret" aria-hidden="true" />
+                )}
                 <button
                   type="button"
-                  className="sc-coord-caret"
-                  aria-expanded={open}
-                  aria-label={`${open ? 'Collapse' : 'Expand'} ${node.name}`}
-                  onClick={() => toggle(node.id)}
+                  className="sc-coord-node"
+                  aria-current={node.id === selected?.id ? 'true' : undefined}
+                  onClick={() => setPicked(node.id)}
                 >
-                  {open ? '▾' : '▸'}
+                  <LevelBadge level={node.level} />
+                  {node.name}
                 </button>
-              ) : (
-                <span className="sc-coord-caret" aria-hidden="true" />
-              )}
-              <button
-                type="button"
-                className="sc-coord-node"
-                aria-current={node.id === selected?.id ? 'true' : undefined}
-                onClick={() => setPicked(node.id)}
-              >
-                <LevelBadge level={node.level} />
-                {node.name}
-              </button>
-            </div>
-          );
-        })}
+              </div>
+            );
+          })}
+        </div>
         {!rows.length && <div className="sc-muted">Nothing matches.</div>}
       </nav>
       {selected && (
