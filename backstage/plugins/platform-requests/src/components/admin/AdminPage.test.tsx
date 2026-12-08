@@ -108,6 +108,13 @@ describe('Admin sub-pages', () => {
     expect(screen.getByRole('row', { name: /^environment/ })).toHaveTextContent(
       'prd',
     );
+    // A space's token is a bare domain, shown alone, not under host/cname.
+    expect(
+      screen.getByRole('row', { name: 'space core.internal' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /^environment/ })).toHaveTextContent(
+      'host prd',
+    );
 
     const writeText = jest.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });

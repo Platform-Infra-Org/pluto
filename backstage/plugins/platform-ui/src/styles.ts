@@ -3297,6 +3297,7 @@ button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); ou
 .sc-coord-table td { font-size: 14px; padding: 9px 12px; }
 .sc-coord-table th { padding: 9px 12px; }
 .sc-coord-table .sc-mono { font-family: var(--sc-font-mono, ui-monospace, monospace); font-size: .92em; }
+.sc-coord-tokens { display: inline-flex; gap: 16px; }
 .sc-coord-over { color: #8a4b0f; }
 .sc-dark .sc-coord-over { color: #f2b56b; }
 `;

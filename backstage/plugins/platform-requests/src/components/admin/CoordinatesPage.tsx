@@ -197,14 +197,6 @@ function Naming({
   const tokens = path.map(
     n => naming.find(t => t.level === n.level && t.name === n.name)?.tokens,
   );
-  // Columns: every token key on the path (a space's tokens are a bare string).
-  const cols = [
-    ...new Set(
-      tokens.flatMap(t =>
-        t && typeof t === 'object' ? Object.keys(t as object) : [],
-      ),
-    ),
-  ];
   return (
     <Card className="sc-coord-panel">
       <CardHeader title="Naming tokens on this path" />
@@ -214,9 +206,7 @@ function Naming({
             <thead>
               <tr>
                 <th>Level</th>
-                {cols.map(c => (
-                  <th key={c}>{c}</th>
-                ))}
+                <th>Tokens</th>
               </tr>
             </thead>
             <tbody>
@@ -225,17 +215,25 @@ function Naming({
                 return (
                   <tr key={n.id}>
                     <td>{n.level}</td>
-                    {t === undefined || typeof t !== 'object' ? (
-                      <td colSpan={Math.max(cols.length, 1)}>
-                        {t === undefined ? '—' : show(t)}
-                      </td>
-                    ) : (
-                      cols.map(c => (
-                        <td key={c}>
-                          {show((t as Record<string, unknown>)[c] ?? '—')}
-                        </td>
-                      ))
-                    )}
+                    <td>
+                      {/* Each token named where it is; a space's token is one
+                          bare value (its domain), not host/cname. */}
+                      {t && typeof t === 'object' ? (
+                        <span className="sc-coord-tokens">
+                          {Object.entries(t as Record<string, unknown>).map(
+                            ([k, v]) => (
+                              <span key={k}>
+                                <span className="sc-muted">{k}</span> {show(v)}
+                              </span>
+                            ),
+                          )}
+                        </span>
+                      ) : (
+                        (t !== undefined && show(t)) || (
+                          <span className="sc-muted">none</span>
+                        )
+                      )}
+                    </td>
                   </tr>
                 );
               })}
