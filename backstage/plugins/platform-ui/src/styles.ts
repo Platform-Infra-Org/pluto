@@ -3229,6 +3229,11 @@ tr[id^="cleanup-target-"] { scroll-margin-top: 24px; }
 .sc .sc-request-catalog-state { padding: 24px; border: 1px dashed hsl(var(--sc-border)); border-radius: var(--sc-radius); color: hsl(var(--sc-muted-fg)); text-align: center; }
 .sc-language-options { display: flex; flex-wrap: wrap; gap: 10px; }
 .sc-language-note { margin: 12px 0 0; }
+.sc-page[dir="rtl"] .sc-header,
+.sc-page[dir="rtl"] .sc-card-h,
+.sc-page[dir="rtl"] .sc-request-catalog-step-heading { text-align: right; }
+.sc-page[dir="rtl"] .sc-table { direction: rtl; }
+.sc-page[dir="rtl"] :is(input, textarea, select)[dir="auto"] { text-align: start; }
 @media (max-width: 640px) {
   .sc-template-return-wrap { padding: 12px 16px 0; }
   .sc .sc-request-catalog .sc-header { margin-bottom: 18px; }

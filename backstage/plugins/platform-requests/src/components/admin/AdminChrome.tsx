@@ -39,7 +39,7 @@ export function AdminSubPage({
           { label: title, href: pathname },
         ]}
       />
-      <Page>
+      <Page ltr>
         {error && (
           <Card>
             <CardBody>

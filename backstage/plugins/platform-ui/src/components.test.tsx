@@ -63,26 +63,33 @@ describe('PixelSprite', () => {
 });
 
 describe('Page', () => {
-  it('keeps the layout left-to-right in Hebrew, marking only the language', () => {
-    const hebrew = {
-      getAvailableLanguages: () => ({ languages: ['en', 'he'] }),
-      getLanguage: () => ({ language: 'he' }),
-      language$: () => ({
-        subscribe: (onNext: (v: { language: string }) => void) => {
-          onNext({ language: 'he' });
-          return { unsubscribe: () => {} };
-        },
-      }),
-    };
-    const { container } = render(
+  const hebrew = {
+    getAvailableLanguages: () => ({ languages: ['en', 'he'] }),
+    getLanguage: () => ({ language: 'he' }),
+    language$: () => ({
+      subscribe: (onNext: (v: { language: string }) => void) => {
+        onNext({ language: 'he' });
+        return { unsubscribe: () => {} };
+      },
+    }),
+  };
+  const renderPage = (ui: React.ReactElement) =>
+    render(
       <ApiProvider
         apis={TestApiRegistry.from([appLanguageApiRef, hebrew as never])}
       >
-        <Page>content</Page>
+        {ui}
       </ApiProvider>,
-    );
-    const page = container.querySelector('.sc-page')!;
+    ).container.querySelector('.sc-page')!;
+
+  it('mirrors a translated page in Hebrew', () => {
+    const page = renderPage(<Page>content</Page>);
     expect(page).toHaveAttribute('lang', 'he');
+    expect(page).toHaveAttribute('dir', 'rtl');
+  });
+
+  it('keeps an untranslated page left-to-right', () => {
+    const page = renderPage(<Page ltr>content</Page>);
     expect(page).toHaveAttribute('dir', 'ltr');
   });
 });

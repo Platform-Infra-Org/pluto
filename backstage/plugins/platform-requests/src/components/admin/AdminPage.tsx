@@ -44,7 +44,7 @@ const SECTIONS: Section[] = [
 
 function AdminHub() {
   return (
-    <Page>
+    <Page ltr>
       <PageHeader
         title="Admin settings"
         subtitle="Platform settings and operator tools"

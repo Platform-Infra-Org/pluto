@@ -232,14 +232,24 @@ export function PlatformMark({ className }: { className?: string }) {
 }
 
 /**
- * The page frame. Hebrew marks the language (screen readers, fonts) but keeps
- * the layout left-to-right: mirroring every page reads as a different app.
- * Hebrew paragraphs set their own direction where they need it.
+ * The page frame. In Hebrew a translated page mirrors right-to-left; `ltr`
+ * keeps a page that is not translated (Admin settings) left-to-right, where
+ * mirrored English and code-like values read badly.
  */
-export function Page({ children }: { children: ReactNode }) {
+export function Page({
+  children,
+  ltr = false,
+}: {
+  children: ReactNode;
+  ltr?: boolean;
+}) {
   const { isHebrew } = usePlutoLanguage();
   return (
-    <div className="sc sc-page" lang={isHebrew ? 'he' : 'en'} dir="ltr">
+    <div
+      className="sc sc-page"
+      lang={isHebrew ? 'he' : 'en'}
+      dir={isHebrew && !ltr ? 'rtl' : 'ltr'}
+    >
       {children}
     </div>
   );
