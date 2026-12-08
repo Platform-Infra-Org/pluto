@@ -44,9 +44,16 @@ The spec is hand-written, inline in
 `backstage/plugins/platform-config-backend/catalog-info.yaml`, which is also
 the API's catalog entity (`api:default/config-api`, owned by
 `platform-admins`). Open **API explorer** (`/api-docs`, also linked from
-Admin settings › Operator tools) → **Config API** → **Definition** for
-Swagger UI. *Try it out* needs a token in **Authorize**, as config-api's
-`/docs` did with auth on.
+Admin settings › Operator tools) → **Infrastructure Config API** →
+**Definition** for Swagger UI. Titles and summaries are config-api's own.
+
+*Try it out*: every route is a `GET`, so each parameter is a field (no JSON
+body, as there was only for config-api's `POST /projects`). Press
+**Authorize** and paste a token: a `backend.auth.externalAccess` static token
+(in dev, the one in `app-config.local.yaml`), or an SSO JWT when
+`AUTH_ENABLED=true`. In the **Servers** list pick *This pluto*, or *Local dev
+backend* when the app runs on `yarn start` (frontend and backend on different
+ports).
 
 `src/openapi.test.ts` validates the spec and fails when the router serves a
 route the spec does not describe, or the other way round: change both
