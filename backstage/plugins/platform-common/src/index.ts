@@ -124,19 +124,17 @@ export interface ChildWorkflow {
   replaced?: boolean;
 }
 
-export function isGenericLaunchStep(name: string): boolean {
-  return /^(?:mass-run-)?generic-workflow(?:\(|$)/.test(name);
-}
-
+/**
+ * A related workflow that belongs to the request's own preparation: it carries
+ * the request's `platform.io/request-id`, like the main workflow does. Resource
+ * workflows (the main workflow's children) share its `run_id` but carry no
+ * request ID. Decided by labels only, never by workflow or step names.
+ */
 export function isPreparationWorkflow(
   workflow: ChildWorkflow,
   requestId: number,
 ): boolean {
-  return (
-    workflow.requestIdLabel === String(requestId) ||
-    /^generic-workflow(?:-|$)/.test(workflow.name) ||
-    workflow.nodes.some(node => isGenericLaunchStep(node.name))
-  );
+  return workflow.requestIdLabel === String(requestId);
 }
 
 export interface WorkflowInfo {

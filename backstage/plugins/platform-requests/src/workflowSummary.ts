@@ -1,6 +1,5 @@
 import {
   ChildWorkflow,
-  isGenericLaunchStep,
   isPreparationWorkflow,
   isWorkflowFailure,
   WorkflowInfo,
@@ -12,6 +11,14 @@ export interface SummaryNode extends WorkflowNode {
   replaced?: boolean;
 }
 
+/**
+ * The request's workflows as one Preparation box (the main workflow, found by
+ * its request-id label, plus related workflows with the same label) and one box
+ * per resource workflow (same run_id, no request-id). Labels only.
+ *
+ * Undefined until a resource workflow exists: until then the main workflow is
+ * all there is, and its own steps are the honest picture.
+ */
 export function requestWorkflowSummary(
   wf: WorkflowInfo,
   requestId: number,
@@ -23,6 +30,7 @@ export function requestWorkflowSummary(
     children.filter(run => isPreparationWorkflow(run, requestId)),
   );
   const runs = children.filter(run => !preparation.has(run));
+  if (runs.length === 0) return undefined;
   const preparationNodes = [
     ...wf.nodes,
     ...[...preparation].flatMap(run => run.nodes),
@@ -35,10 +43,11 @@ export function requestWorkflowSummary(
   const failedPreparation = [...preparation].find(run =>
     isWorkflowFailure(run.phase),
   );
-  let prepPhase = wf.phase ?? 'Pending';
-  if (waiting) prepPhase = 'Suspended';
-  else if (failedPreparation?.phase) prepPhase = failedPreparation.phase;
-  else if (runs.length > 0) prepPhase = 'Succeeded';
+  // The box stands for the main workflow, so it shows the main workflow's own
+  // phase: Running while it waits on its children, Failed if it failed.
+  const prepPhase = waiting
+    ? 'Suspended'
+    : failedPreparation?.phase ?? wf.phase ?? 'Pending';
 
   // A run hangs off the run that launched it. One launched by the root or by
   // a preparation workflow has no box of its own to hang off: Preparation.
@@ -54,31 +63,15 @@ export function requestWorkflowSummary(
     logWorkflow: isWorkflowFailure(run.phase) ? run : undefined,
     ...(run.replaced ? { replaced: true } : {}),
   }));
-  const expectsExecution =
-    wf.runId ||
-    preparation.size > 0 ||
-    preparationNodes.some(node => isGenericLaunchStep(node.name));
-  if (!executionNodes.length && expectsExecution) {
-    executionNodes.push({
-      id: 'resource-operation',
-      name: 'Resource operation',
-      type: 'Workflow',
-      phase: 'Pending',
-      children: [],
-    });
-  }
   return [
     {
       id: 'preparation',
       name: 'Preparation',
       type: 'Workflow',
       phase: prepPhase,
-      children: executionNodes
-        .filter(node => {
-          const run = runs.find(r => r.name === node.id);
-          return !run || !boxed.has(run.parentName);
-        })
-        .map(node => node.id),
+      children: runs
+        .filter(run => !boxed.has(run.parentName))
+        .map(run => run.name),
     },
     ...executionNodes,
   ];

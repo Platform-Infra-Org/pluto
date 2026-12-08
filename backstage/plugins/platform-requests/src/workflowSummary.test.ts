@@ -26,18 +26,20 @@ const root: WorkflowInfo = {
   ],
 };
 
-it('collapses preparation and shows creation pending while awaiting approval', () => {
-  expect(summarize(root)).toMatchObject([
-    {
-      name: 'Preparation',
-      phase: 'Suspended',
-      children: ['resource-operation'],
-    },
-    { name: 'Resource operation', phase: 'Pending' },
-  ]);
+it('shows the main workflow itself until a resource workflow exists', () => {
+  // No placeholder box: with nothing launched yet, the real steps (here the
+  // approval gate) are the honest picture.
+  expect(summarize(root)).toBeUndefined();
+  expect(
+    summarize({
+      ...root,
+      childWorkflows: [
+        { name: 'planner', requestIdLabel: '42', parentName: root.name!, nodes: [] },
+      ],
+    }),
+  ).toBeUndefined();
 });
-
-it('folds the generic launcher into preparation and exposes logs for the failed resource workflow', () => {
+it('folds a same-request workflow into preparation and exposes logs for the failed resource workflow', () => {
   const resource = {
     name: 'create-linux-virtual-machine-hp96w',
     parentName: root.name!,
@@ -46,8 +48,9 @@ it('folds the generic launcher into preparation and exposes logs for the failed 
       { id: 'vm', name: 'create', type: 'Pod', phase: 'Failed', children: [] },
     ],
   };
-  const generic = {
-    name: 'generic-workflow-hp96w',
+  const launcher = {
+    name: 'launcher-hp96w',
+    requestIdLabel: '42',
     parentName: root.name!,
     phase: 'Running',
     nodes: [],
@@ -57,22 +60,19 @@ it('folds the generic launcher into preparation and exposes logs for the failed 
     nodes: root.nodes.filter(node => node.id !== 'approval'),
   };
 
-  expect(summarize({ ...prepared, childWorkflows: [generic] })).toMatchObject([
-    { phase: 'Running' },
-    { phase: 'Pending' },
-  ]);
+  expect(summarize({ ...prepared, childWorkflows: [launcher] })).toBeUndefined();
   expect(
     summarize({
       ...prepared,
       phase: 'Failed',
-      childWorkflows: [generic, resource],
+      childWorkflows: [launcher, resource],
     }),
   ).toMatchObject([
-    { name: 'Preparation', phase: 'Succeeded', children: [resource.name] },
+    // The box is the main workflow: it shows the main workflow's own phase.
+    { name: 'Preparation', phase: 'Failed', children: [resource.name] },
     { name: resource.name, phase: 'Failed', logWorkflow: resource },
   ]);
 });
-
 it('keeps a separate operation box for every related kind and resource in a batch', () => {
   const children = [
     'create-linux-virtual-machine-a1b2c',
@@ -95,11 +95,12 @@ it('keeps a separate operation box for every related kind and resource in a batc
   );
 });
 
-it('recognizes a custom resource workflow linked to the generic launch step', () => {
+it('hangs a resource launched by a preparation workflow off Preparation', () => {
   const launcher = {
-    name: 'generic-workflow-hp96w',
+    name: 'launcher-hp96w',
+    requestIdLabel: '42',
     parentName: root.name!,
-    nodes: [{ id: 'launch', name: 'generic-workflow(0)', children: [] }],
+    nodes: [{ id: 'launch', name: 'launch', children: [] }],
   };
   const resource = {
     name: 'provision-custom-resource-9mb4p',
@@ -120,15 +121,33 @@ it('recognizes a custom resource workflow linked to the generic launch step', ()
   ]);
 });
 
+it('decides preparation by label, never by workflow or step name', () => {
+  const named = {
+    name: 'generic-workflow-hp96w',
+    parentName: root.name!,
+    phase: 'Running',
+    nodes: [{ id: 'g', name: 'generic-workflow(0)', children: [] }],
+  };
+  expect(
+    summarize({ ...root, nodes: [], childWorkflows: [named] }),
+  ).toMatchObject([
+    { name: 'Preparation', children: [named.name] },
+    { name: named.name, phase: 'Running' },
+  ]);
+});
 it('uses the matching request label rather than the workflow name', () => {
-  const workflow = { name: 'mass-create-vm', nodes: [] };
+  const workflow = {
+    name: 'mass-create-vm',
+    nodes: [],
+    childWorkflows: [{ name: 'create-vm', parentName: 'mass-create-vm', nodes: [] }],
+  };
   expect(summarize(workflow)).toBeUndefined();
   expect(summarize({ ...workflow, requestIdLabel: '99' })).toBeUndefined();
   expect(summarize({ ...workflow, requestIdLabel: '42' })).toMatchObject([
-    { name: 'Preparation', children: [] },
+    { name: 'Preparation', children: ['create-vm'] },
+    { name: 'create-vm' },
   ]);
 });
-
 it('folds another preparation workflow with the same request ID into the first box', () => {
   expect(
     summarize({
@@ -183,4 +202,11 @@ it('nests a workflow under the run that launched it and keeps a replaced run vis
     { name: 'migrations-new', phase: 'Succeeded' },
   ]);
   expect(summary?.[4].replaced).toBeUndefined();
+});
+
+it('shows the main workflow still running while it waits on its children', () => {
+  const child = { name: 'create-vm', parentName: root.name!, phase: 'Running', nodes: [] };
+  expect(
+    summarize({ ...root, nodes: [], phase: 'Running', childWorkflows: [child] }),
+  ).toMatchObject([{ name: 'Preparation', phase: 'Running' }, { name: 'create-vm' }]);
 });
