@@ -92,6 +92,34 @@ secret manager.
 - Drop or rotate the static `externalAccess` token; it exists for seed scripts
   and smoke tests.
 
+## 5. Config API (replacing config-api)
+
+Pluto serves `/api/config` itself; nothing ships config-api's data or its
+Swagger entry to production by default.
+
+- **Data, once.** Export config-api's two Mongo collections, mount them, set
+  `platform.config.importDir` (Helm: `extraVolumes`/`extraVolumeMounts` plus
+  `extraAppConfig`). Pluto imports on start while its tables are empty; then
+  remove the mount and the key. Steps: **[Migrate from
+  config-api](migrate-from-config-api.md)**.
+- **Projects.** Every `project` a caller sends must be a catalog group in the
+  `default` namespace (from LDAP). Compare config-api's `project_registry`
+  with `GET /api/config/projects` before switching callers.
+- **Callers' tokens.** To keep existing SSO tokens working, pass config-api's
+  `AUTH_*` variables through Helm `extraEnv` (secrets via `secretKeyRef`).
+  Unlike config-api, pluto never serves anonymously — callers without SSO
+  need a `backend.auth.externalAccess` token.
+- **Swagger.** Copy `backstage/plugins/platform-config-backend/catalog-info.yaml`
+  into the catalog repo, list it in that repo's Location, and add `API` to the
+  catalog location's `rules` (in `app-config.production.yaml` and the Helm
+  `configmap-app-config.yaml`). The dev-only `file` location in
+  `app-config.yaml` does not apply.
+- **Database.** Nothing to do beyond what the other plugins need: the plugin's
+  tables (`config_nodes`, `config_naming`) live in its own database, created
+  the same way as the others'.
+- **Cut-over.** Change each caller's base URL from `…/api/v1/infra` to
+  `https://<pluto>/api/config`, then retire config-api and Mongo.
+
 ## What already needs no change
 
 The plugin suite itself, per-team RBAC driven by LDAP groups, the
@@ -115,5 +143,6 @@ page and `argoSubmit` / `resource-data` conventions.
 - [ ] A retention policy decided: either `platform.requests.retention.enabled`
       with windows that suit your compliance position, or a deliberate choice to
       keep every request forever
+- [ ] Config API: data imported (then `importDir` removed), projects match catalog groups, `AUTH_*` set if callers use SSO, `config-api` API entity registered and `API` allowed on the catalog location
 - [ ] `yarn tsc`, `yarn lint:all` and `yarn test` green
 - [ ] Smoke: LDAP login, request → approve → workflow, edit, delete, Resource Data tab
