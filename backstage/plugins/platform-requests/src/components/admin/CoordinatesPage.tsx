@@ -193,53 +193,81 @@ function Naming({
   naming: NamingView[];
   node: NodeView;
 }) {
+  const tokensOf = (n: NodeView) =>
+    naming.find(t => t.level === n.level && t.name === n.name)?.tokens;
   const path = pathTo(nodes, node.id).filter(n => n.level !== 'root');
-  const tokens = path.map(
-    n => naming.find(t => t.level === n.level && t.name === n.name)?.tokens,
-  );
+  // A space's token is one bare value, its domain: it gets its own line.
+  // Anything shaped like the other levels' tokens stays in the table.
+  const space = path.find(n => n.level === 'space');
+  const domain = space && tokensOf(space);
+  const hasDomain = typeof domain === 'string';
+  const rows = path
+    .filter(n => !(hasDomain && n === space))
+    .map(n => {
+      const t = tokensOf(n);
+      return {
+        node: n,
+        tokens: (t && typeof t === 'object' ? t : {}) as Record<
+          string,
+          unknown
+        >,
+      };
+    });
+  const cols = [...new Set(rows.flatMap(r => Object.keys(r.tokens)))];
+
   return (
     <Card className="sc-coord-panel">
       <CardHeader title="Naming tokens on this path" />
       <CardBody>
-        <div className="sc-table-wrap">
-          <table className="sc-table sc-coord-table">
-            <thead>
-              <tr>
-                <th>Level</th>
-                <th>Tokens</th>
-              </tr>
-            </thead>
-            <tbody>
-              {path.map((n, i) => {
-                const t = tokens[i];
-                return (
-                  <tr key={n.id}>
-                    <td>{n.level}</td>
+        {space && (
+          <div className="sc-coord-domain" role="group" aria-label="Domain">
+            <span className="sc-coord-domain-label">Domain</span>
+            <span className="sc-coord-domain-value">
+              {hasDomain ? domain : <span className="sc-muted">none</span>}
+            </span>
+            <span className="sc-coord-domain-of sc-muted">
+              <LevelBadge level="space" />
+              space {space.name}
+            </span>
+          </div>
+        )}
+        {rows.length > 0 && (
+          <div className="sc-table-wrap">
+            <table className="sc-table sc-coord-table">
+              <thead>
+                <tr>
+                  <th>Level</th>
+                  <th>Name</th>
+                  {cols.map(c => (
+                    <th key={c}>{c}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(r => (
+                  <tr key={r.node.id}>
                     <td>
-                      {/* Each token named where it is; a space's token is one
-                          bare value (its domain), not host/cname. */}
-                      {t && typeof t === 'object' ? (
-                        <span className="sc-coord-tokens">
-                          {Object.entries(t as Record<string, unknown>).map(
-                            ([k, v]) => (
-                              <span key={k}>
-                                <span className="sc-muted">{k}</span> {show(v)}
-                              </span>
-                            ),
-                          )}
-                        </span>
-                      ) : (
-                        (t !== undefined && show(t)) || (
-                          <span className="sc-muted">none</span>
-                        )
-                      )}
+                      <span className="sc-coord-level">
+                        <LevelBadge level={r.node.level} />
+                        {r.node.level}
+                      </span>
                     </td>
+                    <td>{r.node.name}</td>
+                    {cols.map(c => (
+                      <td key={c}>
+                        {c in r.tokens ? (
+                          show(r.tokens[c])
+                        ) : (
+                          <span className="sc-muted">—</span>
+                        )}
+                      </td>
+                    ))}
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </CardBody>
     </Card>
   );

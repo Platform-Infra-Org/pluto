@@ -105,15 +105,22 @@ describe('Admin sub-pages', () => {
     const row = screen.getByRole('row', { name: /cluster_size/ });
     expect(row).toHaveTextContent('20');
     expect(row).toHaveTextContent('overrides island');
-    expect(screen.getByRole('row', { name: /^environment/ })).toHaveTextContent(
-      'prd',
-    );
-    // A space's token is a bare domain, shown alone, not under host/cname.
+    // The space's token is its domain, shown on its own line above the table.
+    const domain = screen.getByRole('group', { name: 'Domain' });
+    expect(domain).toHaveTextContent('core.internal');
+    expect(domain).toHaveTextContent('core-infrastructure');
     expect(
-      screen.getByRole('row', { name: 'space core.internal' }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('row', { name: /^environment/ })).toHaveTextContent(
-      'host prd',
+      screen.queryByRole('row', { name: /core\.internal/ }),
+    ).not.toBeInTheDocument();
+    // Every other level: one row, its name, then host and cname in columns.
+    const env = screen.getByRole('row', { name: /environment production/ });
+    expect(
+      within(env)
+        .getAllByRole('cell')
+        .map(c => c.textContent),
+    ).toEqual(['Eenvironment', 'production', 'prd', 'prod']);
+    expect(screen.getAllByRole('columnheader').map(h => h.textContent)).toEqual(
+      expect.arrayContaining(['Level', 'Name', 'host', 'cname']),
     );
 
     const writeText = jest.fn().mockResolvedValue(undefined);

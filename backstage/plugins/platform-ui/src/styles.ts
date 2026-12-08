@@ -3297,7 +3297,17 @@ button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); ou
 .sc-coord-table td { font-size: 14px; padding: 9px 12px; }
 .sc-coord-table th { padding: 9px 12px; }
 .sc-coord-table .sc-mono { font-family: var(--sc-font-mono, ui-monospace, monospace); font-size: .92em; }
-.sc-coord-tokens { display: inline-flex; gap: 16px; }
+/* The space's domain sits on its own line: it is one value, not a host and a
+   cname, so it never shares the table's columns. */
+.sc-coord-domain { display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 12px 14px; margin-bottom: 14px; border: 1px solid hsl(var(--sc-border));
+  border-radius: var(--sc-radius-sm); background: hsl(var(--sc-muted) / .4); }
+.sc-coord-domain-label { font-size: 12px; font-weight: 600; letter-spacing: .04em;
+  text-transform: uppercase; color: hsl(var(--sc-muted-fg)); }
+.sc-coord-domain-value { margin-left: 24px; font-size: 15px; font-weight: 600; }
+.sc-coord-domain-of { margin-left: auto; display: inline-flex; align-items: center; gap: 8px;
+  font-size: 13px; }
+.sc-coord-level { display: inline-flex; align-items: center; gap: 8px; }
 .sc-coord-over { color: #8a4b0f; }
 .sc-dark .sc-coord-over { color: #f2b56b; }
 `;
