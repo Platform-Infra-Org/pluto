@@ -3284,10 +3284,15 @@ button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); ou
 .sc-coord-badge[data-level="region"] { background: #dcfce7; color: #166534; }
 .sc-coord-badge[data-level="island"] { background: #ffedd5; color: #9a3412; }
 .sc-coord-badge[data-level="environment"] { background: #e0e7ff; color: #3730a3; }
-.sc-coord-main { flex: 999 1 640px; min-width: 0; display: flex; flex-wrap: wrap; gap: 16px;
-  align-items: flex-start; }
-.sc-coord-panel { flex: 1 1 300px; min-width: 0; }
-.sc-coord-wide { flex: 999 1 460px; }
+.sc-dark .sc-coord-badge[data-level="space"] { background: #2e2350; color: #c4b5fd; }
+.sc-dark .sc-coord-badge[data-level="network"] { background: #0f2a3d; color: #7dd3fc; }
+.sc-dark .sc-coord-badge[data-level="region"] { background: #0f2e1d; color: #86efac; }
+.sc-dark .sc-coord-badge[data-level="island"] { background: #3a2410; color: #fdba74; }
+.sc-dark .sc-coord-badge[data-level="environment"] { background: #1e2448; color: #a5b4fc; }
+.sc-coord-main { flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+/* Stacked, each full width: side by side the naming table was too narrow
+   for its host/cname columns. */
+.sc-coord-panel { min-width: 0; }
 .sc-coord-table th, .sc-coord-table td { white-space: nowrap; }
 /* Compact on purpose: a dense reference view, smaller than the app's 17px tables. */
 .sc-coord-tree, .sc-coord-tree .sc-input { font-size: 14px; }
@@ -3306,7 +3311,7 @@ button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); ou
   text-transform: uppercase; color: hsl(var(--sc-muted-fg)); }
 .sc-coord-domain-value { margin-left: 24px; font-size: 15px; font-weight: 600; }
 .sc-coord-domain-of { margin-left: auto; display: inline-flex; align-items: center; gap: 8px;
-  font-size: 13px; }
+  font-size: 13px; white-space: nowrap; }
 .sc-coord-level { display: inline-flex; align-items: center; gap: 8px; }
 .sc-coord-over { color: #8a4b0f; }
 .sc-dark .sc-coord-over { color: #f2b56b; }

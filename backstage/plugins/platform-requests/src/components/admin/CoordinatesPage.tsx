@@ -131,7 +131,7 @@ function Coordinates({
 function Resolved({ nodes, node }: { nodes: NodeView[]; node: NodeView }) {
   const rows = resolvedAt(nodes, node.id);
   return (
-    <Card className="sc-coord-panel sc-coord-wide">
+    <Card className="sc-coord-panel">
       <CardHeader
         title={`Resolved config at ${node.name}`}
         description={`${rows.length} key${
