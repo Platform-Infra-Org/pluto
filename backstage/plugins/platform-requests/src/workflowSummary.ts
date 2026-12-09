@@ -12,7 +12,7 @@ export interface SummaryNode extends WorkflowNode {
 }
 
 /**
- * The request's workflows as one Preparation box (the main workflow, found by
+ * The request's workflows as one main-workflow box (named after the main workflow, found by
  * its request-id label, plus related workflows with the same label) and one box
  * per resource workflow (same run_id, no request-id). Labels only.
  *
@@ -50,7 +50,7 @@ export function requestWorkflowSummary(
     : failedPreparation?.phase ?? wf.phase ?? 'Pending';
 
   // A run hangs off the run that launched it. One launched by the root or by
-  // a preparation workflow has no box of its own to hang off: Preparation.
+  // a preparation workflow has no box of its own to hang off: the main workflow's.
   const boxed = new Set(runs.map(run => run.name));
   const launchedBy = (parent: string) =>
     runs.filter(run => run.parentName === parent).map(run => run.name);
@@ -66,7 +66,9 @@ export function requestWorkflowSummary(
   return [
     {
       id: 'preparation',
-      name: 'Preparation',
+      // The box is the main workflow, so it carries its name; folded related
+      // workflows sit inside it.
+      name: wf.name ?? 'Main workflow',
       type: 'Workflow',
       phase: prepPhase,
       children: runs

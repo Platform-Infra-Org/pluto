@@ -69,7 +69,7 @@ it('folds a same-request workflow into preparation and exposes logs for the fail
     }),
   ).toMatchObject([
     // The box is the main workflow: it shows the main workflow's own phase.
-    { name: 'Preparation', phase: 'Failed', children: [resource.name] },
+    { name: root.name, phase: 'Failed', children: [resource.name] },
     { name: resource.name, phase: 'Failed', logWorkflow: resource },
   ]);
 });
@@ -116,7 +116,7 @@ it('hangs a resource launched by a preparation workflow off Preparation', () => 
       childWorkflows: [launcher, resource],
     }),
   ).toMatchObject([
-    { name: 'Preparation', children: [resource.name] },
+    { name: root.name, children: [resource.name] },
     { name: resource.name, logWorkflow: resource },
   ]);
 });
@@ -131,7 +131,7 @@ it('decides preparation by label, never by workflow or step name', () => {
   expect(
     summarize({ ...root, nodes: [], childWorkflows: [named] }),
   ).toMatchObject([
-    { name: 'Preparation', children: [named.name] },
+    { name: root.name, children: [named.name] },
     { name: named.name, phase: 'Running' },
   ]);
 });
@@ -144,7 +144,7 @@ it('uses the matching request label rather than the workflow name', () => {
   expect(summarize(workflow)).toBeUndefined();
   expect(summarize({ ...workflow, requestIdLabel: '99' })).toBeUndefined();
   expect(summarize({ ...workflow, requestIdLabel: '42' })).toMatchObject([
-    { name: 'Preparation', children: ['create-vm'] },
+    { name: 'mass-create-vm', children: ['create-vm'] },
     { name: 'create-vm' },
   ]);
 });
@@ -170,7 +170,7 @@ it('folds another preparation workflow with the same request ID into the first b
       ],
     }),
   ).toMatchObject([
-    { name: 'Preparation', phase: 'Failed', children: ['delete-vm-2'] },
+    { name: root.name, phase: 'Failed', children: ['delete-vm-2'] },
     { name: 'delete-vm-2', phase: 'Running' },
   ]);
 });
@@ -194,7 +194,7 @@ it('nests a workflow under the run that launched it and keeps a replaced run vis
     childWorkflows: [database, cache, retried, current],
   });
   expect(summary).toMatchObject([
-    { name: 'Preparation', children: ['database', 'cache'] },
+    { name: root.name, children: ['database', 'cache'] },
     { name: 'database', children: ['migrations-old', 'migrations-new'] },
     { name: 'cache', children: [] },
     // The record keeps its phase and its logs; the retry is decoration.
@@ -208,5 +208,5 @@ it('shows the main workflow still running while it waits on its children', () =>
   const child = { name: 'create-vm', parentName: root.name!, phase: 'Running', nodes: [] };
   expect(
     summarize({ ...root, nodes: [], phase: 'Running', childWorkflows: [child] }),
-  ).toMatchObject([{ name: 'Preparation', phase: 'Running' }, { name: 'create-vm' }]);
+  ).toMatchObject([{ name: root.name, phase: 'Running' }, { name: 'create-vm' }]);
 });

@@ -73,7 +73,7 @@ const LINE: CSSProperties = {
 
 /**
  * What clicking a node offers. A failed child: its pod logs, and its retry for
- * an admin. The main workflow's node (Preparation, or the root step when there
+ * an admin. The main workflow's node (its box, or the root step when there
  * are no children): its retry for an admin once the main workflow has failed.
  * The main retry follows the main workflow's own phase, which is what the
  * main node shows unless a waiting gate or a failed preparation run overrides it.
@@ -460,7 +460,7 @@ export function WorkflowGraph({
       {menu && (
         <WorkflowNodeMenu
           anchorEl={menu.anchor}
-          // The main node is drawn as Preparation; name the real workflow.
+          // The main node is the real workflow; a step node names only itself.
           workflow={
             menu.actions.includes('retry-main') ? main.name ?? '' : menu.node.name
           }

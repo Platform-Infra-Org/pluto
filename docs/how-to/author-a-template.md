@@ -181,7 +181,7 @@ their availability after completion depends on Argo's retention and archive.
 Pluto decides the request graph from labels only, never from Workflow or step
 names. The Workflow carrying the request's `platform.io/request-id` is the
 request's main Workflow, and it alone drives the request's status. Related
-Workflows with the same request label are folded into its **Preparation** box.
+Workflows with the same request label are folded into its box, which carries the main Workflow's name.
 Each resource Workflow, one that shares the main Workflow's `run_id` but has
 no request label, gets a box of its own. Until the first resource Workflow
 exists, the graph shows the main Workflow's own steps. The same labels work for
@@ -200,7 +200,7 @@ failed steps in new Pods and retains successful steps.
   status. A main Workflow that launches and waits for its children in one step
   has already failed with the child and stays failed.
 - **Retry main workflow**, from the main Workflow's box in the graph
-  (**Preparation**, or its top step when it has no children) once it has
+  (the box named after it, or its top step when it has no children) once it has
   failed, retries the main Workflow and moves the request back to in progress. A failed step that launches a child
   Workflow runs again and launches a new child; the earlier child stays in the
   graph. The request then follows the main Workflow to its outcome.
