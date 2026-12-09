@@ -1,11 +1,17 @@
+import { randomUUID } from 'node:crypto';
 import {
   AuthService,
   DiscoveryService,
   LoggerService,
 } from '@backstage/backend-plugin-api';
+import { ConflictError, NotFoundError } from '@backstage/errors';
 import {
   ArgoSubmitSpec,
+  ChildWorkflow,
+  isWorkflowFailure,
   SuspendedNode,
+  WorkflowInfo,
+  WorkflowNode,
 } from '@internal/plugin-platform-common';
 import { paramsToArgo } from './paramsToArgo';
 
@@ -233,6 +239,9 @@ export interface ArgoStatusNode {
   phase?: string;
   message?: string;
   templateName?: string;
+  templateRef?: { template?: string };
+  podName?: string;
+  startedAt?: string;
   children?: string[];
   inputs?: { parameters?: Array<{ name?: string; value?: string }> };
   outputs?: {
@@ -331,13 +340,73 @@ export function suspendedNodesOf(
     }));
 }
 
-/** A node in the workflow DAG, for the status view. */
-export interface WorkflowNode {
-  id: string;
-  name: string;
-  type?: string;
-  phase?: string;
-  children: string[];
+const ROOT_WORKFLOW_UID = 'platform.io/root-workflow-uid';
+const REQUEST_ID = 'platform.io/request-id';
+const RUN_ID = 'run_id';
+const PARENT_WORKFLOW_UID = 'platform.io/parent-workflow-uid';
+const PARENT_NODE = 'platform.io/parent-node';
+// Bounds Argo reads behind the request page, so a hung connection fails fast.
+const ARGO_READ_TIMEOUT_MS = 10_000;
+const RESUBMITTED_FROM = 'workflows.argoproj.io/resubmitted-from-workflow';
+
+interface ArgoGraphWorkflow {
+  metadata?: {
+    name?: string;
+    uid?: string;
+    creationTimestamp?: string;
+    labels?: Record<string, string>;
+    annotations?: Record<string, string>;
+    ownerReferences?: Array<{ kind: string; apiVersion: string; uid: string }>;
+  };
+  status?: {
+    phase?: string;
+    nodes?: Record<string, ArgoStatusNode>;
+    compressedNodes?: string;
+  };
+}
+
+// Argo's v2 format uses FNV-1a over the full node name. V1 uses the node ID.
+function failedPodName(
+  wf: ArgoGraphWorkflow,
+  node: ArgoStatusNode,
+): string | undefined {
+  if (node.type !== 'Pod' || !isWorkflowFailure(node.phase)) return undefined;
+  if (node.podName) return node.podName;
+  const workflowName = wf.metadata?.name;
+  const version =
+    wf.metadata?.annotations?.['workflows.argoproj.io/pod-name-format'];
+  if (version === 'v1' || !workflowName || !node.name) return node.id;
+  if (workflowName === node.name) return workflowName;
+  const template = node.templateRef?.template ?? node.templateName;
+  const prefix = template ? `${workflowName}-${template}` : workflowName;
+  let hash = 0x811c9dc5;
+  for (const byte of Buffer.from(node.name, 'utf8')) {
+    hash = Math.imul(hash ^ byte, 0x01000193);
+  }
+  return `${prefix.slice(0, 242)}-${hash >>> 0}`;
+}
+
+// A retry restamps the launching node, so a run created before the node's
+// current start came from an earlier attempt. ISO-8601 UTC compares as text.
+function isReplaced(
+  wf: ArgoGraphWorkflow,
+  launchNode: ArgoStatusNode | undefined,
+): boolean {
+  const created = wf.metadata?.creationTimestamp;
+  return Boolean(
+    created && launchNode?.startedAt && created < launchNode.startedAt,
+  );
+}
+
+function graphNodes(wf: ArgoGraphWorkflow): WorkflowNode[] {
+  return Object.values(wf.status?.nodes ?? {}).map(n => ({
+    id: n.id,
+    name: n.displayName || n.name || n.id,
+    type: n.type,
+    phase: n.phase,
+    children: n.children ?? [],
+    podName: failedPodName(wf, n),
+  }));
 }
 
 /**
@@ -353,7 +422,7 @@ export class ArgoClient {
   ) {}
 
   label(requestId: number): string {
-    return `platform.io/request-id=${requestId}`;
+    return `${REQUEST_ID}=${requestId}`;
   }
 
   /**
@@ -410,8 +479,9 @@ export class ArgoClient {
 
     // request-id label always wins (correlation key for status/completion).
     const labels = {
+      [RUN_ID]: randomUUID(),
       ...resolveMap(spec?.labels, ctx),
-      'platform.io/request-id': String(ctx.requestId),
+      [REQUEST_ID]: String(ctx.requestId),
     };
     const annotations = resolveMap(spec?.annotations, ctx);
 
@@ -473,6 +543,7 @@ export class ArgoClient {
   async statusFor(
     requestId: number,
     namespace: string = this.cfg.namespace,
+    workflowName?: string,
   ): Promise<WorkflowStatus> {
     const sel = encodeURIComponent(this.label(requestId));
     const { base, headers } = await this.endpoint();
@@ -483,7 +554,11 @@ export class ArgoClient {
     if (!res.ok) throw new Error(`argo list failed: ${res.status}`);
     const data = (await res.json()) as {
       items?: Array<{
-        metadata?: { name?: string; creationTimestamp?: string };
+        metadata?: {
+          name?: string;
+          creationTimestamp?: string;
+          labels?: Record<string, string>;
+        };
         spec?: { templates?: ArgoTemplateDef[] };
         status?: {
           phase?: string;
@@ -500,14 +575,33 @@ export class ArgoClient {
     // documented contract, so sort instead of trusting it. RFC3339 timestamps
     // compare correctly as strings; a missing one sorts last rather than
     // throwing, since a malformed item must not hide a good one.
-    const wf = [...(data.items ?? [])].sort((a, b) =>
-      (b.metadata?.creationTimestamp ?? '').localeCompare(
-        a.metadata?.creationTimestamp ?? '',
-      ),
-    )[0];
+    const items = data.items ?? [];
+    const tracked = workflowName
+      ? items.find(item => item.metadata?.name === workflowName)
+      : undefined;
+    const runId = tracked?.metadata?.labels?.[RUN_ID];
+    const wf = items
+      .filter(item => {
+        const labels = item.metadata?.labels;
+        if (labels?.[ROOT_WORKFLOW_UID]) return false;
+        // Preparation workflows may also carry the request ID. In the same run,
+        // the recorded root and its Argo resubmission drive the request state.
+        return (
+          !runId ||
+          labels?.[RUN_ID] !== runId ||
+          item.metadata?.name === workflowName ||
+          labels?.[RESUBMITTED_FROM] === workflowName
+        );
+      })
+      .sort((a, b) =>
+        (b.metadata?.creationTimestamp ?? '').localeCompare(
+          a.metadata?.creationTimestamp ?? '',
+        ),
+      )[0];
     const outputs: Record<string, string> = {};
     for (const p of wf?.status?.outputs?.parameters ?? []) {
-      if (p.name !== undefined && p.value !== undefined) outputs[p.name] = p.value;
+      if (p.name !== undefined && p.value !== undefined)
+        outputs[p.name] = p.value;
     }
     return {
       name: wf?.metadata?.name,
@@ -561,40 +655,243 @@ export class ArgoClient {
     return out;
   }
 
-  /** The workflow's DAG nodes (for the status view). Empty if not found. */
-  async nodesFor(
+  /** The root DAG and the workflows associated with the same run. */
+  async workflowGraphFor(
     workflowName: string,
     namespace: string = this.cfg.namespace,
-  ): Promise<WorkflowNode[]> {
+  ): Promise<WorkflowInfo> {
     const { base, headers } = await this.endpoint();
+    const collection = `${base}/api/v1/workflows/${encodeURIComponent(
+      namespace,
+    )}`;
     const res = await fetch(
-      `${base}/api/v1/workflows/${namespace}/${workflowName}`,
-      { headers },
+      `${collection}/${encodeURIComponent(workflowName)}`,
+      { headers, signal: AbortSignal.timeout(ARGO_READ_TIMEOUT_MS) },
     );
-    if (!res.ok) return [];
-    const wf = (await res.json()) as {
-      status?: {
-        nodes?: Record<
-          string,
-          {
-            id: string;
-            name?: string;
-            displayName?: string;
-            type?: string;
-            phase?: string;
-            children?: string[];
-          }
-        >;
-      };
+    if (res.status === 404) return { name: workflowName, nodes: [] };
+    if (!res.ok) throw new Error(`argo workflow read failed: ${res.status}`);
+    const root = (await res.json()) as ArgoGraphWorkflow;
+    const graph = {
+      name: workflowName,
+      requestIdLabel: root.metadata?.labels?.[REQUEST_ID],
+      runId: root.metadata?.labels?.[RUN_ID],
+      phase: root.status?.phase,
+      nodes: graphNodes(root),
     };
-    const nodes = wf.status?.nodes ?? {};
-    return Object.values(nodes).map(n => ({
-      id: n.id,
-      name: n.displayName || n.name || n.id,
-      type: n.type,
-      phase: n.phase,
-      children: n.children ?? [],
-    }));
+    const rootUid = root.metadata?.uid;
+    if (!rootUid) return graph;
+
+    try {
+      const labels = [[ROOT_WORKFLOW_UID, rootUid]];
+      if (graph.runId) labels.push([RUN_ID, graph.runId]);
+      const lists = await Promise.all(
+        labels.map(async ([key, value]) => {
+          const selector = encodeURIComponent(`${key}=${value}`);
+          const list = await fetch(
+            `${collection}?listOptions.labelSelector=${selector}`,
+            { headers, signal: AbortSignal.timeout(ARGO_READ_TIMEOUT_MS) },
+          );
+          if (!list.ok)
+            throw new Error(`argo child workflow list failed: ${list.status}`);
+          const { items } = (await list.json()) as {
+            items?: ArgoGraphWorkflow[] | null;
+          };
+          return (items ?? []).filter(
+            wf => wf.metadata?.labels?.[key] === value,
+          );
+        }),
+      );
+      type ChildRun = {
+        uid: string;
+        name: string;
+        workflow: ArgoGraphWorkflow;
+      };
+      const childrenByParent = new Map<string, ChildRun[]>();
+      const candidatesByUid = new Map<
+        string,
+        ChildRun & {
+          metadata: NonNullable<ArgoGraphWorkflow['metadata']>;
+        }
+      >();
+      for (const workflow of lists.flat()) {
+        const metadata = workflow.metadata;
+        const explicitRootUid = metadata?.labels?.[ROOT_WORKFLOW_UID];
+        const requestIdLabel = metadata?.labels?.[REQUEST_ID];
+        if (
+          !metadata?.uid ||
+          !metadata.name ||
+          metadata.uid === rootUid ||
+          metadata.name === workflowName ||
+          (explicitRootUid && explicitRootUid !== rootUid) ||
+          (requestIdLabel &&
+            graph.requestIdLabel &&
+            requestIdLabel !== graph.requestIdLabel) ||
+          candidatesByUid.has(metadata.uid)
+        )
+          continue;
+        candidatesByUid.set(metadata.uid, {
+          uid: metadata.uid,
+          name: metadata.name,
+          metadata,
+          workflow,
+        });
+      }
+      const candidates = [...candidatesByUid.values()].sort(
+        (a, b) =>
+          (a.metadata.creationTimestamp ?? '').localeCompare(
+            b.metadata.creationTimestamp ?? '',
+          ) || a.name.localeCompare(b.name),
+      );
+      const knownUids = new Set(candidates.map(child => child.uid));
+      for (const child of candidates) {
+        const { metadata } = child;
+        const owner = metadata.ownerReferences?.find(
+          ref =>
+            ref.kind === 'Workflow' &&
+            ref.apiVersion.startsWith('argoproj.io/'),
+        );
+        const declaredParent =
+          metadata.annotations?.[PARENT_WORKFLOW_UID] ?? owner?.uid;
+        const parentUid =
+          declaredParent && knownUids.has(declaredParent)
+            ? declaredParent
+            : rootUid;
+        const siblings = childrenByParent.get(parentUid) ?? [];
+        siblings.push(child);
+        childrenByParent.set(parentUid, siblings);
+      }
+
+      // Argo returns compressed nodes as-is in a list. The named endpoint hydrates them.
+      await Promise.all(
+        candidates.map(async child => {
+          if (
+            !child.workflow.status?.compressedNodes ||
+            child.workflow.status.nodes
+          )
+            return;
+          try {
+            const detail = await fetch(
+              `${collection}/${encodeURIComponent(child.name)}`,
+              { headers, signal: AbortSignal.timeout(ARGO_READ_TIMEOUT_MS) },
+            );
+            if (!detail.ok) return;
+            const workflow = (await detail.json()) as ArgoGraphWorkflow;
+            if (workflow.metadata?.uid === child.uid) child.workflow = workflow;
+          } catch (e) {
+            this.logger.warn(
+              `could not load nodes for ${namespace}/${child.name}: ${e}`,
+            );
+          }
+        }),
+      );
+
+      const childWorkflows: ChildWorkflow[] = [];
+      const queue: ChildRun[] = [
+        { uid: rootUid, name: workflowName, workflow: root },
+      ];
+      const seen = new Set([rootUid]);
+      for (const parent of queue) {
+        for (const child of childrenByParent.get(parent.uid) ?? []) {
+          const { uid, name, workflow } = child;
+          if (seen.has(uid)) continue;
+          seen.add(uid);
+          const launchNode = workflow.metadata?.annotations?.[PARENT_NODE];
+          const parentNode = launchNode
+            ? Object.values(parent.workflow.status?.nodes ?? {}).find(
+                node => node.id === launchNode || node.name === launchNode,
+              )
+            : undefined;
+          childWorkflows.push({
+            name,
+            uid,
+            requestIdLabel: workflow.metadata?.labels?.[REQUEST_ID],
+            phase: workflow.status?.phase,
+            nodes: graphNodes(workflow),
+            parentName: parent.name,
+            parentNodeId: parentNode?.id,
+            ...(isReplaced(workflow, parentNode) ? { replaced: true } : {}),
+          });
+          queue.push(child);
+        }
+      }
+      return { ...graph, childWorkflows };
+    } catch (e) {
+      this.logger.warn(
+        `could not load child workflows for ${namespace}/${workflowName}: ${e}`,
+      );
+      return { ...graph, childWorkflowsUnavailable: true };
+    }
+  }
+
+  async retryWorkflow(
+    workflowName: string,
+    namespace = this.cfg.namespace,
+    expectedUid?: string,
+  ): Promise<string | undefined> {
+    const { base, headers } = await this.endpoint();
+    const path = [namespace, workflowName].map(encodeURIComponent).join('/');
+    const res = await fetch(`${base}/api/v1/workflows/${path}/retry`, {
+      method: 'PUT',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        namespace,
+        name: workflowName,
+        restartSuccessful: false,
+      }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (res.status === 404)
+      throw new NotFoundError('Workflow is unavailable in Argo');
+    if (res.status === 409) throw new ConflictError('Workflow changed in Argo');
+    if (!res.ok) throw new Error(`Argo workflow retry failed: ${res.status}`);
+    const workflow = (await res.json()) as ArgoGraphWorkflow;
+    if (
+      workflow.metadata?.name !== workflowName ||
+      (expectedUid && workflow.metadata?.uid !== expectedUid)
+    ) {
+      throw new ConflictError('Argo returned a different Workflow after retry');
+    }
+    return workflow.status?.phase;
+  }
+
+  /** Read a bounded snapshot of one failed pod's main container. */
+  async podLogsFor(
+    workflowName: string,
+    podName: string,
+    namespace = this.cfg.namespace,
+  ): Promise<string> {
+    const { base, headers } = await this.endpoint();
+    const query = new URLSearchParams({
+      podName,
+      'logOptions.container': 'main',
+      'logOptions.follow': 'false',
+      'logOptions.tailLines': '200',
+      'logOptions.limitBytes': '65536',
+    });
+    const path = [namespace, workflowName].map(encodeURIComponent).join('/');
+    const res = await fetch(`${base}/api/v1/workflows/${path}/log?${query}`, {
+      headers,
+      signal: AbortSignal.timeout(ARGO_READ_TIMEOUT_MS),
+    });
+    if (res.status === 404)
+      throw new NotFoundError('Pod logs are unavailable in Argo');
+    if (!res.ok) throw new Error(`Argo pod log read failed: ${res.status}`);
+
+    const lines: string[] = [];
+    for (const frame of (await res.text()).split('\n')) {
+      if (!frame.trim()) continue;
+      const { result, error } = JSON.parse(frame) as {
+        result?: { podName?: string; content?: string };
+        error?: { code?: number };
+      };
+      if (error?.code === 5)
+        throw new NotFoundError('Pod logs are unavailable in Argo');
+      if (error) throw new Error('Argo could not read the pod logs');
+      if (result?.podName === podName && typeof result.content === 'string') {
+        lines.push(result.content);
+      }
+    }
+    return lines.join('\n');
   }
 
   /** Suspend steps waiting in a named workflow, read fresh. */

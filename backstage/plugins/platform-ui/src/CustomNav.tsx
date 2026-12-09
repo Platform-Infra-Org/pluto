@@ -11,13 +11,19 @@ import {
   useState,
 } from 'react';
 import { Link } from '@backstage/core-components';
-import { useApi, configApiRef } from '@backstage/core-plugin-api';
+import {
+  useApi,
+  configApiRef,
+  identityApiRef,
+} from '@backstage/core-plugin-api';
+import ExitToAppIcon from '@material-ui/icons/ExitToApp';
 import { NavContentBlueprint } from '@backstage/plugin-app-react';
 import { PlatformMark } from './components';
 import { screenName, Flavour } from './flavour';
 import { navItemVisible } from './navVisibility';
 import { useIsAdmin } from './useIsAdmin';
 import { isGrafanaConfigured } from './grafana';
+import { useUnreadNotifications } from './useUnreadNotifications';
 
 // The nav renders outside react-router's context, so derive the active path
 // from the browser location + history events rather than useLocation().
@@ -137,6 +143,8 @@ function CustomNav({ navItems }: { navItems: any }) {
   // from an effect and mutating it re-injects CSS, which never re-renders this
   // component — the labels would stay literal whatever the config said.
   const config = useApi(configApiRef);
+  const identityApi = useApi(identityApiRef);
+  const unread = useUnreadNotifications();
   const isAdmin = useIsAdmin();
   const grafanaConfigured = isGrafanaConfigured(config);
   const flavour: Flavour =
@@ -149,17 +157,28 @@ function CustomNav({ navItems }: { navItems: any }) {
     if (!navItemVisible(item.href, isAdmin, grafanaConfigured)) return null;
     const active = isActive(pathname, item.href);
     const label = screenName(item.title, flavour);
+    // The unread count rides on the bell itself, the one place people already
+    // look for it; the link's name carries it for screen readers.
+    const count = item.href === '/notifications' ? unread : 0;
     return (
       <Link
         to={item.href}
         title={label}
+        aria-label={count ? `${label}, ${count} unread` : undefined}
         className={`sc-nav-item${active ? ' active' : ''}`}
       >
         {/* Icon first, so every row's icon starts on the same left edge as the
             brand mark above them. The cursor trails the label instead of
             leading it — as the first child it inset every icon by its own 12px
             plus the row gap, which is what knocked them off the logo's line. */}
-        <span className="sc-nav-ic">{item.icon}</span>
+        <span className="sc-nav-ic">
+          {item.icon}
+          {count > 0 && (
+            <span className="sc-nav-count" aria-hidden="true">
+              {count > 99 ? '99+' : count}
+            </span>
+          )}
+        </span>
         <span className="sc-nav-tx">{label}</span>
         {/* Non-breaking space when inactive so rows never shift horizontally. */}
         <span className="sc-nav-cursor" aria-hidden="true">
@@ -196,6 +215,21 @@ function CustomNav({ navItems }: { navItems: any }) {
         {bag.take('page:platform-requests/home')}
         {bag.rest({ sortBy: 'title' })}
       </nav>
+      {/* Pinned to the foot, apart from the destinations above it: signing out
+          is the one row here that is not a place. */}
+      <div className="sc-nav-foot">
+        <button
+          type="button"
+          className="sc-nav-item"
+          title="Sign out"
+          onClick={() => identityApi.signOut()}
+        >
+          <span className="sc-nav-ic">
+            <ExitToAppIcon aria-hidden="true" />
+          </span>
+          <span className="sc-nav-tx">Sign out</span>
+        </button>
+      </div>
       {!collapsed && (
         <div
           className="sc-nav-resize"

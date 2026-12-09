@@ -19,6 +19,7 @@ import LightIcon from '@material-ui/icons/WbSunny';
 import DarkIcon from '@material-ui/icons/Brightness2';
 import { SchemeRoot } from './SchemeRoot';
 import { navContent } from './CustomNav';
+import { pageLayout } from './PageLayout';
 import { AppLayoutContent } from './AppLayoutContent';
 
 // MUI theme = the Backstage chrome + native pages. The injected shadcn CSS
@@ -531,6 +532,7 @@ export const platformUiModule = createFrontendModule({
     schemeRoot,
     appLayout,
     navContent,
+    pageLayout,
     catalogGraphPage,
   ],
 });

@@ -5,13 +5,22 @@ import {
   PermissionsService,
   RootConfigService,
 } from '@backstage/backend-plugin-api';
-import { InputError, NotAllowedError, NotFoundError } from '@backstage/errors';
+import {
+  ConflictError,
+  InputError,
+  NotAllowedError,
+  NotFoundError,
+  ServiceUnavailableError,
+} from '@backstage/errors';
 import { AuthorizeResult } from '@backstage/plugin-permission-common';
 import {
   isDeletable,
+  isPreparationWorkflow,
+  isWorkflowFailure,
   Request as PlatformRequest,
   RequestState,
   SuspendedNode,
+  WorkflowInfo,
 } from '@internal/plugin-platform-common';
 import express from 'express';
 import Router from 'express-promise-router';
@@ -132,10 +141,10 @@ export interface RouterOptions {
   onCreated?: (request: PlatformRequest) => Promise<void>;
   /** Called after an approve/reject decision resolves (for requester alerts). */
   onDecided?: (request: PlatformRequest) => Promise<void>;
-  /** Resolve a workflow's DAG nodes for the status view. */
-  workflowNodesFor?: (name: string, namespace?: string) => Promise<
-    { id: string; name: string; type?: string; phase?: string; children: string[] }[]
-  >;
+  /** Resolve the request's workflow graph from Argo. */
+  workflowGraphFor?: (name: string, namespace?: string) => Promise<WorkflowInfo>;
+  retryWorkflow?: (name: string, namespace?: string, uid?: string) => Promise<string | undefined>;
+  podLogsFor?: (workflow: string, pod: string, namespace?: string) => Promise<string>;
   /** Read the suspend steps currently waiting, straight from Argo. */
   suspendedNodesFor?: (
     name: string,
@@ -637,19 +646,174 @@ export async function createRouter(
     await httpAuth.credentials(req, { allow: ['user', 'service'] });
     const found = await store.get(Number(req.params.id));
     if (!found) throw new NotFoundError(`No request ${req.params.id}`);
-    const nodes =
-      found.workflowName && options.workflowNodesFor
-        ? await options.workflowNodesFor(
+    const graph =
+      found.workflowName && options.workflowGraphFor
+        ? await options.workflowGraphFor(
             found.workflowName,
             found.workflowNamespace,
           )
-        : [];
+        : undefined;
     res.json({
-      phase: found.workflowPhase,
+      ...graph,
+      phase: graph?.phase ?? found.workflowPhase,
       name: found.workflowName,
-      nodes,
+      nodes: graph?.nodes ?? [],
       suspendedNodes: found.suspendedNodes ?? [],
     });
+  });
+
+  router.get(
+    '/requests/:id/workflow/:workflow/nodes/:nodeId/logs',
+    async (req, res) => {
+      const credentials = await httpAuth.credentials(req, {
+        allow: ['user', 'service'],
+      });
+      const found = await store.get(Number(req.params.id));
+      if (!found) throw new NotFoundError(`No request ${req.params.id}`);
+      if (credentials.principal.type === 'user') {
+        const { isAdmin, groups } = await principalResolver(credentials);
+        const isRequester =
+          actorId(credentials.principal.userEntityRef) === found.requester;
+        if (
+          !isAdmin &&
+          !isRequester &&
+          !(found.ownerGroup && groups.includes(found.ownerGroup))
+        ) {
+          throw new NotAllowedError(
+            'Not allowed to read pod logs for this request',
+          );
+        }
+      }
+
+      if (
+        !found.workflowName ||
+        !options.workflowGraphFor ||
+        !options.podLogsFor
+      ) {
+        throw new NotFoundError('No pod logs are available for this request');
+      }
+      const graph = await options.workflowGraphFor(
+        found.workflowName,
+        found.workflowNamespace,
+      );
+      const run = graph.childWorkflows?.find(
+        child => child.name === req.params.workflow,
+      );
+      // A missing child is only "not found" if the children actually loaded.
+      if (!run && graph.childWorkflowsUnavailable) {
+        throw new ServiceUnavailableError(
+          'Related workflows could not be read from Argo; try again',
+        );
+      }
+      const node = run?.nodes.find(n => n.id === req.params.nodeId);
+      if (
+        !run ||
+        !isWorkflowFailure(run.phase) ||
+        !isWorkflowFailure(node?.phase) ||
+        node?.type !== 'Pod' ||
+        !node.podName
+      ) {
+        throw new NotFoundError('Failed pod not found in this request');
+      }
+      const logs = await options.podLogsFor(
+        run.name,
+        node.podName,
+        found.workflowNamespace,
+      );
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ logs });
+    },
+  );
+
+  /**
+   * Retry the request's main workflow (the one carrying its request-id).
+   * Argo re-runs only its failed steps and keeps the rest; a failed step that
+   * launches a child workflow launches a new one. The request then follows the
+   * main workflow again, so it is moved back to IN_PROGRESS right away.
+   */
+  router.post('/requests/:id/workflow/retry', async (req, res) => {
+    const { credentials } = await actorOf(req);
+    const { isAdmin } = await principalResolver(credentials);
+    if (!isAdmin)
+      throw new NotAllowedError('Only platform admins can retry a workflow');
+
+    const found = await store.get(Number(req.params.id));
+    if (!found) throw new NotFoundError(`No request ${req.params.id}`);
+    if (
+      !found.workflowName ||
+      !options.workflowGraphFor ||
+      !options.retryWorkflow
+    ) {
+      throw new NotFoundError('No workflow is available for retry');
+    }
+    const graph = await options.workflowGraphFor(
+      found.workflowName,
+      found.workflowNamespace,
+    );
+    if (graph.requestIdLabel !== String(found.id)) {
+      throw new NotFoundError('Main workflow not found for this request');
+    }
+    if (!isWorkflowFailure(graph.phase)) {
+      throw new ConflictError('Only a failed main workflow can be retried');
+    }
+    const phase = await options.retryWorkflow(
+      found.workflowName,
+      found.workflowNamespace,
+    );
+    if (found.state === 'FAILED' && options.reconcileRequest) {
+      const outcome = await options.reconcileRequest(found);
+      // Same as a re-check: a running request must not show the old failure.
+      if (outcome.state === 'IN_PROGRESS') {
+        await store.setWorkflow(found.id, { error: '' });
+      }
+    }
+    res.json({
+      workflow: found.workflowName,
+      phase,
+      request: await store.get(found.id),
+    });
+  });
+
+  router.post('/requests/:id/workflow/:workflow/retry', async (req, res) => {
+    const { credentials } = await actorOf(req);
+    const { isAdmin } = await principalResolver(credentials);
+    if (!isAdmin)
+      throw new NotAllowedError(
+        'Only platform admins can retry a resource workflow',
+      );
+
+    const found = await store.get(Number(req.params.id));
+    if (!found) throw new NotFoundError(`No request ${req.params.id}`);
+    if (
+      !found.workflowName ||
+      !options.workflowGraphFor ||
+      !options.retryWorkflow
+    ) {
+      throw new NotFoundError('No resource workflow is available for retry');
+    }
+    const graph = await options.workflowGraphFor(
+      found.workflowName,
+      found.workflowNamespace,
+    );
+    const run = graph.childWorkflows?.find(
+      child => child.name === req.params.workflow,
+    );
+    if (
+      graph.requestIdLabel !== String(found.id) ||
+      !run ||
+      isPreparationWorkflow(run, found.id)
+    ) {
+      throw new NotFoundError('Resource workflow not found in this request');
+    }
+    if (!isWorkflowFailure(run.phase)) {
+      throw new ConflictError('Only a failed resource workflow can be retried');
+    }
+    const phase = await options.retryWorkflow(
+      run.name,
+      found.workflowNamespace,
+      run.uid,
+    );
+    res.json({ phase });
   });
 
   const decide =

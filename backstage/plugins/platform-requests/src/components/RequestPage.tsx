@@ -531,9 +531,12 @@ export function RequestPage() {
               />
               <CardBody>
                 <WorkflowGraph
+                  key={`${request.id}/${request.workflowName}`}
                   direction={workflowDirection}
                   id={request.id}
+                  isAdmin={isAdmin}
                   live={!isTerminal(request.state)}
+                  onRequestChanged={setRequest}
                 />
               </CardBody>
             </Card>
