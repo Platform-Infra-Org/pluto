@@ -419,6 +419,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#show-workflows-launched-by-a-workflow" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Show workflows launched by a workflow
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#worked-examples-you-can-run" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1452,6 +1463,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#show-workflows-launched-by-a-workflow" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Show workflows launched by a workflow
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#worked-examples-you-can-run" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1717,6 +1739,93 @@ so it names <code>data: "&lt;&lt; paramsJson &gt;&gt;"</code> explicitly and ign
 parameters. Anything named in <code>parameters</code> wins over the forwarded value of the
 same name; <code>forwardParams: false</code> suppresses the forwarding entirely. See
 <strong><a href="../../reference/tokens/">Submit tokens</a></strong> for the coercion rules.</p>
+<h3 id="show-workflows-launched-by-a-workflow">Show workflows launched by a workflow<a class="headerlink" href="#show-workflows-launched-by-a-workflow" title="Permanent link">&para;</a></h3>
+<p>Pluto's request graph can follow separate Argo Workflows created by a
+dispatcher or a provisioning step. In the same namespace, Pluto groups
+Workflows whose <code>metadata.labels.run_id</code> matches the non-empty <code>run_id</code> on
+the request's root Workflow. Pluto generates a unique <code>run_id</code> for each
+submission unless the template's Argo submit spec supplies one. A launcher can
+copy it to its children with <code>run_id: "{{workflow.labels.run_id}}"</code>. Without
+launcher metadata, Pluto shows the matching Workflows alongside one another.</p>
+<p>Workflows may also be linked using <code>platform.io/root-workflow-uid</code> on the
+child Workflow objects. For children of the root, Argo's
+<a href="https://argo-workflows.readthedocs.io/en/release-3.5/variables/"><code>{{workflow.uid}}</code> variable</a>
+provides the value for the root label.</p>
+<div class="language-yaml highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1</span>
+<span class="normal">2</span>
+<span class="normal">3</span>
+<span class="normal">4</span>
+<span class="normal">5</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nt">metadata</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">labels</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">platform.io/root-workflow-uid</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;{{workflow.uid}}&quot;</span>
+<span class="w">  </span><span class="nt">annotations</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">platform.io/parent-workflow-uid</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;{{workflow.uid}}&quot;</span>
+</code></pre></div></td></tr></table></div>
+<p>When one child launches another, pass the original root UID through and reuse
+it for <code>platform.io/root-workflow-uid</code>. Set
+<code>platform.io/parent-workflow-uid</code> to the immediate launcher's Workflow UID,
+or use an Argo Workflow owner reference if the launcher already sets one.
+To draw the connection from the specific step, set the child's
+<code>platform.io/parent-node</code> annotation to the launching
+<code>status.nodes[].id</code> or full <code>status.nodes[].name</code> in that parent. If the
+launcher supplies only the Workflow UID, the graph connects at the workflow
+level. Add the metadata when submitting each child, before it starts running.</p>
+<p>For a launcher running in a container or script step, read the node ID from its
+pod and copy the value into the child Workflow's <code>platform.io/parent-node</code>
+annotation. <a href="https://github.com/argoproj/argo-workflows/blob/v3.5.11/workflow/controller/workflowpod.go#L148-L159">Argo initializes this pod annotation</a>.</p>
+<div class="language-yaml highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1</span>
+<span class="normal">2</span>
+<span class="normal">3</span>
+<span class="normal">4</span>
+<span class="normal">5</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nt">env</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">PLUTO_PARENT_NODE</span>
+<span class="w">    </span><span class="nt">valueFrom</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">fieldRef</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">fieldPath</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;metadata.annotations[&#39;workflows.argoproj.io/node-id&#39;]&quot;</span>
+</code></pre></div></td></tr></table></div>
+<p>The root Workflow drives the request's outcome. If a request should stay in
+progress until all child work completes, the root must wait for the child
+results and propagate their failures. Pluto reads the graphs from Argo, so
+their availability after completion depends on Argo's retention and archive.</p>
+<p>Pluto decides the request graph from labels only, never from Workflow or step
+names. The Workflow carrying the request's <code>platform.io/request-id</code> is the
+request's main Workflow, and it alone drives the request's status. Related
+Workflows with the same request label are folded into its box, which carries the main Workflow's name.
+Each resource Workflow, one that shares the main Workflow's <code>run_id</code> but has
+no request label, gets a box of its own. Until the first resource Workflow
+exists, the graph shows the main Workflow's own steps. The same labels work for
+create, update and delete requests across resource kinds.
+Failed resource runs open a tab below the graph with the failed Pod's recent
+main-container logs. The Argo identity used by the Pluto backend needs
+permission to read Pod logs in the workflow namespace, and the logs must still
+be available to Argo.
+Platform admins have two retries, and each names the Workflow it restarts and
+asks for confirmation first. Both use Argo's retry operation, which reruns
+failed steps in new Pods and retains successful steps.</p>
+<ul>
+<li><strong>Retry child workflow</strong>, from a failed resource Workflow's box in the graph
+  or its pod-log tab, retries that child only. Pluto verifies that Argo returns the same Workflow name and UID.
+  It does not touch the main Workflow, so it does not change the request's
+  status. A main Workflow that launches and waits for its children in one step
+  has already failed with the child and stays failed.</li>
+<li><strong>Retry main workflow</strong>, from the main Workflow's box in the graph
+  (the box named after it, or its top step when it has no children) once it has
+  failed, retries the main Workflow and moves the request back to in progress. A failed step that launches a child
+  Workflow runs again and launches a new child; the earlier child stays in the
+  graph. The request then follows the main Workflow to its outcome.</li>
+</ul>
+<p>A child that carries <code>platform.io/parent-node</code> is marked <em>replaced</em> in the
+graph when its launching step has run again since the child was created.
+Without that annotation Pluto cannot tell which step launched a child, so the
+earlier and the new child appear side by side.</p>
+<p>For a manual test, install
+<code>backstage/plugins/platform-requests-backend/test-fixtures/argo-retry.yaml</code>
+in a test namespace and set the test request's Argo submit spec to
+<code>workflowTemplate: pluto-retry-test</code> and <code>forwardParams: false</code>. The Workflow
+service account needs permission to create and watch Workflows in that
+namespace. Resume the approval step in Pluto and open both failed resource
+tabs. Retry either child as a platform admin and compare its name and UID in
+Argo before and after. Each child deliberately fails on every attempt.</p>
 <h3 id="worked-examples-you-can-run">Worked examples you can run<a class="headerlink" href="#worked-examples-you-can-run" title="Permanent link">&para;</a></h3>
 <p>Three templates in <code>deploy/dev/</code> exist only to demonstrate a mechanism, and all
 are runnable against the dev stack:</p>
