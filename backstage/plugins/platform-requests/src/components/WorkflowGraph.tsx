@@ -327,6 +327,21 @@ export function WorkflowGraph({
       ?.focus();
   }, [logTabs.active]);
 
+  const afterRetry = (name: string, phase?: string) => {
+    setWf(
+      previous =>
+        previous && {
+          ...previous,
+          childWorkflows: previous.childWorkflows?.map(run =>
+            run.name === name
+              ? { ...run, phase: phase || 'Pending', nodes: [] }
+              : run,
+          ),
+        },
+    );
+    setLastRetryAt(Date.now());
+  };
+
   // Every outcome names the workflow, so nobody wonders which one restarted.
   const retry = async (kind: RetryKind, name: string) => {
     setMenu(undefined);
@@ -344,21 +359,6 @@ export function WorkflowGraph({
     } catch (e) {
       setRetrySaid(`Could not retry ${kind} workflow ${name}: ${e}`);
     }
-  };
-
-  const afterRetry = (name: string, phase?: string) => {
-    setWf(
-      previous =>
-        previous && {
-          ...previous,
-          childWorkflows: previous.childWorkflows?.map(run =>
-            run.name === name
-              ? { ...run, phase: phase || 'Pending', nodes: [] }
-              : run,
-          ),
-        },
-    );
-    setLastRetryAt(Date.now());
   };
 
   useEffect(() => {
