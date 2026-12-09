@@ -1960,7 +1960,7 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
    overhang: CustomNav writes the live width onto --sc-nav-w, so the shelf
    re-flows with the same drag that resizes the nav. z-index 1500 against the
    nav's 1200 puts it above the nav rather than clipped by it. */
-.sc-picker-float { position: fixed; left: 8px; bottom: 14px; z-index: 1500;
+.sc-picker-float { position: fixed; left: 12px; bottom: 64px; z-index: 1500;
   cursor: grab; touch-action: none;
   max-width: calc(var(--sc-nav-w) - 16px);
   flex-wrap: wrap; justify-content: center; }
@@ -1969,13 +1969,13 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
    the sidebar then, so the width cap goes with them. */
 :root[data-picker-moved='true'] .sc-picker-float {
   left: auto; bottom: auto; max-width: none; flex-wrap: nowrap; }
-/* Collapsed is a 68px icons-only rail; a colour shelf folded into six rows
-   there is noise, not a control. A dragged picker is unaffected — it is no
-   longer in the sidebar. The attribute is set by CustomNav rather than a
-   sibling selector, because the nav and the picker mount from different trees
-   and are not siblings in the DOM. */
+/* Collapsed, the shelf stays docked above Sign out, centred on the 68px rail
+   (it is one 48px bottle; the tray opens from it). A dragged picker is
+   unaffected — it is no longer in the sidebar. The attribute is set by
+   CustomNav rather than a sibling selector, because the nav and the picker
+   mount from different trees and are not siblings in the DOM. */
 :root[data-nav-collapsed='true']:not([data-picker-moved='true']) .sc-picker-float {
-  display: none; }
+  left: 10px; }
 /* Never selectable, not just while dragging: the shelf is a row of buttons with
    no text to select, and applying this only after the 4px threshold meant the
    first few pixels of every drag started a text selection instead — which then
@@ -2566,64 +2566,42 @@ h1, h2, h3, h4, h5, h6,
 .sc-input, .sc-select { border-width: var(--sc-border-w); box-shadow: none;
   border-radius: var(--sc-radius-sm); }
 
-/* Global notifications affordance. It stays above page content and uses the
-   same tokens in every colour scheme. */
-.sc-topbar-action {
-  position: relative;
-  width: 48px;
-  height: 48px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: hsl(var(--sc-fg));
-  background: hsl(var(--sc-surface));
-  border: var(--sc-border-w) solid hsl(var(--sc-fg) / .75);
-  border-radius: 50%;
-  box-shadow: var(--sc-shadow);
-  text-decoration: none;
-  padding: 0;
-  font: inherit;
-  cursor: pointer;
-}
-.sc-app-topbar {
-  min-height: 72px;
-  padding: 12px 32px;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  background: hsl(var(--sc-bg));
-  border-bottom: 1px solid hsl(var(--sc-border) / .45);
-}
-.sc-topbar-action:hover,
-.sc-topbar-action:focus-visible {
-  color: hsl(var(--sc-primary));
-  background: hsl(var(--sc-accent));
-  outline: var(--sc-border-w) solid hsl(var(--sc-ring));
-  outline-offset: 2px;
-}
-.sc-topbar-action svg { font-size: 28px; }
-.sc-topbar-count {
-  position: absolute;
-  top: -7px;
-  right: -7px;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 5px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  background: hsl(var(--sc-destructive));
-  border: 2px solid hsl(var(--sc-bg));
-  border-radius: 999px;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1;
-}
-@media (max-width: 600px) {
-  .sc-app-topbar { min-height: 64px; padding: 8px 16px; }
-}
+/* The page bar (PageLayout.tsx): one row holding a nested page's way back, the
+   page's tabs and its actions, on the page's own ground rather than a strip of
+   chrome. It replaces Backstage's PluginHeader, so it lines up with the
+   content gutter below it. */
+.sc-page-bar { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap;
+  padding: 16px 24px 0; border-bottom: 1px solid hsl(var(--sc-border)); }
+.sc-page-bar .sc-tabs { margin-bottom: -1px; border-bottom: none; flex: 1 1 auto; }
+.sc-page-bar .sc-tab { text-decoration: none; display: inline-block; }
+.sc-page-back { align-self: center; padding: 9px 0; color: hsl(var(--sc-muted-fg));
+  text-decoration: none; font-weight: 600; white-space: nowrap; }
+.sc-page-back:hover { color: hsl(var(--sc-primary)); }
+.sc-page-actions { margin-left: auto; align-self: center; display: flex; gap: 8px; padding-bottom: 6px; }
+.sc-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Sidebar: the unread count sits on the Notifications bell, and the foot
+   holds the docked colour picker with Sign out under it, expanded or
+   collapsed. The picker is position: fixed (it can be dragged away), so while
+   it is docked the foot reserves its 45px + 8px gap above Sign out; the
+   picker's bottom: 64px is the nav's 16px padding + Sign out's 40px + 8px. */
+.sc-nav-ic { position: relative; }
+.sc-nav-count { position: absolute; top: -8px; right: -10px; min-width: 18px; height: 18px;
+  padding: 0 4px; display: inline-flex; align-items: center; justify-content: center;
+  color: white; background: hsl(var(--sc-destructive));
+  border: 2px solid hsl(var(--sc-card)); border-radius: 999px;
+  font-size: 11px; font-weight: 700; line-height: 1; }
+.sc-nav-foot { margin-top: auto; padding-top: 12px; display: flex;
+  border-top: 1px solid hsl(var(--sc-border) / .6); }
+.sc-nav-foot .sc-nav-item { flex: 1 1 auto; min-width: 0; height: 40px; appearance: none; background: none;
+  border-style: solid; border-color: transparent; border-width: 0 0 0 var(--sc-border-w);
+  font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; text-align: left; }
+.sc-nav-foot .sc-nav-item:hover { background: hsl(var(--sc-accent)); }
+.sc-nav-foot .sc-nav-item:focus-visible {
+  outline: var(--sc-border-w) solid hsl(var(--sc-ring)); outline-offset: 2px; }
+.sc-nav.collapsed .sc-nav-foot .sc-nav-item { border-left-width: 0; }
+:root:not([data-picker-moved='true']) .sc-nav-foot { padding-top: 65px; }
 
 /* The resize handle: a 6px hit area straddling the nav's right edge, showing a
    2px accent line on hover/focus. Wider than it looks, because a 2px target is
