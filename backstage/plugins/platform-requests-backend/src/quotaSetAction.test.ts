@@ -11,7 +11,7 @@ const params = {
 const req = (p: unknown = params) =>
   ({
     id: 7,
-    requester: 'user:default/ann',
+    requester: 'ann',
     internalAction: { name: 'quota:set', params: p },
   } as unknown as Request);
 

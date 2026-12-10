@@ -31,6 +31,7 @@ import { createCipher } from './crypto';
 import { createResourceResolver, createSubmitWorkflow } from './provisioning';
 import { planRetention, readRetentionConfig } from './retention';
 import { isAdminRef } from './maintenance';
+import { createAncestorGroups } from './groupAncestry';
 import { createQuotaSetAction, QuotaBody } from './quotaSetAction';
 import { newGates } from './suspend';
 
@@ -287,6 +288,7 @@ export const platformRequestsPlugin = createBackendPlugin({
               .map(r => r.targetRef) ?? []
           );
         };
+        const withAncestors = createAncestorGroups({ catalog, auth });
         const adminLookup = async (userRef: string) => {
           try {
             return isAdminRef(await memberOfRefs(userRef), adminGroups);
@@ -666,7 +668,10 @@ export const platformRequestsPlugin = createBackendPlugin({
                 : submitWorkflow(request),
             internalActions: {
               'quota:set': createQuotaSetAction({
-                groupsOf: memberOfRefs,
+                // Ancestors too, like the config API's ownershipEntityRefs:
+                // a sub-group member who can see a project can change it.
+                groupsOf: async userRef =>
+                  withAncestors(await memberOfRefs(userRef)),
                 isAdmin: adminLookup,
                 putQuota,
               }),

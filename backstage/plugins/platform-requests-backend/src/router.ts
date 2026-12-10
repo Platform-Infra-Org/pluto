@@ -325,9 +325,14 @@ export async function createRouter(
     }
 
     if (data.internalAction) {
-      if (data.argoSubmit || data.kind !== 'CREATE' || data.cleanupKey) {
+      if (
+        data.argoSubmit ||
+        data.kind !== 'CREATE' ||
+        data.cleanupKey ||
+        data.secretSpec?.length
+      ) {
         throw new InputError(
-          'internalAction requires a CREATE request without argoSubmit',
+          'internalAction requires a CREATE request without argoSubmit or secretSpec',
         );
       }
       if (!Object.hasOwn(internalActions, data.internalAction.name)) {
@@ -1133,7 +1138,10 @@ export async function createRouter(
       res.json({ request, changed: false, reason: 'not-failed' });
       return;
     }
-    if (!options.reconcileRequest) {
+    // An internal action never ran a workflow, so Argo has nothing to say
+    // about it — and a workflow that happens to carry its request-id label
+    // must not flip it to SUCCEEDED without the action having run.
+    if (!options.reconcileRequest || request.internalAction) {
       // Argo is not wired (unit tests, a stripped deployment). Nothing to
       // re-read, so the request is exactly as failed as it was.
       res.json({ request, changed: false, reason: 'still-failed' });

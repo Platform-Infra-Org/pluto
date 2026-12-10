@@ -835,6 +835,48 @@ describe('createRouter', () => {
       expect(res.status).toBe(400);
     });
 
+    it('refuses internalAction combined with secretSpec (400)', async () => {
+      const { app } = await setup(jest.fn());
+      const res = await request(app)
+        .post('/requests')
+        .send({
+          ...INTERNAL,
+          secretSpec: [{ name: 'pw', source: 'generate' }],
+        });
+      expect(res.status).toBe(400);
+    });
+
+    it('/refresh never reconciles a FAILED internal request against Argo', async () => {
+      const reconcileRequest = jest.fn() as jest.Mock<
+        Promise<ReconcileOutcome>,
+        [PlatformRequest]
+      >;
+      const { app } = await makeApp({
+        result: AuthorizeResult.ALLOW,
+        ownerResolver: async () => 'group:default/team-a',
+        principalResolver: groupMember,
+        internalActions: {
+          'quota:set': jest.fn().mockRejectedValue(new Error('boom')),
+        },
+        reconcileRequest,
+      });
+      const created = await request(app).post('/requests').send(INTERNAL);
+      await request(app)
+        .post(`/requests/${created.body.id}/approve`)
+        .set('Authorization', asAdmin)
+        .send({});
+      const res = await request(app)
+        .post(`/requests/${created.body.id}/refresh`)
+        .send({});
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({
+        changed: false,
+        reason: 'still-failed',
+      });
+      expect(res.body.request.state).toBe('FAILED');
+      expect(reconcileRequest).not.toHaveBeenCalled();
+    });
+
     it('a non-admin in the approver group cannot approve (403)', async () => {
       const { app, store } = await setup(jest.fn());
       const created = await request(app).post('/requests').send(INTERNAL);
