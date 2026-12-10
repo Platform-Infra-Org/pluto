@@ -19,6 +19,7 @@ const ROUTES: Array<{ prefix: string; className: string }> = [
   // Backstage Content instead of a bui Container, so its title and its table
   // are laid out by two different gutters. See the rule in styles.ts.
   { prefix: '/api-docs', className: 'sc-route-api-docs' },
+  { prefix: '/settings', className: 'sc-route-settings' },
   // Register-an-existing-component. It is the one flow built almost entirely
   // from raw MUI — a stepper, a bare form, plain Typography — so it arrived
   // unreskinned while every other page inherited the design layer.
@@ -27,6 +28,7 @@ const ROUTES: Array<{ prefix: string; className: string }> = [
 
 const TEMPLATE_CATALOG_PATH = '/create/templates';
 const TEMPLATE_CATALOG_CLASS = 'sc-route-template-catalog';
+const CATALOG_CLASS = 'sc-route-catalog';
 
 export function routeClassFor(pathname: string): string | undefined {
   // Trailing slash stripped so '/create/' and '/create' agree; the boundary
@@ -36,6 +38,7 @@ export function routeClassFor(pathname: string): string | undefined {
   // /create/templates prefix. Only the exact list route gets the compact
   // catalog treatment; deeper paths keep the existing request-form styling.
   if (path === TEMPLATE_CATALOG_PATH) return TEMPLATE_CATALOG_CLASS;
+  if (path === '/catalog') return CATALOG_CLASS;
   return ROUTES.find(r => path === r.prefix || path.startsWith(`${r.prefix}/`))
     ?.className;
 }
@@ -44,4 +47,5 @@ export function routeClassFor(pathname: string): string | undefined {
 export const ALL_ROUTE_CLASSES = [
   ...ROUTES.map(r => r.className),
   TEMPLATE_CATALOG_CLASS,
+  CATALOG_CLASS,
 ];

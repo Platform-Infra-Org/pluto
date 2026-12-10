@@ -169,10 +169,10 @@ function CustomNav({ navItems }: { navItems: any }) {
     // Some routes are never offered here, and some only to admins — see
     // navVisibility.ts for which, and why.
     if (!navItemVisible(item.href, isAdmin, grafanaConfigured)) return null;
-    const primary = item.href === '/requests';
+    const isRequests = item.href === '/requests';
     const active =
       isActive(pathname, item.href) ||
-      (primary &&
+      (isRequests &&
         (isActive(pathname, '/create') ||
           isActive(pathname, '/request-catalog')));
     const label = screenName(t(item.title), flavour);
@@ -183,7 +183,7 @@ function CustomNav({ navItems }: { navItems: any }) {
         title={label}
         aria-label={label}
         aria-current={active ? current : undefined}
-        className={`sc-nav-item${primary ? ' sc-nav-request' : ''}${
+        className={`sc-nav-item${
           active ? ' active' : ''
         }`}
       >
