@@ -265,6 +265,8 @@ export interface Request {
   argoSubmit?: ArgoSubmitSpec;
   /** Runs this in-process on approval instead of submitting a workflow. Admin-approved only. */
   internalAction?: InternalAction;
+  /** What the internal action reported on success, e.g. `quota:set`'s `{ before }`. */
+  internalResult?: Record<string, unknown>;
   /**
    * Name of the Argo workflow **output parameter** to read when the workflow
    * succeeds — its value identifies the created resource (a catalog name or a

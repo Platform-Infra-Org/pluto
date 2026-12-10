@@ -29,4 +29,12 @@ describe('runInternalAction', () => {
       error: 'boom',
     });
   });
+
+  it('passes the handler result through', async () => {
+    const handler = jest.fn().mockResolvedValue({ before: { cpu: 1 } });
+    expect(await runInternalAction({ x: handler }, req('x'))).toEqual({
+      ok: true,
+      result: { before: { cpu: 1 } },
+    });
+  });
 });

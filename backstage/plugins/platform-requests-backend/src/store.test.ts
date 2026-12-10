@@ -241,6 +241,24 @@ describe('RequestsStore', () => {
   }
 
   it.each(databases.eachSupportedId())(
+    'round-trips an internal action result, %p',
+    async databaseId => {
+      const store = await createStore(databaseId);
+      const created = await store.create({
+        kind: 'CREATE',
+        resourceType: 'quota',
+        resourceName: 'quota-payments',
+        requester: 'alice',
+        internalAction: { name: 'quota:set', params: { cpuCores: 4 } },
+      });
+      expect(created.internalResult).toBeUndefined();
+      const before = { cpuCores: 2, memoryGib: 8, storageGib: 50 };
+      await store.setInternalResult(created.id, { before });
+      expect((await store.get(created.id))!.internalResult).toEqual({ before });
+    },
+  );
+
+  it.each(databases.eachSupportedId())(
     'round-trips create/get/list/approvals/state/workflow, %p',
     async databaseId => {
       const store = await createStore(databaseId);

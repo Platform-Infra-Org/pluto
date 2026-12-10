@@ -919,6 +919,23 @@ describe('createRouter', () => {
       expect(res.body.state).toBe('FAILED');
       expect((await store.get(created.body.id))!.error).toBe('boom');
     });
+
+    it('stores the handler result as internalResult on SUCCEEDED', async () => {
+      const before = { cpuCores: 2, memoryGib: 8, storageGib: 50 };
+      const { app, store } = await setup(
+        jest.fn().mockResolvedValue({ before }),
+      );
+      const created = await request(app).post('/requests').send(INTERNAL);
+      const res = await request(app)
+        .post(`/requests/${created.body.id}/approve`)
+        .set('Authorization', asAdmin)
+        .send({});
+      expect(res.body.state).toBe('SUCCEEDED');
+      expect(res.body.internalResult).toEqual({ before });
+      expect((await store.get(created.body.id))!.internalResult).toEqual({
+        before,
+      });
+    });
   });
 
   it('rejects a request -> REJECTED', async () => {

@@ -857,6 +857,9 @@ export async function createRouter(
           (await store.get(request.id))!,
         );
         if (result.ok) {
+          if (result.result) {
+            await store.setInternalResult(request.id, result.result);
+          }
           await store.setState(request.id, 'SUCCEEDED');
         } else {
           await store.setWorkflow(request.id, { error: result.error });

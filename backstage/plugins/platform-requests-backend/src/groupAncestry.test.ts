@@ -64,6 +64,7 @@ describe('createAncestorGroups', () => {
       // Direct memberOf of the requester: only the child group.
       groupsOf: async () => withAncestors(['group:default/payments-team']),
       isAdmin: async () => false,
+      getQuota: async () => undefined,
       putQuota,
     });
     await handler({

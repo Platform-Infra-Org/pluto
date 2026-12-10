@@ -32,7 +32,7 @@ import { createResourceResolver, createSubmitWorkflow } from './provisioning';
 import { planRetention, readRetentionConfig } from './retention';
 import { isAdminRef } from './maintenance';
 import { createAncestorGroups } from './groupAncestry';
-import { createQuotaSetAction, QuotaBody } from './quotaSetAction';
+import { createQuotaSetAction, QuotaBody, QuotaLimits } from './quotaSetAction';
 import { newGates } from './suspend';
 
 /**
@@ -297,22 +297,44 @@ export const platformRequestsPlugin = createBackendPlugin({
           }
         };
 
-        const putQuota = async (body: QuotaBody) => {
+        const configRequest = async (path: string, init: RequestInit = {}) => {
           const token = await auth.getPluginRequestToken({
             onBehalfOf: await auth.getOwnServiceCredentials(),
             targetPluginId: 'config',
           });
-          const res = await fetch(
-            `${await discovery.getBaseUrl('config')}/quotas`,
-            {
-              method: 'PUT',
-              headers: {
-                'Content-Type': 'application/json',
-                Authorization: `Bearer ${token.token}`,
-              },
-              body: JSON.stringify(body),
+          return fetch(`${await discovery.getBaseUrl('config')}${path}`, {
+            ...init,
+            headers: {
+              'Content-Type': 'application/json',
+              ...init.headers,
+              Authorization: `Bearer ${token.token}`,
             },
+          });
+        };
+        // A service principal reads any project (quotaPrincipalOf); locations
+        // with no row come back as zeros, so undefined = unknown location.
+        const getQuota = async (
+          project: string,
+          location: string,
+        ): Promise<QuotaLimits | undefined> => {
+          const res = await configRequest(
+            `/quotas?${new URLSearchParams({ project })}`,
           );
+          if (!res.ok) {
+            throw new Error(
+              `Could not read the current quota (HTTP ${res.status})`,
+            );
+          }
+          const { quotas } = (await res.json()) as {
+            quotas: Array<{ location: string; limits: QuotaLimits }>;
+          };
+          return quotas.find(q => q.location === location)?.limits;
+        };
+        const putQuota = async (body: QuotaBody) => {
+          const res = await configRequest('/quotas', {
+            method: 'PUT',
+            body: JSON.stringify(body),
+          });
           if (!res.ok) {
             const { detail } = (await res.json().catch(() => ({}))) as {
               detail?: unknown;
@@ -673,6 +695,7 @@ export const platformRequestsPlugin = createBackendPlugin({
                 groupsOf: async userRef =>
                   withAncestors(await memberOfRefs(userRef)),
                 isAdmin: adminLookup,
+                getQuota,
                 putQuota,
               }),
             },
