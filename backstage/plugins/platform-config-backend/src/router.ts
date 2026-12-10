@@ -20,6 +20,18 @@ export class HttpError extends Error {
   }
 }
 
+/** A catalog outage as config-api's 503 `{detail}`, not a bare 500. */
+export const guardCatalog =
+  (listProjects: () => Promise<string[]>, logger: LoggerService) =>
+  async () => {
+    try {
+      return await listProjects();
+    } catch (e) {
+      logger.warn(`listing catalog groups failed: ${e}`);
+      throw new HttpError(503, 'Catalog unavailable');
+    }
+  };
+
 export async function createRouter(opts: {
   httpAuth: HttpAuthService;
   store: Pick<ConfigStore, 'loadNodes' | 'loadNaming'>;
@@ -53,14 +65,7 @@ export async function createRouter(opts: {
     return true;
   };
 
-  const listProjects = async () => {
-    try {
-      return await opts.listProjects();
-    } catch (e) {
-      logger.warn(`listing catalog groups failed: ${e}`);
-      throw new HttpError(503, 'Catalog unavailable');
-    }
-  };
+  const listProjects = guardCatalog(opts.listProjects, logger);
 
   const coordinatesOf = (req: express.Request): Coordinates =>
     Object.fromEntries(

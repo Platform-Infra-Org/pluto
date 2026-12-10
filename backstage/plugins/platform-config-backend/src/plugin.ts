@@ -7,10 +7,11 @@ import { durationToMilliseconds } from '@backstage/types';
 import { catalogServiceRef } from '@backstage/plugin-catalog-node';
 import { createExternalVerifier, readAuthEnv } from './externalAuth';
 import { importOnce } from './importOnce';
+import { quotaPrincipalOf } from './quotaPrincipal';
 import { createQuotaRouter } from './quotaRouter';
 import { QuotaStore } from './quotaStore';
 import { fakeUsageSource, syncUsage } from './quotaUsage';
-import { createRouter } from './router';
+import { createRouter, guardCatalog } from './router';
 import { ConfigStore } from './store';
 
 /**
@@ -82,7 +83,13 @@ export const platformConfigPlugin = createBackendPlugin({
         const frequency = usageCfg?.has('frequency')
           ? readDurationFromConfig(usageCfg, { key: 'frequency' })
           : { minutes: 5 };
-        if (usageCfg?.getOptionalString('source') === 'fake') {
+        const usageSource = usageCfg?.getOptionalString('source');
+        if (usageSource !== undefined && usageSource !== 'fake') {
+          logger.warn(
+            `platform.config.quotaUsage.source '${usageSource}' is not supported; quota usage will not sync`,
+          );
+        }
+        if (usageSource === 'fake') {
           await scheduler.scheduleTask({
             id: 'config-quota-usage',
             frequency,
@@ -101,19 +108,8 @@ export const platformConfigPlugin = createBackendPlugin({
           quotaStore,
           usageStaleAfterMs: 3 * durationToMilliseconds(frequency),
           store,
-          listProjects,
-          principalOf: async credentials => {
-            if (auth.isPrincipal(credentials, 'service')) {
-              return { isAdmin: true, groups: [] };
-            }
-            const { userEntityRef, ownershipEntityRefs } =
-              await userInfo.getUserInfo(credentials);
-            return {
-              isAdmin: ownershipEntityRefs.some(g => adminGroups.includes(g)),
-              groups: ownershipEntityRefs,
-              userRef: userEntityRef,
-            };
-          },
+          listProjects: guardCatalog(listProjects, logger),
+          principalOf: quotaPrincipalOf({ auth, userInfo, adminGroups }),
         });
 
         // Let external SSO tokens reach the router, which then demands either

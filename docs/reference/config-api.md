@@ -27,7 +27,9 @@ All `GET` unless noted. Coordinates are query parameters.
 ### Quota routes
 
 Per-project quotas, per island location. Members see their own projects;
-admins see all.
+admins and service callers (including `externalAccess` tokens) see all. Only
+admin users and the requests plugin (`plugin:platform-requests`, applying an
+approved `change-quota` request) may `PUT`.
 
 | Route | Returns | Errors |
 |---|---|---|
@@ -35,12 +37,13 @@ admins see all.
 | `GET /quotas/locations` | `{ "<label>": "<path>" }` — island locations | — |
 | `GET /quotas?project=` | `{ "project", "quotas": [{ "location", "label", "limits", "used", "usageStale" }] }` — one row per location, zero limits where unset; `used` is `null` until synced | `403` not a member; `404` unknown project; `422` empty project |
 | `GET /quotas` (no `project`) | `{ "quotas": [...] }` — every stored row, with `label` and `stale` | `403` non-admin |
-| `PUT /quotas` | body `{ project, location, cpuCores, memoryGib, storageGib, updatedBy? }`; returns the stored row. Limits are integers `0`–`2147483647` | `403` non-admin; `422` bad limit, unknown project or location |
+| `PUT /quotas` | body `{ project, location, cpuCores, memoryGib, storageGib, updatedBy? }`; returns the stored row. Limits are integers `0`–`2147483647` | `403` non-admin user, or any service other than the requests plugin; `422` bad limit, unknown project or location |
 
-`updatedBy` is honoured only for service callers (the `quota:set` internal
+`updatedBy` is honoured only for the requests plugin (the `quota:set` internal
 action sends `request:<id>`); users are recorded as themselves. Usage is
 filled by a scheduled sync, `platform.config.quotaUsage.source` (only `fake`,
-dev-only, exists; unset leaves usage unknown) every
+dev-only, exists; unset leaves usage unknown; any other value logs a warning
+and syncs nothing) every
 `platform.config.quotaUsage.frequency` (default 5 minutes).
 
 `metadata` echoes all six coordinates, `null` where omitted.

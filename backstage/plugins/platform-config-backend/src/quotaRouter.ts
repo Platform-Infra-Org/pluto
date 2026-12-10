@@ -10,7 +10,10 @@ import { HttpError } from './router';
 import { ConfigStore } from './store';
 
 export type Principal = {
+  /** Reads every project's quotas. */
   isAdmin: boolean;
+  /** May `PUT /quotas`: admin users and the requests plugin only. */
+  canWrite: boolean;
   /** The caller's ownershipEntityRefs; empty for service callers. */
   groups: string[];
   /** Absent for service callers. */
@@ -23,7 +26,7 @@ const MAX_LIMIT = 2147483647;
 
 /**
  * Per-project quotas. Members see their own projects' quotas; admins and
- * service callers see and edit all. External SSO tokens are refused outright.
+ * service callers see all; only admins and the requests plugin edit. External SSO tokens are refused outright.
  * Mounted by `createRouter` after its auth middleware.
  */
 export function createQuotaRouter(opts: {
@@ -128,7 +131,7 @@ export function createQuotaRouter(opts: {
 
   router.put('/quotas', async (req, res) => {
     const p = await principal(req);
-    if (!p.isAdmin) throw new HttpError(403, 'Admins only');
+    if (!p.canWrite) throw new HttpError(403, 'Admins only');
 
     const body = req.body ?? {};
     for (const k of LIMITS) {

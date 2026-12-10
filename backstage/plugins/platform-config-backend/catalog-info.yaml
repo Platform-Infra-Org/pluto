@@ -390,7 +390,7 @@ spec:
         put:
           summary: Set a project's quota at a location
           description: |-
-            Admins and service callers only. Limits are integers from 0 to 2147483647. `updatedBy` is the signed-in user; a service caller may name what it acts for (`request:<id>`), which is ignored for users. Returns the stored row. Pluto tokens only.
+            Admin users and the requests plugin (`plugin:platform-requests`) only; any other service token, `externalAccess` included, gets 403. Limits are integers from 0 to 2147483647. `updatedBy` is the signed-in user; the requests plugin names what it acts for (`request:<id>`), which is ignored for users. Returns the stored row. Pluto tokens only.
           requestBody:
             required: true
             content:
@@ -887,7 +887,7 @@ spec:
               title: Storage Gib
             updatedBy:
               type: string
-              description: Service callers only, e.g. `request:7`.
+              description: The requests plugin only, e.g. `request:7`.
               title: Updated By
         ValidationError:
           title: ValidationError

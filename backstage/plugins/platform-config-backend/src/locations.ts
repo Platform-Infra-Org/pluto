@@ -32,10 +32,18 @@ export function islandLocations(nodes: NodeRow[]): Location[] {
       island,
     });
   }
+  // Labels key the `{label: path}` map every picker reads, so a duplicate
+  // would silently drop a location. Each pass only touches labels that still
+  // collide; the path is unique, so the last pass always settles it.
+  const base = new Map(locs.map(l => [l, l.label]));
+  disambiguate(locs, l => `${base.get(l)} (${l.network})`);
+  disambiguate(locs, l => `${base.get(l)} (${l.network}, ${l.space})`);
+  disambiguate(locs, l => l.path);
+  return locs.sort((a, b) => a.label.localeCompare(b.label));
+}
+
+function disambiguate(locs: Location[], relabel: (l: Location) => string) {
   const counts = new Map<string, number>();
   for (const l of locs) counts.set(l.label, (counts.get(l.label) ?? 0) + 1);
-  for (const l of locs) {
-    if ((counts.get(l.label) ?? 0) > 1) l.label += ` (${l.network})`;
-  }
-  return locs.sort((a, b) => a.label.localeCompare(b.label));
+  for (const l of locs) if (counts.get(l.label)! > 1) l.label = relabel(l);
 }

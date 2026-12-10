@@ -108,7 +108,10 @@ Swagger entry to production by default.
 - **Callers' tokens.** To keep existing SSO tokens working, pass config-api's
   `AUTH_*` variables through Helm `extraEnv` (secrets via `secretKeyRef`).
   Unlike config-api, pluto never serves anonymously — callers without SSO
-  need a `backend.auth.externalAccess` token.
+  need a `backend.auth.externalAccess` token. Such a token can read every
+  project's quotas but never write them: `PUT /quotas` is refused (403) for
+  every service except the requests plugin, so quota changes go through an
+  admin or an approved `change-quota` request.
 - **Swagger.** Copy `backstage/plugins/platform-config-backend/catalog-info.yaml`
   into the catalog repo, list it in that repo's Location, and add `API` to the
   catalog location's `rules` (in `app-config.production.yaml` and the Helm

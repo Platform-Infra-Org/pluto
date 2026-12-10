@@ -3,9 +3,10 @@ import { mockCredentials, mockServices } from '@backstage/backend-test-utils';
 import express from 'express';
 import request from 'supertest';
 import { ExternalVerifier } from './externalAuth';
+import { quotaPrincipalOf } from './quotaPrincipal';
 import { createQuotaRouter } from './quotaRouter';
 import { Limits, QuotaRow } from './quotaStore';
-import { createRouter } from './router';
+import { createRouter, guardCatalog } from './router';
 import { NodeRow } from './store';
 
 const node = (
@@ -32,17 +33,25 @@ const GROUPS: Record<string, string[]> = {
   [MEMBER]: ['group:default/payments', 'group:default/not-a-project'],
 };
 
-/** Mirrors plugin.ts: service → admin; users by their groups. */
+/** Services go through the real rule; users by the GROUPS fixture. */
+const servicePrincipalOf = quotaPrincipalOf({
+  auth: mockServices.auth(),
+  userInfo: mockServices.userInfo(),
+  adminGroups: [],
+});
 const principalOf = async (c: BackstageCredentials) => {
   const p = c.principal as { type: string; userEntityRef?: string };
-  if (p.type === 'service') return { isAdmin: true, groups: [] };
+  if (p.type === 'service') return servicePrincipalOf(c);
   const groups = GROUPS[p.userEntityRef!] ?? [];
-  return {
-    isAdmin: groups.includes('group:default/platform-admins'),
-    groups,
-    userRef: p.userEntityRef,
-  };
+  const isAdmin = groups.includes('group:default/platform-admins');
+  return { isAdmin, canWrite: isAdmin, groups, userRef: p.userEntityRef };
 };
+
+/** A service token from the requests plugin, the one quota writer. */
+const asRequestsPlugin = mockCredentials.service.header({
+  onBehalfOf: mockCredentials.service('plugin:platform-requests'),
+  targetPluginId: 'test', // mockServices.httpAuth's default plugin id
+});
 
 function fakeQuotaStore(rows: QuotaRow[] = []) {
   return {
@@ -85,13 +94,14 @@ async function app({
   quotas = fakeQuotaStore(),
   verifier,
   anonymous = false,
+  listProjects = async () => PROJECTS,
 }: {
   quotas?: ReturnType<typeof fakeQuotaStore>;
   verifier?: ExternalVerifier;
   anonymous?: boolean;
+  listProjects?: () => Promise<string[]>;
 } = {}) {
   const store = { loadNodes: async () => NODES, loadNaming: async () => [] };
-  const listProjects = async () => PROJECTS;
   const router = await createRouter({
     httpAuth: mockServices.httpAuth(
       anonymous ? { defaultCredentials: mockCredentials.none() } : undefined,
@@ -302,14 +312,42 @@ describe('PUT /quotas', () => {
     expect(res.body.updatedBy).toBe(ADMIN);
   });
 
-  it("stores a service caller's updatedBy as given", async () => {
+  it("stores the requests plugin's updatedBy as given", async () => {
     const res = await request(await app())
       .put('/quotas')
-      .set('Authorization', mockCredentials.service.header())
+      .set('Authorization', asRequestsPlugin)
       .send({ ...valid, updatedBy: 'request:7' });
     expect(res.status).toBe(200);
     expect(res.body.updatedBy).toBe('request:7');
   });
+
+  it('lets any other service read every quota but not write (403)', async () => {
+    // Default subject `external:test-service`: a static externalAccess token.
+    const external = mockCredentials.service.header();
+    const read = await request(await app())
+      .get('/quotas')
+      .set('Authorization', external);
+    expect(read.status).toBe(200);
+    const write = await request(await app())
+      .put('/quotas')
+      .set('Authorization', external)
+      .send(valid);
+    expect(write.status).toBe(403);
+  });
+});
+
+it('answers a catalog outage with 503 {detail}, as plugin.ts wires it', async () => {
+  const res = await request(
+    await app({
+      listProjects: guardCatalog(async () => {
+        throw new Error('catalog down');
+      }, mockServices.logger.mock()),
+    }),
+  )
+    .get('/quotas/projects')
+    .set('Authorization', as(MEMBER));
+  expect(res.status).toBe(503);
+  expect(res.body).toEqual({ detail: 'Catalog unavailable' });
 });
 
 describe('external tokens', () => {

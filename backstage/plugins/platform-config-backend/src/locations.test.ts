@@ -58,6 +58,21 @@ describe('islandLocations', () => {
     ]);
   });
 
+  it('adds the space when the network still collides', () => {
+    const nodes = [
+      ...chain('prod', 'backbone-net', 'us-east', 'x'),
+      ...chain('lab', 'backbone-net', 'us-east', 'x'),
+      ...chain('lab', 'mgmt-net', 'us-east', 'x'),
+    ];
+    const labels = islandLocations(nodes).map(l => l.label);
+    expect(new Set(labels).size).toBe(3);
+    expect(labels).toEqual([
+      'us-east › x (backbone-net, lab)',
+      'us-east › x (backbone-net, prod)',
+      'us-east › x (mgmt-net)',
+    ]);
+  });
+
   it('returns [] without islands', () => {
     expect(islandLocations([])).toEqual([]);
   });
