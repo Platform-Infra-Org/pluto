@@ -415,6 +415,34 @@ describe('RequestPage — internal action', () => {
     expect(row('CPU')).toHaveTextContent('32 cores');
   });
 
+  it('pending: a decrease against the live quota is flagged, not celebrated', async () => {
+    const above = jest.fn(async () => [
+      {
+        location: 'core/net/eu/a',
+        label: 'eu › a',
+        limits: { cpuCores: 40, memoryGib: 64, storageGib: 500 },
+        used: { cpuCores: 1, memoryGib: 1, storageGib: 1, syncedAt: null },
+        usageStale: false,
+      },
+    ]);
+    renderWith(
+      {},
+      { ...QUOTA_SET, state: 'PENDING_APPROVAL' },
+      [],
+      configApi(above),
+    );
+    expect(
+      await screen.findByText(
+        'Approving will fail: the quota is already above what was requested.',
+      ),
+    ).toBeInTheDocument();
+    const delta = screen.getByText('▼ -8');
+    expect(delta).toHaveClass('sc-quota-delta-down');
+    expect(delta).not.toHaveClass('sc-quota-delta');
+    expect(row('CPU')).not.toHaveClass('sc-quota-change-row');
+    expect(row('Storage')).toHaveClass('sc-quota-change-row');
+  });
+
   it('succeeded: compares the recorded "Before" with what was applied', async () => {
     const getQuotas = jest.fn();
     renderWith(

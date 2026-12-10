@@ -155,55 +155,57 @@ export function QuotaLimitsFieldComponent(props: any) {
       {where && error && <div className="sc-muted">{error}</div>}
       {where && !error && !view && <div className="sc-muted">Loading…</div>}
       {view && (
-        <>
-          <div className="sc-quota-current">
-            <div className="sc-quota-current-title">Current quota</div>
-            <div className="sc-quota-current-cells">
-              {QUOTA_RESOURCES.map(r => (
-                <div key={r.key} className="sc-quota-current-cell">
-                  <span className="sc-muted">{r.name}</span>
-                  <b>{`${view.limits[r.key]} ${r.unit}`}</b>
-                  <span className="sc-muted">{`used ${
-                    view.used[r.key] ?? '—'
-                  }`}</span>
-                </div>
-              ))}
-            </div>
+        <div className="sc-quota-current">
+          <div className="sc-quota-current-title">Current quota</div>
+          <div className="sc-quota-current-cells">
+            {QUOTA_RESOURCES.map(r => (
+              <div key={r.key} className="sc-quota-current-cell">
+                <span className="sc-muted">{r.name}</span>
+                <b>{`${view.limits[r.key]} ${r.unit}`}</b>
+                <span className="sc-muted">{`used ${
+                  view.used[r.key] ?? '—'
+                }`}</span>
+              </div>
+            ))}
           </div>
-          <div className="sc-quota-inputs">
-            {QUOTA_RESOURCES.map(r => {
-              const v = value[r.key];
-              const err =
-                v === undefined
-                  ? undefined
-                  : limitError(v, view.limits[r.key], r.unit);
-              return (
-                <div key={r.key} className="sc-field">
-                  <label className="sc-label" htmlFor={`${id}_${r.key}`}>
-                    {r.label}
-                  </label>
-                  <input
-                    id={`${id}_${r.key}`}
-                    className="sc-input"
-                    type="number"
-                    inputMode="numeric"
-                    step={1}
-                    min={view.limits[r.key]}
-                    value={v ?? ''}
-                    aria-invalid={err ? true : undefined}
-                    aria-describedby={err ? `${id}_${r.key}_err` : undefined}
-                    onChange={e => set(r.key, e.target.value)}
-                  />
-                  {err && (
-                    <div id={`${id}_${r.key}_err`} className="sc-field-error">
-                      {err}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </>
+        </div>
+      )}
+      {/* After a failed fetch the inputs stay usable without a minimum: the
+          quota:set handler still refuses a decrease at approval. */}
+      {where && (view || error) && (
+        <div className="sc-quota-inputs">
+          {QUOTA_RESOURCES.map(r => {
+            const v = value[r.key];
+            const err =
+              v === undefined
+                ? undefined
+                : limitError(v, view?.limits[r.key], r.unit);
+            return (
+              <div key={r.key} className="sc-field">
+                <label className="sc-label" htmlFor={`${id}_${r.key}`}>
+                  {r.label}
+                </label>
+                <input
+                  id={`${id}_${r.key}`}
+                  className="sc-input"
+                  type="number"
+                  inputMode="numeric"
+                  step={1}
+                  min={view?.limits[r.key]}
+                  value={v ?? ''}
+                  aria-invalid={err ? true : undefined}
+                  aria-describedby={err ? `${id}_${r.key}_err` : undefined}
+                  onChange={e => set(r.key, e.target.value)}
+                />
+                {err && (
+                  <div id={`${id}_${r.key}_err`} className="sc-field-error">
+                    {err}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
       )}
     </div>
   );

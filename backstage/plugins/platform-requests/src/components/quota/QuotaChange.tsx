@@ -68,6 +68,15 @@ export function QuotaChange({ request }: { request: Request }) {
   }
   const terminalOther = !pending && request.state !== 'SUCCEEDED';
   const rightTitle = terminalOther ? 'Requested' : 'After';
+  const rows = QUOTA_RESOURCES.map(r => {
+    const after = params[r.key];
+    const before = left?.limits[r.key];
+    const delta =
+      typeof after === 'number' && before !== undefined
+        ? after - before
+        : undefined;
+    return { r, after, before, delta };
+  });
 
   return (
     <div className="sc-quota-change">
@@ -87,39 +96,41 @@ export function QuotaChange({ request }: { request: Request }) {
             </tr>
           </thead>
           <tbody>
-            {QUOTA_RESOURCES.map(r => {
-              const after = params[r.key];
-              const before = left?.limits[r.key];
-              const delta =
-                typeof after === 'number' && before !== undefined
-                  ? after - before
-                  : undefined;
-              return (
-                <tr
-                  key={r.key}
-                  className={delta ? 'sc-quota-change-row' : undefined}
-                >
-                  <td>{r.name}</td>
-                  {left && <td>{`${before} ${r.unit}`}</td>}
-                  {left && <td aria-hidden="true">→</td>}
-                  <td>{`${after ?? '—'} ${r.unit}`}</td>
-                  {left && (
-                    <td>
-                      {delta ? (
-                        <span className="sc-quota-delta">{`${
-                          delta > 0 ? '▲ +' : '▼ '
-                        }${delta}`}</span>
-                      ) : (
-                        <span className="sc-muted">no change</span>
-                      )}
-                    </td>
-                  )}
-                </tr>
-              );
-            })}
+            {rows.map(({ r, after, before, delta }) => (
+              <tr
+                key={r.key}
+                // Only a raise is highlighted: a decrease means approval fails.
+                className={
+                  delta && delta > 0 ? 'sc-quota-change-row' : undefined
+                }
+              >
+                <td>{r.name}</td>
+                {left && <td>{`${before} ${r.unit}`}</td>}
+                {left && <td aria-hidden="true">→</td>}
+                <td>{`${after ?? '—'} ${r.unit}`}</td>
+                {left && (
+                  <td>
+                    {delta ? (
+                      <span
+                        className={
+                          delta > 0 ? 'sc-quota-delta' : 'sc-quota-delta-down'
+                        }
+                      >{`${delta > 0 ? '▲ +' : '▼ '}${delta}`}</span>
+                    ) : (
+                      <span className="sc-muted">no change</span>
+                    )}
+                  </td>
+                )}
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
+      {pending && rows.some(x => (x.delta ?? 0) < 0) && (
+        <div className="sc-field-error" role="alert">
+          Approving will fail: the quota is already above what was requested.
+        </div>
+      )}
     </div>
   );
 }

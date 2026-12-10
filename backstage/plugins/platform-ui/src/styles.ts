@@ -3353,4 +3353,5 @@ button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); ou
 .sc-quota-change-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
 .sc-quota-change .sc-table tbody tr.sc-quota-change-row td { background: hsl(var(--sc-success) / .08); }
 .sc-quota-delta { color: hsl(var(--sc-success)); font-weight: 700; }
+.sc-quota-delta-down { color: hsl(var(--sc-destructive)); font-weight: 700; }
 `;

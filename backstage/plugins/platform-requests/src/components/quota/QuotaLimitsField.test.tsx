@@ -23,8 +23,9 @@ const QUOTAS: QuotaView[] = [
 function renderField(
   root: Record<string, unknown>,
   formData?: Record<string, unknown>,
+  getQuotas: jest.Mock = jest.fn(async () => QUOTAS),
 ) {
-  const api = { getQuotas: jest.fn(async () => QUOTAS) };
+  const api = { getQuotas };
   const onChange = jest.fn();
   const props = {
     formData,
@@ -101,6 +102,22 @@ describe('QuotaLimits field', () => {
       target: { value: '128' },
     });
     expect(onChange).toHaveBeenLastCalledWith({ ...typed, memoryGib: 128 });
+  });
+});
+
+describe('QuotaLimits field after a failed fetch', () => {
+  it('still offers the inputs, integers only, with no minimum', async () => {
+    const { onChange } = renderField(
+      { project: 'payments', location: LOCATION },
+      undefined,
+      jest.fn().mockRejectedValue(new Error('config API 500')),
+    );
+    expect(await screen.findByText('config API 500')).toBeInTheDocument();
+    const cpu = screen.getByLabelText('CPU (cores)');
+    expect(cpu).not.toHaveAttribute('min');
+    expect(screen.queryByText('Current quota')).toBeNull();
+    fireEvent.change(cpu, { target: { value: '3' } });
+    expect(onChange).toHaveBeenLastCalledWith({ cpuCores: 3 });
   });
 });
 
