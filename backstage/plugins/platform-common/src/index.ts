@@ -96,6 +96,59 @@ export interface ArgoSubmitSpec {
   generateName?: string;
 }
 
+export interface WorkflowNode {
+  id: string;
+  name: string;
+  type?: string;
+  phase?: string;
+  podName?: string;
+  children: string[];
+}
+
+export function isWorkflowFailure(phase?: string): boolean {
+  return phase === 'Failed' || phase === 'Error';
+}
+
+export interface ChildWorkflow {
+  name: string;
+  uid?: string;
+  requestIdLabel?: string;
+  phase?: string;
+  nodes: WorkflowNode[];
+  parentName: string;
+  parentNodeId?: string;
+  /**
+   * The launching step was re-run (an Argo retry) after this run was created,
+   * so a newer sibling from the same step supersedes it. Its phase is untouched.
+   */
+  replaced?: boolean;
+}
+
+/**
+ * A related workflow that belongs to the request's own preparation: it carries
+ * the request's `platform.io/request-id`, like the main workflow does. Resource
+ * workflows (the main workflow's children) share its `run_id` but carry no
+ * request ID. Decided by labels only, never by workflow or step names.
+ */
+export function isPreparationWorkflow(
+  workflow: ChildWorkflow,
+  requestId: number,
+): boolean {
+  return workflow.requestIdLabel === String(requestId);
+}
+
+export interface WorkflowInfo {
+  name?: string;
+  requestIdLabel?: string;
+  runId?: string;
+  phase?: string;
+  nodes: WorkflowNode[];
+  childWorkflows?: ChildWorkflow[];
+  childWorkflowsUnavailable?: boolean;
+  /** Suspend steps waiting on an approver, with secret values already masked. */
+  suspendedNodes?: SuspendedNode[];
+}
+
 /**
  * A secret field a request needs materialised into its Kubernetes Secret at
  * approval. `generate` = the backend mints the value at approval (never captured
