@@ -24,6 +24,7 @@ import {
   resourcesRouteRef,
   dashboardRouteRef,
   adminRouteRef,
+  quotaRouteRef,
 } from './routes';
 
 const requestsApi = ApiBlueprint.make({
@@ -127,6 +128,7 @@ const quotaPage = PageBlueprint.make({
   params: {
     path: '/quota',
     title: 'Quota',
+    routeRef: quotaRouteRef,
     noHeader: true,
     icon: <DataUsageIcon />,
     loader: () =>

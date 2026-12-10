@@ -116,6 +116,41 @@ function Row({
   );
 }
 
+/**
+ * Every project × location, so an admin sees the default-0 quotas too, not
+ * only the ones someone has saved. Saved rows whose location is gone (`stale`)
+ * are kept, flagged.
+ */
+function allRows(
+  saved: QuotaRow[],
+  projects: string[],
+  locations: Array<{ label: string; path: string }>,
+): QuotaRow[] {
+  const byKey = new Map(saved.map(r => [rowKey(r), r]));
+  const grid = projects.flatMap(project =>
+    locations.map(
+      l =>
+        byKey.get(rowKey({ project, location: l.path })) ?? {
+          project,
+          location: l.path,
+          limits: { cpuCores: 0, memoryGib: 0, storageGib: 0 },
+          used: {
+            cpuCores: null,
+            memoryGib: null,
+            storageGib: null,
+            syncedAt: null,
+          },
+          updatedBy: null,
+          updatedAt: null,
+          label: l.label,
+          stale: false,
+        },
+    ),
+  );
+  const inGrid = new Set(grid.map(rowKey));
+  return [...grid, ...saved.filter(r => !inGrid.has(rowKey(r)))];
+}
+
 function Quotas() {
   const api = useApi(platformConfigApiRef);
   const [rows, setRows] = useState<QuotaRow[]>();
@@ -129,7 +164,6 @@ function Quotas() {
   const [pickL, setPickL] = useState('');
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [notes, setNotes] = useState<Record<string, Note | undefined>>({});
-  const [addNote, setAddNote] = useState('');
 
   useEffect(() => {
     Promise.all([
@@ -138,48 +172,21 @@ function Quotas() {
       api.getQuotaLocations(),
     ])
       .then(([r, p, l]) => {
-        setRows(r);
+        setRows(allRows(r, p, l));
         setProjects(p);
         setLocations(l);
       })
       .catch(e => setError(String(e)));
   }, [api]);
 
-  const add = () => {
-    if (!pickP || !pickL) return;
-    const loc = locations.find(l => l.path === pickL);
-    setFilter('');
-    if (rows!.some(r => rowKey(r) === `${pickP}|${pickL}`)) {
-      setAddNote('That project and location already have a row.');
-      return;
-    }
-    setAddNote('Added; set the limits and press Save.');
-    setRows([
-      ...rows!,
-      {
-        project: pickP,
-        location: pickL,
-        limits: { cpuCores: 0, memoryGib: 0, storageGib: 0 },
-        used: {
-          cpuCores: null,
-          memoryGib: null,
-          storageGib: null,
-          syncedAt: null,
-        },
-        updatedBy: null,
-        updatedAt: null,
-        label: loc?.label ?? null,
-        stale: false,
-      },
-    ]);
-  };
-
   const q = filter.trim().toLowerCase();
   const shown = rows?.filter(
     r =>
-      !q ||
-      r.project.toLowerCase().includes(q) ||
-      (r.label ?? r.location).toLowerCase().includes(q),
+      (!pickP || r.project === pickP) &&
+      (!pickL || r.location === pickL) &&
+      (!q ||
+        r.project.toLowerCase().includes(q) ||
+        (r.label ?? r.location).toLowerCase().includes(q)),
   );
 
   return (
@@ -209,32 +216,32 @@ function Quotas() {
                 />
               </div>
               <div className="sc-field">
-                <label className="sc-label" htmlFor="quota-add-project">
+                <label className="sc-label" htmlFor="quota-project">
                   Project
                 </label>
                 <select
-                  id="quota-add-project"
+                  id="quota-project"
                   className="sc-select"
                   value={pickP}
                   onChange={e => setPickP(e.target.value)}
                 >
-                  <option value="" />
+                  <option value="">All projects</option>
                   {projects.map(p => (
                     <option key={p}>{p}</option>
                   ))}
                 </select>
               </div>
               <div className="sc-field">
-                <label className="sc-label" htmlFor="quota-add-location">
+                <label className="sc-label" htmlFor="quota-location">
                   Location
                 </label>
                 <select
-                  id="quota-add-location"
+                  id="quota-location"
                   className="sc-select"
                   value={pickL}
                   onChange={e => setPickL(e.target.value)}
                 >
-                  <option value="" />
+                  <option value="">All locations</option>
                   {locations.map(l => (
                     <option key={l.path} value={l.path}>
                       {l.label}
@@ -242,15 +249,7 @@ function Quotas() {
                   ))}
                 </select>
               </div>
-              <Button onClick={add} disabled={!pickP || !pickL}>
-                Add quota
-              </Button>
             </div>
-            {addNote && (
-              <div className="sc-muted" role="status">
-                {addNote}
-              </div>
-            )}
             <div className="sc-table-wrap">
               <table className="sc-table">
                 <thead>

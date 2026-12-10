@@ -31,6 +31,17 @@ const QUOTAS = [
 ];
 const setQuota = jest.fn().mockResolvedValue({});
 
+async function rowOf(project: string, label: string) {
+  await screen.findAllByRole('cell', { name: label });
+  return screen
+    .getAllByRole('row')
+    .find(
+      r =>
+        within(r).queryByRole('cell', { name: project }) &&
+        within(r).queryByRole('cell', { name: label }),
+    )!;
+}
+
 function renderAt(
   path: string,
   { nodes = SEED_NODES, projects = ['checkout', 'payments'] } = {},
@@ -217,9 +228,7 @@ describe('Admin sub-pages', () => {
 
   it('edits and saves a quota row', async () => {
     renderAt('/admin/quotas');
-    const row = (
-      await screen.findByRole('cell', { name: 'Frankfurt' })
-    ).closest('tr')!;
+    const row = await rowOf('checkout', 'Frankfurt');
     expect(row).toHaveTextContent('4 /');
     expect(row).toHaveTextContent('— /');
     fireEvent.change(within(row).getByLabelText('CPU limit'), {
@@ -241,9 +250,7 @@ describe('Admin sub-pages', () => {
     const hold = () => new Promise<object>(resolve => pending.push(resolve));
     setQuota.mockImplementationOnce(hold).mockImplementationOnce(hold);
     renderAt('/admin/quotas');
-    const fra = (
-      await screen.findByRole('cell', { name: 'Frankfurt' })
-    ).closest('tr')!;
+    const fra = await rowOf('checkout', 'Frankfurt');
     const old = screen.getByText('old/path').closest('tr')!;
     fireEvent.change(within(fra).getByLabelText('CPU limit'), {
       target: { value: '32' },
@@ -270,9 +277,7 @@ describe('Admin sub-pages', () => {
 
   it.each(['', '2.7'])('refuses to save the limit %p', async bad => {
     renderAt('/admin/quotas');
-    const row = (
-      await screen.findByRole('cell', { name: 'Frankfurt' })
-    ).closest('tr')!;
+    const row = await rowOf('checkout', 'Frankfurt');
     fireEvent.change(within(row).getByLabelText('CPU limit'), {
       target: { value: bad },
     });
@@ -283,39 +288,31 @@ describe('Admin sub-pages', () => {
 
   it('keeps a draft while the filter hides its row', async () => {
     renderAt('/admin/quotas');
-    const cell = await screen.findByRole('cell', { name: 'Frankfurt' });
-    fireEvent.change(within(cell.closest('tr')!).getByLabelText('CPU limit'), {
+    const cell = await rowOf('checkout', 'Frankfurt');
+    fireEvent.change(within(cell).getByLabelText('CPU limit'), {
       target: { value: '99' },
     });
     fireEvent.change(screen.getByLabelText('Filter'), {
       target: { value: 'zzz' },
     });
-    expect(
-      screen.queryByRole('cell', { name: 'Frankfurt' }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryAllByRole('cell', { name: 'Frankfurt' })).toHaveLength(
+      0,
+    );
     fireEvent.change(screen.getByLabelText('Filter'), {
       target: { value: '' },
     });
-    const back = (
-      await screen.findByRole('cell', { name: 'Frankfurt' })
-    ).closest('tr')!;
+    const back = await rowOf('checkout', 'Frankfurt');
     expect(within(back).getByLabelText('CPU limit')).toHaveValue(99);
   });
 
-  it('says so when Add picks an existing pair', async () => {
+  it('lists every project and location, unsaved ones at 0', async () => {
     renderAt('/admin/quotas');
-    await screen.findByRole('cell', { name: 'Frankfurt' });
-    fireEvent.change(
-      screen.getByLabelText('Project', { selector: '#quota-add-project' }),
-      {
-        target: { value: 'checkout' },
-      },
-    );
-    fireEvent.change(screen.getByLabelText('Location'), {
-      target: { value: 'eu/fra' },
+    const row = await rowOf('payments', 'Frankfurt');
+    expect(row).toHaveTextContent('— /');
+    expect(within(row).getByLabelText('CPU limit')).toHaveValue(0);
+    fireEvent.change(screen.getByLabelText('Project'), {
+      target: { value: 'payments' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Add quota' }));
-    expect(screen.getByText(/already have a row/)).toBeInTheDocument();
     expect(screen.getAllByRole('cell', { name: 'Frankfurt' })).toHaveLength(1);
   });
 });
