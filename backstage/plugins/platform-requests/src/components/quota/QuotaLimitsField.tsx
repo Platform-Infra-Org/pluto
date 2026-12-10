@@ -157,14 +157,18 @@ export function QuotaLimitsFieldComponent(props: any) {
         </div>
       )}
       {where && error && <div className="sc-muted">{error}</div>}
-      {where && !error && !view && <div className="sc-muted">Loading…</div>}
+      {where && !error && !current && <div className="sc-muted">Loading…</div>}
       {/* After a failed fetch the inputs stay usable without a minimum: the
           quota:set handler still refuses a decrease at approval. */}
-      {where && (view || error) && (
-        <div className="sc-quota-limits">
+      {/* Once shown, the box stays while another project or location loads:
+          the old numbers stay until the new ones arrive, rather than the box
+          being swapped for "Loading…" and rebuilt. */}
+      {where && (current || error) && (
+        <div className="sc-quota-limits" aria-busy={!view && !error}>
           {QUOTA_RESOURCES.map(r => {
             const v = value[r.key];
             const cur = view?.limits[r.key];
+            const shown = cur ?? current?.view.limits[r.key];
             const err =
               v === undefined ? undefined : limitError(v, cur, r.unit);
             return (
@@ -174,7 +178,7 @@ export function QuotaLimitsFieldComponent(props: any) {
                 </label>
                 <div className="sc-quota-limit-row">
                   <span className="sc-muted sc-quota-limit-current">
-                    {cur === undefined ? '' : `current ${cur}`}
+                    {shown === undefined || error ? '' : `current ${shown}`}
                   </span>
                   <input
                     id={`${id}_${r.key}`}

@@ -109,6 +109,40 @@ describe('QuotaLimits field', () => {
   });
 });
 
+describe('QuotaLimits field when the location changes', () => {
+  it('keeps the inputs on screen while the new quota loads', async () => {
+    let release: (q: QuotaView[]) => void = () => {};
+    const getQuotas = jest
+      .fn()
+      .mockResolvedValueOnce(QUOTAS)
+      .mockImplementationOnce(
+        () => new Promise<QuotaView[]>(r => (release = r)),
+      );
+    const { view, props } = renderField(
+      { project: 'payments', location: LOCATION },
+      CURRENT,
+      getQuotas,
+    );
+    await screen.findByText('current 20');
+    view.rerender(
+      <TestApiProvider apis={[[platformConfigApiRef, { getQuotas }]] as never}>
+        <QuotaLimitsFieldComponent
+          {...(props as any)}
+          registry={{
+            formContext: {
+              formData: { project: 'checkout', location: LOCATION },
+            },
+          }}
+        />
+      </TestApiProvider>,
+    );
+    expect(screen.queryByText('Loading…')).toBeNull();
+    expect(screen.getByLabelText('CPU (cores)')).toBeInTheDocument();
+    release([{ ...QUOTAS[0], limits: { ...CURRENT, cpuCores: 40 } }]);
+    expect(await screen.findByText('current 40')).toBeInTheDocument();
+  });
+});
+
 describe('QuotaLimits field after a failed fetch', () => {
   it('still offers the inputs, integers only, with no minimum', async () => {
     const { onChange } = renderField(
