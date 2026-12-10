@@ -106,4 +106,28 @@ describe('QuotaPage', () => {
       await screen.findByRole('heading', { name: 'eu-west' }),
     ).toBeInTheDocument();
   });
+
+  it("clears the old project's numbers while the new one loads", async () => {
+    const api = renderPage();
+    await screen.findByRole('img', { name: '14 of 20 cores used' });
+    api.getQuotas.mockReturnValueOnce(new Promise(() => {}));
+    fireEvent.change(screen.getByLabelText('Project'), {
+      target: { value: 'payments' },
+    });
+    expect(api.getQuotas).toHaveBeenLastCalledWith('payments');
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.queryByText(/of 20 cores/)).toBeNull();
+  });
+
+  it('says so when the location has no quota row', async () => {
+    const api = renderPage();
+    await screen.findByRole('img', { name: '14 of 20 cores used' });
+    api.getQuotas.mockResolvedValueOnce([]);
+    fireEvent.change(screen.getByLabelText('Project'), {
+      target: { value: 'payments' },
+    });
+    expect(
+      await screen.findByText('No locations configured.'),
+    ).toBeInTheDocument();
+  });
 });

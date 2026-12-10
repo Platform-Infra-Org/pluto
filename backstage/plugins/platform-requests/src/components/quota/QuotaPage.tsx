@@ -32,7 +32,7 @@ export function QuotaPage() {
   const [locations, setLocations] = useState<Location[]>([]);
   const [project, setProject] = useState('');
   const [location, setLocation] = useState('');
-  const [quotas, setQuotas] = useState<QuotaView[]>([]);
+  const [quotas, setQuotas] = useState<QuotaView[]>(); // undefined while loading
   const [error, setError] = useState<string>();
 
   useEffect(() => {
@@ -49,6 +49,9 @@ export function QuotaPage() {
   useEffect(() => {
     if (!project) return undefined;
     let live = true;
+    // Never show one project's numbers under another's selection.
+    setQuotas(undefined);
+    setError(undefined);
     api
       .getQuotas(project)
       .then(q => live && setQuotas(q))
@@ -58,7 +61,7 @@ export function QuotaPage() {
     };
   }, [api, project]);
 
-  const quota = quotas.find(q => q.location === location);
+  const quota = quotas?.find(q => q.location === location);
   const label = locations.find(l => l.path === location)?.label ?? location;
 
   return (
@@ -122,6 +125,9 @@ export function QuotaPage() {
               </select>
             </div>
           </div>
+        )}
+        {quotas && !quota && (
+          <div className="sc-muted">No locations configured.</div>
         )}
         {quota && (
           <Card className="sc-quota-card">
