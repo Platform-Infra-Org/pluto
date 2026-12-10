@@ -48,15 +48,10 @@ function Row({
     return () => clearTimeout(t);
   }, [saved]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = async () => {
-    const nums = KEYS.map(([k]) => [k, Number(draft[k])] as const);
+    // An empty box shows a faint 0 and means 0.
+    const nums = KEYS.map(([k]) => [k, Number(draft[k] || 0)] as const);
     if (
-      nums.some(
-        ([k, n]) =>
-          draft[k].trim() === '' ||
-          !Number.isInteger(n) ||
-          n < 0 ||
-          n > 2147483647,
-      )
+      nums.some(([, n]) => !Number.isInteger(n) || n < 0 || n > 2147483647)
     ) {
       onNote({
         text: 'Limits must be whole numbers from 0 to 2147483647',
@@ -97,7 +92,9 @@ function Row({
             min={0}
             step={1}
             aria-label={`${name} limit`}
-            value={draft[k]}
+            // A 0 shows as a faint placeholder, so typing doesn't append to it.
+            placeholder="0"
+            value={draft[k] === '0' ? '' : draft[k]}
             onChange={e => {
               onDraft({ ...draft, [k]: e.target.value });
               onNote(undefined);

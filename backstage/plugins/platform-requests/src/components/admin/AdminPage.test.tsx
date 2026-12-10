@@ -281,7 +281,7 @@ describe('Admin sub-pages', () => {
     expect(row).toHaveTextContent('location removed');
   });
 
-  it.each(['', '2.7'])('refuses to save the limit %p', async bad => {
+  it.each(['-1', '2.7'])('refuses to save the limit %p', async bad => {
     renderAt('/admin/quotas');
     const row = await rowOf('checkout', 'Frankfurt');
     fireEvent.change(within(row).getByLabelText('CPU limit'), {
@@ -311,11 +311,27 @@ describe('Admin sub-pages', () => {
     expect(within(back).getByLabelText('CPU limit')).toHaveValue(99);
   });
 
+  it('shows a 0 limit as a placeholder and saves an empty box as 0', async () => {
+    renderAt('/admin/quotas');
+    const row = await rowOf('payments', 'Frankfurt');
+    const cpu = within(row).getByLabelText('CPU limit');
+    expect(cpu).toHaveValue(null);
+    expect(cpu).toHaveAttribute('placeholder', '0');
+    fireEvent.change(cpu, { target: { value: '5' } });
+    fireEvent.click(within(row).getByRole('button', { name: 'Save' }));
+    expect(setQuota).toHaveBeenCalledWith({
+      project: 'payments',
+      location: 'eu/fra',
+      cpuCores: 5,
+      memoryGib: 0,
+      storageGib: 0,
+    });
+  });
+
   it('lists every project and location, unsaved ones at 0', async () => {
     renderAt('/admin/quotas');
     const row = await rowOf('payments', 'Frankfurt');
     expect(row).toHaveTextContent('used —');
-    expect(within(row).getByLabelText('CPU limit')).toHaveValue(0);
     fireEvent.change(screen.getByLabelText('Project'), {
       target: { value: 'payments' },
     });
