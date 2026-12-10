@@ -7,6 +7,30 @@ import { platformConfigApiRef } from '../../platformConfigApi';
 import { SEED_NODES } from '../../adminFixtures';
 import { AdminPage } from './AdminPage';
 
+const QUOTAS = [
+  {
+    project: 'checkout',
+    location: 'eu/fra',
+    limits: { cpuCores: 16, memoryGib: 64, storageGib: 500 },
+    used: { cpuCores: 4, memoryGib: null, storageGib: 100, syncedAt: null },
+    updatedBy: null,
+    updatedAt: null,
+    label: 'Frankfurt',
+    stale: false,
+  },
+  {
+    project: 'payments',
+    location: 'old/path',
+    limits: { cpuCores: 1, memoryGib: 1, storageGib: 1 },
+    used: { cpuCores: null, memoryGib: null, storageGib: null, syncedAt: null },
+    updatedBy: null,
+    updatedAt: null,
+    label: null,
+    stale: true,
+  },
+];
+const setQuota = jest.fn().mockResolvedValue({});
+
 function renderAt(
   path: string,
   { nodes = SEED_NODES, projects = ['checkout', 'payments'] } = {},
@@ -30,6 +54,10 @@ function renderAt(
         : [],
     }),
     getProjects: async () => projects,
+    getAllQuotas: async () => QUOTAS,
+    getQuotaProjects: async () => ['checkout', 'payments'],
+    getQuotaLocations: async () => [{ label: 'Frankfurt', path: 'eu/fra' }],
+    setQuota,
   };
   return render(
     <TestApiProvider
@@ -59,6 +87,9 @@ describe('AdminPage hub', () => {
     expect(
       within(infra).getByRole('link', { name: 'Coordinates' }),
     ).toHaveAttribute('href', '/admin/coordinates');
+    expect(
+      within(infra).getByRole('link', { name: 'Quota management' }),
+    ).toHaveAttribute('href', '/admin/quotas');
     expect(
       within(infra).queryByRole('link', { name: /Naming/ }),
     ).not.toBeInTheDocument();
@@ -180,5 +211,32 @@ describe('Admin sub-pages', () => {
     expect(
       await screen.findByText('No coordinates loaded yet'),
     ).toBeInTheDocument();
+  });
+
+  it('edits and saves a quota row', async () => {
+    renderAt('/admin/quotas');
+    const row = (
+      await screen.findByRole('cell', { name: 'Frankfurt' })
+    ).closest('tr')!;
+    expect(row).toHaveTextContent('4 /');
+    expect(row).toHaveTextContent('— /');
+    fireEvent.change(within(row).getByLabelText('CPU limit'), {
+      target: { value: '32' },
+    });
+    fireEvent.click(within(row).getByRole('button', { name: 'Save' }));
+    expect(setQuota).toHaveBeenCalledWith({
+      project: 'checkout',
+      location: 'eu/fra',
+      cpuCores: 32,
+      memoryGib: 64,
+      storageGib: 500,
+    });
+    expect(await within(row).findByText('Saved')).toBeInTheDocument();
+  });
+
+  it('marks a row whose location was removed', async () => {
+    renderAt('/admin/quotas');
+    const row = (await screen.findByText('old/path')).closest('tr')!;
+    expect(row).toHaveTextContent('location removed');
   });
 });

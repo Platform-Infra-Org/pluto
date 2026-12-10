@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { CardHeader, Page, PageHeader } from '@internal/plugin-platform-ui';
 import { ProjectsPage } from './ProjectsPage';
 import { CoordinatesPage } from './CoordinatesPage';
+import { QuotasPage } from './QuotasPage';
 
 type Section = {
   title: string;
@@ -24,6 +25,7 @@ const SECTIONS: Section[] = [
     links: [
       { label: 'Coordinates', to: '/admin/coordinates' },
       { label: 'Projects', to: '/admin/projects' },
+      { label: 'Quota management', to: '/admin/quotas' },
     ],
   },
   {
@@ -84,6 +86,7 @@ export function AdminPage() {
       <Route index element={<AdminHub />} />
       <Route path="coordinates" element={<CoordinatesPage />} />
       <Route path="projects" element={<ProjectsPage />} />
+      <Route path="quotas" element={<QuotasPage />} />
     </Routes>
   );
 }
