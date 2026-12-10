@@ -2,11 +2,14 @@ import {
   coreServices,
   createBackendPlugin,
 } from '@backstage/backend-plugin-api';
+import { readDurationFromConfig } from '@backstage/config';
+import { durationToMilliseconds } from '@backstage/types';
 import { catalogServiceRef } from '@backstage/plugin-catalog-node';
 import { createExternalVerifier, readAuthEnv } from './externalAuth';
 import { importOnce } from './importOnce';
 import { createQuotaRouter } from './quotaRouter';
 import { QuotaStore } from './quotaStore';
+import { fakeUsageSource, syncUsage } from './quotaUsage';
 import { createRouter } from './router';
 import { ConfigStore } from './store';
 
@@ -28,6 +31,7 @@ export const platformConfigPlugin = createBackendPlugin({
         userInfo: coreServices.userInfo,
         httpRouter: coreServices.httpRouter,
         database: coreServices.database,
+        scheduler: coreServices.scheduler,
         catalog: catalogServiceRef,
       },
       async init({
@@ -38,6 +42,7 @@ export const platformConfigPlugin = createBackendPlugin({
         userInfo,
         httpRouter,
         database,
+        scheduler,
         catalog,
       }) {
         const store = await ConfigStore.create(database);
@@ -70,9 +75,31 @@ export const platformConfigPlugin = createBackendPlugin({
         // Same rule as the requests backend's isAdminRef: no groups, no admin.
         const adminGroups =
           config.getOptionalStringArray('platform.rbac.adminGroups') ?? [];
+        const quotaStore = await QuotaStore.create(database);
+
+        // Production leaves the source unset until the real one exists.
+        const usageCfg = config.getOptionalConfig('platform.config.quotaUsage');
+        const frequency = usageCfg?.has('frequency')
+          ? readDurationFromConfig(usageCfg, { key: 'frequency' })
+          : { minutes: 5 };
+        if (usageCfg?.getOptionalString('source') === 'fake') {
+          await scheduler.scheduleTask({
+            id: 'config-quota-usage',
+            frequency,
+            timeout: { minutes: 2 },
+            fn: async () => {
+              const r = await syncUsage(quotaStore, fakeUsageSource(), logger);
+              logger.info(
+                `quota usage sync: ${r.synced} synced, ${r.failed} failed`,
+              );
+            },
+          });
+        }
+
         const quotas = createQuotaRouter({
           httpAuth,
-          quotaStore: await QuotaStore.create(database),
+          quotaStore,
+          usageStaleAfterMs: 3 * durationToMilliseconds(frequency),
           store,
           listProjects,
           principalOf: async credentials => {

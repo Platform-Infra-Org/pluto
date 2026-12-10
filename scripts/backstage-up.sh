@@ -49,6 +49,9 @@ platform:
   # once, on startup, while its tables are empty.
   config:
     importDir: ${REPO_ROOT}/deploy/dev/config-api
+    # Fill quota usage with deterministic numbers; production leaves it unset.
+    quotaUsage:
+      source: fake
 EOF
 )"
   if [ -s "$LOCAL_CONFIG" ]; then

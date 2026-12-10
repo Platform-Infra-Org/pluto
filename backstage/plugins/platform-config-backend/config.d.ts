@@ -1,3 +1,5 @@
+import { HumanDuration } from '@backstage/types';
+
 export interface Config {
   platform?: {
     config?: {
@@ -8,6 +10,15 @@ export interface Config {
        * the one-time migration from config-api, and the dev stack's seed.
        */
       importDir?: string;
+      /**
+       * Where quota usage comes from. Unset (production) means no sync;
+       * `fake` fills deterministic numbers for the dev stack.
+       */
+      quotaUsage?: {
+        source?: 'fake';
+        /** How often to sync. Default every 5 minutes. */
+        frequency?: HumanDuration;
+      };
     };
   };
 }
