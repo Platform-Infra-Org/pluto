@@ -1,0 +1,59 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: change-quota
+  title: Change quota
+  description: Needs platform admin approval. Applied as soon as it is approved.
+  tags:
+    - quota
+spec:
+  owner: group:default/platform-admins
+  type: quota
+  parameters:
+    - title: New limits
+      required:
+        - project
+        - location
+        - cpuCores
+        - memoryGib
+        - storageGib
+      properties:
+        project:
+          type: string
+          title: Project
+          ui:field: DynamicSelect
+          ui:options: { pluginPath: config/quotas/projects }
+        location:
+          type: string
+          title: Location
+          ui:field: DynamicSelect
+          ui:options: { pluginPath: config/quotas/locations }
+        cpuCores: { type: integer, title: CPU cores, minimum: 0 }
+        memoryGib: { type: integer, title: Memory (GiB), minimum: 0 }
+        storageGib: { type: integer, title: Storage (GiB), minimum: 0 }
+        reason:
+          type: string
+          title: Reason
+          ui:widget: textarea
+  steps:
+    - id: submit
+      name: Submit request
+      action: platform:request:submit
+      input:
+        resourceType: quota
+        resourceName: quota-${{ parameters.project }}
+        kind: CREATE
+        params:
+          reason: ${{ parameters.reason }}
+        internalAction:
+          name: quota:set
+          params:
+            project: ${{ parameters.project }}
+            location: ${{ parameters.location }}
+            cpuCores: ${{ parameters.cpuCores }}
+            memoryGib: ${{ parameters.memoryGib }}
+            storageGib: ${{ parameters.storageGib }}
+  output:
+    links:
+      - title: Open request
+        url: /requests/${{ steps.submit.output.requestId }}

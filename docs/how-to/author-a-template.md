@@ -118,6 +118,12 @@ spec:
         url: /requests/${{ steps.submit.output.requestId }}
 ```
 
+To change something inside Backstage instead of running a workflow (today
+only `quota:set`, see `change-quota`), replace `argoSubmit` with
+`internalAction: { name, params }`. It is CREATE-only, cannot be combined with
+`argoSubmit` or cleanup, and only a platform admin can approve it: approval runs
+the action in-process and the request goes straight to `SUCCEEDED` or `FAILED`.
+
 Two templating layers meet here — keep them straight:
 `${{ parameters.x }}` is **Scaffolder** (form input); `<< token >>` is resolved by
 **the backend at submit time**. See **[Submit tokens](../reference/tokens.md)**.

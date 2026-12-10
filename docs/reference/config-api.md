@@ -13,7 +13,7 @@ catalog's groups in the `default` namespace and are managed there, not here.
 
 ## Routes
 
-All `GET`. Coordinates are query parameters.
+All `GET` unless noted. Coordinates are query parameters.
 
 | Route | Returns | Errors |
 |---|---|---|
@@ -23,6 +23,25 @@ All `GET`. Coordinates are query parameters.
 | `/config?space&network&region&island&environment&project` | `{ "metadata": {…}, "configurations": {…} }` — `config` merged root → environment, deeper wins | `422` when any of the six is missing or unknown; `404 {"detail": "No matching configuration metrics located."}` |
 | `/naming?…` (all optional) | `{ "metadata": {…}, "naming_parts": {…} }` — tokens per supplied level (`{}` where none); with no level given, the whole dictionary | `422` for an unknown value; `404 {"detail": "Target translation guidelines missing."}` |
 | `/nodes` | `{ "nodes": [...], "naming": [...] }` — the raw rows, for the Admin settings › Coordinates page | pluto credentials only |
+
+### Quota routes
+
+Per-project quotas, per island location. Members see their own projects;
+admins see all.
+
+| Route | Returns | Errors |
+|---|---|---|
+| `GET /quotas/projects` | `{ "<project>": "<project>" }` — the caller's projects (a `DynamicSelect` map) | — |
+| `GET /quotas/locations` | `{ "<label>": "<path>" }` — island locations | — |
+| `GET /quotas?project=` | `{ "project", "quotas": [{ "location", "label", "limits", "used", "usageStale" }] }` — one row per location, zero limits where unset; `used` is `null` until synced | `403` not a member; `404` unknown project; `422` empty project |
+| `GET /quotas` (no `project`) | `{ "quotas": [...] }` — every stored row, with `label` and `stale` | `403` non-admin |
+| `PUT /quotas` | body `{ project, location, cpuCores, memoryGib, storageGib, updatedBy? }`; returns the stored row. Limits are integers `0`–`2147483647` | `403` non-admin; `422` bad limit, unknown project or location |
+
+`updatedBy` is honoured only for service callers (the `quota:set` internal
+action sends `request:<id>`); users are recorded as themselves. Usage is
+filled by a scheduled sync, `platform.config.quotaUsage.source` (only `fake`,
+dev-only, exists; unset leaves usage unknown) every
+`platform.config.quotaUsage.frequency` (default 5 minutes).
 
 `metadata` echoes all six coordinates, `null` where omitted.
 
