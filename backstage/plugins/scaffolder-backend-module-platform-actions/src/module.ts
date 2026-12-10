@@ -48,12 +48,16 @@ export function createRequestSubmitAction(services: {
     schema: {
       input: {
         resourceType: z =>
-          z.string().describe('Resource type; also the default WorkflowTemplate name.'),
+          z
+            .string()
+            .describe('Resource type; also the default WorkflowTemplate name.'),
         resourceName: z =>
           z
             .string()
             .optional()
-            .describe('Name of the resource to act on. Required unless resourceNames is given.'),
+            .describe(
+              'Name of the resource to act on. Required unless resourceNames is given.',
+            ),
         resourceNames: z =>
           z
             .array(z.string())
@@ -88,16 +92,25 @@ export function createRequestSubmitAction(services: {
               namespace: z
                 .string()
                 .optional()
-                .describe('Argo namespace to submit into. Default: platform.argo.namespace.'),
+                .describe(
+                  'Argo namespace to submit into. Default: platform.argo.namespace.',
+                ),
               resourceKind: z
-                .enum(['WorkflowTemplate', 'ClusterWorkflowTemplate', 'CronWorkflow'])
+                .enum([
+                  'WorkflowTemplate',
+                  'ClusterWorkflowTemplate',
+                  'CronWorkflow',
+                ])
                 .optional()
                 .describe('Argo resource kind. Default: WorkflowTemplate.'),
               workflowTemplate: z
                 .string()
                 .optional()
                 .describe('Template name to submit. Default: resourceType.'),
-              entrypoint: z.string().optional().describe('Override the template entrypoint.'),
+              entrypoint: z
+                .string()
+                .optional()
+                .describe('Override the template entrypoint.'),
               serviceAccount: z
                 .string()
                 .optional()
@@ -127,14 +140,30 @@ export function createRequestSubmitAction(services: {
               labels: z
                 .record(z.string())
                 .optional()
-                .describe('Workflow labels (the request-id label is always added).'),
-              annotations: z.record(z.string()).optional().describe('Workflow annotations.'),
+                .describe(
+                  'Workflow labels (the request-id label is always added).',
+                ),
+              annotations: z
+                .record(z.string())
+                .optional()
+                .describe('Workflow annotations.'),
             })
             .optional()
             .describe(
               'Full control over the Argo submit. String values support << token >> ' +
                 'templating: requestId, resourceName, resourceType, requester, paramsJson, ' +
                 'params.<field>. Omit for default behavior.',
+            ),
+        internalAction: z =>
+          z
+            .object({
+              name: z.string().describe('Registered internal action name.'),
+              params: z.record(z.any()).describe('Parameters for the action.'),
+            })
+            .optional()
+            .describe(
+              'Run a registered in-process action on approval instead of an ' +
+                'Argo workflow. Admin-approved only; not with argoSubmit.',
             ),
         secrets: z =>
           z
@@ -220,12 +249,13 @@ export function createRequestSubmitAction(services: {
           params: ctx.input.params ?? {},
           scaffolderTaskId: ctx.task.id,
           ...(ctx.input.argoSubmit ? { argoSubmit: ctx.input.argoSubmit } : {}),
+          ...(ctx.input.internalAction
+            ? { internalAction: ctx.input.internalAction }
+            : {}),
           ...(ctx.input.resultOutput
             ? { resultOutput: ctx.input.resultOutput }
             : {}),
-          ...(secretSpec.length
-            ? { secretSpec, secretValues }
-            : {}),
+          ...(secretSpec.length ? { secretSpec, secretValues } : {}),
           requester,
         }),
       });
@@ -237,9 +267,9 @@ export function createRequestSubmitAction(services: {
       const created = (await res.json()) as { id: number };
       ctx.output('requestId', created.id);
       ctx.logger.info(
-        `Created request #${created.id} for ${requester} (${ctx.input.resourceType}/${
-          ctx.input.resourceName ?? `${names!.length} resources`
-        })`,
+        `Created request #${created.id} for ${requester} (${
+          ctx.input.resourceType
+        }/${ctx.input.resourceName ?? `${names!.length} resources`})`,
       );
     },
   });

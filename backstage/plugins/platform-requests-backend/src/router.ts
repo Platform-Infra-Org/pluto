@@ -34,6 +34,7 @@ import { RequestsStore } from './store';
 import { Cipher } from './crypto';
 import { filterSuppliedOutputs } from './suspend';
 import { presignUpload, UploadConfig, validateUpload } from './uploads';
+import { InternalActions, runInternalAction } from './internalActions';
 
 /**
  * Resolves the acting user's admin flag + raw group memberships (from their
@@ -136,6 +137,8 @@ export interface RouterOptions {
   ) => Promise<boolean>;
   /** Called on APPROVED before flipping to IN_PROGRESS. No-op until P2. */
   submitWorkflow?: (request: PlatformRequest) => Promise<void>;
+  /** In-process handlers a request may name instead of a workflow. Default none. */
+  internalActions?: InternalActions;
   /** Envelope cipher for user-provided secrets; absent when no key is configured. */
   cipher?: Cipher;
   /** Whether platform.secrets is enabled (gates requests that need a Secret). */
@@ -199,6 +202,10 @@ const newRequestSchema = z
     policy: policySchema.optional(),
     // Loose: the spec is validated/normalized when building the Argo submit body.
     argoSubmit: z.record(z.any()).optional(),
+    // Runs in-process on approval instead of a workflow (admin-approved only).
+    internalAction: z
+      .object({ name: z.string().min(1), params: z.record(z.unknown()) })
+      .optional(),
     // Argo output parameter to read on success (created resource ref/URL).
     resultOutput: z.string().optional(),
     // Secret fields to materialise at approval (see SecretFieldSpec).
@@ -266,6 +273,7 @@ export async function createRouter(
     options.mayDeleteLookup ??
     (async (_u, _t, names) => ({ allowed: false, denied: names }));
   const submitWorkflow = options.submitWorkflow ?? (async () => undefined);
+  const internalActions = options.internalActions ?? {};
   const cipher: Cipher | undefined = options.cipher;
 
   const router = Router();
@@ -313,6 +321,19 @@ export async function createRouter(
       );
       if (decision.result !== AuthorizeResult.ALLOW) {
         throw new NotAllowedError('Not allowed to create requests');
+      }
+    }
+
+    if (data.internalAction) {
+      if (data.argoSubmit || data.kind !== 'CREATE' || data.cleanupKey) {
+        throw new InputError(
+          'internalAction requires a CREATE request without argoSubmit',
+        );
+      }
+      if (!Object.hasOwn(internalActions, data.internalAction.name)) {
+        throw new InputError(
+          `Unknown internal action ${data.internalAction.name}`,
+        );
       }
     }
 
@@ -795,6 +816,10 @@ export async function createRouter(
         );
 
       const { isAdmin, groups } = await principalResolver(credentials);
+      // An internal action changes platform state directly, with no workflow
+      // or Git review in between — the template's approver group is not enough.
+      if (request.internalAction && !isAdmin)
+        throw new NotAllowedError('Only admins approve this request');
       if (decision === 'approve' && request.cleanupPayloadHash) {
         if (!options.cleanupRegistry)
           throw new InputError(
@@ -818,7 +843,21 @@ export async function createRouter(
       await store.addApproval(request.id, approval);
       await store.setState(request.id, nextState);
 
-      if (nextState === 'APPROVED') {
+      if (nextState === 'APPROVED' && request.internalAction) {
+        // No workflow: the handler is the whole job, so it lands terminal here
+        // and the poller (which only advances requests with a workflow) never
+        // sees it. Failure takes the same shape as a failed submit below.
+        const result = await runInternalAction(
+          internalActions,
+          (await store.get(request.id))!,
+        );
+        if (result.ok) {
+          await store.setState(request.id, 'SUCCEEDED');
+        } else {
+          await store.setWorkflow(request.id, { error: result.error });
+          await store.setState(request.id, 'FAILED');
+        }
+      } else if (nextState === 'APPROVED') {
         try {
           await submitWorkflow((await store.get(request.id))!);
           await store.setState(request.id, 'IN_PROGRESS');

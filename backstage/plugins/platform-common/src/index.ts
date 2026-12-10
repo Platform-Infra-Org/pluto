@@ -97,6 +97,15 @@ export interface ArgoSubmitSpec {
 }
 
 /**
+ * An in-process handler a request runs on approval instead of an Argo
+ * workflow. `name` must be registered with the requests backend.
+ */
+export interface InternalAction {
+  name: string;
+  params: Record<string, unknown>;
+}
+
+/**
  * A secret field a request needs materialised into its Kubernetes Secret at
  * approval. `generate` = the backend mints the value at approval (never captured
  * from the user); `provided` = the user supplied it at submit (held
@@ -254,6 +263,8 @@ export interface Request {
   ownerGroup?: string;
   /** Per-request Argo submit spec; absent = default behavior. */
   argoSubmit?: ArgoSubmitSpec;
+  /** Runs this in-process on approval instead of submitting a workflow. Admin-approved only. */
+  internalAction?: InternalAction;
   /**
    * Name of the Argo workflow **output parameter** to read when the workflow
    * succeeds — its value identifies the created resource (a catalog name or a
@@ -303,6 +314,8 @@ export interface NewRequest {
   scaffolderTaskId?: string;
   policy?: ApprovalPolicy;
   argoSubmit?: ArgoSubmitSpec;
+  /** Mutually exclusive with `argoSubmit`; CREATE only. */
+  internalAction?: InternalAction;
   resultOutput?: string;
   /** Secret fields to materialise at approval (see {@link SecretFieldSpec}). */
   secretSpec?: SecretFieldSpec[];

@@ -341,6 +341,7 @@ describe('createRouter', () => {
       kind: string,
     ) => Promise<{ argoSubmit?: unknown } | undefined>;
     submitWorkflow?: jest.Mock<Promise<void>, [PlatformRequest]>;
+    internalActions?: RouterOptions['internalActions'];
     cipher?: Cipher;
     secretsEnabled?: boolean;
     reconcileRequest?: jest.Mock<Promise<ReconcileOutcome>, [PlatformRequest]>;
@@ -369,6 +370,7 @@ describe('createRouter', () => {
       ownerResolver: opts.ownerResolver,
       verbConfigResolver: opts.verbConfigResolver,
       submitWorkflow: opts.submitWorkflow,
+      internalActions: opts.internalActions,
       cipher: opts.cipher,
       secretsEnabled: opts.secretsEnabled,
       reconcileRequest: opts.reconcileRequest,
@@ -785,6 +787,96 @@ describe('createRouter', () => {
       .send({});
     expect(res.status).toBe(200);
     expect(res.body.state).toBe('IN_PROGRESS');
+  });
+
+  describe('internal-action requests', () => {
+    const INTERNAL = {
+      ...NEW_REQUEST,
+      internalAction: { name: 'quota:set', params: { cpu: 4 } },
+    };
+    const groupMember: PrincipalResolver = async credentials => ({
+      isAdmin:
+        (credentials.principal as { userEntityRef?: string }).userEntityRef ===
+        'user:default/admin',
+      groups: ['group:default/team-a'],
+    });
+    const setup = (handler: jest.Mock) => {
+      const submitWorkflow = jest.fn<Promise<void>, [PlatformRequest]>();
+      return makeApp({
+        result: AuthorizeResult.ALLOW,
+        ownerResolver: async () => 'group:default/team-a',
+        principalResolver: groupMember,
+        submitWorkflow,
+        internalActions: { 'quota:set': handler },
+      }).then(r => ({ ...r, submitWorkflow }));
+    };
+
+    it('refuses an unknown action name (400)', async () => {
+      const { app } = await setup(jest.fn());
+      const res = await request(app)
+        .post('/requests')
+        .send({ ...INTERNAL, internalAction: { name: 'x', params: {} } });
+      expect(res.status).toBe(400);
+    });
+
+    it('refuses internalAction combined with argoSubmit (400)', async () => {
+      const { app } = await setup(jest.fn());
+      const res = await request(app)
+        .post('/requests')
+        .send({ ...INTERNAL, argoSubmit: { workflowTemplate: 'w' } });
+      expect(res.status).toBe(400);
+    });
+
+    it('refuses internalAction on a non-CREATE kind (400)', async () => {
+      const { app } = await setup(jest.fn());
+      const res = await request(app)
+        .post('/requests')
+        .send({ ...INTERNAL, kind: 'UPDATE' });
+      expect(res.status).toBe(400);
+    });
+
+    it('a non-admin in the approver group cannot approve (403)', async () => {
+      const { app, store } = await setup(jest.fn());
+      const created = await request(app).post('/requests').send(INTERNAL);
+      expect(created.status).toBe(201);
+      expect(created.body.internalAction).toEqual(INTERNAL.internalAction);
+      const res = await request(app)
+        .post(`/requests/${created.body.id}/approve`)
+        .send({});
+      expect(res.status).toBe(403);
+      expect((await store.get(created.body.id))!.state).toBe(
+        'PENDING_APPROVAL',
+      );
+    });
+
+    it('admin approves; handler resolves -> SUCCEEDED without a workflow', async () => {
+      const handler = jest.fn().mockResolvedValue(undefined);
+      const { app, submitWorkflow } = await setup(handler);
+      const created = await request(app).post('/requests').send(INTERNAL);
+      const res = await request(app)
+        .post(`/requests/${created.body.id}/approve`)
+        .set('Authorization', asAdmin)
+        .send({});
+      expect(res.status).toBe(200);
+      expect(res.body.state).toBe('SUCCEEDED');
+      expect(handler).toHaveBeenCalledWith(
+        expect.objectContaining({ internalAction: INTERNAL.internalAction }),
+      );
+      expect(submitWorkflow).not.toHaveBeenCalled();
+    });
+
+    it('admin approves; handler throws -> FAILED with the error', async () => {
+      const { app, store } = await setup(
+        jest.fn().mockRejectedValue(new Error('boom')),
+      );
+      const created = await request(app).post('/requests').send(INTERNAL);
+      const res = await request(app)
+        .post(`/requests/${created.body.id}/approve`)
+        .set('Authorization', asAdmin)
+        .send({});
+      expect(res.body.state).toBe('FAILED');
+      expect((await store.get(created.body.id))!.error).toBe('boom');
+    });
   });
 
   it('rejects a request -> REJECTED', async () => {
@@ -1843,7 +1935,6 @@ describe('createRouter', () => {
         'AP South (Mumbai)': 'ap-south-1',
       });
     });
-
   });
 
   describe('maintenance mode', () => {

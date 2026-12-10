@@ -631,6 +631,8 @@ export const platformRequestsPlugin = createBackendPlugin({
               request.cleanupTargets
                 ? cleanupBatch.start(request)
                 : submitWorkflow(request),
+            // Filled by the quota task (`quota:set`).
+            internalActions: {},
             onCreated: notify.approvalNeeded,
             onDecided: notify.decided,
             workflowNodesFor: (name, namespace) =>

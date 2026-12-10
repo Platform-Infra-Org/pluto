@@ -9,6 +9,7 @@ import {
   CleanupOrigin,
   ApprovalPolicy,
   ArgoSubmitSpec,
+  InternalAction,
   NewRequest,
   Request,
   RequestKind,
@@ -46,6 +47,7 @@ type RequestRow = {
   requester: string;
   owner_group: string | null;
   argo_submit: string | null;
+  internal_action: string | null;
   result_output: string | null;
   result_ref: string | null;
   workflow_name: string | null;
@@ -128,6 +130,9 @@ export class RequestsStore {
       requester: input.requester,
       owner_group: input.ownerGroup ?? null,
       argo_submit: input.argoSubmit ? JSON.stringify(input.argoSubmit) : null,
+      internal_action: input.internalAction
+        ? JSON.stringify(input.internalAction)
+        : null,
       result_output: input.resultOutput ?? null,
       secret_spec: input.secretSpec ? JSON.stringify(input.secretSpec) : null,
       secret_enc: input.secretEnc ?? null,
@@ -692,6 +697,9 @@ function assemble(row: RequestRow, approvals: ApprovalRow[]): Request {
     })),
     argoSubmit: row.argo_submit
       ? (JSON.parse(row.argo_submit) as ArgoSubmitSpec)
+      : undefined,
+    internalAction: row.internal_action
+      ? (JSON.parse(row.internal_action) as InternalAction)
       : undefined,
     resultOutput: row.result_output ?? undefined,
     resultRef: row.result_ref ?? undefined,
