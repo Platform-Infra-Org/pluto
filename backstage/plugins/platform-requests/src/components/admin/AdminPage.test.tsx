@@ -110,6 +110,8 @@ describe('AdminPage hub', () => {
 });
 
 describe('Admin sub-pages', () => {
+  beforeEach(() => setQuota.mockClear());
+
   it('lists the projects with links to their groups', async () => {
     renderAt('/admin/projects');
     expect(
@@ -238,5 +240,56 @@ describe('Admin sub-pages', () => {
     renderAt('/admin/quotas');
     const row = (await screen.findByText('old/path')).closest('tr')!;
     expect(row).toHaveTextContent('location removed');
+  });
+
+  it.each(['', '2.7'])('refuses to save the limit %p', async bad => {
+    renderAt('/admin/quotas');
+    const row = (
+      await screen.findByRole('cell', { name: 'Frankfurt' })
+    ).closest('tr')!;
+    fireEvent.change(within(row).getByLabelText('CPU limit'), {
+      target: { value: bad },
+    });
+    fireEvent.click(within(row).getByRole('button', { name: 'Save' }));
+    expect(await within(row).findByText(/whole numbers/)).toBeInTheDocument();
+    expect(setQuota).not.toHaveBeenCalled();
+  });
+
+  it('keeps a draft while the filter hides its row', async () => {
+    renderAt('/admin/quotas');
+    const cell = await screen.findByRole('cell', { name: 'Frankfurt' });
+    fireEvent.change(within(cell.closest('tr')!).getByLabelText('CPU limit'), {
+      target: { value: '99' },
+    });
+    fireEvent.change(screen.getByLabelText('Filter'), {
+      target: { value: 'zzz' },
+    });
+    expect(
+      screen.queryByRole('cell', { name: 'Frankfurt' }),
+    ).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Filter'), {
+      target: { value: '' },
+    });
+    const back = (
+      await screen.findByRole('cell', { name: 'Frankfurt' })
+    ).closest('tr')!;
+    expect(within(back).getByLabelText('CPU limit')).toHaveValue(99);
+  });
+
+  it('says so when Add picks an existing pair', async () => {
+    renderAt('/admin/quotas');
+    await screen.findByRole('cell', { name: 'Frankfurt' });
+    fireEvent.change(
+      screen.getByLabelText('Project', { selector: '#quota-add-project' }),
+      {
+        target: { value: 'checkout' },
+      },
+    );
+    fireEvent.change(screen.getByLabelText('Location'), {
+      target: { value: 'eu/fra' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add quota' }));
+    expect(screen.getByText(/already have a row/)).toBeInTheDocument();
+    expect(screen.getAllByRole('cell', { name: 'Frankfurt' })).toHaveLength(1);
   });
 });

@@ -21,22 +21,43 @@ const syncedAgo = (at: string | null) =>
       )} min ago`
     : '—';
 
+type Note = { text: string; error?: boolean };
+type Draft = Record<string, string>;
+
 function Row({
   row,
+  draft,
+  note,
+  onDraft,
+  onNote,
   onSaved,
 }: {
   row: QuotaRow;
+  draft: Draft;
+  note?: Note;
+  onDraft: (d: Draft) => void;
+  onNote: (n?: Note) => void;
   onSaved: (r: QuotaRow) => void;
 }) {
   const api = useApi(platformConfigApiRef);
-  const [draft, setDraft] = useState<Record<string, string>>(
-    Object.fromEntries(KEYS.map(([k]) => [k, String(row.limits[k])])),
-  );
-  const [note, setNote] = useState<{ text: string; error?: boolean }>();
   const save = async () => {
-    const limits = Object.fromEntries(
-      KEYS.map(([k]) => [k, Math.trunc(Number(draft[k]))]),
-    ) as QuotaRow['limits'];
+    const nums = KEYS.map(([k]) => [k, Number(draft[k])] as const);
+    if (
+      nums.some(
+        ([k, n]) =>
+          draft[k].trim() === '' ||
+          !Number.isInteger(n) ||
+          n < 0 ||
+          n > 2147483647,
+      )
+    ) {
+      onNote({
+        text: 'Limits must be whole numbers from 0 to 2147483647',
+        error: true,
+      });
+      return;
+    }
+    const limits = Object.fromEntries(nums) as QuotaRow['limits'];
     try {
       const saved = await api.setQuota({
         project: row.project,
@@ -44,9 +65,9 @@ function Row({
         ...limits,
       });
       onSaved({ ...row, ...saved, limits: saved.limits ?? limits });
-      setNote({ text: 'Saved' });
+      onNote({ text: 'Saved' });
     } catch (e) {
-      setNote({ text: String((e as Error).message ?? e), error: true });
+      onNote({ text: String((e as Error).message ?? e), error: true });
     }
   };
   return (
@@ -71,7 +92,10 @@ function Row({
             step={1}
             aria-label={`${name} limit`}
             value={draft[k]}
-            onChange={e => setDraft({ ...draft, [k]: e.target.value })}
+            onChange={e => {
+              onDraft({ ...draft, [k]: e.target.value });
+              onNote(undefined);
+            }}
           />
         </td>
       ))}
@@ -79,8 +103,12 @@ function Row({
       <td>
         <Button onClick={save}>Save</Button>
         {note && (
-          <div className={note.error ? undefined : 'sc-muted'} role="status">
-            {note.text}
+          <div role="status">
+            {note.error ? (
+              <Badge tone="destructive">{note.text}</Badge>
+            ) : (
+              <span className="sc-muted">{note.text}</span>
+            )}
           </div>
         )}
       </td>
@@ -99,6 +127,9 @@ function Quotas() {
   const [filter, setFilter] = useState('');
   const [pickP, setPickP] = useState('');
   const [pickL, setPickL] = useState('');
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const [notes, setNotes] = useState<Record<string, Note | undefined>>({});
+  const [addNote, setAddNote] = useState('');
 
   useEffect(() => {
     Promise.all([
@@ -117,7 +148,12 @@ function Quotas() {
   const add = () => {
     if (!pickP || !pickL) return;
     const loc = locations.find(l => l.path === pickL);
-    if (rows!.some(r => rowKey(r) === `${pickP}|${pickL}`)) return;
+    setFilter('');
+    if (rows!.some(r => rowKey(r) === `${pickP}|${pickL}`)) {
+      setAddNote('That project and location already have a row.');
+      return;
+    }
+    setAddNote('Added; set the limits and press Save.');
     setRows([
       ...rows!,
       {
@@ -210,6 +246,11 @@ function Quotas() {
                 Add quota
               </Button>
             </div>
+            {addNote && (
+              <div className="sc-muted" role="status">
+                {addNote}
+              </div>
+            )}
             <div className="sc-table-wrap">
               <table className="sc-table">
                 <thead>
@@ -228,6 +269,15 @@ function Quotas() {
                     <Row
                       key={rowKey(r)}
                       row={r}
+                      draft={
+                        drafts[rowKey(r)] ??
+                        Object.fromEntries(
+                          KEYS.map(([k]) => [k, String(r.limits[k])]),
+                        )
+                      }
+                      note={notes[rowKey(r)]}
+                      onDraft={d => setDrafts({ ...drafts, [rowKey(r)]: d })}
+                      onNote={n => setNotes({ ...notes, [rowKey(r)]: n })}
                       onSaved={s =>
                         setRows(
                           rows.map(x => (rowKey(x) === rowKey(s) ? s : x)),
