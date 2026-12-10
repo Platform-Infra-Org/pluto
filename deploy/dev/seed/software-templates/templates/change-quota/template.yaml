@@ -14,9 +14,7 @@ spec:
       required:
         - project
         - location
-        - cpuCores
-        - memoryGib
-        - storageGib
+        - limits
       properties:
         project:
           type: string
@@ -28,9 +26,17 @@ spec:
           title: Location
           ui:field: DynamicSelect
           ui:options: { pluginPath: config/quotas/locations }
-        cpuCores: { type: integer, title: CPU cores, minimum: 0 }
-        memoryGib: { type: integer, title: Memory (GiB), minimum: 0 }
-        storageGib: { type: integer, title: Storage (GiB), minimum: 0 }
+        # Shows the current quota for the picked project+location and only
+        # accepts values at or above it (checked again at approval).
+        limits:
+          type: object
+          title: New limits
+          ui:field: QuotaLimits
+          required: [cpuCores, memoryGib, storageGib]
+          properties:
+            cpuCores: { type: integer, minimum: 0 }
+            memoryGib: { type: integer, minimum: 0 }
+            storageGib: { type: integer, minimum: 0 }
         reason:
           type: string
           title: Reason
@@ -50,9 +56,9 @@ spec:
           params:
             project: ${{ parameters.project }}
             location: ${{ parameters.location }}
-            cpuCores: ${{ parameters.cpuCores }}
-            memoryGib: ${{ parameters.memoryGib }}
-            storageGib: ${{ parameters.storageGib }}
+            cpuCores: ${{ parameters.limits.cpuCores }}
+            memoryGib: ${{ parameters.limits.memoryGib }}
+            storageGib: ${{ parameters.limits.storageGib }}
   output:
     links:
       - title: Open request

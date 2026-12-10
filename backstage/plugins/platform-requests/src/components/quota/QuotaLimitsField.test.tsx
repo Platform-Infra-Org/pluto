@@ -1,0 +1,166 @@
+import '@testing-library/jest-dom';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { TestApiProvider } from '@backstage/test-utils';
+import { platformConfigApiRef, QuotaView } from '../../platformConfigApi';
+import {
+  limitErrors,
+  QuotaLimitsFieldComponent,
+  validateQuotaLimits,
+} from './QuotaLimitsField';
+
+const LOCATION = 'core/net/us-east/a';
+const CURRENT = { cpuCores: 20, memoryGib: 64, storageGib: 500 };
+const QUOTAS: QuotaView[] = [
+  {
+    location: LOCATION,
+    label: 'us-east › a',
+    limits: CURRENT,
+    used: { cpuCores: 14, memoryGib: 40, storageGib: null, syncedAt: null },
+    usageStale: false,
+  },
+];
+
+function renderField(
+  root: Record<string, unknown>,
+  formData?: Record<string, unknown>,
+) {
+  const api = { getQuotas: jest.fn(async () => QUOTAS) };
+  const onChange = jest.fn();
+  const props = {
+    formData,
+    onChange,
+    schema: { title: 'New limits' },
+    idSchema: { $id: 'root_limits' },
+    registry: { formContext: { formData: root } },
+  };
+  const view = render(
+    <TestApiProvider apis={[[platformConfigApiRef, api]] as never}>
+      <QuotaLimitsFieldComponent {...(props as any)} />
+    </TestApiProvider>,
+  );
+  return { api, onChange, view, props };
+}
+
+describe('QuotaLimits field', () => {
+  it('asks for a project and location before showing anything', () => {
+    const { api } = renderField({ project: 'payments' });
+    expect(
+      screen.getByText('Pick a project and location to see the current quota.'),
+    ).toBeInTheDocument();
+    expect(api.getQuotas).not.toHaveBeenCalled();
+  });
+
+  it('shows the current quota for the picked project and location', async () => {
+    const { api } = renderField({ project: 'payments', location: LOCATION });
+    expect(await screen.findByText('Current quota')).toBeInTheDocument();
+    expect(api.getQuotas).toHaveBeenCalledWith('payments');
+    expect(screen.getByText('20 cores')).toBeInTheDocument();
+    expect(screen.getByText('used 14')).toBeInTheDocument();
+    expect(screen.getByText('64 GiB')).toBeInTheDocument();
+    expect(screen.getByText('used 40')).toBeInTheDocument();
+    expect(screen.getByText('500 GiB')).toBeInTheDocument();
+    expect(screen.getByText('used —')).toBeInTheDocument();
+  });
+
+  it('prefills the inputs with the current limits', async () => {
+    const { onChange } = renderField({
+      project: 'payments',
+      location: LOCATION,
+    });
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith(CURRENT));
+  });
+
+  it('keeps values already typed for the same project and location', async () => {
+    const typed = { cpuCores: 32, memoryGib: 64, storageGib: 500 };
+    const { onChange } = renderField(
+      { project: 'payments', location: LOCATION },
+      typed,
+    );
+    await screen.findByText('Current quota');
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('CPU (cores)')).toHaveValue(32);
+    expect(screen.getByLabelText('CPU (cores)')).toHaveAttribute('min', '20');
+  });
+
+  it('flags a value below the current limit inline', async () => {
+    const typed = { cpuCores: 8, memoryGib: 64, storageGib: 500 };
+    renderField({ project: 'payments', location: LOCATION }, typed);
+    expect(
+      await screen.findByText("Can't be lower than the current 20 cores"),
+    ).toBeInTheDocument();
+  });
+
+  it('passes typed numbers up', async () => {
+    const typed = { cpuCores: 20, memoryGib: 64, storageGib: 500 };
+    const { onChange } = renderField(
+      { project: 'payments', location: LOCATION },
+      typed,
+    );
+    await screen.findByText('Current quota');
+    fireEvent.change(screen.getByLabelText('Memory (GiB)'), {
+      target: { value: '128' },
+    });
+    expect(onChange).toHaveBeenLastCalledWith({ ...typed, memoryGib: 128 });
+  });
+});
+
+describe('limitErrors', () => {
+  it('names every value below current', () => {
+    expect(
+      limitErrors({ cpuCores: 4, memoryGib: 64, storageGib: 100 }, CURRENT),
+    ).toEqual([
+      "CPU (cores): Can't be lower than the current 20 cores",
+      "Storage (GiB): Can't be lower than the current 500 GiB",
+    ]);
+  });
+
+  it('accepts equal and higher values', () => {
+    expect(limitErrors({ ...CURRENT, cpuCores: 40 }, CURRENT)).toEqual([]);
+  });
+
+  it('rejects non-integers, negatives and blanks', () => {
+    expect(
+      limitErrors({ cpuCores: 2.5, memoryGib: -1 } as never, undefined),
+    ).toEqual([
+      'CPU (cores): Must be a whole number, 0 or more',
+      'Memory (GiB): Must be a whole number, 0 or more',
+      'Storage (GiB): Must be a whole number, 0 or more',
+    ]);
+  });
+});
+
+describe('validateQuotaLimits', () => {
+  const run = async (data: unknown, formData: Record<string, unknown>) => {
+    const errors: string[] = [];
+    await validateQuotaLimits(
+      data as never,
+      { addError: (e: string) => errors.push(e) } as never,
+      {
+        apiHolder: {
+          get: () => ({ getQuotas: async () => QUOTAS }),
+        },
+        formData,
+        schema: {},
+      } as never,
+    );
+    return errors;
+  };
+
+  it('blocks a decrease against the live quota', async () => {
+    expect(
+      await run(
+        { cpuCores: 10, memoryGib: 64, storageGib: 500 },
+        { project: 'payments', location: LOCATION },
+      ),
+    ).toEqual(["CPU (cores): Can't be lower than the current 20 cores"]);
+  });
+
+  it('accepts a raise', async () => {
+    expect(
+      await run(
+        { cpuCores: 30, memoryGib: 64, storageGib: 500 },
+        { project: 'payments', location: LOCATION },
+      ),
+    ).toEqual([]);
+  });
+});

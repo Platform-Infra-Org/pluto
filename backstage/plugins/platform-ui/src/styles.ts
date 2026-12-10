@@ -3341,4 +3341,12 @@ button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); ou
 .sc-quota-legend li { display: flex; align-items: center; gap: 6px; }
 .sc-quota-key { display: inline-block; width: 10px; height: 10px; background: hsl(var(--sc-border)); }
 .sc-quota-key-used { background: hsl(var(--sc-primary)); }
+.sc-quota-current { border: 1px solid hsl(var(--sc-border)); background: hsl(var(--sc-muted));
+  padding: 10px 14px; margin-bottom: 14px; }
+.sc-quota-current-title { font-weight: 700; font-size: 13px; margin-bottom: 8px; }
+.sc-quota-current-cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.sc-quota-current-cell { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.sc-quota-current-cell b { font-size: 17px; color: hsl(var(--sc-fg)); }
+.sc-quota-inputs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.sc-field-error { color: hsl(var(--sc-destructive)); font-size: 13px; margin-top: 4px; }
 `;

@@ -26,6 +26,7 @@ import {
   adminRouteRef,
   quotaRouteRef,
 } from './routes';
+import { quotaLimitsFormField } from './components/quota/QuotaLimitsField';
 
 const requestsApi = ApiBlueprint.make({
   name: 'requests',
@@ -162,6 +163,8 @@ export default createFrontendPlugin({
     dashboardPage,
     quotaPage,
     adminPage,
+    // `ui:field: QuotaLimits`; attaches to the scaffolder's form-fields API.
+    quotaLimitsFormField,
   ],
   routes: { root: rootRouteRef },
 });
