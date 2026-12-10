@@ -3341,8 +3341,7 @@ button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); ou
 .sc-quota-legend li { display: flex; align-items: center; gap: 6px; }
 .sc-quota-key { display: inline-block; width: 10px; height: 10px; background: hsl(var(--sc-border)); }
 .sc-quota-key-used { background: hsl(var(--sc-primary)); }
-.sc-quota-limits { border: 1px solid hsl(var(--sc-border)); background: hsl(var(--sc-muted));
-  padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; }
+.sc-quota-limits { display: flex; flex-direction: column; gap: 14px; }
 .sc-quota-limit-row { display: flex; align-items: center; gap: 10px; }
 .sc-quota-limit-current { width: 96px; flex: none; font-size: 13px; }
 .sc-quota-limit-row .sc-input { width: 124px; }
