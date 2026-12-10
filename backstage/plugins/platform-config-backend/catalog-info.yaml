@@ -390,7 +390,7 @@ spec:
         put:
           summary: Set a project's quota at a location
           description: |-
-            Admins and service callers only. Limits are non-negative integers. `updatedBy` is the signed-in user; a service caller may name what it acts for (`request:<id>`), which is ignored for users. Returns the stored row. Pluto tokens only.
+            Admins and service callers only. Limits are integers from 0 to 2147483647. `updatedBy` is the signed-in user; a service caller may name what it acts for (`request:<id>`), which is ignored for users. Returns the stored row. Pluto tokens only.
           requestBody:
             required: true
             content:
@@ -737,14 +737,17 @@ spec:
             cpuCores:
               type: integer
               minimum: 0
+              maximum: 2147483647
               title: Cpu Cores
             memoryGib:
               type: integer
               minimum: 0
+              maximum: 2147483647
               title: Memory Gib
             storageGib:
               type: integer
               minimum: 0
+              maximum: 2147483647
               title: Storage Gib
         QuotaLocationsResponse:
           title: QuotaLocationsResponse
@@ -870,14 +873,17 @@ spec:
             cpuCores:
               type: integer
               minimum: 0
+              maximum: 2147483647
               title: Cpu Cores
             memoryGib:
               type: integer
               minimum: 0
+              maximum: 2147483647
               title: Memory Gib
             storageGib:
               type: integer
               minimum: 0
+              maximum: 2147483647
               title: Storage Gib
             updatedBy:
               type: string
@@ -955,7 +961,7 @@ spec:
                   detail:
                     type: string
               example:
-                detail: cpuCores must be a non-negative integer
+                detail: cpuCores must be an integer from 0 to 2147483647
         ValidationError:
           description: A coordinate is missing (where required) or unknown at its level. FastAPI's shape.
           content:

@@ -18,6 +18,8 @@ export type Principal = {
 };
 
 const LIMITS = ['cpuCores', 'memoryGib', 'storageGib'] as const;
+/** The columns are int4 on Postgres; anything larger would 500 there. */
+const MAX_LIMIT = 2147483647;
 
 /**
  * Per-project quotas. Members see their own projects' quotas; admins and
@@ -130,8 +132,11 @@ export function createQuotaRouter(opts: {
 
     const body = req.body ?? {};
     for (const k of LIMITS) {
-      if (!Number.isInteger(body[k]) || body[k] < 0) {
-        throw new HttpError(422, `${k} must be a non-negative integer`);
+      if (!Number.isInteger(body[k]) || body[k] < 0 || body[k] > MAX_LIMIT) {
+        throw new HttpError(
+          422,
+          `${k} must be an integer from 0 to ${MAX_LIMIT}`,
+        );
       }
     }
     const { project, location } = body;

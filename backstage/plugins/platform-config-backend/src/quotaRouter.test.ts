@@ -263,6 +263,7 @@ describe('PUT /quotas', () => {
   it.each([
     ['negative', { cpuCores: -1 }],
     ['fractional', { cpuCores: 1.5 }],
+    ['over the int4 maximum', { cpuCores: 1e12 }],
     ['a string', { cpuCores: '4' }],
     ['missing', { cpuCores: undefined }],
     ['an unknown location', { location: 's/n/r/gone' }],
