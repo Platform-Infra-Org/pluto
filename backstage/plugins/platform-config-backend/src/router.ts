@@ -14,7 +14,7 @@ import { ConfigStore, Coordinates, LEVELS } from './store';
 const FIELDS = [...LEVELS, 'project'] as const;
 
 /** config-api's error shape: `{ detail }`, never Backstage's `{ error }`. */
-class HttpError extends Error {
+export class HttpError extends Error {
   constructor(readonly status: number, readonly detail: unknown) {
     super(typeof detail === 'string' ? detail : 'error');
   }
@@ -26,6 +26,8 @@ export async function createRouter(opts: {
   listProjects: () => Promise<string[]>;
   verifier?: ExternalVerifier;
   logger: LoggerService;
+  /** Extra routes (the quota API), mounted behind the same auth. */
+  quotas?: express.Router;
 }): Promise<express.Router> {
   const { httpAuth, store, verifier, logger } = opts;
   const router = Router();
@@ -88,6 +90,8 @@ export async function createRouter(opts: {
     res.locals.external = await authenticate(req);
     next();
   });
+
+  if (opts.quotas) router.use(opts.quotas);
 
   router.get('/projects', async (_req, res) => {
     const projects = await listProjects();

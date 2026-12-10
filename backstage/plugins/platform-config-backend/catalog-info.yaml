@@ -25,7 +25,7 @@ spec:
       description: |
         Infrastructure coordinates (space → network → region → island →
         environment, plus project), the config that cascades down them, and naming
-        tokens. Read-only, served by pluto from its own database.
+        tokens, plus per-project quotas. Served by pluto from its own database.
 
         Drop-in replacement for the standalone config-api: bodies, status codes and
         messages are the same, so callers only change their base URL from
@@ -34,7 +34,7 @@ spec:
         **Auth.** Send `Authorization: Bearer <token>` with either a pluto token
         (a signed-in user, or a Backstage service token from
         `backend.auth.externalAccess`) or, when `AUTH_ENABLED=true`, an SSO/OIDC
-        JWT. Nothing is open. `/nodes` accepts pluto tokens only.
+        JWT. Nothing is open. `/nodes` and `/quotas*` accept pluto tokens only.
 
         **Projects** are the catalog's groups in the `default` namespace.
     servers:
@@ -291,6 +291,129 @@ spec:
               $ref: "#/components/responses/Unauthorized"
           tags:
             - v1 - Infrastructure Config
+      /quotas/projects:
+        get:
+          summary: List projects whose quotas the caller can see
+          description: |-
+            The caller's projects that are catalog groups (membership is `group:default/<project>` among the user's ownership refs). Admins and service callers get every project. A `{ project: project }` map, the shape `DynamicSelect` reads. Pluto tokens only.
+          responses:
+            "200":
+              description: The projects
+              content:
+                application/json:
+                  schema:
+                    $ref: "#/components/schemas/QuotaProjectsResponse"
+                  example:
+                    payments: payments
+            "401":
+              $ref: "#/components/responses/Unauthorized"
+            "503":
+              $ref: "#/components/responses/CatalogUnavailable"
+          tags:
+            - v1 - Infrastructure Config
+      /quotas/locations:
+        get:
+          summary: List quota locations
+          description: |-
+            Every island as a location, `{ label: path }` with `path` = `space/network/region/island`. Pluto tokens only.
+          responses:
+            "200":
+              description: Label to path
+              content:
+                application/json:
+                  schema:
+                    $ref: "#/components/schemas/QuotaLocationsResponse"
+                  example:
+                    us-east › compute-island-a: core-infrastructure/backbone-net/us-east/compute-island-a
+            "401":
+              $ref: "#/components/responses/Unauthorized"
+          tags:
+            - v1 - Infrastructure Config
+      /quotas:
+        get:
+          summary: Read quotas
+          description: |-
+            With `project`: that project's quota at **every** location — limits `0` and usage `null` where none is set. `usageStale` is true when usage was last synced more than three sync intervals ago. Members of the project and admins only.
+
+            Without `project`: every stored row (admins and service callers only), each with its location's `label` and `stale: true` when the location no longer exists. Returns `AllQuotasResponse`.
+
+            Pluto tokens only.
+          parameters:
+            - $ref: "#/components/parameters/projectOptional"
+          responses:
+            "200":
+              description: The quotas
+              content:
+                application/json:
+                  schema:
+                    oneOf:
+                      - $ref: "#/components/schemas/QuotaResponse"
+                      - $ref: "#/components/schemas/AllQuotasResponse"
+                  example:
+                    project: payments
+                    quotas:
+                      - location: core-infrastructure/backbone-net/us-east/compute-island-a
+                        label: us-east › compute-island-a
+                        limits:
+                          cpuCores: 8
+                          memoryGib: 32
+                          storageGib: 500
+                        used:
+                          cpuCores: 2
+                          memoryGib: 4
+                          storageGib: 120
+                          syncedAt: "2026-12-09T10:00:00.000Z"
+                        usageStale: false
+            "401":
+              $ref: "#/components/responses/Unauthorized"
+            "403":
+              $ref: "#/components/responses/Forbidden"
+            "404":
+              description: Unknown project
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    required:
+                      - detail
+                    properties:
+                      detail:
+                        type: string
+                  example:
+                    detail: Unknown project nope
+            "422":
+              $ref: "#/components/responses/QuotaValidationError"
+            "503":
+              $ref: "#/components/responses/CatalogUnavailable"
+          tags:
+            - v1 - Infrastructure Config
+        put:
+          summary: Set a project's quota at a location
+          description: |-
+            Admins and service callers only. Limits are non-negative integers. `updatedBy` is the signed-in user; a service caller may name what it acts for (`request:<id>`), which is ignored for users. Returns the stored row. Pluto tokens only.
+          requestBody:
+            required: true
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/SetQuotaRequest"
+          responses:
+            "200":
+              description: The stored row
+              content:
+                application/json:
+                  schema:
+                    $ref: "#/components/schemas/QuotaRow"
+            "401":
+              $ref: "#/components/responses/Unauthorized"
+            "403":
+              $ref: "#/components/responses/Forbidden"
+            "422":
+              $ref: "#/components/responses/QuotaValidationError"
+            "503":
+              $ref: "#/components/responses/CatalogUnavailable"
+          tags:
+            - v1 - Infrastructure Config
     components:
       securitySchemes:
         bearerAuth:
@@ -395,6 +518,31 @@ spec:
               items:
                 type: string
               title: Projects
+        AllQuotasResponse:
+          title: AllQuotasResponse
+          type: object
+          required:
+            - quotas
+          properties:
+            quotas:
+              type: array
+              items:
+                allOf:
+                  - $ref: "#/components/schemas/QuotaRow"
+                  - type: object
+                    required:
+                      - label
+                      - stale
+                    properties:
+                      label:
+                        type: string
+                        nullable: true
+                        title: Label
+                      stale:
+                        type: boolean
+                        description: The location no longer exists.
+                        title: Stale
+              title: Quotas
         ConfigResolutionResponse:
           title: ConfigResolutionResponse
           type: object
@@ -578,6 +726,163 @@ spec:
                   tokens:
                     title: Tokens
               title: Naming
+        QuotaLimits:
+          title: QuotaLimits
+          type: object
+          required:
+            - cpuCores
+            - memoryGib
+            - storageGib
+          properties:
+            cpuCores:
+              type: integer
+              minimum: 0
+              title: Cpu Cores
+            memoryGib:
+              type: integer
+              minimum: 0
+              title: Memory Gib
+            storageGib:
+              type: integer
+              minimum: 0
+              title: Storage Gib
+        QuotaLocationsResponse:
+          title: QuotaLocationsResponse
+          type: object
+          description: Location label → path (space/network/region/island).
+          additionalProperties:
+            type: string
+        QuotaProjectsResponse:
+          title: QuotaProjectsResponse
+          type: object
+          description: Project → project.
+          additionalProperties:
+            type: string
+        QuotaResponse:
+          title: QuotaResponse
+          type: object
+          required:
+            - project
+            - quotas
+          properties:
+            project:
+              type: string
+              title: Project
+            quotas:
+              type: array
+              items:
+                type: object
+                required:
+                  - location
+                  - label
+                  - limits
+                  - used
+                  - usageStale
+                properties:
+                  location:
+                    type: string
+                    title: Location
+                  label:
+                    type: string
+                    title: Label
+                  limits:
+                    $ref: "#/components/schemas/QuotaLimits"
+                  used:
+                    $ref: "#/components/schemas/QuotaUsage"
+                  usageStale:
+                    type: boolean
+                    title: Usage Stale
+              title: Quotas
+        QuotaRow:
+          title: QuotaRow
+          type: object
+          required:
+            - project
+            - location
+            - limits
+            - used
+            - updatedBy
+            - updatedAt
+          properties:
+            project:
+              type: string
+              title: Project
+            location:
+              type: string
+              title: Location
+            limits:
+              $ref: "#/components/schemas/QuotaLimits"
+            used:
+              $ref: "#/components/schemas/QuotaUsage"
+            updatedBy:
+              type: string
+              nullable: true
+              title: Updated By
+            updatedAt:
+              type: string
+              format: date-time
+              nullable: true
+              title: Updated At
+        QuotaUsage:
+          title: QuotaUsage
+          type: object
+          description: Last-synced usage; null until the first sync.
+          required:
+            - cpuCores
+            - memoryGib
+            - storageGib
+            - syncedAt
+          properties:
+            cpuCores:
+              type: number
+              nullable: true
+              title: Cpu Cores
+            memoryGib:
+              type: number
+              nullable: true
+              title: Memory Gib
+            storageGib:
+              type: number
+              nullable: true
+              title: Storage Gib
+            syncedAt:
+              type: string
+              format: date-time
+              nullable: true
+              title: Synced At
+        SetQuotaRequest:
+          title: SetQuotaRequest
+          type: object
+          required:
+            - project
+            - location
+            - cpuCores
+            - memoryGib
+            - storageGib
+          properties:
+            project:
+              type: string
+              title: Project
+            location:
+              type: string
+              description: space/network/region/island
+              title: Location
+            cpuCores:
+              type: integer
+              minimum: 0
+              title: Cpu Cores
+            memoryGib:
+              type: integer
+              minimum: 0
+              title: Memory Gib
+            storageGib:
+              type: integer
+              minimum: 0
+              title: Storage Gib
+            updatedBy:
+              type: string
+              description: Service callers only, e.g. `request:7`.
+              title: Updated By
         ValidationError:
           title: ValidationError
           type: object
@@ -625,6 +930,32 @@ spec:
                     type: string
               example:
                 detail: Not authenticated
+        Forbidden:
+          description: Not a member of the project, or not an admin.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - detail
+                properties:
+                  detail:
+                    type: string
+              example:
+                detail: Not a member of checkout
+        QuotaValidationError:
+          description: A bad limit, project or location.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - detail
+                properties:
+                  detail:
+                    type: string
+              example:
+                detail: cpuCores must be a non-negative integer
         ValidationError:
           description: A coordinate is missing (where required) or unknown at its level. FastAPI's shape.
           content:

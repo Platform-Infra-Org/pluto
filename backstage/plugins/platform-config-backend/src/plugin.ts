@@ -5,6 +5,8 @@ import {
 import { catalogServiceRef } from '@backstage/plugin-catalog-node';
 import { createExternalVerifier, readAuthEnv } from './externalAuth';
 import { importOnce } from './importOnce';
+import { createQuotaRouter } from './quotaRouter';
+import { QuotaStore } from './quotaStore';
 import { createRouter } from './router';
 import { ConfigStore } from './store';
 
@@ -23,6 +25,7 @@ export const platformConfigPlugin = createBackendPlugin({
         config: coreServices.rootConfig,
         auth: coreServices.auth,
         httpAuth: coreServices.httpAuth,
+        userInfo: coreServices.userInfo,
         httpRouter: coreServices.httpRouter,
         database: coreServices.database,
         catalog: catalogServiceRef,
@@ -32,6 +35,7 @@ export const platformConfigPlugin = createBackendPlugin({
         config,
         auth,
         httpAuth,
+        userInfo,
         httpRouter,
         database,
         catalog,
@@ -63,6 +67,28 @@ export const platformConfigPlugin = createBackendPlugin({
           return items.map(e => e.metadata.name).sort();
         };
 
+        // Same rule as the requests backend's isAdminRef: no groups, no admin.
+        const adminGroups =
+          config.getOptionalStringArray('platform.rbac.adminGroups') ?? [];
+        const quotas = createQuotaRouter({
+          httpAuth,
+          quotaStore: await QuotaStore.create(database),
+          store,
+          listProjects,
+          principalOf: async credentials => {
+            if (auth.isPrincipal(credentials, 'service')) {
+              return { isAdmin: true, groups: [] };
+            }
+            const { userEntityRef, ownershipEntityRefs } =
+              await userInfo.getUserInfo(credentials);
+            return {
+              isAdmin: ownershipEntityRefs.some(g => adminGroups.includes(g)),
+              groups: ownershipEntityRefs,
+              userRef: userEntityRef,
+            };
+          },
+        });
+
         // Let external SSO tokens reach the router, which then demands either
         // a pluto credential or a verified token — nothing here is open.
         httpRouter.addAuthPolicy({ path: '/', allow: 'unauthenticated' });
@@ -73,6 +99,7 @@ export const platformConfigPlugin = createBackendPlugin({
             listProjects,
             verifier,
             logger,
+            quotas,
           }),
         );
       },

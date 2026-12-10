@@ -16,10 +16,14 @@ describe('the OpenAPI spec in catalog-info.yaml', () => {
   const spec = parse(parse(file('catalog-info.yaml')).spec.definition);
 
   it('describes exactly the routes the router serves', () => {
-    const served = [
-      ...file('src/router.ts').matchAll(/router\.get\('([^']+)'/g),
-    ].map(m => m[1]);
-    expect(Object.keys(spec.paths).sort()).toEqual(served.sort());
+    const served = ['src/router.ts', 'src/quotaRouter.ts'].flatMap(f => [
+      ...file(f).matchAll(/router\.(get|put)\('([^']+)'/g),
+    ]);
+    const routes = served.map(([, method, path]) => `${method} ${path}`);
+    const documented = Object.entries<object>(spec.paths).flatMap(
+      ([path, ops]) => Object.keys(ops).map(method => `${method} ${path}`),
+    );
+    expect(documented.sort()).toEqual(routes.sort());
   });
 
   it('is a valid OpenAPI 3 document', async () => {
@@ -45,8 +49,10 @@ describe('the OpenAPI spec in catalog-info.yaml', () => {
 
   it('declares bearer auth for every route', () => {
     expect(spec.security).toEqual([{ bearerAuth: [] }]);
-    for (const path of Object.values<any>(spec.paths)) {
-      expect(path.get.responses['401']).toBeDefined();
+    for (const ops of Object.values<any>(spec.paths)) {
+      for (const op of Object.values<any>(ops)) {
+        expect(op.responses['401']).toBeDefined();
+      }
     }
   });
 });
