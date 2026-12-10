@@ -97,8 +97,12 @@ export function QuotaLimitsFieldComponent(props: any) {
   const [current, setCurrent] = useState<{ key: string; view: QuotaView }>();
   const [error, setError] = useState<string>();
   // Values present at mount belong to the project+location at mount (e.g.
-  // back from the review step): only a change of either replaces them.
-  const prefilledFor = useRef(formData ? key : undefined);
+  // back from the review step): only a change of either replaces them. The
+  // form starts an object field as `{}`, which holds nothing typed.
+  const typed =
+    !!formData &&
+    QUOTA_RESOURCES.some(r => typeof formData[r.key] === 'number');
+  const prefilledFor = useRef(typed ? key : undefined);
 
   useEffect(() => {
     if (!where) return undefined;
@@ -154,49 +158,37 @@ export function QuotaLimitsFieldComponent(props: any) {
       )}
       {where && error && <div className="sc-muted">{error}</div>}
       {where && !error && !view && <div className="sc-muted">Loading…</div>}
-      {view && (
-        <div className="sc-quota-current">
-          <div className="sc-quota-current-title">Current quota</div>
-          <div className="sc-quota-current-cells">
-            {QUOTA_RESOURCES.map(r => (
-              <div key={r.key} className="sc-quota-current-cell">
-                <span className="sc-muted">{r.name}</span>
-                <b>{`${view.limits[r.key]} ${r.unit}`}</b>
-                <span className="sc-muted">{`used ${
-                  view.used[r.key] ?? '—'
-                }`}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
       {/* After a failed fetch the inputs stay usable without a minimum: the
           quota:set handler still refuses a decrease at approval. */}
       {where && (view || error) && (
-        <div className="sc-quota-inputs">
+        <div className="sc-quota-limits">
           {QUOTA_RESOURCES.map(r => {
             const v = value[r.key];
+            const cur = view?.limits[r.key];
             const err =
-              v === undefined
-                ? undefined
-                : limitError(v, view?.limits[r.key], r.unit);
+              v === undefined ? undefined : limitError(v, cur, r.unit);
             return (
               <div key={r.key} className="sc-field">
                 <label className="sc-label" htmlFor={`${id}_${r.key}`}>
                   {r.label}
                 </label>
-                <input
-                  id={`${id}_${r.key}`}
-                  className="sc-input"
-                  type="number"
-                  inputMode="numeric"
-                  step={1}
-                  min={view?.limits[r.key]}
-                  value={v ?? ''}
-                  aria-invalid={err ? true : undefined}
-                  aria-describedby={err ? `${id}_${r.key}_err` : undefined}
-                  onChange={e => set(r.key, e.target.value)}
-                />
+                <div className="sc-quota-limit-row">
+                  <span className="sc-muted sc-quota-limit-current">
+                    {cur === undefined ? '' : `current ${cur}`}
+                  </span>
+                  <input
+                    id={`${id}_${r.key}`}
+                    className="sc-input"
+                    type="number"
+                    inputMode="numeric"
+                    step={1}
+                    min={cur}
+                    value={v ?? ''}
+                    aria-invalid={err ? true : undefined}
+                    aria-describedby={err ? `${id}_${r.key}_err` : undefined}
+                    onChange={e => set(r.key, e.target.value)}
+                  />
+                </div>
                 {err && (
                   <div id={`${id}_${r.key}_err`} className="sc-field-error">
                     {err}

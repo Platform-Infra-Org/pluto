@@ -51,16 +51,12 @@ describe('QuotaLimits field', () => {
     expect(api.getQuotas).not.toHaveBeenCalled();
   });
 
-  it('shows the current quota for the picked project and location', async () => {
+  it('shows the current limit beside each input', async () => {
     const { api } = renderField({ project: 'payments', location: LOCATION });
-    expect(await screen.findByText('Current quota')).toBeInTheDocument();
+    expect(await screen.findByText('current 20')).toBeInTheDocument();
     expect(api.getQuotas).toHaveBeenCalledWith('payments');
-    expect(screen.getByText('20 cores')).toBeInTheDocument();
-    expect(screen.getByText('used 14')).toBeInTheDocument();
-    expect(screen.getByText('64 GiB')).toBeInTheDocument();
-    expect(screen.getByText('used 40')).toBeInTheDocument();
-    expect(screen.getByText('500 GiB')).toBeInTheDocument();
-    expect(screen.getByText('used —')).toBeInTheDocument();
+    expect(screen.getByText('current 64')).toBeInTheDocument();
+    expect(screen.getByText('current 500')).toBeInTheDocument();
   });
 
   it('prefills the inputs with the current limits', async () => {
@@ -71,13 +67,21 @@ describe('QuotaLimits field', () => {
     await waitFor(() => expect(onChange).toHaveBeenCalledWith(CURRENT));
   });
 
+  it('prefills when the form starts the field as an empty object', async () => {
+    const { onChange } = renderField(
+      { project: 'payments', location: LOCATION },
+      {},
+    );
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith(CURRENT));
+  });
+
   it('keeps values already typed for the same project and location', async () => {
     const typed = { cpuCores: 32, memoryGib: 64, storageGib: 500 };
     const { onChange } = renderField(
       { project: 'payments', location: LOCATION },
       typed,
     );
-    await screen.findByText('Current quota');
+    await screen.findByText('current 20');
     expect(onChange).not.toHaveBeenCalled();
     expect(screen.getByLabelText('CPU (cores)')).toHaveValue(32);
     expect(screen.getByLabelText('CPU (cores)')).toHaveAttribute('min', '20');
@@ -97,7 +101,7 @@ describe('QuotaLimits field', () => {
       { project: 'payments', location: LOCATION },
       typed,
     );
-    await screen.findByText('Current quota');
+    await screen.findByText('current 20');
     fireEvent.change(screen.getByLabelText('Memory (GiB)'), {
       target: { value: '128' },
     });
@@ -115,7 +119,7 @@ describe('QuotaLimits field after a failed fetch', () => {
     expect(await screen.findByText('config API 500')).toBeInTheDocument();
     const cpu = screen.getByLabelText('CPU (cores)');
     expect(cpu).not.toHaveAttribute('min');
-    expect(screen.queryByText('Current quota')).toBeNull();
+    expect(screen.queryByText(/^current /)).toBeNull();
     fireEvent.change(cpu, { target: { value: '3' } });
     expect(onChange).toHaveBeenLastCalledWith({ cpuCores: 3 });
   });
