@@ -87,7 +87,7 @@ export const validateQuotaLimits: CustomFieldValidator<
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function QuotaLimitsFieldComponent(props: any) {
-  const { formData, onChange, schema, registry, idSchema } = props;
+  const { formData, onChange, registry, idSchema } = props;
   // Same as DynamicSelectField: under Backstage's Stepper the formContext (and
   // its whole-step formData) is on `registry`, not the top-level prop.
   const formContext = props.formContext ?? registry?.formContext;
@@ -150,7 +150,6 @@ export function QuotaLimitsFieldComponent(props: any) {
 
   return (
     <div className="sc sc-field">
-      {schema?.title && <div className="sc-label">{schema.title}</div>}
       {!where && (
         <div className="sc-muted">
           Pick a project and location to see the current quota.
