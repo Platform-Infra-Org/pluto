@@ -2,13 +2,7 @@ import { useEffect, useState } from 'react';
 import { useApi } from '@backstage/core-plugin-api';
 import { ButtonLink, PluginHeader } from '@backstage/ui';
 import DataUsageIcon from '@material-ui/icons/DataUsage';
-import {
-  Badge,
-  Card,
-  CardBody,
-  CardHeader,
-  Page,
-} from '@internal/plugin-platform-ui';
+import { Badge, Card, CardBody, Page } from '@internal/plugin-platform-ui';
 import { platformConfigApiRef, QuotaView } from '../../platformConfigApi';
 import { QuotaRing } from './QuotaRing';
 
@@ -62,7 +56,6 @@ export function QuotaPage() {
   }, [api, project]);
 
   const quota = quotas?.find(q => q.location === location);
-  const label = locations.find(l => l.path === location)?.label ?? location;
 
   return (
     <>
@@ -131,14 +124,13 @@ export function QuotaPage() {
         )}
         {quota && (
           <Card className="sc-quota-card">
-            <CardHeader
-              title={<h2 className="sc-quota-title">{label}</h2>}
-              description={
-                quota.used.syncedAt && syncedAgo(quota.used.syncedAt)
-              }
-              action={quota.usageStale && <Badge tone="warning">stale</Badge>}
-            />
             <CardBody>
+              {(quota.used.syncedAt || quota.usageStale) && (
+                <div className="sc-muted">
+                  {quota.used.syncedAt && syncedAgo(quota.used.syncedAt)}{' '}
+                  {quota.usageStale && <Badge tone="warning">stale</Badge>}
+                </div>
+              )}
               <div className="sc-quota-rings">
                 <QuotaRing
                   label="CPU"

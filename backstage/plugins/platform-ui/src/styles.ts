@@ -3326,7 +3326,6 @@ button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); ou
 .sc-quota-pickers .sc-field { flex: 0 1 280px; min-width: 200px; }
 /* Wide enough for "✓ Saved", so the button keeps its size when it switches. */
 .sc-quota-save { min-width: 7.5em; justify-content: center; text-align: center; }
-.sc-quota-title { margin: 0; font: inherit; }
 .sc-quota-rings { display: flex; flex-wrap: wrap; justify-content: space-around; gap: 24px; }
 .sc-quota-ring { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .sc-quota-ring-label { font-weight: 700; font-size: 15px; }

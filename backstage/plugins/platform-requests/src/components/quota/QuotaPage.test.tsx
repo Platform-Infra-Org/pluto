@@ -94,16 +94,17 @@ describe('QuotaPage', () => {
     expect(screen.queryByText(/synced .* ago|synced just now/)).toBeNull();
   });
 
-  it('titles the card with the chosen location', async () => {
+  it('switches the rings to the chosen location, with no heading', async () => {
     renderPage();
     expect(
-      await screen.findByRole('heading', { name: 'us-east › a' }),
+      await screen.findByRole('img', { name: '14 of 20 cores used' }),
     ).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'us-east › a' })).toBeNull();
     fireEvent.change(screen.getByLabelText('Location'), {
       target: { value: 'core/net/eu-west/noIsland' },
     });
     expect(
-      await screen.findByRole('heading', { name: 'eu-west' }),
+      await screen.findByRole('img', { name: 'limit 0 cores, usage unknown' }),
     ).toBeInTheDocument();
   });
 
