@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { TestApiProvider } from '@backstage/test-utils';
 import { discoveryApiRef } from '@backstage/core-plugin-api';
@@ -234,6 +234,32 @@ describe('Admin sub-pages', () => {
       storageGib: 500,
     });
     expect(await within(row).findByText('Saved')).toBeInTheDocument();
+  });
+
+  it('keeps both outcomes when two saves resolve together', async () => {
+    const pending: Array<(v: object) => void> = [];
+    const hold = () => new Promise<object>(resolve => pending.push(resolve));
+    setQuota.mockImplementationOnce(hold).mockImplementationOnce(hold);
+    renderAt('/admin/quotas');
+    const fra = (
+      await screen.findByRole('cell', { name: 'Frankfurt' })
+    ).closest('tr')!;
+    const old = screen.getByText('old/path').closest('tr')!;
+    fireEvent.change(within(fra).getByLabelText('CPU limit'), {
+      target: { value: '32' },
+    });
+    fireEvent.change(within(old).getByLabelText('CPU limit'), {
+      target: { value: '2' },
+    });
+    fireEvent.click(within(fra).getByRole('button', { name: 'Save' }));
+    fireEvent.click(within(old).getByRole('button', { name: 'Save' }));
+    await act(async () => {
+      pending[0]({ limits: { cpuCores: 32, memoryGib: 64, storageGib: 500 } });
+      pending[1]({ limits: { cpuCores: 2, memoryGib: 1, storageGib: 1 } });
+    });
+    expect(within(fra).getByText('Saved')).toBeInTheDocument();
+    expect(within(old).getByText('Saved')).toBeInTheDocument();
+    expect(within(fra).getByLabelText('CPU limit')).toHaveValue(32);
   });
 
   it('marks a row whose location was removed', async () => {

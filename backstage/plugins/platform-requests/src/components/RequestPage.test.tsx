@@ -319,3 +319,35 @@ describe('RequestPage — cleanup approval', () => {
     );
   });
 });
+
+describe('RequestPage — internal action', () => {
+  const INTERNAL: Partial<Request> = {
+    internalAction: {
+      name: 'quota:set',
+      params: { project: 'payments', location: 'core/net/eu/a', cpuCores: 64 },
+    },
+  };
+
+  it('shows the approver what will be applied on approval', async () => {
+    renderWith({}, { ...INTERNAL, state: 'PENDING_APPROVAL' });
+    await waitFor(() =>
+      expect(screen.getByText('Applied on approval')).toBeInTheDocument(),
+    );
+    expect(screen.getByText('quota:set')).toBeInTheDocument();
+    expect(screen.getByText(/core\/net\/eu\/a/)).toBeInTheDocument();
+    expect(screen.getByText('64')).toBeInTheDocument();
+  });
+
+  it('offers no Argo re-check on a failed internal request', async () => {
+    renderWith({}, { ...INTERNAL, state: 'FAILED', error: 'boom' });
+    await waitFor(() => expect(screen.getByText(/boom/)).toBeInTheDocument());
+    expect(screen.queryByText('Re-check status')).toBeNull();
+  });
+
+  it('still offers the re-check on an ordinary failed request', async () => {
+    renderWith({}, { state: 'FAILED', error: 'boom' });
+    await waitFor(() =>
+      expect(screen.getByText('Re-check status')).toBeInTheDocument(),
+    );
+  });
+});

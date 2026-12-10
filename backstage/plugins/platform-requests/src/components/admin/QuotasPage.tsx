@@ -277,10 +277,14 @@ function Quotas() {
                       }
                       note={notes[rowKey(r)]}
                       onDraft={d => setDrafts({ ...drafts, [rowKey(r)]: d })}
-                      onNote={n => setNotes({ ...notes, [rowKey(r)]: n })}
+                      // Functional updates: these run after an await, and a
+                      // second row's save must not clobber the first's.
+                      onNote={n =>
+                        setNotes(prev => ({ ...prev, [rowKey(r)]: n }))
+                      }
                       onSaved={s =>
-                        setRows(
-                          rows.map(x => (rowKey(x) === rowKey(s) ? s : x)),
+                        setRows(prev =>
+                          prev?.map(x => (rowKey(x) === rowKey(s) ? s : x)),
                         )
                       }
                     />

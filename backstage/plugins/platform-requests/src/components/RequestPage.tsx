@@ -412,7 +412,9 @@ export function RequestPage() {
           take its own answer off the screen with it. */}
       {(request.state === 'FAILED' || recheckSaid) && (
         <div style={{ marginBottom: 12 }}>
-          {request.state === 'FAILED' && (
+          {/* An internal action never ran a workflow; Argo has nothing to
+              re-read, and the backend refuses to look. */}
+          {request.state === 'FAILED' && !request.internalAction && (
             <div className="sc-row">
               <Button variant="outline" disabled={busy} onClick={recheck}>
                 {t('Re-check status')}
@@ -586,6 +588,17 @@ export function RequestPage() {
                     subtree, and offers raw/parsed. */}
                 <JsonTree data={request.params} />
               </dd>
+              {/* What the approver is actually authorising: the action runs
+                  these params, not `params` above. */}
+              {request.internalAction && (
+                <>
+                  <dt>{t('Applied on approval')}</dt>
+                  <dd>
+                    <code>{request.internalAction.name}</code>
+                    <JsonTree data={request.internalAction.params} />
+                  </dd>
+                </>
+              )}
             </dl>
           </CardBody>
         </Card>
