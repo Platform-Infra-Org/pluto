@@ -51,6 +51,7 @@ import { StopWorkflowButton } from './StopWorkflowButton';
 import { SuspendPanel } from './SuspendPanel';
 import { ExperienceBar } from './ExperienceBar';
 import { stateBadge, formatTs } from './RequestsPage';
+import { QuotaChange } from './quota/QuotaChange';
 
 /**
  * Approvals as a segmented bar with the count beside it.
@@ -590,7 +591,8 @@ export function RequestPage() {
               </dd>
               {/* What the approver is actually authorising: the action runs
                   these params, not `params` above. */}
-              {request.internalAction && (
+              {request.internalAction &&
+                request.internalAction.name !== 'quota:set' && (
                 <>
                   <dt>{t('Applied on approval')}</dt>
                   <dd>
@@ -600,6 +602,9 @@ export function RequestPage() {
                 </>
               )}
             </dl>
+            {request.internalAction?.name === 'quota:set' && (
+              <QuotaChange request={request} />
+            )}
           </CardBody>
         </Card>
 

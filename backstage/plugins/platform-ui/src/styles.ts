@@ -3349,4 +3349,8 @@ button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); ou
 .sc-quota-current-cell b { font-size: 17px; color: hsl(var(--sc-fg)); }
 .sc-quota-inputs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .sc-field-error { color: hsl(var(--sc-destructive)); font-size: 13px; margin-top: 4px; }
+.sc-quota-change { margin-top: 16px; }
+.sc-quota-change-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+.sc-quota-change .sc-table tbody tr.sc-quota-change-row td { background: hsl(var(--sc-success) / .08); }
+.sc-quota-delta { color: hsl(var(--sc-success)); font-weight: 700; }
 `;
