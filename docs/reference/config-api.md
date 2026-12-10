@@ -29,7 +29,9 @@ All `GET` unless noted. Coordinates are query parameters.
 Per-project quotas, per island location. Members see their own projects;
 admins and service callers (including `externalAccess` tokens) see all. Only
 admin users and the requests plugin (`plugin:platform-requests`, applying an
-approved `change-quota` request) may `PUT`.
+approved `change-quota` request) may `PUT`. A `change-quota` request may only
+raise limits — `quota:set` reads this project's quotas first and fails the
+request on any decrease; admins lower quotas directly.
 
 | Route | Returns | Errors |
 |---|---|---|
