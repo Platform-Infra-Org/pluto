@@ -40,6 +40,13 @@ function Row({
   onSaved: (r: QuotaRow) => void;
 }) {
   const api = useApi(platformConfigApiRef);
+  const saved = note !== undefined && !note.error;
+  // The button says "✓ Saved" for a moment, then goes back to "Save".
+  useEffect(() => {
+    if (!saved) return undefined;
+    const t = setTimeout(() => onNote(undefined), 2000);
+    return () => clearTimeout(t);
+  }, [saved]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = async () => {
     const nums = KEYS.map(([k]) => [k, Number(draft[k])] as const);
     if (
@@ -59,12 +66,12 @@ function Row({
     }
     const limits = Object.fromEntries(nums) as QuotaRow['limits'];
     try {
-      const saved = await api.setQuota({
+      const res = await api.setQuota({
         project: row.project,
         location: row.location,
         ...limits,
       });
-      onSaved({ ...row, ...saved, limits: saved.limits ?? limits });
+      onSaved({ ...row, ...res, limits: res.limits ?? limits });
       onNote({ text: 'Saved' });
     } catch (e) {
       onNote({ text: String((e as Error).message ?? e), error: true });
@@ -84,7 +91,6 @@ function Row({
       </td>
       {KEYS.map(([k, name]) => (
         <td key={k}>
-          {row.used[k] ?? '—'} /{' '}
           <input
             className="sc-input"
             type="number"
@@ -97,18 +103,17 @@ function Row({
               onNote(undefined);
             }}
           />
+          <div className="sc-muted">used {row.used[k] ?? '—'}</div>
         </td>
       ))}
       <td>{syncedAgo(row.used.syncedAt)}</td>
       <td>
-        <Button onClick={save}>Save</Button>
-        {note && (
+        <Button className="sc-quota-save" onClick={save}>
+          {saved ? '✓ Saved' : 'Save'}
+        </Button>
+        {note?.error && (
           <div role="status">
-            {note.error ? (
-              <Badge tone="destructive">{note.text}</Badge>
-            ) : (
-              <span className="sc-muted">{note.text}</span>
-            )}
+            <Badge tone="destructive">{note.text}</Badge>
           </div>
         )}
       </td>
@@ -256,9 +261,9 @@ function Quotas() {
                   <tr>
                     <th>Project</th>
                     <th>Location</th>
-                    <th>CPU</th>
-                    <th>Memory</th>
-                    <th>Storage</th>
+                    <th>CPU (cores)</th>
+                    <th>Memory (GiB)</th>
+                    <th>Storage (GiB)</th>
                     <th>Usage synced</th>
                     <th />
                   </tr>

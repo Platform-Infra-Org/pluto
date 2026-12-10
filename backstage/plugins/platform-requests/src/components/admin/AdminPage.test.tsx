@@ -229,8 +229,8 @@ describe('Admin sub-pages', () => {
   it('edits and saves a quota row', async () => {
     renderAt('/admin/quotas');
     const row = await rowOf('checkout', 'Frankfurt');
-    expect(row).toHaveTextContent('4 /');
-    expect(row).toHaveTextContent('— /');
+    expect(row).toHaveTextContent('used 4');
+    expect(row).toHaveTextContent('used —');
     fireEvent.change(within(row).getByLabelText('CPU limit'), {
       target: { value: '32' },
     });
@@ -242,7 +242,9 @@ describe('Admin sub-pages', () => {
       memoryGib: 64,
       storageGib: 500,
     });
-    expect(await within(row).findByText('Saved')).toBeInTheDocument();
+    expect(
+      await within(row).findByRole('button', { name: '✓ Saved' }),
+    ).toBeInTheDocument();
   });
 
   it('keeps both outcomes when two saves resolve together', async () => {
@@ -264,8 +266,12 @@ describe('Admin sub-pages', () => {
       pending[0]({ limits: { cpuCores: 32, memoryGib: 64, storageGib: 500 } });
       pending[1]({ limits: { cpuCores: 2, memoryGib: 1, storageGib: 1 } });
     });
-    expect(within(fra).getByText('Saved')).toBeInTheDocument();
-    expect(within(old).getByText('Saved')).toBeInTheDocument();
+    expect(
+      within(fra).getByRole('button', { name: '✓ Saved' }),
+    ).toBeInTheDocument();
+    expect(
+      within(old).getByRole('button', { name: '✓ Saved' }),
+    ).toBeInTheDocument();
     expect(within(fra).getByLabelText('CPU limit')).toHaveValue(32);
   });
 
@@ -308,7 +314,7 @@ describe('Admin sub-pages', () => {
   it('lists every project and location, unsaved ones at 0', async () => {
     renderAt('/admin/quotas');
     const row = await rowOf('payments', 'Frankfurt');
-    expect(row).toHaveTextContent('— /');
+    expect(row).toHaveTextContent('used —');
     expect(within(row).getByLabelText('CPU limit')).toHaveValue(0);
     fireEvent.change(screen.getByLabelText('Project'), {
       target: { value: 'payments' },
