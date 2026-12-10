@@ -14,6 +14,7 @@ import {
   Page,
   Card,
   PlutoMark,
+  PixelStar,
   identityOption,
   usePlutoLanguage,
 } from '@internal/plugin-platform-ui';
@@ -228,6 +229,11 @@ function TourButton() {
       onClick={() => window.dispatchEvent(new Event('platform:quickstart'))}
     >
       {t('Take the tour')}
+        <span className="sc-tour-stars" aria-hidden="true">
+          {[0, 1, 2, 3, 4, 5].map(i => (
+            <PixelStar key={i} className={`sc-tour-star sc-tour-star-${i}`} />
+          ))}
+        </span>
     </button>
   );
 }

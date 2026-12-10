@@ -19,7 +19,13 @@ describe('routeClassFor', () => {
 
   it('does not tag pages that merely start with the same letters', () => {
     expect(routeClassFor('/created')).toBeUndefined();
-    expect(routeClassFor('/catalog')).toBeUndefined();
+    expect(routeClassFor('/catalogue')).toBeUndefined();
+  });
+
+  it('tags the catalog list without tagging entity pages', () => {
+    expect(routeClassFor('/catalog')).toBe('sc-route-catalog');
+    expect(routeClassFor('/catalog/')).toBe('sc-route-catalog');
+    expect(routeClassFor('/catalog/default/component/example')).toBeUndefined();
   });
 
   it('tags the API explorer, whose header and body use different gutters', () => {
