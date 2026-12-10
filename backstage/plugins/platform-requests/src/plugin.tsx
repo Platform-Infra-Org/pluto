@@ -7,6 +7,7 @@ import {
 } from '@backstage/frontend-plugin-api';
 import AssignmentIcon from '@material-ui/icons/Assignment';
 import DashboardIcon from '@material-ui/icons/Dashboard';
+import DataUsageIcon from '@material-ui/icons/DataUsage';
 import HomeIcon from '@material-ui/icons/Home';
 import StorageIcon from '@material-ui/icons/Storage';
 import AddCircleOutlineIcon from '@material-ui/icons/AddCircleOutline';
@@ -121,6 +122,18 @@ const dashboardPage = PageBlueprint.make({
   },
 });
 
+const quotaPage = PageBlueprint.make({
+  name: 'quota',
+  params: {
+    path: '/quota',
+    title: 'Quota',
+    noHeader: true,
+    icon: <DataUsageIcon />,
+    loader: () =>
+      import('./components/quota/QuotaPage').then(m => <m.QuotaPage />),
+  },
+});
+
 const adminPage = PageBlueprint.make({
   name: 'admin',
   params: {
@@ -145,6 +158,7 @@ export default createFrontendPlugin({
     resourcesPage,
     requestPage,
     dashboardPage,
+    quotaPage,
     adminPage,
   ],
   routes: { root: rootRouteRef },

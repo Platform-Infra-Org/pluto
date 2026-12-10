@@ -3320,4 +3320,24 @@ button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); ou
 .sc-coord-level { display: inline-flex; align-items: center; gap: 8px; }
 .sc-coord-over { color: #8a4b0f; }
 .sc-dark .sc-coord-over { color: #f2b56b; }
+/* Quota page: three usage rings per location card. Track and arc are theme
+   tokens, so light and dark both hold; an unsynced ring is track only. */
+.sc-quota-pickers { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 20px; }
+.sc-quota-pickers .sc-field { flex: 0 1 280px; min-width: 200px; }
+.sc-quota-title { margin: 0; font: inherit; }
+.sc-quota-rings { display: flex; flex-wrap: wrap; justify-content: space-around; gap: 24px; }
+.sc-quota-ring { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.sc-quota-ring-label { font-weight: 700; font-size: 15px; }
+.sc-quota-ring-dial { position: relative; width: 170px; height: 170px; }
+.sc-quota-ring-dial svg { display: block; }
+.sc-quota-ring-track { fill: none; stroke: hsl(var(--sc-border)); }
+.sc-quota-ring-arc { fill: none; stroke: hsl(var(--sc-primary)); }
+.sc-quota-ring-centre { position: absolute; inset: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; text-align: center; }
+.sc-quota-ring-centre b { font-size: 28px; line-height: 1.1; }
+.sc-quota-ring-centre span { font-size: 13px; color: hsl(var(--sc-muted-fg)); }
+.sc-quota-legend { margin: 0; padding: 0; list-style: none; font-size: 13px; text-align: center; }
+.sc-quota-legend li { display: flex; align-items: center; gap: 6px; }
+.sc-quota-key { display: inline-block; width: 10px; height: 10px; background: hsl(var(--sc-border)); }
+.sc-quota-key-used { background: hsl(var(--sc-primary)); }
 `;

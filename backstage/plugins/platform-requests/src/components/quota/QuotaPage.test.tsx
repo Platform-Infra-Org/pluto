@@ -1,0 +1,109 @@
+import '@testing-library/jest-dom';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { TestApiProvider } from '@backstage/test-utils';
+import { platformConfigApiRef } from '../../platformConfigApi';
+import { QuotaPage } from './QuotaPage';
+
+const LIMITS = { cpuCores: 20, memoryGib: 64, storageGib: 500 };
+
+function renderPage() {
+  const api = {
+    getQuotaProjects: async () => ['checkout', 'payments'],
+    getQuotaLocations: async () => [
+      { label: 'us-east › a', path: 'core/net/us-east/a' },
+      { label: 'eu-west', path: 'core/net/eu-west/noIsland' },
+    ],
+    getQuotas: jest.fn(async () => [
+      {
+        location: 'core/net/us-east/a',
+        label: 'us-east › a',
+        limits: LIMITS,
+        used: {
+          cpuCores: 14,
+          memoryGib: 30,
+          storageGib: 100,
+          syncedAt: new Date(Date.now() - 5 * 60_000).toISOString(),
+        },
+        usageStale: false,
+      },
+      {
+        location: 'core/net/eu-west/noIsland',
+        label: 'eu-west',
+        limits: { cpuCores: 0, memoryGib: 0, storageGib: 0 },
+        used: {
+          cpuCores: null,
+          memoryGib: null,
+          storageGib: null,
+          syncedAt: null,
+        },
+        usageStale: false,
+      },
+    ]),
+  };
+  render(
+    <TestApiProvider apis={[[platformConfigApiRef, api]] as never}>
+      <MemoryRouter>
+        <QuotaPage />
+      </MemoryRouter>
+    </TestApiProvider>,
+  );
+  return api;
+}
+
+describe('QuotaPage', () => {
+  it("offers the caller's projects, first project and location selected", async () => {
+    const api = renderPage();
+    const project = await screen.findByLabelText('Project');
+    expect(
+      within(project)
+        .getAllByRole('option')
+        .map(o => o.textContent),
+    ).toEqual(['checkout', 'payments']);
+    expect(project).toHaveValue('checkout');
+    expect(screen.getByLabelText('Location')).toHaveValue('core/net/us-east/a');
+    expect(api.getQuotas).toHaveBeenCalledWith('checkout');
+  });
+
+  it('draws synced usage as used of limit', async () => {
+    renderPage();
+    expect(
+      await screen.findByRole('img', { name: '14 of 20 cores used' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/synced 5 min ago/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Request a change' }),
+    ).toHaveAttribute(
+      'href',
+      `/create/templates/default/change-quota?formData=${encodeURIComponent(
+        JSON.stringify({ project: 'checkout', location: 'core/net/us-east/a' }),
+      )}`,
+    );
+  });
+
+  it('shows unsynced usage as unknown, never as 0 used', async () => {
+    renderPage();
+    fireEvent.change(await screen.findByLabelText('Location'), {
+      target: { value: 'core/net/eu-west/noIsland' },
+    });
+    expect(
+      await screen.findByRole('img', { name: 'limit 0 cores, usage unknown' }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('usage not synced yet')).toHaveLength(3);
+    expect(screen.queryByText(/0 used/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/synced .* ago|synced just now/)).toBeNull();
+  });
+
+  it('titles the card with the chosen location', async () => {
+    renderPage();
+    expect(
+      await screen.findByRole('heading', { name: 'us-east › a' }),
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Location'), {
+      target: { value: 'core/net/eu-west/noIsland' },
+    });
+    expect(
+      await screen.findByRole('heading', { name: 'eu-west' }),
+    ).toBeInTheDocument();
+  });
+});
