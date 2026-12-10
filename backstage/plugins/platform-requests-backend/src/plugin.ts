@@ -31,6 +31,7 @@ import { createCipher } from './crypto';
 import { createResourceResolver, createSubmitWorkflow } from './provisioning';
 import { planRetention, readRetentionConfig } from './retention';
 import { isAdminRef } from './maintenance';
+import { createQuotaSetAction, QuotaBody } from './quotaSetAction';
 import { newGates } from './suspend';
 
 /**
@@ -275,18 +276,50 @@ export const platformRequestsPlugin = createBackendPlugin({
         // transitively (or resolve through the same ownership-refs machinery
         // `getUserInfo` uses) if nested-group admins need this to agree with
         // the others too.
+        const memberOfRefs = async (userRef: string) => {
+          const entity = await catalog.getEntityByRef(
+            `user:${catalogNamespace}/${userRef}`,
+            { credentials: await auth.getOwnServiceCredentials() },
+          );
+          return (
+            entity?.relations
+              ?.filter(r => r.type === 'memberOf')
+              .map(r => r.targetRef) ?? []
+          );
+        };
         const adminLookup = async (userRef: string) => {
           try {
-            const entity = await catalog.getEntityByRef(
-              `user:${catalogNamespace}/${userRef}`,
-              { credentials: await auth.getOwnServiceCredentials() },
-            );
-            const groups = entity?.relations
-              ?.filter(r => r.type === 'memberOf')
-              .map(r => r.targetRef);
-            return isAdminRef(groups, adminGroups);
+            return isAdminRef(await memberOfRefs(userRef), adminGroups);
           } catch {
             return false;
+          }
+        };
+
+        const putQuota = async (body: QuotaBody) => {
+          const token = await auth.getPluginRequestToken({
+            onBehalfOf: await auth.getOwnServiceCredentials(),
+            targetPluginId: 'config',
+          });
+          const res = await fetch(
+            `${await discovery.getBaseUrl('config')}/quotas`,
+            {
+              method: 'PUT',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${token.token}`,
+              },
+              body: JSON.stringify(body),
+            },
+          );
+          if (!res.ok) {
+            const { detail } = (await res.json().catch(() => ({}))) as {
+              detail?: unknown;
+            };
+            throw new Error(
+              typeof detail === 'string'
+                ? detail
+                : JSON.stringify(detail ?? `HTTP ${res.status}`),
+            );
           }
         };
 
@@ -631,8 +664,13 @@ export const platformRequestsPlugin = createBackendPlugin({
               request.cleanupTargets
                 ? cleanupBatch.start(request)
                 : submitWorkflow(request),
-            // Filled by the quota task (`quota:set`).
-            internalActions: {},
+            internalActions: {
+              'quota:set': createQuotaSetAction({
+                groupsOf: memberOfRefs,
+                isAdmin: adminLookup,
+                putQuota,
+              }),
+            },
             onCreated: notify.approvalNeeded,
             onDecided: notify.decided,
             workflowNodesFor: (name, namespace) =>
