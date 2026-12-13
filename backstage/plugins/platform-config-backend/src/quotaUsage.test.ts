@@ -84,6 +84,22 @@ describe('quota usage', () => {
     },
   );
 
+  it.each(databases.eachSupportedId())(
+    'stores whole, non-negative usage whatever the source returns (%p)',
+    async databaseId => {
+      const store = await seeded(databaseId);
+      const odd = {
+        usage: async () => ({ cpuCores: 13.2, memoryGib: -3, storageGib: 7 }),
+      };
+      await syncUsage(store, odd, mockServices.logger.mock(), now);
+      expect((await store.list())[0].used).toMatchObject({
+        cpuCores: 14,
+        memoryGib: 0,
+        storageGib: 7,
+      });
+    },
+  );
+
   it('fake source is deterministic and within the limit', async () => {
     const at = { space: 'space', network: 'net', region: 'eu', island: 'isl' };
     const src = fakeUsageSource();
@@ -92,6 +108,8 @@ describe('quota usage', () => {
     expect(first.cpuCores).toBeLessThanOrEqual(limits.cpuCores);
     expect(first.memoryGib).toBeLessThanOrEqual(limits.memoryGib);
     expect(first.storageGib).toBeLessThanOrEqual(limits.storageGib);
+    for (const v of Object.values(first))
+      expect(Number.isInteger(v)).toBe(true);
     expect(
       await src.usage('p', at, { cpuCores: 0, memoryGib: 0, storageGib: 0 }),
     ).toEqual({ cpuCores: 0, memoryGib: 0, storageGib: 0 });

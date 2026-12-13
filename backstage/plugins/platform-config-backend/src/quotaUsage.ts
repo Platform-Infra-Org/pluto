@@ -19,7 +19,7 @@ export function fakeUsageSource(): UsageSource {
         .digest();
       const part = (limit: number, i: number) => {
         const fraction = 0.2 + (h[i] / 255) * 0.7;
-        return Math.round(limit * fraction * 10) / 10;
+        return Math.floor(limit * fraction);
       };
       return {
         cpuCores: part(limits.cpuCores, 0),
@@ -29,6 +29,16 @@ export function fakeUsageSource(): UsageSource {
     },
   };
 }
+
+/**
+ * Usage is stored like limits: whole and never negative. A partial core still
+ * occupies a core, so fractions round up.
+ */
+const whole = (u: Limits): Limits => ({
+  cpuCores: Math.max(0, Math.ceil(u.cpuCores)),
+  memoryGib: Math.max(0, Math.ceil(u.memoryGib)),
+  storageGib: Math.max(0, Math.ceil(u.storageGib)),
+});
 
 /** Pull usage for every quota row; a failing row keeps its previous usage. */
 export async function syncUsage(
@@ -47,7 +57,7 @@ export async function syncUsage(
         { space, network, region, island },
         row.limits,
       );
-      await store.setUsage(row.project, row.location, used, now);
+      await store.setUsage(row.project, row.location, whole(used), now);
       synced++;
     } catch (e) {
       failed++;
