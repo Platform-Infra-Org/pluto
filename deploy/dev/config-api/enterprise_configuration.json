@@ -210,6 +210,18 @@
                     }
                   }
                 }
+              },
+              "eu-north": {
+                "config": {
+                  "auto_shutdown": "20:00"
+                },
+                "island": {
+                  "noIsland": {
+                    "config": {
+                      "cluster_size": 1
+                    }
+                  }
+                }
               }
             }
           }
