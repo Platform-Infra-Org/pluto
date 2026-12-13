@@ -458,6 +458,12 @@ body { font-optical-sizing: auto; }
 [class*="bui-PluginHeaderToolbar"] {
   border-bottom: none !important;
 }
+/* Over one of our pages, the bar uses the page's gutter (.sc-page, 32px)
+   rather than bui's 20px, so its title and actions line up with the content
+   edges below instead of sticking out past them. */
+[class*="bui-PluginHeader"]:has(+ .sc-page) {
+  padding-inline: 32px !important;
+}
 .sc-route-task [class*="bui-PluginHeaderToolbar"]:has(> [class*="bui-PluginHeaderToolbarContent"]) {
   flex-wrap: wrap;
   gap: 8px 16px;

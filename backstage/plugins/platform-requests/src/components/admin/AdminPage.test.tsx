@@ -105,8 +105,8 @@ describe('AdminPage hub', () => {
       within(infra).queryByRole('link', { name: /Naming/ }),
     ).not.toBeInTheDocument();
     expect(
-      within(infra).getByRole('link', { name: 'Projects' }),
-    ).toHaveAttribute('href', '/admin/projects');
+      within(infra).queryByRole('link', { name: 'Projects' }),
+    ).not.toBeInTheDocument();
     const platform = screen.getByRole('region', { name: 'Platform' });
     expect(
       within(platform).getByRole('link', { name: 'Maintenance mode' }),
@@ -123,18 +123,14 @@ describe('AdminPage hub', () => {
 describe('Admin sub-pages', () => {
   beforeEach(() => setQuota.mockClear());
 
-  it('lists the projects with links to their groups', async () => {
-    renderAt('/admin/projects');
+  it('puts a breadcrumb back to the hub on every sub-page', async () => {
+    renderAt('/admin/coordinates');
     expect(
       screen.getByRole('link', { name: 'Admin settings' }),
     ).toHaveAttribute('href', '/admin');
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
       'Admin settings',
     );
-    expect(screen.getAllByText('Projects').length).toBeGreaterThan(0);
-    expect(
-      await screen.findByRole('link', { name: 'payments' }),
-    ).toHaveAttribute('href', '/catalog/default/group/payments');
   });
 
   it('opens on the first environment and follows the tree', async () => {
