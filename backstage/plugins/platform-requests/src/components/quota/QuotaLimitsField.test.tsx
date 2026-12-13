@@ -95,6 +95,21 @@ describe('QuotaLimits field', () => {
     ).toBeInTheDocument();
   });
 
+  it('ignores anything that is not a whole number', async () => {
+    const typed = { cpuCores: 20, memoryGib: 64, storageGib: 500 };
+    const { onChange } = renderField(
+      { project: 'payments', location: LOCATION },
+      typed,
+    );
+    await screen.findByText('current 20');
+    for (const bad of ['-5', '2.5', '1e3']) {
+      fireEvent.change(screen.getByLabelText('CPU (cores)'), {
+        target: { value: bad },
+      });
+    }
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('passes typed numbers up', async () => {
     const typed = { cpuCores: 20, memoryGib: 64, storageGib: 500 };
     const { onChange } = renderField(

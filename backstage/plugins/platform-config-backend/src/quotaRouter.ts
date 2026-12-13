@@ -23,6 +23,11 @@ export type Principal = {
 const LIMITS = ['cpuCores', 'memoryGib', 'storageGib'] as const;
 /** The columns are int4 on Postgres; anything larger would 500 there. */
 const MAX_LIMIT = 2147483647;
+const NAMES: Record<(typeof LIMITS)[number], [string, string]> = {
+  cpuCores: ['CPU', 'cores'],
+  memoryGib: ['Memory', 'GiB'],
+  storageGib: ['Storage', 'GiB'],
+};
 
 /**
  * Per-project quotas. Members see their own projects' quotas; admins and
@@ -155,6 +160,18 @@ export function createQuotaRouter(opts: {
     ) {
       throw new HttpError(422, `Unknown location ${location}`);
     }
+    // A limit never drops below what the cloud reports in use (rounded up:
+    // usage can be fractional, limits are whole). Unsynced usage is no floor.
+    const used = (await quotaStore.list({ project })).find(
+      r => r.location === location,
+    )?.used;
+    const below = LIMITS.flatMap(k => {
+      const u = used?.[k];
+      if (u === null || u === undefined || body[k] >= Math.ceil(u)) return [];
+      const [name, unit] = NAMES[k];
+      return [`${name} can't go below the ${Math.ceil(u)} ${unit} in use`];
+    });
+    if (below.length) throw new HttpError(422, below.join('; '));
     // A user is recorded as themselves; a service (a workflow) names the
     // request it acts for.
     const updatedBy =

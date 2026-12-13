@@ -3495,6 +3495,7 @@ button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); ou
 .sc-quota-limit-current { width: 96px; flex: none; font-size: 13px; }
 .sc-quota-limit-row .sc-input { width: 124px; }
 .sc-field-error { color: hsl(var(--sc-destructive)); font-size: 13px; margin-top: 4px; }
+.sc-input[aria-invalid="true"] { border-color: hsl(var(--sc-destructive)); }
 .sc-quota-change { margin-top: 16px; }
 .sc-quota-change-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
 .sc-quota-change .sc-table tbody tr.sc-quota-change-row td { background: hsl(var(--sc-success) / .08); }

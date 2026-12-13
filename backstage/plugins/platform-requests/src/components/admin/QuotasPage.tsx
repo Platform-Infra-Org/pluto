@@ -3,12 +3,35 @@ import { useApi } from '@backstage/core-plugin-api';
 import { Badge, Button, Card, CardBody } from '@internal/plugin-platform-ui';
 import { platformConfigApiRef, QuotaRow } from '../../platformConfigApi';
 import { AdminSubPage } from './AdminChrome';
+import { blockNonDigits, isWholeNumber } from '../quota/wholeNumber';
 
 const KEYS = [
-  ['cpuCores', 'CPU'],
-  ['memoryGib', 'Memory'],
-  ['storageGib', 'Storage'],
+  ['cpuCores', 'CPU', 'cores'],
+  ['memoryGib', 'Memory', 'GiB'],
+  ['storageGib', 'Storage', 'GiB'],
 ] as const;
+
+const MAX_LIMIT = 2147483647;
+
+/**
+ * Why a draft limit can't be saved, or undefined. An admin may lower a quota,
+ * but not below what is in use (usage rounds up: limits are whole). The
+ * server checks the same rule against the usage it has at save time.
+ */
+function limitError(
+  raw: string,
+  used: number | null,
+  unit: string,
+): string | undefined {
+  const n = Number(raw || 0);
+  if (!Number.isInteger(n) || n < 0 || n > MAX_LIMIT) {
+    return 'Whole number, 0 or more';
+  }
+  if (used !== null && n < Math.ceil(used)) {
+    return `Can't go below the ${Math.ceil(used)} ${unit} in use`;
+  }
+  return undefined;
+}
 
 const rowKey = (r: { project: string; location: string }) =>
   `${r.project}|${r.location}`;
@@ -47,18 +70,14 @@ function Row({
     const t = setTimeout(() => onNote(undefined), 2000);
     return () => clearTimeout(t);
   }, [saved]); // eslint-disable-line react-hooks/exhaustive-deps
+  const errors = Object.fromEntries(
+    KEYS.map(([k, , unit]) => [k, limitError(draft[k], row.used[k], unit)]),
+  );
+  const invalid = Object.values(errors).some(Boolean);
   const save = async () => {
+    if (invalid) return;
     // An empty box shows a faint 0 and means 0.
     const nums = KEYS.map(([k]) => [k, Number(draft[k] || 0)] as const);
-    if (
-      nums.some(([, n]) => !Number.isInteger(n) || n < 0 || n > 2147483647)
-    ) {
-      onNote({
-        text: 'Limits must be whole numbers from 0 to 2147483647',
-        error: true,
-      });
-      return;
-    }
     const limits = Object.fromEntries(nums) as QuotaRow['limits'];
     try {
       const res = await api.setQuota({
@@ -84,33 +103,48 @@ function Row({
           </>
         )}
       </td>
-      {KEYS.map(([k, name]) => (
-        <td key={k}>
-          <input
-            className="sc-input"
-            type="number"
-            min={0}
-            step={1}
-            aria-label={`${name} limit`}
-            // A 0 shows as a faint placeholder, so typing doesn't append to it.
-            placeholder="0"
-            value={draft[k] === '0' ? '' : draft[k]}
-            onChange={e => {
-              onDraft({ ...draft, [k]: e.target.value });
-              onNote(undefined);
-            }}
-          />
-          <div className="sc-muted">used {row.used[k] ?? '—'}</div>
-        </td>
-      ))}
+      {KEYS.map(([k, name]) => {
+        const err = errors[k];
+        const errId = `quota-${rowKey(row)}-${k}-err`;
+        return (
+          <td key={k}>
+            <input
+              className="sc-input"
+              type="number"
+              min={0}
+              step={1}
+              aria-label={`${name} limit`}
+              aria-invalid={err ? true : undefined}
+              aria-describedby={err ? errId : undefined}
+              // A 0 shows as a faint placeholder, so typing doesn't append to it.
+              placeholder="0"
+              value={draft[k] === '0' ? '' : draft[k]}
+              onKeyDown={blockNonDigits}
+              onChange={e => {
+                if (!isWholeNumber(e.target.value)) return;
+                onDraft({ ...draft, [k]: e.target.value });
+                onNote(undefined);
+              }}
+            />
+            <div className="sc-muted">used {row.used[k] ?? '—'}</div>
+            {err && (
+              <div id={errId} className="sc-field-error">
+                {err}
+              </div>
+            )}
+          </td>
+        );
+      })}
       <td>{syncedAgo(row.used.syncedAt)}</td>
       <td>
-        <Button className="sc-quota-save" onClick={save}>
+        <Button className="sc-quota-save" onClick={save} disabled={invalid}>
           {saved ? '✓ Saved' : 'Save'}
         </Button>
+        {/* What the server refused (e.g. usage synced since the page
+            loaded); the per-input checks above catch the rest first. */}
         {note?.error && (
-          <div role="status">
-            <Badge tone="destructive">{note.text}</Badge>
+          <div role="alert" className="sc-field-error">
+            {note.text}
           </div>
         )}
       </td>

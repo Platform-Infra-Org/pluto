@@ -110,13 +110,13 @@ describe('AdminPage hub', () => {
     const platform = screen.getByRole('region', { name: 'Platform' });
     expect(
       within(platform).getByRole('link', { name: 'Maintenance mode' }),
-    ).toHaveAttribute('href', '/settings/maintenance');
+    ).toHaveAttribute('href', '/admin/maintenance');
     const tools = screen.getByRole('region', { name: 'Operator tools' });
     expect(
       within(tools)
         .getAllByRole('link')
         .map(a => a.getAttribute('href')),
-    ).toEqual(['/api-docs', '/catalog-import', '/visualizer']);
+    ).toEqual(['/api-docs', '/catalog-import', '/admin/visualizer']);
   });
 });
 
@@ -281,15 +281,34 @@ describe('Admin sub-pages', () => {
     expect(row).toHaveTextContent('location removed');
   });
 
-  it.each(['-1', '2.7'])('refuses to save the limit %p', async bad => {
+  it.each(['-1', '2.7', '1e3'])(
+    'ignores %p, which is not a whole number',
+    async bad => {
+      renderAt('/admin/quotas');
+      const row = await rowOf('checkout', 'Frankfurt');
+      const cpu = within(row).getByLabelText('CPU limit');
+      const before = (cpu as HTMLInputElement).value;
+      fireEvent.change(cpu, { target: { value: bad } });
+      expect(cpu).toHaveValue(Number(before));
+    },
+  );
+
+  it('shows a limit below what is in use under that input, and blocks Save', async () => {
     renderAt('/admin/quotas');
     const row = await rowOf('checkout', 'Frankfurt');
-    fireEvent.change(within(row).getByLabelText('CPU limit'), {
-      target: { value: bad },
-    });
-    fireEvent.click(within(row).getByRole('button', { name: 'Save' }));
-    expect(await within(row).findByText(/whole numbers/)).toBeInTheDocument();
+    const cpu = within(row).getByLabelText('CPU limit');
+    fireEvent.change(cpu, { target: { value: '3' } });
+    expect(
+      within(row).getByText("Can't go below the 4 cores in use"),
+    ).toBeInTheDocument();
+    expect(cpu).toHaveAttribute('aria-invalid', 'true');
+    const save = within(row).getByRole('button', { name: 'Save' });
+    expect(save).toBeDisabled();
+    fireEvent.click(save);
     expect(setQuota).not.toHaveBeenCalled();
+    fireEvent.change(cpu, { target: { value: '4' } });
+    expect(within(row).queryByText(/in use/)).toBeNull();
+    expect(save).toBeEnabled();
   });
 
   it('keeps a draft while the filter hides its row', async () => {

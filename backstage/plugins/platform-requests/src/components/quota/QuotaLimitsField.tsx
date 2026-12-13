@@ -5,6 +5,7 @@ import {
   FormFieldBlueprint,
 } from '@backstage/plugin-scaffolder-react/alpha';
 import type { CustomFieldValidator } from '@backstage/plugin-scaffolder-react';
+import { blockNonDigits, isWholeNumber } from './wholeNumber';
 import {
   Limits,
   platformConfigApiRef,
@@ -189,7 +190,11 @@ export function QuotaLimitsFieldComponent(props: any) {
                     value={v ?? ''}
                     aria-invalid={err ? true : undefined}
                     aria-describedby={err ? `${id}_${r.key}_err` : undefined}
-                    onChange={e => set(r.key, e.target.value)}
+                    onKeyDown={blockNonDigits}
+                    onChange={e =>
+                      isWholeNumber(e.target.value) &&
+                      set(r.key, e.target.value)
+                    }
                   />
                 </div>
                 {err && (

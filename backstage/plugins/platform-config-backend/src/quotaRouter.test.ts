@@ -290,6 +290,56 @@ describe('PUT /quotas', () => {
     expect(quotas.rows).toEqual([]);
   });
 
+  it('refuses a limit below what is in use, naming each resource', async () => {
+    const quotas = fakeQuotaStore([
+      {
+        project: 'payments',
+        location: 's/n/r/a',
+        limits: { cpuCores: 20, memoryGib: 64, storageGib: 500 },
+        used: {
+          cpuCores: 13.2,
+          memoryGib: 40,
+          storageGib: 300,
+          syncedAt: 'then',
+        },
+        updatedBy: 'x',
+        updatedAt: null,
+      },
+    ]);
+    const res = await request(await app({ quotas }))
+      .put('/quotas')
+      .set('Authorization', as(ADMIN))
+      .send({ ...valid, cpuCores: 13, memoryGib: 40, storageGib: 299 });
+    expect(res.status).toBe(422);
+    expect(res.body.detail).toBe(
+      "CPU can't go below the 14 cores in use; Storage can't go below the 300 GiB in use",
+    );
+    expect(quotas.rows[0].limits.cpuCores).toBe(20);
+  });
+
+  it('lowers a limit down to exactly what is in use', async () => {
+    const quotas = fakeQuotaStore([
+      {
+        project: 'payments',
+        location: 's/n/r/a',
+        limits: { cpuCores: 20, memoryGib: 64, storageGib: 500 },
+        used: {
+          cpuCores: 14,
+          memoryGib: 40,
+          storageGib: 300,
+          syncedAt: 'then',
+        },
+        updatedBy: 'x',
+        updatedAt: null,
+      },
+    ]);
+    const res = await request(await app({ quotas }))
+      .put('/quotas')
+      .set('Authorization', as(ADMIN))
+      .send({ ...valid, cpuCores: 14, memoryGib: 40, storageGib: 300 });
+    expect(res.status).toBe(200);
+  });
+
   it('stores the admin as updatedBy', async () => {
     const res = await request(await app())
       .put('/quotas')
