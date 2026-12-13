@@ -6,9 +6,9 @@ import { AdminSubPage } from './AdminChrome';
 import { blockNonDigits, isWholeNumber } from '../quota/wholeNumber';
 
 const KEYS = [
-  ['cpuCores', 'CPU', 'cores'],
-  ['memoryGib', 'Memory', 'GiB'],
-  ['storageGib', 'Storage', 'GiB'],
+  ['cpuCores', 'CPU'],
+  ['memoryGib', 'Memory'],
+  ['storageGib', 'Storage'],
 ] as const;
 
 const MAX_LIMIT = 2147483647;
@@ -18,17 +18,13 @@ const MAX_LIMIT = 2147483647;
  * but not below what is in use (usage rounds up: limits are whole). The
  * server checks the same rule against the usage it has at save time.
  */
-function limitError(
-  raw: string,
-  used: number | null,
-  unit: string,
-): string | undefined {
+function limitError(raw: string, used: number | null): string | undefined {
   const n = Number(raw || 0);
   if (!Number.isInteger(n) || n < 0 || n > MAX_LIMIT) {
-    return 'Whole number, 0 or more';
+    return 'whole number, 0 or more';
   }
   if (used !== null && n < Math.ceil(used)) {
-    return `Can't go below the ${Math.ceil(used)} ${unit} in use`;
+    return `min ${Math.ceil(used)} · ${Math.ceil(used)} in use`;
   }
   return undefined;
 }
@@ -71,7 +67,7 @@ function Row({
     return () => clearTimeout(t);
   }, [saved]); // eslint-disable-line react-hooks/exhaustive-deps
   const errors = Object.fromEntries(
-    KEYS.map(([k, , unit]) => [k, limitError(draft[k], row.used[k], unit)]),
+    KEYS.map(([k]) => [k, limitError(draft[k], row.used[k])]),
   );
   const invalid = Object.values(errors).some(Boolean);
   const save = async () => {
@@ -126,10 +122,16 @@ function Row({
                 onNote(undefined);
               }}
             />
-            <div className="sc-muted">used {row.used[k] ?? '—'}</div>
-            {err && (
-              <div id={errId} className="sc-field-error">
+            {/* The caption under the box doubles as its error, so a bad
+                value changes one line instead of adding two. */}
+            {err ? (
+              <div id={errId} className="sc-field-error sc-quota-caption">
+                <span aria-hidden="true">✕ </span>
                 {err}
+              </div>
+            ) : (
+              <div className="sc-muted sc-quota-caption">
+                used {row.used[k] ?? '—'}
               </div>
             )}
           </td>

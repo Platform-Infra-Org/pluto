@@ -294,9 +294,7 @@ describe('Admin sub-pages', () => {
     const row = await rowOf('checkout', 'Frankfurt');
     const cpu = within(row).getByLabelText('CPU limit');
     fireEvent.change(cpu, { target: { value: '3' } });
-    expect(
-      within(row).getByText("Can't go below the 4 cores in use"),
-    ).toBeInTheDocument();
+    expect(within(row).getByText('min 4 · 4 in use')).toBeInTheDocument();
     expect(cpu).toHaveAttribute('aria-invalid', 'true');
     const save = within(row).getByRole('button', { name: 'Save' });
     expect(save).toBeDisabled();
@@ -304,6 +302,7 @@ describe('Admin sub-pages', () => {
     expect(setQuota).not.toHaveBeenCalled();
     fireEvent.change(cpu, { target: { value: '4' } });
     expect(within(row).queryByText(/in use/)).toBeNull();
+    expect(within(row).getByText('used 4')).toBeInTheDocument();
     expect(save).toBeEnabled();
   });
 
