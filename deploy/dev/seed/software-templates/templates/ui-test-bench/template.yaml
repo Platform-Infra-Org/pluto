@@ -8,8 +8,9 @@ metadata:
     form's look and behaviour in one place. Creates nothing and calls nothing —
     the only step logs what was entered (secrets excluded).
   tags:
-    - platform
-    - demo
+    - create
+    - general
+    - ui-test-bench
 spec:
   owner: group:default/checkout
   type: demo

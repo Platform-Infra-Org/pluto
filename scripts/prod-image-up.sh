@@ -16,9 +16,15 @@ IMAGE="platform:local-prod"
 NAME="platform-prod"
 OVERLAY="$REPO_ROOT/deploy/dev/container-prod.yaml"
 LOCAL_CONFIG="$REPO_ROOT/backstage/app-config.local.yaml"
+KUBECONFIG_FILE="${PLUTO_KUBECONFIG_FILE:-/private/tmp/pluto-kubeconfig}"
 
 if [ ! -f "$LOCAL_CONFIG" ]; then
   echo "$LOCAL_CONFIG not found — run 'bash scripts/backstage-up.sh' first." >&2
+  exit 1
+fi
+
+if [ ! -f "$KUBECONFIG_FILE" ]; then
+  echo "$KUBECONFIG_FILE not found — start the local kind cluster first." >&2
   exit 1
 fi
 
@@ -59,6 +65,8 @@ fi
 echo "==> [3/4] (re)starting container $NAME on :7007"
 docker rm -f "$NAME" >/dev/null 2>&1 || true
 docker run -d --name "$NAME" -p 7007:7007 \
+  -e KUBECONFIG=/etc/platform/kubeconfig \
+  -v "$KUBECONFIG_FILE":/etc/platform/kubeconfig:ro \
   -v "$LOCAL_CONFIG":/etc/platform/app-config.local.yaml \
   -v "$OVERLAY":/etc/platform/container-prod.yaml \
   "$IMAGE" \

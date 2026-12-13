@@ -502,20 +502,20 @@ applyScheme();
 /**
  * The scheme picker.
  *
- * `floating` is the corner shelf that follows you around the app: fixed
- * placement, draggable, one bottle plus a tray. `compact` is that last part on
- * its own — the box the sign-in card mounts, in the flow of the card and
- * undraggable. The card is the only place the floating one is suppressed, so
- * there is never a second shelf stacked on the first.
+ * `floating` is the movable corner shelf. `docked` keeps the app picker fixed
+ * above the sidebar footer. Both show one bottle plus a tray. `compact` is
+ * that tray in the sign-in card, in normal flow and undraggable.
  */
 export function SchemePicker({
   floating,
   compact,
-}: { floating?: boolean; compact?: boolean } = {}) {
-  // `floating` used to mean three things at once: one bottle plus a tray, a
-  // fixed position, and drag. The sign-in card wants the first without the
-  // other two — its shelf is inside a 296px card and cannot grow.
-  const collapsed = floating || compact;
+  docked,
+}: { floating?: boolean; compact?: boolean; docked?: boolean } = {}) {
+  // The sidebar picker is fixed above its footer and never draggable. The
+  // sign-in card has the same one-bottle tray in normal document flow.
+  const movable = Boolean(floating && !docked);
+  const fixed = Boolean(floating || docked);
+  const collapsed = fixed || compact;
   const [scheme, setScheme] = useState(
     () =>
       (typeof localStorage !== 'undefined' &&
@@ -545,7 +545,7 @@ export function SchemePicker({
   const invBtn = useRef<HTMLButtonElement>(null);
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<PickerPos | undefined>(() => {
-    if (typeof localStorage === 'undefined') return undefined;
+    if (!movable || typeof localStorage === 'undefined') return undefined;
     const stored = readStoredPos(localStorage.getItem(PICKER_POS_KEY));
     // Set during the initial render rather than in an effect: an effect runs
     // after first paint, so the picker would be drawn in its CSS corner and
@@ -616,7 +616,7 @@ export function SchemePicker({
   }, [inv]);
 
   useEffect(() => {
-    if (!floating || !pos) return;
+    if (!movable || !pos) return;
     // Set here as well as in the state initialiser, which covers a position
     // that arrives after mount rather than from storage.
     document.documentElement.dataset.pickerMoved = 'true';
@@ -635,10 +635,10 @@ export function SchemePicker({
     } catch {
       /* ignore */
     }
-  }, [floating, pos]);
+  }, [movable, pos]);
 
   useEffect(() => {
-    if (!floating) return undefined;
+    if (!movable) return undefined;
     const onResize = () => {
       const el = ref.current;
       if (!el) return;
@@ -657,12 +657,12 @@ export function SchemePicker({
     };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
-  }, [floating]);
+  }, [movable]);
 
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    // Left button only, and only the floating instance — the sign-in card's
-    // picker sits in the flow of the card and must not move.
-    if (!floating || e.button !== 0) return;
+    // Left button only, and only the movable floating instance — the docked
+    // sidebar and sign-in card pickers must not move.
+    if (!movable || e.button !== 0) return;
     const el = ref.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
@@ -795,7 +795,9 @@ export function SchemePicker({
   return (
     <div
       ref={ref}
-      className={`sc sc-picker${floating ? ' sc-picker-float' : ''}`}
+      className={`sc sc-picker${fixed ? ' sc-picker-float' : ''}${
+        docked ? ' sc-picker-docked' : ''
+      }`}
       // `pos` is the FLOATING shelf's dragged position, restored from
       // localStorage. Applying it here unguarded put it on the sign-in card's
       // picker too — which is position: relative, so it inherited the offset
@@ -804,7 +806,7 @@ export function SchemePicker({
       // Every other use of `pos` is already gated on `floating`; this was the
       // one that was not, and it only shows up for someone who has actually
       // dragged the shelf, which is why no fresh browser reproduces it.
-      style={floating && pos ? { left: pos.x, top: pos.y } : undefined}
+      style={movable && pos ? { left: pos.x, top: pos.y } : undefined}
       data-dragging={dragging ? 'true' : undefined}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -1003,7 +1005,7 @@ export function SchemeRoot() {
 
   return (
     <>
-      <SchemePicker floating />
+      <SchemePicker floating docked />
       <ModeArt />
       <QuickstartHost />
     </>

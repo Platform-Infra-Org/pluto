@@ -8,7 +8,8 @@ metadata:
     a custom namespace, service account, entrypoint, generateName, and
     templated parameters/labels/annotations.
   tags:
-    - platform
+    - create
+    - db
     - database
   annotations:
     # resourceType 'database' → this template → its owner (the service team).

@@ -27,6 +27,11 @@ services:
       KEYCLOAK_ADMIN: admin
       KEYCLOAK_ADMIN_PASSWORD: admin
       KC_HEALTH_ENABLED: "true"
+      # The browser can resolve localhost but not host.docker.internal. Keep
+      # frontend OIDC URLs browser-facing while allowing Pluto's container to
+      # use the host-gateway address for backchannel requests.
+      KC_HOSTNAME: http://localhost:8081
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
     ports:
       - "8081:8081"
     volumes:

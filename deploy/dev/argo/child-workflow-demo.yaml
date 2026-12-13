@@ -1,0 +1,78 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: child-workflow-demo
+  namespace: argo
+spec:
+  entrypoint: main
+  arguments:
+    parameters:
+      - name: name
+        value: child-workflow-demo
+  templates:
+    - name: main
+      steps:
+        - - name: launch-child
+            template: launch-child
+        - - name: record-result
+            template: record-result
+    - name: launch-child
+      resource:
+        action: create
+        setOwnerReference: true
+        successCondition: status.phase == Succeeded
+        failureCondition: status.phase in (Failed, Error)
+        manifest: |
+          apiVersion: argoproj.io/v1alpha1
+          kind: Workflow
+          metadata:
+            generateName: "{{workflow.name}}-child-"
+            labels:
+              # Pluto groups the child by run_id. The request-id stays on the parent.
+              run_id: "{{workflow.labels.run_id}}"
+          spec:
+            entrypoint: provision-demo
+            volumeClaimGC:
+              strategy: OnWorkflowSuccess
+            volumeClaimTemplates:
+              - metadata:
+                  name: attempt-state
+                spec:
+                  accessModes: [ReadWriteOnce]
+                  resources:
+                    requests:
+                      storage: 16Mi
+            templates:
+              - name: provision-demo
+                container:
+                  image: alpine:3.20
+                  command: [sh, -ceu]
+                  args:
+                    - |
+                      printf 'Provisioning demo resource %s\n' "$RESOURCE_NAME"
+                      # The claim survives failed pods and is scoped to this child.
+                      if [ ! -f /attempt-state/first-attempt ]; then
+                        touch /attempt-state/first-attempt
+                        echo 'Simulated first-attempt failure. Retry this child workflow.' >&2
+                        exit 1
+                      fi
+                      printf 'Provisioned demo resource %s\n' "$RESOURCE_NAME"
+                  volumeMounts:
+                    - name: attempt-state
+                      mountPath: /attempt-state
+                  env:
+                    - name: RESOURCE_NAME
+                      value: "{{workflow.parameters.name}}"
+    - name: record-result
+      outputs:
+        parameters:
+          - name: resource-ref
+            valueFrom:
+              path: /tmp/resource-ref
+      container:
+        image: alpine:3.20
+        command: [sh, -ceu]
+        args: ['printf "%s" "$RESOURCE_NAME" > /tmp/resource-ref']
+        env:
+          - name: RESOURCE_NAME
+            value: "{{workflow.parameters.name}}"

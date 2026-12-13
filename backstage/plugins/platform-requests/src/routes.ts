@@ -4,3 +4,4 @@ export const rootRouteRef = createRouteRef();
 export const homeRouteRef = createRouteRef();
 export const requestRouteRef = createRouteRef({ params: ['id'] });
 export const dashboardRouteRef = createRouteRef();
+export const resourcesRouteRef = createRouteRef();

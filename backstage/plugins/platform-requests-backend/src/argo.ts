@@ -40,6 +40,7 @@ export interface ResolveCtx {
    * Available as `<< resourceData >>` (full JSON) and `<< resourceData.field >>`.
    */
   resourceData?: Record<string, unknown>;
+  requestJson?: Record<string, unknown>;
   /** Repo path of the resource's catalog file (`<< resourcePath >>`). */
   resourcePath?: string;
   /** Repo path of the resource's data file, from its ref (`<< resourceDataPath >>`). */
@@ -142,6 +143,10 @@ export function resolveTemplate(str: string, ctx: ResolveCtx): string {
         return ctx.ownerGroup ?? '';
       case 'paramsJson':
         return JSON.stringify(ctx.params ?? {});
+      case 'requestJson':
+        return JSON.stringify(
+          ctx.requestJson ?? ctx.resourceData ?? ctx.params ?? {},
+        );
       case 'resourceData':
         // Absent or empty resource data resolves to an empty JSON object.
         return JSON.stringify(ctx.resourceData ?? {});
@@ -327,7 +332,9 @@ export function suspendedNodesOf(
       // on resume. Argo rejects anything else, and offering a field the API
       // refuses is worse than offering none.
       suppliedOutputs: (n.outputs?.parameters ?? [])
-        .filter(pp => pp.name !== undefined && pp.valueFrom?.supplied !== undefined)
+        .filter(
+          pp => pp.name !== undefined && pp.valueFrom?.supplied !== undefined,
+        )
         .map(pp => ({
           name: pp.name as string,
           description: pp.description,
@@ -446,6 +453,47 @@ export class ArgoClient {
       };
     }
     return { base: this.cfg.baseUrl, headers: {} };
+  }
+
+  /** Origin projection only; workflow input payloads never leave this client. */
+  async originFor(
+    name: string,
+  ): Promise<
+    | {
+        workflowName: string;
+        namespace: string;
+        uid?: string;
+        requestId?: number;
+      }
+    | undefined
+  > {
+    const { base, headers } = await this.endpoint();
+    const response = await fetch(
+      `${base}/api/v1/workflows/${encodeURIComponent(
+        this.cfg.namespace,
+      )}/${encodeURIComponent(name)}`,
+      { headers },
+    );
+    if (response.status === 404) return undefined;
+    if (!response.ok)
+      throw new Error(`Origin workflow lookup failed (${response.status})`);
+    const workflow = (await response.json()) as {
+      metadata?: {
+        name?: string;
+        namespace?: string;
+        uid?: string;
+        labels?: Record<string, string>;
+      };
+    };
+    if (workflow.metadata?.name !== name)
+      throw new Error('Origin workflow name mismatch');
+    const id = workflow.metadata.labels?.['platform.io/request-id'];
+    return {
+      workflowName: name,
+      namespace: workflow.metadata.namespace ?? this.cfg.namespace,
+      uid: workflow.metadata.uid,
+      requestId: id && /^[1-9]\d*$/.test(id) ? Number(id) : undefined,
+    };
   }
 
   /**
@@ -636,16 +684,17 @@ export class ArgoClient {
         outputs?: { parameters?: Array<{ name?: string; value?: string }> };
         nodes?: Record<
           string,
-          { outputs?: { parameters?: Array<{ name?: string; value?: string }> } }
+          {
+            outputs?: { parameters?: Array<{ name?: string; value?: string }> };
+          }
         >;
       };
     };
     const out: Record<string, string> = {};
-    const add = (
-      params?: Array<{ name?: string; value?: string }>,
-    ): void => {
+    const add = (params?: Array<{ name?: string; value?: string }>): void => {
       for (const p of params ?? []) {
-        if (p.name !== undefined && p.value !== undefined) out[p.name] = p.value;
+        if (p.name !== undefined && p.value !== undefined)
+          out[p.name] = p.value;
       }
     };
     for (const n of Object.values(wf.status?.nodes ?? {})) {
@@ -943,7 +992,9 @@ export class ArgoClient {
     if (!res.ok) {
       throw new Error(`argo stop failed: ${res.status} ${await res.text()}`);
     }
-    this.logger.info(`stopped ${workflowName}: ${opts.message ?? 'no reason given'}`);
+    this.logger.info(
+      `stopped ${workflowName}: ${opts.message ?? 'no reason given'}`,
+    );
   }
 
   /**
@@ -1002,7 +1053,11 @@ export class ArgoClient {
       {
         method: 'PUT',
         headers: json,
-        body: JSON.stringify({ namespace, name: workflowName, nodeFieldSelector }),
+        body: JSON.stringify({
+          namespace,
+          name: workflowName,
+          nodeFieldSelector,
+        }),
       },
     );
     if (!res.ok) {

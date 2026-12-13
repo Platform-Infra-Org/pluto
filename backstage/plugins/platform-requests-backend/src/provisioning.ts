@@ -188,7 +188,21 @@ export function createSubmitWorkflow(deps: {
         }>
       | undefined;
 
-    if (request.kind !== 'CREATE') {
+    const registryPayload =
+      !!request.parentCleanupId && !!request.cleanupPayloadHash;
+    if (registryPayload) {
+      r = { data: request.params ?? {}, owner: request.resourceOwnerRefs?.[0] };
+      resources = [
+        {
+          name: request.resourceName,
+          path: '',
+          dataPath: '',
+          data: r.data,
+          owner: r.owner ?? '',
+          title: '',
+        },
+      ];
+    } else if (request.kind !== 'CREATE') {
       // One resource is a batch of one. Resolving both through the same path is
       // what lets a template use `<< resourcesJson >>` for single and bulk
       // alike — otherwise the delete button and the bulk delete send different
@@ -210,7 +224,9 @@ export function createSubmitWorkflow(deps: {
         throw new Error(
           all.length === 1
             ? `request ${request.id}: ${resolved[0].error}`
-            : `request ${request.id}: cannot resolve ${bad.length} of ${all.length} resources: ${bad.join('; ')}`,
+            : `request ${request.id}: cannot resolve ${bad.length} of ${
+                all.length
+              } resources: ${bad.join('; ')}`,
         );
       }
 
@@ -258,6 +274,7 @@ export function createSubmitWorkflow(deps: {
       ownerGroup: request.ownerGroup,
       params: request.params ?? {},
       resourceData: r.data,
+      requestJson: registryPayload ? r.data : undefined,
       resourcePath: r.resourcePath,
       resourceDataPath: r.dataPath,
       // Like the other scalar tokens: the first (and, for a single request,

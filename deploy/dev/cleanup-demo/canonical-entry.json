@@ -1,0 +1,26 @@
+{
+  "$": "replace-with-original-workflow-name",
+  "request-json": {
+    "cleanup-demo-vm": {
+      "children": {
+        "a_record": {
+          "children": "NONE",
+          "resource_id": "nested-a"
+        },
+        "cname": {
+          "children": "NONE",
+          "resource_id": "nested-cname"
+        },
+        "resource_id": "partial-vm-without-catalog"
+      },
+      "configured": false,
+      "payload_source": "registry-snapshot"
+    },
+    "cleanup-demo-dns-a": {
+      "children": "NONE",
+      "resource_id": "partial-a-without-catalog",
+      "payload_source": "registry-snapshot"
+    }
+  },
+  "owner": "group:default/payments"
+}

@@ -1,0 +1,43 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: argo-workflows
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cleanup-registry
+  namespace: argo-workflows
+  labels:
+    app.kubernetes.io/part-of: pluto-cleanup-demo
+data:
+  parent-vm: |
+    {
+      "state-json": {
+        "resource_id": "cleanup-demo-parent",
+        "children": [{ "resource_id": "cleanup-demo-disk" }],
+        "payload_source": "registry-discovery-only"
+      }
+    }
+  unresolved-example: |
+    {"state-json":{"resource_id":"cleanup-demo-not-in-catalog"}}
+  failed-postgres: |
+    {
+      "linux-vm": {
+        "children": {
+          "a_record": {"children":"NONE","resource_id":"nested-vm-a"},
+          "cname": {"children":"NONE","resource_id":"nested-vm-cname"},
+          "resource_id":"cleanup-demo-batch-vm"
+        }
+      },
+      "a_record": {"children":"NONE","resource_id":"cleanup-demo-batch-a"}
+    }
+  payments-project-cleanup: |
+    {
+      "linux-vm": {"children": {
+        "a_record": {"children":"NONE","resource_id":"project-vm-a"},
+        "cname": {"children":"NONE","resource_id":"project-vm-cname"},
+        "resource_id":"cleanup-demo-project-vm"
+      }},
+      "a_record": {"children":"NONE","resource_id":"cleanup-demo-project-a"}
+    }

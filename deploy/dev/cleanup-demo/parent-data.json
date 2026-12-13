@@ -1,0 +1,8 @@
+{
+  "resource_id": "cleanup-demo-parent",
+  "vm_id": "lab-only-vm",
+  "children": [
+    { "resource_id": "cleanup-demo-disk", "disk_id": "lab-only-disk" }
+  ],
+  "payload_source": "entity-linked-git-data"
+}

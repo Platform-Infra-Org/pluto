@@ -83,7 +83,7 @@ def main():
 
     # Group entities backing the owner refs (resource-owner teams) + the Keycloak
     # role-groups used for RBAC. Group names mirror the Keycloak `groups` claim.
-    role_groups = ["platform-admins", "platform-auditors", "owners-payments", "service-owner"]
+    role_groups = ["platform-admins", "platform-auditors", "owners-payments", "service-owner", "PLATFORM_platform"]
     groups = []
     for name in sorted(set(teams) | set(role_groups)):
         groups.append({
@@ -101,7 +101,7 @@ def main():
     # sign-in resolver matches the email local-part to these (user:default/<name>),
     # so their group memberships flow into the identity for RBAC.
     users = [
-        ("admin", ["platform-admins"]),
+        ("admin", ["platform-admins", "checkout", "PLATFORM_platform"]),
         ("requester", ["owners-payments"]),
         ("auditor", ["platform-auditors"]),
     ]

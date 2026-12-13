@@ -168,3 +168,7 @@ different moment — and the vocabulary is six entries:
 
 The notation is shared so there is one syntax in the product. Nothing else is.
 See [embed a Grafana dashboard](../how-to/embed-a-grafana-dashboard.md).
+
+`<< requestJson >>` resolves the captured DELETE root for canonical cleanup children.
+For ordinary requests it uses resource data when available, otherwise request params.
+See [cleanup registry](../how-to/cleanup-registry.md) for the ConfigMap contract.

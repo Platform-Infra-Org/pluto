@@ -1,8 +1,5 @@
 import { ConflictError, NotAllowedError } from '@backstage/errors';
-import {
-  ApprovalPolicy,
-  Request,
-} from '@internal/plugin-platform-common';
+import { ApprovalPolicy, Request } from '@internal/plugin-platform-common';
 import { applyDecision, mayResumeNode, policySatisfied } from './stateMachine';
 
 const OWNER = 'group:default/team-a';
@@ -72,10 +69,12 @@ describe('mayResumeNode', () => {
 
     it('is admin-only when the request has no owning team', () => {
       expect(
-        mayResumeNode({ isAdmin: false, ...owner, ownerGroup: undefined }).allowed,
+        mayResumeNode({ isAdmin: false, ...owner, ownerGroup: undefined })
+          .allowed,
       ).toBe(false);
       expect(
-        mayResumeNode({ isAdmin: true, ...nobody, ownerGroup: undefined }).allowed,
+        mayResumeNode({ isAdmin: true, ...nobody, ownerGroup: undefined })
+          .allowed,
       ).toBe(true);
     });
   });
@@ -167,13 +166,13 @@ describe('applyDecision', () => {
 
     const withOne: Request = { ...req, approvals: [first.approval] };
     // duplicate approver does not count twice
-    expect(
-      applyDecision(withOne, 'bob', 'approve', asOwner).nextState,
-    ).toBe('PENDING_APPROVAL');
+    expect(applyDecision(withOne, 'bob', 'approve', asOwner).nextState).toBe(
+      'PENDING_APPROVAL',
+    );
     // second distinct approver satisfies
-    expect(
-      applyDecision(withOne, 'carol', 'approve', asOwner).nextState,
-    ).toBe('APPROVED');
+    expect(applyDecision(withOne, 'carol', 'approve', asOwner).nextState).toBe(
+      'APPROVED',
+    );
   });
 
   it('N_OF_M: an admin and an owner can be the two distinct approvers', () => {
@@ -181,9 +180,9 @@ describe('applyDecision', () => {
     const first = applyDecision(req, 'admin', 'approve', asAdmin);
     expect(first.nextState).toBe('PENDING_APPROVAL');
     const withOne: Request = { ...req, approvals: [first.approval] };
-    expect(
-      applyDecision(withOne, 'bob', 'approve', asOwner).nextState,
-    ).toBe('APPROVED');
+    expect(applyDecision(withOne, 'bob', 'approve', asOwner).nextState).toBe(
+      'APPROVED',
+    );
   });
 
   it('reject by the owning team -> REJECTED', () => {
@@ -199,7 +198,12 @@ describe('applyDecision', () => {
 
   it('a non-owner non-admin cannot decide (another team) -> NotAllowedError', () => {
     expect(() =>
-      applyDecision(baseRequest({ mode: 'SINGLE' }), 'bob', 'approve', asOutsider),
+      applyDecision(
+        baseRequest({ mode: 'SINGLE' }),
+        'bob',
+        'approve',
+        asOutsider,
+      ),
     ).toThrow(NotAllowedError);
   });
 
@@ -213,30 +217,42 @@ describe('applyDecision', () => {
   it('the owning service owner may self-approve; a non-owner requester cannot', () => {
     // alice is the requester; as an owner she may self-approve
     expect(
-      applyDecision(baseRequest({ mode: 'SINGLE' }), 'alice', 'approve', asOwner)
-        .nextState,
+      applyDecision(
+        baseRequest({ mode: 'SINGLE' }),
+        'alice',
+        'approve',
+        asOwner,
+      ).nextState,
     ).toBe('APPROVED');
     // alice as a non-owner cannot approve her own request
     expect(() =>
-      applyDecision(baseRequest({ mode: 'SINGLE' }), 'alice', 'approve', asOutsider),
+      applyDecision(
+        baseRequest({ mode: 'SINGLE' }),
+        'alice',
+        'approve',
+        asOutsider,
+      ),
     ).toThrow(NotAllowedError);
   });
 
   it('absent ownerGroup -> only an admin may decide', () => {
     const req = { ...baseRequest({ mode: 'SINGLE' }), ownerGroup: undefined };
-    expect(() =>
-      applyDecision(req, 'bob', 'approve', asOwner),
-    ).toThrow(NotAllowedError);
+    expect(() => applyDecision(req, 'bob', 'approve', asOwner)).toThrow(
+      NotAllowedError,
+    );
     expect(applyDecision(req, 'bob', 'approve', asAdmin).nextState).toBe(
       'APPROVED',
     );
   });
 
   it('deciding a non-pending request throws', () => {
-    const req = { ...baseRequest({ mode: 'SINGLE' }), state: 'APPROVED' as const };
-    expect(() =>
-      applyDecision(req, 'bob', 'approve', asAdmin),
-    ).toThrow(ConflictError);
+    const req = {
+      ...baseRequest({ mode: 'SINGLE' }),
+      state: 'APPROVED' as const,
+    };
+    expect(() => applyDecision(req, 'bob', 'approve', asAdmin)).toThrow(
+      ConflictError,
+    );
   });
 
   it('refuses to decide a request that already expired', () => {
@@ -246,6 +262,40 @@ describe('applyDecision', () => {
         'user:default/admin',
         'approve',
         { isAdmin: true, approverInGroup: () => true },
+      ),
+    ).toThrow(ConflictError);
+  });
+});
+
+describe('cleanup admin-only approval', () => {
+  const row = {
+    ...baseRequest({ mode: 'SINGLE' }),
+    kind: 'DELETE' as const,
+    cleanupKey: 'registry/key',
+    cleanupRequestGroup: 'group:default/cloudcore',
+    resourceRequester: 'alice',
+    cleanupRequestedAt: '2026-01-01T00:00:00Z',
+  };
+  it.each(['approve', 'reject'] as const)(
+    'requester and service owners cannot %s cleanup',
+    decision => {
+      for (const role of [asOutsider, asOwner])
+        expect(() => applyDecision(row, 'alice', decision, role)).toThrow(
+          NotAllowedError,
+        );
+    },
+  );
+  it('admins can approve after submission', () =>
+    expect(applyDecision(row, 'admin', 'approve', asAdmin).nextState).toBe(
+      'APPROVED',
+    ));
+  it('admins cannot approve a discovered cleanup before DELETE is requested', () => {
+    expect(() =>
+      applyDecision(
+        { ...row, cleanupRequestedAt: undefined },
+        'admin',
+        'approve',
+        asAdmin,
       ),
     ).toThrow(ConflictError);
   });

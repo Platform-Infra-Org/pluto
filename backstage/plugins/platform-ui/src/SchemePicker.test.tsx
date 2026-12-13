@@ -150,6 +150,39 @@ describe('SchemePicker', () => {
   });
 
   describe('the shelf', () => {
+    it('keeps the docked sidebar potion anchored above the navigation footer', () => {
+      localStorage.setItem(
+        'platform-picker-pos',
+        JSON.stringify({ x: 360, y: 240 }),
+      );
+      const { container } = render(<SchemePicker floating docked />);
+      const shelf = container.querySelector('.sc-picker-float') as HTMLElement;
+
+      expect(shelf.classList.contains('sc-picker-docked')).toBe(true);
+      expect(shelf.style.left).toBe('');
+      expect(shelf.style.top).toBe('');
+
+      fireEvent.pointerDown(shelf, {
+        button: 0,
+        pointerId: 1,
+        clientX: 50,
+        clientY: 50,
+      });
+      fireEvent.pointerMove(shelf, {
+        pointerId: 1,
+        clientX: 200,
+        clientY: 200,
+        buttons: 1,
+      });
+
+      expect(capture).not.toHaveBeenCalled();
+      expect(shelf.style.left).toBe('');
+      expect(shelf.style.top).toBe('');
+
+      fireEvent.click(potions(container)[0]);
+      expect(container.querySelector('.sc-picker-inv')).not.toBeNull();
+    });
+
     it('holds only the equipped bottle, and that bottle opens the tray', () => {
       const { container } = render(<SchemePicker floating />);
 

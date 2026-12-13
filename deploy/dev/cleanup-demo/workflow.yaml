@@ -1,0 +1,106 @@
+# No infrastructure or Git credentials; validates the DELETE payload source.
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: cleanup-demo-delete
+  namespace: argo
+spec:
+  entrypoint: validate
+  serviceAccountName: cleanup-demo-runner
+  archiveLogs: false
+  artifactRepositoryRef:
+    configMap: cleanup-demo-artifacts
+    key: disabled
+  arguments:
+    parameters:
+      - { name: resources, value: "[]" }
+      - { name: request-json, value: "{}" }
+  templates:
+    - name: validate
+      container:
+        image: alpine:3.20
+        command: [sh, -c]
+        args:
+          - |
+            set -eu
+            if [ "$REQUEST_JSON" != '{}' ]; then
+              case "$REQUEST_JSON" in
+                *registry-snapshot*) echo 'Verified registry snapshot reached DELETE without Git data.' ;;
+                *entity-linked-git-data*) echo 'Verified ordinary Git DELETE data.' ;;
+                *) echo 'Expected payload marker is missing'; exit 1 ;;
+              esac
+            else
+              case "$RESOURCES" in
+                *entity-linked-git-data*) echo 'Verified legacy entity-linked DELETE payload.' ;;
+                *) echo 'Expected payload is missing'; exit 1 ;;
+              esac
+            fi
+            echo 'Demo completed; no resources were deleted.'
+        env:
+          - name: RESOURCES
+            value: '{{workflow.parameters.resources}}'
+          - name: REQUEST_JSON
+            value: '{{workflow.parameters.request-json}}'
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cleanup-demo-artifacts
+  namespace: argo
+data:
+  disabled: |
+    archiveLogs: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cleanup-demo-runner
+  namespace: argo
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: cleanup-demo-runner
+  namespace: argo
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [workflowtaskresults]
+    verbs: [create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cleanup-demo-runner
+  namespace: argo
+subjects:
+  - kind: ServiceAccount
+    name: cleanup-demo-runner
+    namespace: argo
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: cleanup-demo-runner
+
+---
+# Simulates an original CREATE failure; no infrastructure or catalog writes.
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: cleanup-demo-create-failure
+  namespace: argo
+spec:
+  entrypoint: fail-after-simulated-partial-create
+  serviceAccountName: cleanup-demo-runner
+  archiveLogs: false
+  artifactRepositoryRef:
+    configMap: cleanup-demo-artifacts
+    key: disabled
+  arguments:
+    parameters:
+      - { name: owner, value: group:default/payments }
+  templates:
+    - name: fail-after-simulated-partial-create
+      container:
+        image: alpine:3.20
+        command: [sh, -c]
+        args: ["echo 'Simulated partial CREATE failure; no real resources created'; exit 1"]

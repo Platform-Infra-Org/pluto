@@ -79,6 +79,11 @@ objectClass: groupOfNames
 cn: platform-admins
 member: uid=admin,ou=people,dc=platform,dc=local
 
+dn: cn=PLATFORM_platform,ou=groups,dc=platform,dc=local
+objectClass: groupOfNames
+cn: PLATFORM_platform
+member: uid=admin,ou=people,dc=platform,dc=local
+
 dn: cn=platform-auditors,ou=groups,dc=platform,dc=local
 objectClass: groupOfNames
 cn: platform-auditors
@@ -93,6 +98,7 @@ dn: cn=checkout,ou=groups,dc=platform,dc=local
 objectClass: groupOfNames
 cn: checkout
 member: uid=sam,ou=people,dc=platform,dc=local
+member: uid=admin,ou=people,dc=platform,dc=local
 
 # payments owns the database templates and answers team-gates' cost gate.
 dn: cn=payments,ou=groups,dc=platform,dc=local

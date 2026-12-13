@@ -1,12 +1,41 @@
 import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
+import { TestApiProvider } from '@backstage/test-utils';
+import {
+  appLanguageApiRef,
+  type AppLanguageApi,
+} from '@backstage/frontend-plugin-api';
 import { MaintenancePage } from './MaintenancePage';
 
 describe('MaintenancePage', () => {
   it('says the line in Hebrew, marked as Hebrew', () => {
     // lang and dir so it is announced and ordered correctly whatever the font
     // resolves to — the typography fix is separate from the semantics.
-    render(<MaintenancePage />);
+    render(
+      <TestApiProvider
+        apis={[
+          [
+            appLanguageApiRef,
+            {
+              getAvailableLanguages: () => ({ languages: ['en', 'he'] }),
+              getLanguage: () => ({ language: 'he' }),
+              language$: () =>
+                ({
+                  subscribe: (
+                    onNext: (value: { language: string }) => void,
+                  ) => {
+                    onNext({ language: 'he' });
+                    return { unsubscribe: () => {} };
+                  },
+                } as unknown as ReturnType<AppLanguageApi['language$']>),
+              setLanguage: jest.fn(),
+            },
+          ],
+        ]}
+      >
+        <MaintenancePage />
+      </TestApiProvider>,
+    );
     const line = screen.getByText('פלוטו בנסיגה...');
     expect(line).toHaveAttribute('lang', 'he');
     expect(line).toHaveAttribute('dir', 'rtl');
@@ -17,9 +46,7 @@ describe('MaintenancePage', () => {
     // The explanation paragraph itself, not a word ("maintenance") that also
     // appears in the heading — that match would still pass with the
     // paragraph deleted entirely.
-    expect(
-      screen.getByText(/new requests are paused/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/new requests are paused/i)).toBeInTheDocument();
   });
 
   it('shows the Pluto photograph, pixelated by the stylesheet', () => {

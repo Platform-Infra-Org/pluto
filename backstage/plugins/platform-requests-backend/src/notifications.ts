@@ -2,6 +2,8 @@ import { LoggerService } from '@backstage/backend-plugin-api';
 import { NotificationService } from '@backstage/plugin-notifications-node';
 import {
   DEFAULT_NAMESPACE,
+  CleanupTarget,
+  cleanupOwnerGroups,
   Request as PlatformRequest,
   SuspendedNode,
   userRef,
@@ -29,8 +31,9 @@ export function createNotifier(
   logger: LoggerService,
   adminGroups: string[],
   namespace: string = DEFAULT_NAMESPACE,
-  requesterDisplayName: (requester: string) => Promise<string | undefined> =
-    async () => undefined,
+  requesterDisplayName: (
+    requester: string,
+  ) => Promise<string | undefined> = async () => undefined,
   resourceTypeDisplayName: (
     resourceType: string,
   ) => Promise<string | undefined> = async () => undefined,
@@ -38,7 +41,8 @@ export function createNotifier(
   const resourceLabel = async (resourceType: string) => {
     try {
       return (
-        (await resourceTypeDisplayName(resourceType)) ?? displayName(resourceType)
+        (await resourceTypeDisplayName(resourceType)) ??
+        displayName(resourceType)
       );
     } catch (e) {
       logger.warn(`resourceTypeDisplayName failed for '${resourceType}': ${e}`);
@@ -46,10 +50,22 @@ export function createNotifier(
     }
   };
 
+  const cleanupRecipients = (r: {
+    resourceOwnerRefs?: string[];
+    cleanupTargets?: CleanupTarget[];
+    cleanupRequestGroup?: string;
+  }) => [...new Set([...adminGroups, ...cleanupOwnerGroups(r)])];
+
   return {
     async approvalNeeded(r: {
       id: number;
       kind: string;
+      cleanupKey?: string;
+      cleanupRequestedAt?: string;
+      resourceRequester?: string;
+      resourceOwnerRefs?: string[];
+      cleanupTargets?: CleanupTarget[];
+      cleanupRequestGroup?: string;
       resourceType: string;
       resourceName: string;
       requester: string;
@@ -59,9 +75,11 @@ export function createNotifier(
       // Everyone the gate would let approve: the configured admins plus the
       // owning team. Deduped — an admin who is also on the owning team gets one
       // notification, not two.
-      const recipients = [...new Set([...adminGroups, r.ownerGroup])].filter(
-        (x): x is string => !!x,
+      let recipients = [...new Set([...adminGroups, r.ownerGroup])].filter(
+        (ref): ref is string => !!ref,
       );
+      if (r.cleanupKey)
+        recipients = r.cleanupRequestedAt ? adminGroups : cleanupRecipients(r);
       try {
         const requester =
           (await requesterDisplayName(r.requester)) ?? displayName(r.requester);
@@ -71,11 +89,19 @@ export function createNotifier(
           // stays a single send.
           recipients: { type: 'entity', entityRef: recipients },
           payload: {
-            title: `Approval required · ${resource}`,
+            title: `${
+              r.cleanupKey && !r.cleanupRequestedAt
+                ? 'Cleanup available'
+                : 'Approval required'
+            } · ${resource}`,
             description:
               `Request #${r.id} · ${resource} · ` +
               `Requested by ${requester} · ` +
-              `Waiting for ${displayName(r.ownerGroup ?? 'platform-admins')}`,
+              `Waiting for ${
+                r.cleanupKey
+                  ? 'platform admins'
+                  : displayName(r.ownerGroup ?? 'platform-admins')
+              }`,
             link: `/requests/${r.id}`,
             severity: 'normal',
           },
@@ -102,26 +128,21 @@ export function createNotifier(
         resourceType: string;
         resourceName: string;
         ownerGroup?: string;
+        cleanupKey?: string;
       },
       nodes: SuspendedNode[],
     ) {
       // recipient -> the steps they may answer. Admins may answer every step;
       // each team is told only about its own, so a parallel gate for another
       // team does not read as work for this one.
-      const steps = new Map<
-        string,
-        { step: string; waitingFor: string }[]
-      >();
+      const steps = new Map<string, { step: string; waitingFor: string }[]>();
       const add = (
         who: string | undefined,
         step: string,
         waitingFor: string | undefined,
       ) => {
         if (who && waitingFor) {
-          steps.set(who, [
-            ...(steps.get(who) ?? []),
-            { step, waitingFor },
-          ]);
+          steps.set(who, [...(steps.get(who) ?? []), { step, waitingFor }]);
         }
       };
       for (const n of nodes) {
@@ -131,7 +152,7 @@ export function createNotifier(
         for (const admin of adminGroups) {
           add(admin, n.name, gateGroup || admin);
         }
-        add(gateGroup, n.name, gateGroup);
+        if (!r.cleanupKey) add(gateGroup, n.name, gateGroup);
       }
       const resource = await resourceLabel(r.resourceType);
       for (const [who, entries] of steps) {
@@ -181,12 +202,16 @@ export function createNotifier(
         await notifications.send({
           recipients: {
             type: 'entity',
-            entityRef: userRef(namespace, r.requester),
+            entityRef: r.cleanupKey
+              ? cleanupRecipients(r)
+              : userRef(namespace, r.requester),
           },
           payload: {
             title: `${m.title} · ${resource}`,
             description: `Request #${r.id} · ${resource} · ${
-              r.state === 'IN_PROGRESS' ? 'Workflow started' : 'Review the request'
+              r.state === 'IN_PROGRESS'
+                ? 'Workflow started'
+                : 'Review the request'
             }`,
             link: `/requests/${r.id}`,
             severity: m.sev,
@@ -203,6 +228,12 @@ export function createNotifier(
         resourceType: string;
         resourceName: string;
         requester: string;
+        cleanupKey?: string;
+        ownerGroup?: string;
+        resourceOwnerRefs?: string[];
+        cleanupTargets?: CleanupTarget[];
+        cleanupRequestGroup?: string;
+        resourceRequester?: string;
       },
       ok: boolean,
       resultRef?: string,
@@ -212,7 +243,9 @@ export function createNotifier(
         await notifications.send({
           recipients: {
             type: 'entity',
-            entityRef: userRef(namespace, r.requester),
+            entityRef: r.cleanupKey
+              ? cleanupRecipients(r)
+              : userRef(namespace, r.requester),
           },
           payload: {
             title: `Request ${ok ? 'completed' : 'failed'} · ${resource}`,

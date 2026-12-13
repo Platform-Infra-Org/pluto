@@ -29,5 +29,5 @@ test('App should render the welcome page', async ({ page }) => {
   ).toBeVisible();
   await expect(
     page.getByRole('link', { name: 'APIs', exact: true }),
-  ).toBeVisible();
+  ).toBeHidden();
 });

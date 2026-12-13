@@ -1,0 +1,212 @@
+# Cleanup registry
+
+Pluto reads a named ConfigMap and creates one grouped cleanup per data entry.
+Project members request DELETE; only platform admins approve. Approval creates
+one linked DELETE request per top-level root and tracks every execution.
+
+## Entry contract
+
+Each ConfigMap `data` value is JSON with three root fields: `$`, `owner`, and `request-json`:
+
+```yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cleanup-registry
+  namespace: argo-workflows
+data:
+  failed-postgres-attempt-123: |
+    {
+      "$": "create-postgres-abc123",
+      "owner": "group:default/payments",
+      "request-json": {
+        "linux-vm": {
+          "children": {
+            "a_record": {"children":"NONE","resource_id":"vm1-a"},
+            "cname": {"children":"NONE","resource_id":"vm1-cname"},
+            "resource_id":"vm1"
+          },
+          "configured": false
+        },
+        "dns-a-record": {
+          "children":"NONE",
+          "resource_id":"vm2-a"
+        }
+      }
+    }
+```
+
+`$` is the actual original **Argo workflow instance name**, not a workflow
+Template name or resource type. `request-json` contains the complete DELETE
+scheme for this failed attempt. Top-level resource keys identify independent
+DELETE roots. Nested children stay inside their parent's payload and are never
+flattened into additional DELETE requests. A root ID may be directly on its
+object or at `children.resource_id`. Conflicting/duplicate IDs are refused.
+
+For multiple roots of one type, use an array:
+
+```json
+{
+  "$": "create-postgres-abc123",
+  "owner": "group:default/payments",
+  "request-json": {
+    "linux-vm": [{"resource_id":"vm1"}, {"resource_id":"vm2"}],
+    "dns-a-record": {"resource_id":"vm3-a"},
+    "dns-cname": {"record_name":"vm3.example.test","children":"NONE"}
+  }
+}
+```
+
+This is one approval for four deletions. The failed CNAME attempt can be included
+without a catalog entity or physical ID: its exact DELETE payload supplies the
+lookup fields. Pluto gives an uncataloged, unidentified root a stable local
+label; the DELETE workflow must use its payload to locate the actual resource.
+DELETE workflows must safely handle partial or absent resources and verify that
+they are cleaning up the intended failed attempt.
+
+A single resource's direct payload also works:
+
+```json
+{"$":"create-linux-vm-xyz","owner":"group:default/payments","request-json":{"resource_id":"vm1","configured":false}}
+```
+
+Its type comes from a matching catalog Resource or the linked original CREATE
+request. Typed root keys are needed when neither source can identify the type.
+Empty `request-json` objects, unknown DELETE mappings and malformed entries are
+reported in admin diagnostics without starting workflows.
+
+## Configuration
+
+```yaml
+platform:
+  cleanup:
+    enabled: true
+    context: kind-platform      # local kubeconfig; omit for in-cluster identity
+    namespace: argo-workflows
+    configMap: cleanup-registry
+    pollSeconds: 30
+    typeAliases:               # optional names used by your DELETE schemes
+      a_record: dns-a-record
+      cname: dns-cname
+    originProjectOwnerPath: owner
+    originProjectOwnerPaths:   # optional per-origin resource type overrides
+      postgres: project.owner
+```
+
+The Kubernetes identity needs only `get` on this named ConfigMap. See
+`deploy/dev/cleanup-demo/registry-reader-rbac.yaml` and replace its example
+service account for your deployment. The reader never acknowledges/removes
+entries or writes registry payloads. Argo execution uses `platform.argo`,
+independently of the ConfigMap namespace/context. Origin workflow lookups use
+`platform.argo.namespace`.
+
+## Origin and project ownership
+
+Pluto resolves `$` through the original workflow's `platform.io/request-id`
+label and its stored CREATE request. Failed CREATE requests are supported.
+Stored workflow-name/namespace correlation also works after Argo TTL removes
+the original workflow. The workflow name is retained even if no Pluto request
+can be linked; the UI distinguishes this from a linked source.
+
+For an existing Resource, its catalog `spec.type` selects its Template, and
+`ownedBy` / `spec.owner` determines its project groups. For a partial Resource
+that has no catalog entity, the typed root selects the DELETE Template. Project
+ownership comes from the linked original CREATE Resource, when available, or
+the configured owner field in that CREATE request's stored parameters. That
+owner must resolve to a real catalog Group. A field inside `request-json` never
+grants access by itself. New canonical entries require envelope ownership; legacy entries with unknown ownership are admin-only.
+
+Project members must have access to every root to see or request a whole grouped
+cleanup. Membership in a service Template's owning team grants no extra cleanup
+access. The human who originally submitted CREATE is historical metadata only.
+Admins can see and manage every cleanup. Project ownership is refreshed while
+a cleanup is pending; the captured DELETE inputs and workflow mapping remain
+unchanged. Child DELETEs expose only their own root's project scope.
+
+## DELETE workflow contract
+
+The resource type's catalog Template declares `platform.io/verb-delete`:
+
+```yaml
+metadata:
+  annotations:
+    platform.io/resource-type: linux-vm
+    platform.io/verb-delete: >-
+      {"argoSubmit":{"namespace":"argo-workflows","workflowTemplate":"delete-linux-vm",
+      "forwardParams":false,"parameters":{"request-json":"<< requestJson >>"}}}
+```
+
+Canonical cleanup always supplies an Argo parameter named `request-json`. Each
+child receives its **own root object**, unchanged, including all nested children.
+The DELETE WorkflowTemplate must declare this input. Other explicit parameter
+mappings are retained; undeclared automatic forwarding of payload fields is
+turned off. `<< paramsJson >>`, `<< resourceData >>` and the one-element
+`<< resourcesJson >>` also refer to the captured registry root on these children,
+so additional explicit mappings can use the same snapshot. Ordinary requests
+keep their normal catalog/Git data resolution.
+
+Pluto saves the root payloads, origin metadata and a hash of the entire envelope
+before review. The detail page allows project owners/admins to inspect each
+captured payload. Submission and approval re-read the ConfigMap and reject a
+changed, missing or unavailable entry before workflows start. Editing an entry
+does not silently change a reviewed request. Use a new key for a new failed
+attempt; repeated scans of the same entry do not duplicate requests, even after
+completion/rejection. Another active DELETE for any root blocks overlapping
+cleanup requests.
+
+The original workflow must checkpoint the payloads/returned identifiers that
+its DELETE workflows need. Pluto does not infer which creation step failed or
+reconstruct missing infrastructure identifiers from a failure message. Capture
+the failed resource's resolved request JSON before executing it and update it
+as creation outputs become available. Keep credentials out of registry payloads.
+
+## Review and execution
+
+1. Discovery creates an awaiting-cleanup record, without child requests/workflows.
+2. A project member or admin clicks **Request DELETE**. This records who submitted
+   it and creates an admin approval notification, without launching workflows.
+3. An admin approves once. Each root gets a linked DELETE request inheriting
+   that approval and using its own type's WorkflowTemplate.
+4. The parent tracks every child. It succeeds only when all succeed; partial
+   failures preserve successful child outcomes and identify the failed roots.
+
+Execution is not transactional. Removing an entry does not cancel already-running
+DELETEs. The Cleanup tab and home warning shortcut refresh every 15 seconds. The shortcut shows the number of visible pending entries and opens the Cleanup tab; DELETE submission and approval remain on that page. Admin diagnostics
+show discovery/read issues without exposing payloads to unrelated projects.
+
+## Local lab
+
+`bash deploy/dev/cleanup-demo/up.sh` adds isolated catalog/WorkflowTemplate fixtures
+without replacing other local catalog entries. All lab DELETEs are no-ops and
+validate their payload source. Legacy examples remain in the lab ConfigMap.
+
+Use **Create → Cleanup demo — failed Postgres request** and have an admin approve
+that CREATE. Its no-op Argo workflow deliberately fails without creating real
+infrastructure. Publish a canonical entry for the resulting workflow name:
+
+```sh
+python3 deploy/dev/cleanup-demo/publish-registry.py ACTUAL_CREATE_WORKFLOW_NAME
+```
+
+The publisher uses `canonical-entry.json`, preserves other entries and refuses
+to change a ConfigMap without the local demo label. Both partial roots deliberately
+have no catalog entities. Their Payments project access comes from the source
+CREATE request's `owner` parameter. This exercises failed-origin linkage, project
+submission, admin approval and DELETE payload delivery without Git data reads.
+
+## Legacy entries
+
+Previously imported `state-json` / direct resource-tree entries remain supported
+for compatibility and retain their linked Git DELETE behavior. The UI labels
+that payload source as legacy. Use the ownership envelope for new entries. A
+canonical envelope cannot silently replace an already-imported legacy snapshot
+under the same ConfigMap data key.
+
+The envelope's `owner` (or alias `requester`) must identify an existing catalog
+Group. This group is recorded on the cleanup request and controls team visibility
+and permission to request DELETE. Only platform admins can approve or reject
+cleanup and operate its workflows. Other teams and the original individual
+requester do not gain access without membership in the owning group. Admins can
+see all cleanup requests. Ownership conflicting with known Resource or original
+project ownership blocks import. An owner inside `request-json` does not grant
+access. Existing legacy records retain their catalog ownership behavior.

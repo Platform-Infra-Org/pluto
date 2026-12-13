@@ -13,8 +13,9 @@ metadata:
     request finishes. A retry within 60 seconds of the request starting fails
     once more. It provisions nothing.
   tags:
-    - platform
-    - demo
+    - create
+    - general
+    - git-resource
   # No platform.io/resource-type: this must not shadow the real git-resource
   # template, which is how a request's owning team is resolved.
 spec:

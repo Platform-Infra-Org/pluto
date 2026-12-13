@@ -9,8 +9,9 @@ metadata:
     rather than to a single ref. Each resource is given a `title` that differs
     from its name, so the same request also exercises title rendering.
   tags:
-    - platform
-    - demo
+    - create
+    - general
+    - git-resource
   # Deliberately NO platform.io/resource-type annotation — see the note in
   # bulk-delete-resources. The backend resolves a request's owning team by
   # finding the Template that claims its resourceType, and a second template

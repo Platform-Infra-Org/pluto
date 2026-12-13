@@ -86,23 +86,10 @@ function SecretFieldComponent(props: any) {
         />
         <button
           type="button"
+          className="sc-secret-toggle"
           aria-label={shown ? 'Hide secret' : 'Show secret'}
           title={shown ? 'Hide' : 'Show'}
           onClick={() => setShown(s => !s)}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: 36,
-            height: 36,
-            flex: '0 0 auto',
-            padding: 0,
-            border: 'none',
-            background: 'transparent',
-            // Fallback gray in case the token isn't in scope, so it's never invisible.
-            color: 'hsl(var(--sc-muted-fg, 215 16% 47%))',
-            cursor: 'pointer',
-          }}
         >
           {shown ? <EyeOffIcon /> : <EyeIcon />}
         </button>

@@ -338,6 +338,22 @@ describe('SHADCN_CSS', () => {
     );
   });
 
+  it('keeps the template list compact and image-free without restyling the form', () => {
+    const rules = SHADCN_CSS.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(rules).toMatch(
+      /\.sc-route-template-catalog \[class\*="MuiCard-root"\] > \.MuiBox-root:first-child \{[^}]*background-image:\s*none !important/,
+    );
+    expect(rules).toMatch(
+      /\.sc-route-template-catalog \[data-testid="template-card-content-container"\] \{[^}]*-webkit-line-clamp:\s*3 !important/,
+    );
+    expect(rules).toMatch(
+      /\.sc-route-template-catalog \[class\*="MuiBox-root"\]:has\(> \[class\*="MuiCard-root"\]\) \{[^}]*min\(100%, 280px\)/,
+    );
+    expect(rules).toMatch(
+      /\.sc-route-create \[class\*="MuiCard-root"\] > \.MuiBox-root:first-child \{/,
+    );
+  });
+
   it('keeps the card actions on the title line, pinned right', () => {
     // The name reads top left and the two actions sit top right on the same
     // row. The actions must not be the flexible half: an icon that reflowed

@@ -55,6 +55,10 @@ export const SHADCN_CSS = `
      the same variable, so the two cannot drift: MUI positions a standard-variant
      label at left:0 because that variant has no box, and we give it one. */
   --sc-field-x: 10px;
+  --sc-button-height: 36px;
+  --sc-button-compact-height: 32px;
+  --sc-button-icon-size: 18px;
+  --sc-button-gap: 10px;
   --sc-border-w: 2px;
   --sc-shadow: 3px 3px 0 hsl(var(--sc-fg) / .16);
   --sc-font-ui: 'Mona Sans VF', 'Heebo', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans Backtick Fix', 'Noto Sans', Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
@@ -454,6 +458,30 @@ body { font-optical-sizing: auto; }
 [class*="bui-PluginHeaderToolbar"] {
   border-bottom: none !important;
 }
+.sc-route-task [class*="bui-PluginHeaderToolbar"]:has(> [class*="bui-PluginHeaderToolbarContent"]) {
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding-block: 8px;
+}
+.sc-route-task [class*="bui-PluginHeaderToolbarContent"] {
+  flex: 1 1 min(100%, 24rem);
+  min-inline-size: 0;
+}
+.sc-route-task [class*="bui-PluginHeaderBreadcrumbs"] ol {
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  line-height: 1.5;
+}
+.sc-route-task [class*="bui-PluginHeaderBreadcrumbs"] li[data-current] {
+  flex: 0 1 auto;
+  max-inline-size: 100%;
+}
+.sc-route-task [class*="bui-PluginHeaderBreadcrumbs"] li[data-current] [data-truncate] {
+  min-inline-size: 0;
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 /* Three canon components that read a different token from the one the map
    fills, so mapping alone leaves them looking like Backstage on an entity
    page. Measured on a group page with the map in place: --bui-border-1 was
@@ -532,11 +560,108 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
   transform: none;
   box-shadow: inset 0 0 0 2em hsl(var(--sc-fg) / .14) !important;
 }
-.MuiButton-text, [class*="MuiButton-textPrimary"], [class*="MuiIconButton-root"] {
-  border: none !important; box-shadow: none !important;
+/* Shared sizing for Pluto, Material UI and Backstage UI actions. */
+.sc-btn, [class*="MuiButton-root"], button[class*="bui-Button"]:not([class*="bui-ButtonIcon"]), a[class*="bui-Button"] {
+  min-height: var(--sc-button-height);
+  min-width: 0;
+  height: auto;
+  padding: 6px 12px;
+  font-size: 14px;
+  line-height: 1.25;
+}
+.sc-btn.sc-btn-sm, [class*="MuiButton-root"][class*="MuiButton-sizeSmall"],
+button[class*="bui-Button"]:not([class*="bui-ButtonIcon"])[data-size="small"],
+a[class*="bui-Button"][data-size="small"] {
+  min-height: var(--sc-button-compact-height);
+  padding: 4px 10px;
+  font-size: 13px;
+}
+:is(button, a)[class*="bui-Button"] [class*="bui-ButtonContent"],
+a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
+  font-size: inherit;
+}
+[class*="MuiButton-text"], [class*="MuiButton-textPrimary"] {
+  border: var(--sc-border-w) solid hsl(var(--sc-border)) !important;
+  background: hsl(var(--sc-card)) !important;
+  box-shadow: 0 1px 2px hsl(var(--sc-fg) / .08) !important;
+}
+[class*="MuiButton-text"]:hover, [class*="MuiButton-textPrimary"]:hover {
+  border-color: hsl(var(--sc-primary) / .7) !important;
+  background: hsl(var(--sc-accent)) !important;
+}
+[class*="MuiIconButton-root"]:not(:is([class*="MuiSwitch-switchBase"], [class*="MuiCheckbox-root"], [class*="MuiRadio-root"])) {
+  border: 1px solid hsl(var(--sc-border)) !important;
+  border-radius: var(--sc-radius-sm) !important;
+  background: hsl(var(--sc-card)) !important;
+  box-shadow: 0 1px 2px hsl(var(--sc-fg) / .06) !important;
+}
+[class*="MuiIconButton-root"]:hover {
+  border-color: hsl(var(--sc-primary) / .7) !important;
+  background: hsl(var(--sc-accent)) !important;
+}
+:is([class*="MuiIconButton-root"]:not(:is([class*="MuiSwitch-switchBase"], [class*="MuiCheckbox-root"], [class*="MuiRadio-root"])), button[class*="bui-ButtonIcon"]) {
+  width: var(--sc-button-compact-height);
+  height: var(--sc-button-compact-height);
+  min-width: var(--sc-button-compact-height);
+  min-height: var(--sc-button-compact-height);
+  flex-shrink: 0;
+  padding: 0;
+}
+:is([class*="MuiIconButton-root"]:not(:is([class*="MuiSwitch-switchBase"], [class*="MuiCheckbox-root"], [class*="MuiRadio-root"])), button[class*="bui-ButtonIcon"]) svg {
+  width: var(--sc-button-icon-size);
+  height: var(--sc-button-icon-size);
+  font-size: var(--sc-button-icon-size);
+}
+[class*="bui-HeaderControls"], .MuiDialogActions-root {
+  gap: var(--sc-button-gap);
+}
+.MuiDialogActions-root > :not(:first-child) {
+  margin-inline-start: 0;
+}
+[class*="MuiToolbar-root"]:has(.MuiInputAdornment-positionEnd [class*="MuiIconButton-root"]),
+.MuiTablePagination-root .MuiTablePagination-toolbar {
+  padding-block: 12px;
+  padding-inline: clamp(12px, 2vw, 24px);
+}
+.MuiTablePagination-root div:has(> span > [class*="MuiIconButton-root"]),
+.MuiTablePagination-root .MuiTablePagination-actions {
+  align-items: center;
+  column-gap: var(--sc-button-gap);
+}
+.MuiTablePagination-root .MuiTablePagination-actions {
+  display: flex;
+}
+:is(.sc-route-catalog, .sc-route-template-catalog, .sc-route-task) .MuiAutocomplete-endAdornment {
+  display: flex;
+  align-items: center;
+  column-gap: 10px;
+  top: 50%;
+  right: auto;
+  inset-inline-end: 12px;
+  transform: translateY(-50%);
+}
+:is(.sc-route-catalog, .sc-route-template-catalog, .sc-route-task) .MuiAutocomplete-endAdornment button[class*="MuiIconButton-root"] {
+  margin-inline: 0;
+}
+:is(.sc-route-catalog, .sc-route-template-catalog, .sc-route-task) .MuiAutocomplete-root:is(.MuiAutocomplete-hasClearIcon, .MuiAutocomplete-hasPopupIcon) .MuiAutocomplete-inputRoot {
+  min-height: 48px;
+  padding-inline-end: 52px;
+}
+:is(.sc-route-catalog, .sc-route-template-catalog, .sc-route-task) .MuiAutocomplete-root.MuiAutocomplete-hasClearIcon.MuiAutocomplete-hasPopupIcon .MuiAutocomplete-inputRoot {
+  padding-inline-end: 94px;
+}
+[class*="MuiToolbar-root"] .MuiInputBase-root:has(.MuiInputAdornment-positionEnd [class*="MuiIconButton-root"]) {
+  min-height: 48px;
+  padding-inline-end: 12px;
+}
+.MuiTableBody-root [class*="MuiIconButton-root"] + [class*="MuiIconButton-root"] {
+  margin-inline-start: 10px;
+}
+.sc-route-catalog .MuiChip-deleteIcon {
+  font-size: 16px;
 }
 /* Never a border or shadow on the inner content span. */
-[class*="bui-ButtonContent"], [class*="bui-ButtonIcon"] {
+[class*="bui-ButtonContent"], span[class*="bui-ButtonIcon"] {
   border: none !important;
   box-shadow: none !important;
 }
@@ -575,6 +700,29 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
    declaration covers all three rather than three slot selectors. */
 [class*="MuiSlider-root"], [class*="MuiSlider-colorPrimary"] {
   color: hsl(var(--sc-primary));
+}
+/* Give the language label and its custom chevron separate space. */
+.sc-route-settings .MuiListItemSecondaryAction-root .MuiInputBase-root > .MuiSelect-select {
+  min-inline-size: 100px;
+  padding-block: 8px;
+  padding-inline: 10px 38px;
+}
+.sc-route-settings .MuiListItemSecondaryAction-root .MuiInputBase-root:has(> .MuiSelect-select) > .MuiSvgIcon-root {
+  right: auto;
+  inset-inline-end: 12px;
+  font-size: 18px;
+}
+/* The switch thumb travels inside a fixed track. Remove the icon-button frame from its moving base. */
+.sc-route-settings .MuiSwitch-root:has(input[name="pin"]) [class*="MuiSwitch-switchBase"] {
+  min-width: 0;
+  min-height: 0;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.sc-route-settings .MuiListItemSecondaryAction-root:has(input[name="pin"]) {
+  right: auto;
+  inset-inline-end: 20px;
 }
 /* The Profile card on /settings is MUI's default #bdbdbd circle. Clean class:
    /settings is not one of the three counter-suffixed routes. */
@@ -986,6 +1134,220 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
     2px 2px 0 hsl(var(--sc-primary-shade) / .55);
 }
 .sc-route-create [class*="MuiCard-root"] > .MuiBox-root:first-child * { color: hsl(var(--sc-primary-fg)) !important; }
+/* The template catalog is a working directory, not a row of equal cards.
+   Make each category/action pair read as a clear section heading, then keep
+   the operation/category/resource chips quiet enough that the card title and
+   description remain the main scan path. All surfaces follow the active
+   Pluto scheme, including the dark palette. */
+.sc-route-create [data-testid="header-title"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid hsl(var(--sc-border));
+  border-inline-start: 4px solid hsl(var(--sc-primary));
+  border-radius: var(--sc-radius-sm);
+  background: hsl(var(--sc-card));
+  color: hsl(var(--sc-card-fg)) !important;
+  font-size: clamp(17px, 1.35vw, 20px) !important;
+  font-weight: 650 !important;
+  line-height: 1.25 !important;
+  letter-spacing: -0.02em !important;
+  text-wrap: balance;
+}
+.sc-route-create [data-testid="header-title"]::before {
+  content: '';
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: hsl(var(--sc-primary));
+}
+.sc-route-create [data-testid="template-card-tags"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 0 !important;
+}
+.sc-route-create [data-testid="template-card-tags"] > [data-testid^="template-card-tag-item-"] {
+  padding: 0 !important;
+}
+.sc-route-create [data-testid^="template-card-tag-item-"] [class*="MuiChip-root"] {
+  min-height: 24px;
+  height: auto;
+  border: 1px solid hsl(var(--sc-border));
+  border-radius: 6px;
+  background: hsl(var(--sc-muted));
+  box-shadow: none !important;
+  color: hsl(var(--sc-muted-fg)) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+}
+.sc-route-create [data-testid^="template-card-tag-item-"] [class*="MuiChip-label"] {
+  padding-inline: 8px;
+  color: inherit !important;
+}
+.sc-route-create [data-testid="template-card-tag-item-create"] [class*="MuiChip-root"] {
+  border-color: hsl(var(--sc-success) / .34);
+  background: hsl(var(--sc-success) / .16);
+  color: hsl(var(--sc-fg)) !important;
+}
+.sc-route-create [data-testid="template-card-tag-item-delete"] [class*="MuiChip-root"] {
+  border-color: hsl(var(--sc-destructive) / .34);
+  background: hsl(var(--sc-destructive) / .16);
+  color: hsl(var(--sc-fg)) !important;
+}
+/* The built-in template list stays on its supported Backstage route, but uses
+   the same compact, text-led scan pattern as Pluto's Request Catalog. This
+   route class applies only to /create/templates; selected-template forms keep
+   the larger request-form treatment above. */
+.sc-route-template-catalog [class*="MuiBox-root"]:has(> [class*="MuiCard-root"]) {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 14px;
+}
+.sc-route-template-catalog [class*="MuiCard-root"] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: var(--sc-border-w) solid hsl(var(--sc-border));
+  border-radius: var(--sc-radius);
+  background: hsl(var(--sc-card));
+  color: hsl(var(--sc-card-fg));
+  box-shadow: 0 1px 2px hsl(var(--sc-fg) / .04) !important;
+}
+.sc-route-template-catalog [class*="MuiCard-root"] > .MuiBox-root:first-child {
+  display: flex;
+  min-height: 0 !important;
+  height: auto !important;
+  flex-flow: row wrap;
+  align-items: center;
+  column-gap: 8px;
+  padding: 12px 14px 6px !important;
+  border: 0 !important;
+  background: transparent !important;
+  background-image: none !important;
+  color: hsl(var(--sc-card-fg)) !important;
+}
+.sc-route-template-catalog [class*="MuiCard-root"] > .MuiBox-root:first-child > h4 {
+  order: 1;
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  color: hsl(var(--sc-card-fg)) !important;
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
+  letter-spacing: -.015em !important;
+  text-shadow: none !important;
+  overflow-wrap: anywhere;
+}
+.sc-route-template-catalog [class*="MuiCard-root"] > .MuiBox-root:first-child > h3 {
+  order: 2;
+  flex: 0 0 auto;
+  margin: 0;
+  margin-inline-start: auto;
+  line-height: 1;
+}
+.sc-route-template-catalog [class*="MuiCard-root"] > .MuiBox-root:first-child > h3 > div > div:first-child {
+  display: none;
+}
+.sc-route-template-catalog [class*="MuiCard-root"] > .MuiBox-root:first-child > h3 > div > div:last-child [class*="MuiIconButton-root"] {
+  border: 1px solid hsl(var(--sc-border)) !important;
+  border-radius: var(--sc-radius-sm) !important;
+  background: hsl(var(--sc-card)) !important;
+  color: hsl(var(--sc-primary)) !important;
+  box-shadow: 0 1px 3px hsl(var(--sc-fg) / .12) !important;
+}
+.sc-route-template-catalog [class*="MuiCard-root"] > .MuiBox-root:first-child > h3 > div > div:last-child [class*="MuiIconButton-root"]:hover {
+  border-color: hsl(var(--sc-primary) / .75) !important;
+  background: hsl(var(--sc-accent)) !important;
+}
+.sc-route-template-catalog [class*="MuiCard-root"] > .MuiBox-root:first-child > h3 > div > div:last-child [class*="MuiIconButton-root"] svg {
+  color: hsl(var(--sc-primary)) !important;
+}
+.sc-route-template-catalog [class*="MuiCard-root"] > .MuiBox-root:first-child button:focus-visible,
+.sc-route-template-catalog [data-testid="template-card-actions"] button:focus-visible {
+  outline: 2px solid hsl(var(--sc-ring));
+  outline-offset: 2px;
+}
+.sc-route-template-catalog [data-testid="template-card-content"] {
+  flex: 1 1 auto;
+  padding: 4px 14px 8px !important;
+}
+.sc-route-template-catalog [data-testid="template-card-content-container"] {
+  -webkit-line-clamp: 3 !important;
+  color: hsl(var(--sc-muted-fg));
+  font-size: 12px;
+  line-height: 1.5;
+}
+.sc-route-template-catalog [data-testid="template-card-separator--tags"] {
+  background: hsl(var(--sc-border) / .45);
+}
+.sc-route-template-catalog [data-testid="template-card-tags"] {
+  display: flex;
+  width: 100% !important;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 !important;
+}
+.sc-route-template-catalog [data-testid^="template-card-tag-item-"] {
+  padding: 0 !important;
+}
+.sc-route-template-catalog [data-testid^="template-card-tag-chip-"] {
+  height: auto;
+  min-height: 22px;
+  border: 1px solid hsl(var(--sc-border));
+  border-radius: 6px;
+  background: hsl(var(--sc-muted));
+  color: hsl(var(--sc-muted-fg));
+  font-size: 10px;
+  font-weight: 600;
+}
+.sc-route-template-catalog [data-testid="template-card-actions"] {
+  flex: 0 0 auto !important;
+  align-items: center !important;
+  min-height: 40px;
+  margin-top: auto;
+  padding: 7px 14px 10px !important;
+  border-top: 1px solid hsl(var(--sc-border) / .45);
+}
+.sc-route-template-catalog [data-testid="template-card-actions--footer"] {
+  width: 100%;
+  min-width: 0;
+  gap: 10px;
+}
+.sc-route-template-catalog [data-testid="template-card-actions--ownedby"] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
+.sc-route-template-catalog div:has(> [data-testid="header-title"]) + div {
+  gap: 10px;
+}
+.sc-route-template-catalog div:has(> [data-testid="header-title"]) + div > [class*="MuiButton-root"],
+.sc-route-template-catalog [data-testid="template-card-actions--create"] {
+  flex-shrink: 0;
+  min-width: 0;
+  min-height: var(--sc-button-compact-height);
+  padding: 4px 10px;
+  font-size: 13px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .sc-route-template-catalog [class*="MuiCard-root"] > .MuiBox-root:first-child {
+    padding: 10px 12px 6px !important;
+  }
+  .sc-route-template-catalog [data-testid="template-card-content"] {
+    padding-inline: 12px !important;
+  }
+  .sc-route-template-catalog [data-testid="template-card-actions"] {
+    padding-inline: 12px !important;
+  }
+}
 /* tables */
 .MuiTableCell-head, .MuiTableCell-root.MuiTableCell-head {
   text-transform: uppercase !important; font-size: 11px !important; font-weight: 700 !important;
@@ -1025,26 +1387,231 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
 .sc-grid-2 > .sc-card.sc-span-2 { grid-column: span 2; }
 /* The body takes the slack, so headers line up across the row. */
 .sc-grid-2 > .sc-card > .sc-card-b { flex: 1 1 auto; }
-.sc-home-quick { align-self: start; height: auto !important; }
-.sc-home-owned { grid-column: span 2; align-self: start; height: auto !important; }
-/* The operations room uses 1920x1080 displays. At that width, reserve most of
-   the first row for the two request tables so Resource and State stay visible;
-   Quick actions remains a compact launcher at the left. */
-@media (min-width: 1500px) {
-  .sc-home-grid {
-    grid-template-columns:
-      minmax(250px, .72fr)
-      minmax(500px, 1.1fr)
-      minmax(620px, 1.35fr);
-    grid-auto-rows: auto;
-  }
-  /* Production may override section order through Helm. Anchor the operational
-     cards by purpose so a stale or customised array cannot distort row one. */
-  .sc-home-quick { grid-column: 1; grid-row: 1; }
-  .sc-home-standing { grid-column: 2; grid-row: 1; }
-  .sc-home-approvals { grid-column: 3; grid-row: 1; }
-  .sc-home-requests .sc-table { min-width: 500px; }
-  .sc-home-owned { grid-column: 1 / span 2; grid-row: 2; }
+/* Button links use the button's foreground over the solid accent. */
+.sc a.sc-btn-primary { color: hsl(var(--sc-primary-fg)) !important; }
+.sc a.sc-btn-outline { color: hsl(var(--sc-fg)) !important; }
+
+/* The home grid follows available content width, including after a sidebar resize. */
+.sc-page:has(> .sc-home-welcome) {
+  container: platform-home / inline-size;
+  --sc-home-section-gap: clamp(20px, 2.4vw, 30px);
+}
+.sc-home-request-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  padding: clamp(20px, 2.4vw, 30px);
+  border: var(--sc-border-w) solid hsl(var(--sc-border));
+  border-inline-start: 4px solid hsl(var(--sc-primary));
+  border-radius: var(--sc-radius);
+  background: color-mix(in srgb, hsl(var(--sc-card)) 97%, hsl(var(--sc-primary)) 3%);
+}
+.sc .sc-home-request-entry { margin-block-end: var(--sc-home-section-gap); }
+.sc-home-request-copy { min-width: 0; max-width: 68ch; overflow-wrap: anywhere; }
+.sc-home-welcome { margin-block-end: var(--sc-home-section-gap); }
+.sc-home-welcome-top { display: flex; justify-content: space-between; align-items: start; gap: 8px 16px; margin-bottom: 12px; }
+.sc-home-welcome-top .sc-tour { flex: 0 0 auto; min-height: 36px; }
+.sc.sc-page .sc-home-greeting {
+  margin: 0;
+  min-width: 0;
+  font-size: clamp(26px, 3vw, 36px);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.sc-home-request-entry h2 { margin: 0; font-size: 26px; line-height: 1.2; letter-spacing: -.025em; }
+.sc-home-request-entry .sc-sub { margin: 8px 0 0; max-inline-size: 60ch; font-size: 16px; line-height: 1.6; }
+.sc-home-request-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 20px;
+  list-style: none;
+  margin: 20px 0 0;
+  padding: 0;
+}
+.sc-home-request-steps li {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 11px;
+  color: hsl(var(--sc-muted-fg));
+  font-size: 15px;
+  font-weight: 550;
+  line-height: 1.5;
+}
+.sc-home-request-step-number {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  place-items: center;
+  border: 1px solid hsl(var(--sc-primary) / .3);
+  border-radius: 50%;
+  background: hsl(var(--sc-primary) / .09);
+  color: hsl(var(--sc-primary));
+  font-size: 13px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.sc-home-request-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+.sc .sc-home-create-request { min-height: 50px; padding-inline: 22px; gap: 9px; font-size: 16px; font-weight: 650; box-shadow: 0 2px 5px hsl(var(--sc-primary) / .2); }
+.sc .sc-home-view-requests {
+  min-height: 50px;
+  padding-inline: 20px;
+  border-color: hsl(var(--sc-border));
+  background: hsl(var(--sc-card));
+  color: hsl(var(--sc-fg)) !important;
+  font-size: 16px;
+  font-weight: 650;
+  text-decoration: none;
+  box-shadow: 0 1px 2px hsl(var(--sc-fg) / .05);
+}
+.sc .sc-home-view-requests:hover { border-color: hsl(var(--sc-primary) / .55); background: hsl(var(--sc-accent)); }
+.sc-home-request-actions :is(a, button):focus-visible { outline: 2px solid hsl(var(--sc-ring)); outline-offset: 3px; }
+.sc-home-projects { display: grid; justify-items: start; gap: 8px; }
+.sc-home-projects > [aria-live] { display: grid; gap: 6px; min-width: 0; }
+.sc-home-projects p { margin: 0; max-inline-size: 70ch; }
+.sc.sc-page .sc-home-projects h2 { margin: 0; font-size: 16px; font-weight: 650; line-height: 1.35; }
+.sc-home-projects > [aria-live] p { font-size: 15px; color: hsl(var(--sc-muted-fg)); }
+.sc-home-project-list, .sc-home-project-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sc-home-project-list { list-style: none; margin: 0; padding: 0; }
+.sc-home-project-list li {
+  padding: 2px 8px;
+  font-size: 13px;
+  border: 1px solid hsl(var(--sc-border));
+  border-radius: var(--sc-radius);
+  background: hsl(var(--sc-bg));
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.sc-home-projects summary {
+  cursor: pointer;
+  padding-block: 8px;
+  min-height: 32px;
+  width: max-content;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.sc-home-projects summary:hover { text-decoration: underline; }
+.sc-home-projects details { min-width: 0; justify-self: stretch; }
+/* The panel aligns with the Home cards while the Hebrew copy has a readable measure. */
+.sc-project-membership-copy {
+  inline-size: 100%;
+  margin-block: 2px 8px;
+  padding: 12px 16px;
+  border: 1px solid hsl(var(--sc-border) / .55);
+  border-inline-start: 3px solid hsl(var(--sc-primary));
+  border-radius: var(--sc-radius-sm);
+  background: hsl(var(--sc-bg));
+  text-align: start;
+}
+.sc-project-membership-copy p {
+  font-size: 15px;
+  line-height: 1.65;
+  color: hsl(var(--sc-fg));
+}
+.sc-project-membership-copy p + p { margin-block-start: 8px; }
+.sc-project-membership-copy strong { display: block; font-weight: 650; }
+.sc-project-membership-copy code {
+  padding: 1px 4px;
+  border-radius: var(--sc-radius-sm);
+  background: hsl(var(--sc-accent));
+}
+
+.sc-home-grid {
+  display: grid;
+  gap: var(--sc-home-section-gap);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+.sc-home-grid > * { min-width: 0; }
+.sc-home-grid .sc-card-title { margin: 0; }
+.sc-home-owned { grid-column: 1 / -1; }
+.sc .sc-request-create {
+  min-height: 44px;
+  padding-inline: 18px;
+  font-weight: 650;
+}
+.sc .sc-request-create { gap: 8px; }
+.sc-request-favourites { margin-block-start: 20px; }
+.sc-request-favourite-card h2 { margin: 0; }
+.sc-request-favourite-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+}
+.sc-request-favourite-list .sc-action { overflow-wrap: anywhere; }
+.sc-home-queue-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-bottom: 12px;
+}
+.sc-home-resource-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+.sc-home-welcome :is(a, button, summary):focus-visible,
+.sc-home-grid :is(a, button):focus-visible,
+.sc-nav-item:focus-visible,
+.sc-request-queues a:focus-visible,
+.sc-request-table:focus-visible,
+.sc-request-back:focus-visible,
+.sc-header .sc-btn:focus-visible {
+  outline: 2px solid hsl(var(--sc-ring));
+  outline-offset: 2px;
+}
+.sc-home-resource-list { list-style: none; margin: 0; }
+.sc-home-resource-list li {
+  padding: 14px;
+  background: hsl(var(--sc-bg));
+  border: 1px solid hsl(var(--sc-border));
+  border-radius: var(--sc-radius);
+  overflow-wrap: anywhere;
+}
+.sc-home-resource-list h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.sc-home-resource-list p { margin: 6px 0 0; }
+.sc-home-resource-list dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  font-size: 14px;
+  margin: 12px 0 0;
+}
+.sc-home-resource-list dt { color: hsl(var(--sc-muted-fg)); }
+.sc-home-resource-list dd { margin: 0; }
+.sc-resource-activity { display: inline-flex; margin-block-start: 12px; }
+.sc-request-resource-filter { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 12px; overflow-wrap: anywhere; }
+.sc-page:has(> .sc-resources-list) .sc-header { flex-wrap: wrap; }
+@media (max-width: 600px) {
+  .sc-page:has(> .sc-resources-list) { padding: 16px; }
+}
+@container platform-home (min-width: 960px) {
+  .sc-home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container platform-home (min-width: 900px) {
+  .sc-home-request-entry { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 36px; }
+  .sc-home-request-actions { flex-direction: column; align-items: stretch; min-width: 180px; gap: 12px; }
+  .sc-home-view-requests { text-align: center; }
+}
+@media (max-width: 600px) {
+  .sc-page:has(> .sc-home-welcome) { padding: 16px; }
+  .sc-home-request-entry { gap: 16px; padding: 18px; }
+  .sc-home-request-steps { grid-template-columns: minmax(0, 1fr); gap: 9px; margin-block-start: 16px; }
+  .sc-home-request-actions { align-items: stretch; flex-direction: column; gap: 12px; }
+  .sc-home-create-request { justify-content: center; }
+  .sc-home-view-requests { text-align: center; }
 }
 .sc-action { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: var(--sc-radius);
   background: color-mix(in srgb, hsl(var(--sc-bg)) 90%, hsl(var(--sc-primary)) 10%);
@@ -1127,6 +1694,88 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
   box-shadow: 0 0 0 3px hsl(var(--sc-ring) / .25);
 }
 
+/* Request form: keep Backstage's Scaffolder step flow, while giving its
+   fields and progress a clear Pluto surface. MUI's stable stepper class anchors
+   the adjacent form region; no plugin implementation is patched. */
+.sc-route-create [class*="MuiStepper-root"] {
+  max-width: 1040px;
+  margin: 0 auto 14px;
+  padding: 20px 12px 16px;
+  background: transparent;
+  box-shadow: none;
+}
+.sc-route-create [class*="MuiStepLabel-label"] {
+  color: hsl(var(--sc-muted-fg));
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.sc-route-create [class*="MuiStepLabel-active"] {
+  color: hsl(var(--sc-primary)) !important;
+  font-weight: 700;
+}
+.sc-route-create [class*="MuiStepIcon-root"] {
+  color: hsl(var(--sc-border)) !important;
+}
+.sc-route-create [class*="MuiStepIcon-root"][class*="Mui-active"],
+.sc-route-create [class*="MuiStepIcon-root"][class*="Mui-completed"] {
+  color: hsl(var(--sc-primary)) !important;
+}
+.sc-route-create [class*="MuiStepper-root"] + div {
+  width: min(100%, 840px);
+  margin: 0 auto 20px;
+  padding: 22px clamp(14px, 3vw, 28px) !important;
+}
+.sc-route-create [class*="MuiStepper-root"] + div form {
+  max-width: 760px;
+  margin-inline: auto;
+}
+.sc-route-create [class*="MuiStepper-root"] + div [class*="MuiFormControl-root"] {
+  width: 100%;
+  margin-block: 0 20px;
+}
+.sc-route-create [class*="MuiStepper-root"] + div form > div:last-child {
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 26px;
+  padding-top: 18px;
+  border-top: 1px solid hsl(var(--sc-border) / .75);
+}
+.sc-route-create [class*="MuiStepper-root"] + div form > div:last-child button {
+  min-height: 44px;
+  border-radius: var(--sc-radius-sm);
+}
+.sc-route-create [class*="MuiStepper-root"] + div form > div:last-child button:focus-visible {
+  outline: 2px solid hsl(var(--sc-ring));
+  outline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+  .sc-route-create [class*="MuiStepper-root"] {
+    justify-content: flex-start;
+    padding: 16px 4px 12px;
+  }
+  .sc-route-create [class*="MuiStep-root"] {
+    min-width: 82px;
+    padding-inline: 4px;
+  }
+  .sc-route-create [class*="MuiStepLabel-label"] {
+    font-size: 11px;
+  }
+  .sc-route-create [class*="MuiStepper-root"] + div {
+    margin-bottom: 18px;
+    padding: 18px 8px !important;
+  }
+  .sc-route-create [class*="MuiStepper-root"] + div form > div:last-child {
+    justify-content: stretch;
+  }
+  .sc-route-create [class*="MuiStepper-root"] + div form > div:last-child button {
+    flex: 1 1 120px;
+  }
+}
+
 /* A table's title is the heading of the thing under it, and it arrived at
    14px — smaller than the card titles beside it and no larger than its own
    column headers. Scoped to the toolbar so it cannot reach an h5 in prose. */
@@ -1145,6 +1794,11 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
 /* And the scroll goes on the container that owns the width, so a wide table
    scrolls rather than being cut. */
 .MuiTableContainer-root { overflow-x: auto; max-width: 100%; }
+:is(.sc-table, .MuiTable-root, [class*="bui-Table"]) :is(th, td) {
+  word-break: normal !important;
+  overflow-wrap: normal !important;
+  hyphens: none;
+}
 .sc-card-h { padding: 18px 20px 0; }
 /* Title and its optional action share a row; the action keeps to the right and
    never squeezes the title, which wraps first. */
@@ -1153,11 +1807,12 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
 .sc-card-title { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
 .sc-card-desc { color: hsl(var(--sc-muted-fg)); font-size: 15px; margin-top: 2px; }
 .sc-card-b { padding: 18px 20px; }
+.sc-request-head-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
 
 /* buttons */
 .sc-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  height: 36px; padding: 0 14px; border-radius: var(--sc-radius);
-  font-size: 13.5px; font-weight: 500; cursor: pointer; border: 1px solid transparent;
+  border-radius: var(--sc-radius);
+  font-weight: 500; cursor: pointer; border: 1px solid transparent;
   transition: background .15s, opacity .15s; white-space: nowrap; text-decoration: none; }
 .sc-btn:disabled { opacity: .5; cursor: not-allowed; }
 .sc-btn-primary { background: hsl(var(--sc-primary)); color: hsl(var(--sc-primary-fg)); }
@@ -1180,7 +1835,6 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
   border-color: hsl(var(--sc-destructive));
   color: hsl(var(--sc-destructive));
 }
-.sc-btn-sm { height: 30px; padding: 0 10px; font-size: 12.5px; }
 
 /* badge */
 .sc-badge { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px;
@@ -1226,21 +1880,162 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
 .sc-table td { padding: 12px 14px; border-bottom: 1px solid hsl(var(--sc-border) / .25); color: hsl(var(--sc-fg)); }
 .sc-cell-ellip { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sc-table-action { width: 52px; text-align: center; }
+.sc-request-cleanup-row .sc-table-action { width: 112px; }
+.sc-cleanup-review-shortcut { white-space: nowrap; }
+.sc-cleanup-review-shortcut { white-space: nowrap; }
 .sc-icon-link { display: inline-flex; align-items: center; justify-content: center;
-  width: 34px; height: 34px; border-radius: var(--sc-radius-sm);
-  color: hsl(var(--sc-muted-fg)); border: 0; padding: 0;
-  background: transparent; cursor: pointer; font: inherit; }
+  width: 36px; height: 36px; border: 1px solid hsl(var(--sc-border));
+  border-radius: var(--sc-radius-sm); color: hsl(var(--sc-fg)); padding: 0;
+  background: hsl(var(--sc-card)); box-shadow: 0 1px 2px hsl(var(--sc-fg) / .06);
+  cursor: pointer; font: inherit; }
 .sc-icon-link:hover, .sc-icon-link:focus-visible {
-  color: hsl(var(--sc-primary)); background: hsl(var(--sc-accent)); }
+  border-color: hsl(var(--sc-primary) / .7); color: hsl(var(--sc-primary)); background: hsl(var(--sc-accent)); }
+.sc-icon-link:focus-visible { outline: var(--sc-border-w) solid hsl(var(--sc-ring)); outline-offset: 2px; }
 .sc-icon-link-disabled { opacity: .38; cursor: wait; }
 /* Horizontal scroll for tables too wide for their card (card still clips to its corners). */
 .sc-table-wrap { overflow-x: auto; max-width: 100%; }
-.sc-home-requests-table { max-height: 300px; overflow: auto; }
-.sc-home-requests-table .sc-table th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
+.sc-request-table { container: request-results / inline-size; }
+.sc-request-table:focus-visible { outline-offset: -2px; }
+.sc-request-table td { font-variant-numeric: tabular-nums; }
+/* Pending cleanup is request work that needs attention now. */
+.sc-home-cleanup-area {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 16px 20px;
+  border: 1px solid hsl(var(--sc-warning) / .5);
+  border-inline-start: 4px solid hsl(var(--sc-warning));
+  border-radius: var(--sc-radius);
+  background: color-mix(in srgb, hsl(var(--sc-card)), hsl(var(--sc-warning)) 8%);
+}
+.sc .sc-home-cleanup-icon {
+  width: 26px;
+  height: 26px;
+  color: #facc15 !important;
+}
+.sc .sc-home-cleanup-icon path {
+  fill: #facc15 !important;
+  stroke: #422006;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  paint-order: stroke fill;
+}
+.sc-home-cleanup-copy h2 { margin: 0; font-size: 20px; line-height: 1.25; text-wrap: balance; }
+.sc-home-cleanup-copy p { margin: 5px 0 0; font-size: 15px; line-height: 1.5; max-inline-size: 68ch; }
+.sc .sc-home-cleanup-link {
+  min-height: 44px;
   background: hsl(var(--sc-card));
+  border-color: hsl(var(--sc-warning) / .6);
+  font-weight: 650;
+}
+.sc .sc-home-cleanup-link:hover { background: hsl(var(--sc-accent)); }
+@container platform-home (max-width: 700px) {
+  .sc-home-cleanup-area { grid-template-columns: auto minmax(0, 1fr); align-items: start; padding: 14px; }
+  .sc-home-cleanup-link { grid-column: 2; justify-self: start; white-space: normal; height: auto; padding-block: 8px; }
+}
+.sc-home-request-empty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px clamp(14px, 2vw, 20px) 16px;
+  padding: 12px;
+  border-radius: var(--sc-radius);
+  background: hsl(var(--sc-bg));
+}
+.sc-home-request-empty p { margin: 0; font-size: 15px; font-weight: 550; }
+.sc-home-request-empty-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: hsl(var(--sc-primary) / .12);
+}
+.sc .sc-home-request-empty-icon svg {
+  width: 21px;
+  height: 21px;
+  color: hsl(var(--sc-fg));
+}
+.sc-home-request-list { list-style: none; padding: 0; margin: 0; }
+.sc-home-request-list > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 40%);
+  gap: 8px 16px;
+  padding: 12px 20px;
+  border-top: 1px solid hsl(var(--sc-border) / .35);
+}
+.sc-home-request-list > li > div { min-width: 0; overflow-wrap: anywhere; }
+.sc-home-request-meta, .sc-queue-status .sc-queue-status-team { font-size: 13px; color: hsl(var(--sc-muted-fg)); }
+.sc-queue-status { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; align-content: start; gap: 4px; min-width: 0; }
+.sc .sc-queue-status .sc-badge,
+.sc :is(.sc-request-back ~ .sc-header) .sc-state .sc-badge {
+  background: var(--sc-cell, hsl(var(--sc-bg)));
+  color: hsl(var(--sc-fg));
+  font-size: 13px;
+  min-height: 24px;
+  height: auto;
+  padding: 3px 8px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.sc-queue-status .sc-badge-primary { --sc-status-tone: var(--sc-primary); }
+.sc-queue-status .sc-badge-success { --sc-status-tone: var(--sc-success); }
+.sc-queue-status .sc-badge-warning { --sc-status-tone: var(--sc-warning); }
+.sc-queue-status .sc-badge-destructive { --sc-status-tone: var(--sc-destructive); }
+.sc-queue-cleanup-status .sc-badge { white-space: nowrap; }
+.sc .sc-queue-status .sc-badge {
+  border: 1px solid hsl(var(--sc-status-tone, var(--sc-muted-fg)) / .34);
+  border-radius: 999px;
+  background: hsl(var(--sc-status-tone, var(--sc-muted-fg)) / .12);
+  padding-inline: 9px;
+  font-weight: 600;
+  overflow-wrap: normal;
+}
+.sc .sc-queue-status .sc-dot {
+  flex: 0 0 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: hsl(var(--sc-status-tone, var(--sc-muted-fg)));
+}
+.sc-request-results td { vertical-align: middle; }
+.sc-request-results .sc-request-result-status { min-inline-size: 168px; }
+.sc-request-result-status .sc-queue-status-team { max-inline-size: 100%; }
+.sc-request-result-name { white-space: nowrap; }
+@container request-results (max-width: 760px) {
+  .sc-request-results, .sc-request-results tbody { display: block; }
+  .sc-request-results thead {
+    position: absolute;
+    width: 1px; height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .sc-request-results tbody tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 6px 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid hsl(var(--sc-border) / .4);
+  }
+  .sc-request-results tbody tr:last-child { border-bottom: 0; }
+  .sc-request-results.sc-table td { border: 0; padding: 0; }
+  .sc-request-result-name,
+  .sc-request-result-status .sc-queue-status-team {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sc-request-results .sc-request-result-status { grid-column: 2; grid-row: 2; min-inline-size: 0; }
+  .sc-request-results .sc-table-action { grid-column: 3; grid-row: 1 / span 2; width: auto; }
+  .sc-request-results .sc-request-result-meta { display: none; }
+  .sc-request-results.sc-table tbody td:first-child::before { content: none; }
+}
+@media (max-width: 500px) {
+  .sc-home-request-list > li { grid-template-columns: minmax(0, 1fr); padding: 12px 16px; }
 }
 /* Workflow pod logs */
 .sc-workflow-logs { margin-top: 20px; }
@@ -1458,6 +2253,38 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
   border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .sc-tab:hover { color: hsl(var(--sc-fg)); }
 .sc-tab.active { color: hsl(var(--sc-primary)); border-bottom-color: hsl(var(--sc-primary)); }
+/* Request queues are URL-backed navigation. */
+.sc-request-queues { flex-wrap: wrap; }
+.sc-request-queues .sc-tab { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+.sc-request-queues .sc-tab:hover { background: hsl(var(--sc-accent)); }
+.sc-request-queues .sc-tab.active:not(.sc-tab-cleanup) { color: hsl(var(--sc-fg)); }
+.sc-request-back { display: inline-block; margin-bottom: 16px; }
+.sc-request-back:not(.sc-template-return) + .sc-header {
+  flex-wrap: wrap;
+  gap: 14px 24px;
+}
+.sc-request-back:not(.sc-template-return) + .sc-header > :first-child {
+  flex: 1 1 min(100%, 24rem);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.sc-request-back:not(.sc-template-return) + .sc-header > .sc-row {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.sc-request-back:not(.sc-template-return) + .sc-header .sc-sub {
+  margin-block-start: 8px;
+  line-height: 1.5;
+}
+.sc-page:has(> .sc-request-queues) .sc-header { flex-wrap: wrap; }
+@media (max-width: 600px) {
+  .sc-page:has(> :is(.sc-request-queues, .sc-request-back)) { padding: 16px; }
+  .sc-request-queues .sc-tab { padding-inline: 8px; }
+  .sc-page:has(> .sc-request-queues) .sc-header > .sc-row,
+  .sc-request-create { width: 100%; }
+  .sc-request-head-actions { justify-content: flex-start; }
+  .sc-cleanup-confirm-list li { align-items: flex-start; flex-direction: column; }
+}
 /* filter/sort toolbar */
 .sc-toolbar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
 .sc-toolbar .sc-input { width: auto; flex: 1 1 220px; min-width: 180px; }
@@ -1557,7 +2384,7 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
 .sc-pluto { position: relative; width: 168px; height: 168px; flex: 0 0 auto; }
 .sc-pluto-disc { width: 100%; height: 100%; display: block;
   image-rendering: pixelated; }
-/* The same scanline layer .sc-page::before lays over the whole app, clipped to
+/* Keep the scanline layer clipped to
    the disc. Texture, not motion, so it survives reduced-motion. */
 .sc-pluto::after { content: ''; position: absolute; inset: 0; border-radius: 50%;
   pointer-events: none;
@@ -1803,6 +2630,22 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
   border-radius: var(--sc-radius); border: 1px solid hsl(var(--sc-input));
   background: transparent; color: hsl(var(--sc-fg)); outline: none; font-family: inherit; }
 .sc-input:focus, .sc-select:focus { border-color: hsl(var(--sc-ring)); outline: var(--sc-border-w) solid hsl(var(--sc-ring)); outline-offset: 2px; box-shadow: none; }
+.sc-secret-toggle {
+  display: inline-grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  place-items: center;
+  padding: 0;
+  border: var(--sc-border-w) solid hsl(var(--sc-border));
+  border-radius: var(--sc-radius-sm);
+  background: hsl(var(--sc-card));
+  color: hsl(var(--sc-fg));
+  box-shadow: 0 1px 2px hsl(var(--sc-fg) / .08);
+  cursor: pointer;
+}
+.sc-secret-toggle:hover { border-color: hsl(var(--sc-primary) / .7); background: hsl(var(--sc-accent)); }
+.sc-secret-toggle:focus-visible { outline: var(--sc-border-w) solid hsl(var(--sc-ring)); outline-offset: 2px; }
 .sc-textarea { height: auto; min-height: 92px; padding: 8px 10px; line-height: 1.45;
   font-family: var(--sc-font-mono, ui-monospace, monospace); resize: vertical; }
 .sc-label { font-size: 14px; font-weight: 500; color: hsl(var(--sc-fg)); display: block; margin-bottom: 6px; }
@@ -1812,7 +2655,8 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
 .sc-muted { color: hsl(var(--sc-muted-fg)); }
 .sc-row { display: flex; align-items: center; gap: 8px; }
 .sc-catalog-picker-mode { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 0 0 8px; font-size: 13px; }
-.sc-catalog-picker-mode__switch { display: inline-flex; align-items: center; gap: 8px; padding: 2px 0; border: 0; background: transparent; color: hsl(var(--sc-fg)); font: inherit; font-weight: 600; cursor: pointer; }
+.sc-catalog-picker-mode__switch { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 8px; border: 1px solid transparent; border-radius: var(--sc-radius-sm); background: transparent; color: hsl(var(--sc-fg)); font: inherit; font-weight: 600; cursor: pointer; }
+.sc-catalog-picker-mode__switch:hover { border-color: hsl(var(--sc-border)); background: hsl(var(--sc-accent)); }
 .sc-catalog-picker-mode__switch:focus-visible { outline: var(--sc-border-w) solid hsl(var(--sc-ring)); outline-offset: 3px; border-radius: 4px; }
 .sc-catalog-picker-mode__track { display: inline-flex; align-items: center; width: 34px; height: 20px; padding: 2px; border: 1px solid hsl(var(--sc-input)); border-radius: 999px; background: hsl(var(--sc-muted)); transition: background-color 120ms ease; }
 .sc-catalog-picker-mode__switch[aria-checked="true"] .sc-catalog-picker-mode__track { background: hsl(var(--sc-primary)); border-color: hsl(var(--sc-primary)); }
@@ -1823,7 +2667,8 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
   .sc-catalog-picker-mode__thumb { transition: none; }
 }
 .sc-catalog-picker-mode { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 0 0 8px; font-size: 13px; }
-.sc-catalog-picker-mode__switch { display: inline-flex; align-items: center; gap: 8px; padding: 2px 0; border: 0; background: transparent; color: hsl(var(--sc-fg)); font: inherit; font-weight: 600; cursor: pointer; }
+.sc-catalog-picker-mode__switch { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 8px; border: 1px solid transparent; border-radius: var(--sc-radius-sm); background: transparent; color: hsl(var(--sc-fg)); font: inherit; font-weight: 600; cursor: pointer; }
+.sc-catalog-picker-mode__switch:hover { border-color: hsl(var(--sc-border)); background: hsl(var(--sc-accent)); }
 .sc-catalog-picker-mode__switch:focus-visible { outline: var(--sc-border-w) solid hsl(var(--sc-ring)); outline-offset: 3px; border-radius: 4px; }
 .sc-catalog-picker-mode__track { display: inline-flex; align-items: center; width: 34px; height: 20px; padding: 2px; border: 1px solid hsl(var(--sc-input)); border-radius: 999px; background: hsl(var(--sc-muted)); transition: background-color 120ms ease; }
 .sc-catalog-picker-mode__switch[aria-checked="true"] .sc-catalog-picker-mode__track { background: hsl(var(--sc-primary)); border-color: hsl(var(--sc-primary)); }
@@ -1844,10 +2689,13 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
 .sc-kv dd { margin: 0; color: hsl(var(--sc-fg)); min-width: 0; overflow-wrap: anywhere; }
 
 /* dialog */
-.sc-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 1600;
+.sc-overlay { position: fixed; inset: 0; z-index: 1600;
   display: flex; align-items: center; justify-content: center; }
+.sc-overlay-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0;
+  border: 0; background: rgba(0,0,0,.5); cursor: default; }
+.sc-overlay-backdrop:focus-visible { outline: 2px solid hsl(var(--sc-ring)); outline-offset: -4px; }
 .sc-dialog { background: hsl(var(--sc-card)); color: hsl(var(--sc-fg));
-  border: var(--sc-border-w) solid hsl(var(--sc-border)); border-radius: var(--sc-radius);
+  position: relative; z-index: 1; border: var(--sc-border-w) solid hsl(var(--sc-border)); border-radius: var(--sc-radius);
   width: min(480px, 92vw); max-height: 88vh; overflow: auto; box-shadow: var(--sc-shadow); }
 .sc-dialog-h { padding: 20px 22px 0; font-size: 17px; font-weight: 600; }
 .sc-dialog-b { padding: 16px 22px; }
@@ -1871,18 +2719,31 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
   box-shadow: var(--sc-shadow); }
 .sc-nav-mark svg, .sc-nav-mark img { width: 17px; height: 17px; color: hsl(var(--sc-primary-fg)); object-fit: contain; }
 .sc-nav-word { font-weight: 700; font-size: 17px; letter-spacing: -0.02em; color: hsl(var(--sc-fg)); white-space: nowrap; }
-/* The sidebar's collapse control: one 26px square.
+/* The sidebar's collapse control: one 30px square.
    .sc-picker-toggle used to share this rule, back when the picker had a
    separate chevron. It does not any more — the class now marks the equipped
    bottle that opens the tray, which is a .sc-potion and takes that rule's
-   geometry. A bordered box drawn behind it would be a second control. */
-.sc-nav-toggle { flex: 0 0 auto; width: 26px; height: 26px; border-radius: var(--sc-radius); border: var(--sc-border-w) solid hsl(var(--sc-border));
+   geometry. Its border is part of the potion control itself. */
+.sc-nav-toggle { flex: 0 0 auto; width: 30px; height: 30px; border-radius: var(--sc-radius); border: var(--sc-border-w) solid hsl(var(--sc-border));
   background: transparent; color: hsl(var(--sc-muted-fg)); cursor: pointer; font-size: 13px; line-height: 1;
   display: flex; align-items: center; justify-content: center; }
-.sc-nav-toggle:hover { background: hsl(var(--sc-accent)); color: hsl(var(--sc-fg)); }
+.sc-nav-toggle:hover { border-color: hsl(var(--sc-primary) / .7); background: hsl(var(--sc-accent)); color: hsl(var(--sc-fg)); }
 .sc-nav-toggle:focus-visible {
   outline: var(--sc-border-w) solid hsl(var(--sc-ring)); outline-offset: 2px; }
 .sc-nav-list { display: flex; flex-direction: column; gap: 2px; }
+.sc-nav-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 12px; border-top: 1px solid hsl(var(--sc-border) / .45); }
+.sc-nav-language { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 9px; border: 1px solid hsl(var(--sc-border)); border-radius: var(--sc-radius-sm); background: hsl(var(--sc-card)); color: hsl(var(--sc-fg)); font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; box-shadow: 0 1px 2px hsl(var(--sc-fg) / .06); }
+.sc-nav-language:hover { border-color: hsl(var(--sc-primary) / .7); background: hsl(var(--sc-accent)); }
+.sc-nav-language:focus-visible { outline: var(--sc-border-w) solid hsl(var(--sc-ring)); outline-offset: 2px; }
+.sc-nav.collapsed .sc-nav-footer { flex-direction: column; align-items: center; }
+.sc-nav.collapsed .sc-nav-language { justify-content: center; width: 100%; padding-inline: 4px; font-size: 11px; }
+.sc-nav-sign-out { display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; padding: 0; border: 1px solid hsl(var(--sc-border)); border-radius: var(--sc-radius-sm);
+  color: hsl(var(--sc-fg) / .9); background: hsl(var(--sc-card)); box-shadow: 0 1px 2px hsl(var(--sc-fg) / .06); cursor: pointer; line-height: 0; }
+.sc-nav-sign-out svg { width: 100%; height: 100%; flex: 0 0 auto; }
+.sc-nav-sign-out:hover { border-color: hsl(var(--sc-destructive) / .65); color: hsl(var(--sc-destructive)); background: hsl(var(--sc-destructive) / .08); }
+.sc-nav-sign-out:focus-visible { outline: var(--sc-border-w) solid hsl(var(--sc-ring)); outline-offset: 2px; }
+.sc-nav.collapsed .sc-nav-sign-out { justify-content: center; padding-inline: 0; }
 .sc-nav-item { position: relative; display: flex; align-items: center; gap: 11px; padding: 8px 10px; border-radius: var(--sc-radius);
   text-decoration: none; font-size: 14px; font-weight: 500; transition: background .12s, color .12s; white-space: nowrap; }
 .sc-nav-ic { display: flex; align-items: center; color: hsl(var(--sc-muted-fg)); flex: 0 0 auto; }
@@ -1890,9 +2751,9 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
 .sc-nav-tx { color: hsl(var(--sc-muted-fg)); overflow: hidden; text-overflow: ellipsis; }
 .sc-nav-item:hover { background: hsl(var(--sc-accent)); }
 .sc-nav-item:hover .sc-nav-tx, .sc-nav-item:hover .sc-nav-ic { color: hsl(var(--sc-fg)); }
-/* active: subtle pill + left accent bar; only the LETTERS take the accent color. */
+/* Mark the current route with an accent bar and stronger text. */
 .sc-nav-item.active { background: hsl(var(--sc-primary) / .10); }
-.sc-nav-item.active .sc-nav-tx { color: hsl(var(--sc-primary)); font-weight: 600; }
+.sc-nav-item.active .sc-nav-tx { color: hsl(var(--sc-fg)); font-weight: 600; }
 .sc-nav-item.active .sc-nav-ic { color: hsl(var(--sc-fg)); }
 .sc-nav-item.active::before { content: ''; position: absolute; left: 3px; top: 8px; bottom: 8px; width: 3px;
   border-radius: var(--sc-radius); background: hsl(var(--sc-primary)); }
@@ -1909,13 +2770,9 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
   width: 26px;
   justify-content: center;
 }
-/* Collapsed, the row's 2px left border and the 12px brand inset would each
-   shift one of the two off the rail's centre line, and the cursor would take
-   12px of a 44px rail. All three go. The active row is still marked by the
-   ::before bar. */
+/* Remove the brand inset and row border to keep the collapsed rail centered. */
 .sc-nav.collapsed .sc-nav-brand { padding-left: 0; }
 .sc-nav.collapsed .sc-nav-item { border-left-width: 0; }
-.sc-nav.collapsed .sc-nav-cursor { display: none; }
 /* Collapsed, the brand mark and the toggle stack instead of sitting side by
    side. The arithmetic is why: the rail is 68px, less .sc-nav's 24px of padding
    and .sc-nav-top's 12px leaves a 32px row — and it was being asked to hold a
@@ -1932,7 +2789,24 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
 /* Force the content gutter to match the nav width (hashed SidebarPage class). */
 /* Content offset for the fixed nav, and its mobile override, both live in the
    theme (BackstageSidebarPage.styleOverrides.root). */
-@media (max-width: 600px) { .sc-nav { display: none; } }
+@media (max-width: 600px) {
+  .sc-nav.sc {
+    position: static;
+    width: 100%;
+    padding: 4px 12px 8px;
+    border-right: 0;
+    border-bottom: var(--sc-border-w) solid hsl(var(--sc-border));
+  }
+  .sc-nav .sc-nav-top, .sc-nav .sc-nav-resize { display: none; }
+  .sc-nav .sc-nav-list { flex-direction: row; overflow-x: auto; padding: 4px; }
+  .sc-nav.sc .sc-nav-item { flex: 0 0 auto; min-height: 44px; padding: 8px 10px; }
+  .sc-nav.sc .sc-nav-tx { display: block; }
+  .sc-nav-footer { position: fixed; right: 12px; bottom: 12px; z-index: 1501; margin: 0; padding: 0; border: 0; justify-content: flex-end; }
+  .sc-nav-language { min-height: 36px; }
+  .sc-nav-sign-out { width: 26px; height: 26px; padding: 0; }
+  .sc-picker-float { left: 12px; right: auto; bottom: 64px; max-width: calc(100vw - 120px); }
+  #platform-page-content { padding-bottom: 72px; }
+}
 
 /* color scheme picker */
 /* [flare] The colour picker is a potion box: a shelf of bottles, each holding
@@ -1955,27 +2829,26 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
     var(--sc-shadow); }
 /* Only the floating instance is pinned to the corner; in the flow it is a
    shelf like any other block, which is how the sign-in card carries one. */
-/* Docked at the bottom of the sidebar. The shelf is 190px and the nav is
+/* Docked above the sidebar footer. The shelf is 190px and the nav is
    resizable from 180px (68px collapsed), so it has to fold rather than
    overhang: CustomNav writes the live width onto --sc-nav-w, so the shelf
    re-flows with the same drag that resizes the nav. z-index 1500 against the
    nav's 1200 puts it above the nav rather than clipped by it. */
-.sc-picker-float { position: fixed; left: 12px; bottom: 64px; z-index: 1500;
+.sc-picker-float { position: fixed; left: 8px; bottom: 74px; z-index: 1500;
   cursor: grab; touch-action: none;
   max-width: calc(var(--sc-nav-w) - 16px);
   flex-wrap: wrap; justify-content: center; }
-/* Once dragged, inline left/top drive it — the corner anchors have to go or the
-   box would be pinned by both edges and stretch instead of move. It is free of
-   the sidebar then, so the width cap goes with them. */
+.sc-picker-docked { cursor: default; touch-action: manipulation; }
+/* A movable floating picker drops its corner anchors after a drag, or it would
+   be pinned by both edges and stretch instead of move. The docked sidebar
+   picker never receives this attribute and stays above its footer. */
 :root[data-picker-moved='true'] .sc-picker-float {
   left: auto; bottom: auto; max-width: none; flex-wrap: nowrap; }
-/* Collapsed, the shelf stays docked above Sign out, centred on the 68px rail
-   (it is one 48px bottle; the tray opens from it). A dragged picker is
-   unaffected — it is no longer in the sidebar. The attribute is set by
-   CustomNav rather than a sibling selector, because the nav and the picker
-   mount from different trees and are not siblings in the DOM. */
-:root[data-nav-collapsed='true']:not([data-picker-moved='true']) .sc-picker-float {
-  left: 10px; }
+/* Hide a movable shelf while the 68px rail is collapsed. The docked sidebar
+   picker shows its single equipped bottle in that space. The attribute is set
+   by CustomNav because the nav and picker mount in different trees. */
+:root[data-nav-collapsed='true']:not([data-picker-moved='true']) .sc-picker-float:not(.sc-picker-docked) {
+  display: none; }
 /* Never selectable, not just while dragging: the shelf is a row of buttons with
    no text to select, and applying this only after the 4px threshold meant the
    first few pixels of every drag started a text selection instead — which then
@@ -2293,11 +3166,6 @@ h1, h2, h3, h4, h5, h6,
     75%  { transform: translate(1px, 1px); }
     100% { transform: translate(0px, 0px); }
   }
-  @keyframes sc-cursor-in {
-    from { transform: translateX(-4px); opacity: 0; }
-    to { transform: translateX(0); opacity: 1; }
-  }
-
   /* A workflow is running: 4px blocks stepping right, never sliding. */
   .sc-progress.running {
     background-image: repeating-linear-gradient(90deg,
@@ -2325,15 +3193,6 @@ h1, h2, h3, h4, h5, h6,
     animation: sc-rattle .16s steps(4) infinite;
     animation-delay: calc(var(--sc-i, 0) * .04s);
   }
-
-  /* The marker steps in from the left on hover; .active is excluded so a
-     second cursor never appears beside the real one. */
-  .sc-nav-item:hover .sc-nav-cursor::before {
-    content: '\\25B6';
-    display: inline-block;
-    animation: sc-cursor-in .12s steps(2) both;
-  }
-  .sc-nav-item.active:hover .sc-nav-cursor::before { content: none; }
 
   /* [flare] A dialog arrives the way an 8-bit scene changes: through a dither,
      not a fade. The mask cells shrink in four steps, so the surface resolves
@@ -2459,7 +3318,6 @@ h1, h2, h3, h4, h5, h6,
   .sc-xp-gameover .sc-xp-track { animation: sc-shake .2s steps(2) 2; }
   @keyframes sc-walk { to { left: calc(100vw - 16px); } }
   :root.sc-konami::after { animation: sc-walk 6s steps(24) infinite; }
-  .sc-h1::after,
   :is(h1, h2, h3)[class*="bui-HeaderTitle"]::after {
     animation: sc-caret 1s steps(1) infinite;
   }
@@ -2467,11 +3325,9 @@ h1, h2, h3, h4, h5, h6,
      (BackstageHeader.styleOverrides.title), nested under the same media query. */
 }
 
-/* The block caret marks a page title, wherever the page comes from: ours,
-   Backstage's Header, or the BUI header the catalog uses. The caret itself sits
+/* The block caret marks native Backstage titles such as the BUI catalog header. The caret itself sits
    outside the motion query — only its blink is animation, so a reader with
    reduced motion still gets the mark, just a steady one. */
-.sc-h1::after,
 :is(h1, h2, h3)[class*="bui-HeaderTitle"]::after {
   /* ContentHeader is deliberately absent: it renders empty on the create page
      (a lone floating block) and, where it does have text, it sits under a
@@ -2489,19 +3345,6 @@ h1, h2, h3, h4, h5, h6,
 /* BackstageHeader-title gets the same caret via theme.tsx
    (BackstageHeader.styleOverrides.title's '&::after'), because a class*= hook
    on that hashed name doesn't survive a production build. */
-
-/* The scanline layer is texture, not motion, so it sits outside the media query
-   and survives reduced-motion. pointer-events: none keeps clicks passing
-   through it. */
-.sc-page::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 9999;
-  background: repeating-linear-gradient(0deg,
-    hsl(var(--sc-fg) / .03) 0 1px, transparent 1px 3px);
-}
 
 /* ===== The type scale =====
    One family, differentiated by weight, size and case rather than by a second
@@ -2525,7 +3368,7 @@ h1, h2, h3, h4, h5, h6,
 .sc-dialog-h { font-size: 16px; font-weight: 600; line-height: 1.3; }
 .sc-card-title { font-size: 18px; font-weight: 600; line-height: 1.3; }
 .sc-nav-word { font-size: 16px; font-weight: 700; }
-.sc-btn { font-size: 16px; font-weight: 500; letter-spacing: 0; }
+.sc-btn { letter-spacing: 0; }
 .sc-nav-tx { font-size: 16px; font-weight: 500; }
 .sc-badge { font-size: 15px; font-weight: 500; letter-spacing: 0; }
 /* The one uppercase left standing, and the only one with positive tracking. */
@@ -2555,6 +3398,15 @@ h1, h2, h3, h4, h5, h6,
   transform: none;
   box-shadow: inset 0 0 0 2em hsl(var(--sc-fg) / .14);
 }
+.sc-btn-primary:hover:not(:disabled) { border-color: hsl(var(--sc-primary)); box-shadow: 0 3px 8px hsl(var(--sc-primary) / .28); }
+.sc-btn-outline:hover:not(:disabled) { border-color: hsl(var(--sc-primary) / .75); box-shadow: 0 2px 5px hsl(var(--sc-fg) / .12); }
+.sc-btn-ghost:hover:not(:disabled) { border-color: hsl(var(--sc-border)); box-shadow: 0 1px 3px hsl(var(--sc-fg) / .1); }
+.sc-btn-destructive:hover:not(:disabled) { border-color: hsl(var(--sc-destructive) / .55); box-shadow: 0 2px 5px hsl(var(--sc-destructive) / .12); }
+[class*="MuiButton-text"]:not(.Mui-disabled):hover,
+[class*="MuiButton-textPrimary"]:not(.Mui-disabled):hover {
+  box-shadow: 0 2px 5px hsl(var(--sc-fg) / .12) !important;
+}
+[class*="MuiIconButton-root"]:hover { box-shadow: 0 2px 5px hsl(var(--sc-fg) / .12) !important; }
 .sc-btn:focus-visible,
 .sc-input:focus-visible, .sc-select:focus-visible {
   outline: var(--sc-border-w) solid hsl(var(--sc-ring));
@@ -2565,6 +3417,24 @@ h1, h2, h3, h4, h5, h6,
   border-radius: var(--sc-radius-sm); }
 .sc-input, .sc-select { border-width: var(--sc-border-w); box-shadow: none;
   border-radius: var(--sc-radius-sm); }
+
+.sc-skip-link {
+  position: fixed;
+  inset: 8px auto auto 8px;
+  z-index: 1300;
+  padding: 12px 16px;
+  background: hsl(var(--sc-card));
+  color: hsl(var(--sc-fg));
+  border-radius: var(--sc-radius);
+}
+.sc-skip-link:not(:focus) { clip-path: inset(50%); }
+.sc-skip-link:focus-visible { outline: 2px solid hsl(var(--sc-ring)); }
+
+/* Match Pluto's request-page back link, aligned to the language's start edge. */
+.sc-template-return-wrap { box-sizing: border-box; display: flex; justify-content: flex-start; width: min(100%, 1200px); margin: 0 auto; padding: 16px 32px 0; }
+.sc-template-return { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; }
+.sc-template-return svg { flex: 0 0 auto; }
+.sc-template-return[dir="rtl"] svg { transform: scaleX(-1); }
 
 /* The page bar (PageLayout.tsx): one row holding a nested page's way back, the
    page's tabs and its actions, on the page's own ground rather than a strip of
@@ -2581,27 +3451,13 @@ h1, h2, h3, h4, h5, h6,
 .sc-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
-/* Sidebar: the unread count sits on the Notifications bell, and the foot
-   holds the docked colour picker with Sign out under it, expanded or
-   collapsed. The picker is position: fixed (it can be dragged away), so while
-   it is docked the foot reserves its 45px + 8px gap above Sign out; the
-   picker's bottom: 64px is the nav's 16px padding + Sign out's 40px + 8px. */
+/* Unread count on the Notifications icon. */
 .sc-nav-ic { position: relative; }
 .sc-nav-count { position: absolute; top: -8px; right: -10px; min-width: 18px; height: 18px;
   padding: 0 4px; display: inline-flex; align-items: center; justify-content: center;
   color: white; background: hsl(var(--sc-destructive));
   border: 2px solid hsl(var(--sc-card)); border-radius: 999px;
   font-size: 11px; font-weight: 700; line-height: 1; }
-.sc-nav-foot { margin-top: auto; padding-top: 12px; display: flex;
-  border-top: 1px solid hsl(var(--sc-border) / .6); }
-.sc-nav-foot .sc-nav-item { flex: 1 1 auto; min-width: 0; height: 40px; appearance: none; background: none;
-  border-style: solid; border-color: transparent; border-width: 0 0 0 var(--sc-border-w);
-  font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; text-align: left; }
-.sc-nav-foot .sc-nav-item:hover { background: hsl(var(--sc-accent)); }
-.sc-nav-foot .sc-nav-item:focus-visible {
-  outline: var(--sc-border-w) solid hsl(var(--sc-ring)); outline-offset: 2px; }
-.sc-nav.collapsed .sc-nav-foot .sc-nav-item { border-left-width: 0; }
-:root:not([data-picker-moved='true']) .sc-nav-foot { padding-top: 65px; }
 
 /* The resize handle: a 6px hit area straddling the nav's right edge, showing a
    2px accent line on hover/focus. Wider than it looks, because a 2px target is
@@ -2688,11 +3544,6 @@ h1, h2, h3, h4, h5, h6,
   }
 }
 
-/* Sidebar: the active row is marked by a cursor, the way a menu selection is. */
-.sc-nav-cursor { font-family: var(--sc-font-ui); font-size: 11px; width: 12px;
-  flex: 0 0 auto; color: hsl(var(--sc-primary)); margin-left: auto; text-align: right; }
-.sc-nav-item { border-radius: var(--sc-radius); border-left: var(--sc-border-w) solid transparent; }
-.sc-nav-item.active { border-left-color: hsl(var(--sc-primary)); }
 .sc-nav-mark { border-radius: var(--sc-radius); border: var(--sc-border-w) solid hsl(var(--sc-fg) / .8);
   box-shadow: var(--sc-shadow); }
 
@@ -2700,4 +3551,97 @@ h1, h2, h3, h4, h5, h6,
    structure still reads at a glance. */
 .sc-json-key, .sc-json-toggle { font-family: var(--sc-font-ui); font-size: 12px; }
 .sc-json-body { font-family: var(--sc-font-ui); font-size: 12px; }
+
+/* Cleanup carries its own destructive signal across all color themes. */
+
+.sc .sc-tab.sc-tab-cleanup { color: hsl(var(--sc-destructive)); display: inline-flex; align-items: center; gap: 6px; }
+.sc .sc-tab.sc-tab-cleanup.active { border-bottom-color: hsl(var(--sc-destructive)); background: hsl(var(--sc-destructive) / .07); }
+.sc .sc-cleanup-warning { margin: 14px 0 18px; padding: 16px 18px; border: 1px solid hsl(var(--sc-destructive) / .6); border-left: 4px solid hsl(var(--sc-destructive)); border-radius: var(--sc-radius); background: hsl(var(--sc-destructive) / .07); color: hsl(var(--sc-fg)); }
+.sc .sc-cleanup-warning-title, .sc .sc-cleanup-relations h3 { display: flex; align-items: center; gap: 8px; color: hsl(var(--sc-destructive)); font-weight: 700; }
+.sc .sc-cleanup-warning p { margin: 8px 0 0; line-height: 1.6; max-width: 95ch; }
+.sc .sc-cleanup-warning-compact { margin: 0 20px 14px; padding: 12px; }
+.sc .sc-cleanup-warning-toggle { cursor: pointer; color: hsl(var(--sc-destructive)); font-size: 16px; }
+.sc .sc-cleanup-warning-toggle .sc-cleanup-warning-title { display: inline-flex; vertical-align: middle; }
+.sc .sc-cleanup-warning-toggle:focus-visible { outline: 2px solid hsl(var(--sc-destructive)); outline-offset: 4px; border-radius: var(--sc-radius); }
+.sc .sc-cleanup-warning-explanation p { font-size: 18px; line-height: 1.65; }
+.sc .sc-cleanup-approval-notice { color: hsl(var(--sc-destructive)); font-weight: 600; text-align: right; }
+.sc .sc-home-cleanup { border-color: hsl(var(--sc-destructive) / .6); }
+.sc .sc-home-cleanup > .sc-card-h .sc-card-title { min-width: 0; display: flex; align-items: center; gap: 8px; color: hsl(var(--sc-destructive)); }
+.sc .sc-home-cleanup > .sc-card-h .sc-link { white-space: nowrap; color: hsl(var(--sc-destructive)); }
+.sc .sc-cleanup-relations { margin: 0 0 20px; padding: 16px 20px; border: 1px solid hsl(var(--sc-destructive) / .35); border-radius: var(--sc-radius); background: hsl(var(--sc-destructive) / .035); }
+.sc .sc-cleanup-relations h3 { margin: 0 0 10px; font-size: 16px; }
+.sc .sc-cleanup-relations p { line-height: 1.6; margin: 8px 0; }
+.sc .sc-cleanup-roots { padding-left: 22px; }
+.sc .sc-cleanup-roots > li { margin: 12px 0; }
+.sc .sc-cleanup-roots ul { border-left: 2px solid hsl(var(--sc-destructive) / .3); margin: 8px 0; padding-left: 22px; }
+.sc .sc-cleanup-roots li { overflow-wrap: anywhere; }
+.sc .sc-cleanup-warning[dir="rtl"] { border-left-width: 1px; border-right-width: 4px; }
+.sc .sc-cleanup-relations[dir="rtl"] .sc-cleanup-roots { padding-left: 0; padding-right: 22px; }
+.sc .sc-cleanup-relations[dir="rtl"] .sc-cleanup-roots ul { border-left: 0; border-right: 2px solid hsl(var(--sc-destructive) / .3); padding-left: 0; padding-right: 22px; }
+.sc .sc-cleanup-related-label { color: hsl(var(--sc-muted-fg)); }
+
+.sc .sc-cleanup-request-grid details { max-width: 100%; overflow: auto; }
+.sc-cleanup-confirm-list { list-style: none; margin: 14px 0 0; padding: 0; border-top: 1px solid hsl(var(--sc-border) / .55); }
+.sc-cleanup-confirm-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid hsl(var(--sc-border) / .4); }
+.sc-cleanup-confirm-list li > div { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.sc-cleanup-confirm-list li .sc-muted { font-size: 12px; }
+.sc-cleanup-confirm-check { display: flex; align-items: flex-start; gap: 9px; margin-top: 16px; padding: 12px; border: 1px solid hsl(var(--sc-border)); border-radius: var(--sc-radius-sm); cursor: pointer; }
+.sc-cleanup-confirm-check input { margin-top: 3px; accent-color: hsl(var(--sc-destructive)); }
+tr[id^="cleanup-target-"] { scroll-margin-top: 24px; }
+
+/* Category-first request browser: text and icon cards keep the action
+   hierarchy clear without the scaffolder's decorative template artwork. */
+.sc .sc-request-catalog { width: 100%; max-width: 1280px; margin-inline: auto; }
+.sc .sc-request-catalog .sc-header { margin-bottom: 22px; }
+.sc .sc-request-catalog-back { display: inline-flex; margin: 0 0 12px; color: hsl(var(--sc-muted-fg)); font-size: 15px; font-weight: 600; text-decoration: none; }
+.sc .sc-request-catalog-back:hover { color: hsl(var(--sc-primary)); text-decoration: underline; }
+.sc .sc-request-catalog-back:focus-visible { outline: 2px solid hsl(var(--sc-ring)); outline-offset: 3px; border-radius: 3px; }
+.sc .sc-request-catalog-section-title { margin: 0; color: hsl(var(--sc-fg)); font: 700 21px/1.3 var(--sc-font-title); letter-spacing: -.02em; }
+.sc .sc-request-catalog-step-heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+.sc .sc-request-catalog-eyebrow { margin: 0 0 5px; color: hsl(var(--sc-primary)); font-size: 15px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.sc .sc-request-catalog-help { margin: 7px 0 0; color: hsl(var(--sc-muted-fg)); }
+.sc .sc-request-catalog-step { flex: 0 0 auto; padding: 6px 10px; border: 1px solid hsl(var(--sc-border)); border-radius: 999px; color: hsl(var(--sc-muted-fg)); font-size: 12px; font-weight: 600; }
+.sc .sc-request-catalog-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 14px; }
+.sc .sc-request-catalog-card { display: flex; min-width: 0; min-height: 106px; align-items: center; gap: 14px; padding: 18px; border: 1px solid hsl(var(--sc-border)); border-radius: var(--sc-radius); background: hsl(var(--sc-card)); color: hsl(var(--sc-card-fg)); text-decoration: none; box-shadow: 0 1px 2px hsl(var(--sc-fg) / .04); transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease; }
+.sc .sc-request-catalog-card:hover { transform: translateY(-2px); border-color: hsl(var(--sc-primary) / .55); box-shadow: 0 8px 24px hsl(var(--sc-fg) / .09); }
+.sc .sc-request-catalog-card:focus-visible, .sc .sc-request-catalog-template:focus-visible { outline: 3px solid hsl(var(--sc-ring)); outline-offset: 3px; }
+.sc .sc-request-catalog-icon { display: grid; width: 44px; height: 44px; flex: 0 0 44px; place-items: center; border-radius: 12px; background: hsl(var(--sc-primary) / .1); color: hsl(var(--sc-primary)); }
+.sc .sc-request-catalog-icon svg { width: 23px; height: 23px; }
+.sc .sc-request-catalog-card-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 5px; }
+.sc .sc-request-catalog-card-title { font-size: 15px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+.sc .sc-request-catalog-card-description { color: hsl(var(--sc-muted-fg)); font-size: 12px; line-height: 1.5; }
+.sc .sc-request-catalog-count { flex: 0 0 auto; color: hsl(var(--sc-muted-fg)); font-size: 11px; white-space: nowrap; }
+.sc .sc-request-catalog-chevron { width: 18px; height: 18px; flex: 0 0 18px; color: hsl(var(--sc-muted-fg)); }
+.sc .sc-request-catalog-card.is-create .sc-request-catalog-icon { background: hsl(var(--sc-success) / .12); color: hsl(var(--sc-success)); }
+.sc .sc-request-catalog-card.is-delete .sc-request-catalog-icon { background: hsl(var(--sc-destructive) / .1); color: hsl(var(--sc-destructive)); }
+.sc .sc-request-catalog-card.is-other { border-style: dashed; }
+.sc .sc-request-catalog-card.is-other .sc-request-catalog-icon { background: hsl(var(--sc-muted)); color: hsl(var(--sc-muted-fg)); }
+.sc .sc-request-catalog-unclassified { margin: 0 0 14px; padding: 12px 14px; border: 1px solid hsl(var(--sc-warning) / .4); border-inline-start: 4px solid hsl(var(--sc-warning)); border-radius: var(--sc-radius-sm); background: hsl(var(--sc-warning) / .07); color: hsl(var(--sc-fg)); font-size: 13px; line-height: 1.55; }
+.sc .sc-request-catalog-template-list { display: grid; gap: 10px; margin-top: 14px; }
+.sc .sc-request-catalog-template { display: flex; min-height: 68px; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid hsl(var(--sc-border)); border-radius: var(--sc-radius); background: hsl(var(--sc-card)); color: hsl(var(--sc-card-fg)); text-decoration: none; }
+.sc .sc-request-catalog-template:hover { border-color: hsl(var(--sc-primary) / .55); background: hsl(var(--sc-accent) / .55); }
+.sc .sc-request-catalog-template-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 4px; }
+.sc .sc-request-catalog-template-copy strong { overflow-wrap: anywhere; }
+.sc .sc-request-catalog-template-copy > span { color: hsl(var(--sc-muted-fg)); font-size: 12px; line-height: 1.5; }
+.sc .sc-request-catalog-template > svg { width: 18px; flex: 0 0 18px; color: hsl(var(--sc-muted-fg)); }
+.sc .sc-request-catalog-tag { flex: 0 0 auto; padding: 4px 8px; border-radius: 999px; background: hsl(var(--sc-muted)); color: hsl(var(--sc-muted-fg)); font-size: 11px; font-weight: 700; }
+.sc .sc-request-catalog-tag.create { background: hsl(var(--sc-success) / .12); color: hsl(var(--sc-success)); }
+.sc .sc-request-catalog-tag.delete { background: hsl(var(--sc-destructive) / .1); color: hsl(var(--sc-destructive)); }
+.sc .sc-request-catalog-state { padding: 24px; border: 1px dashed hsl(var(--sc-border)); border-radius: var(--sc-radius); color: hsl(var(--sc-muted-fg)); text-align: center; }
+.sc-language-options { display: flex; flex-wrap: wrap; gap: 10px; }
+.sc-language-note { margin: 12px 0 0; }
+.sc-page[dir="rtl"] .sc-header,
+.sc-page[dir="rtl"] .sc-card-h,
+.sc-page[dir="rtl"] .sc-request-catalog-step-heading { text-align: right; }
+.sc-page[dir="rtl"] .sc-table { direction: rtl; }
+.sc-page[dir="rtl"] :is(input, textarea, select)[dir="auto"] { text-align: start; }
+@media (max-width: 640px) {
+  .sc-template-return-wrap { padding: 12px 16px 0; }
+  .sc .sc-request-catalog .sc-header { margin-bottom: 18px; }
+  .sc .sc-request-catalog-step-heading { align-items: flex-start; }
+  .sc .sc-request-catalog-card { min-height: 88px; padding: 14px; gap: 11px; }
+  .sc .sc-request-catalog-count { display: none; }
+  .sc .sc-request-catalog-template { align-items: flex-start; flex-wrap: wrap; padding: 13px; }
+  .sc .sc-request-catalog-template-copy { flex-basis: calc(100% - 30px); }
+}
 `;

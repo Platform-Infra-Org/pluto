@@ -1,27 +1,36 @@
 import { useEffect, useState } from 'react';
-import { useApi } from '@backstage/core-plugin-api';
-import { notificationsApiRef } from '@backstage/plugin-notifications';
+import {
+  discoveryApiRef,
+  fetchApiRef,
+  useApi,
+} from '@backstage/core-plugin-api';
 
 const REFRESH_INTERVAL_MS = 30_000;
 
 /** Unread notification count, refreshed every 30s and on window focus. */
 export function useUnreadNotifications(): number {
-  const notificationsApi = useApi(notificationsApiRef);
+  const discovery = useApi(discoveryApiRef);
+  const fetchApi = useApi(fetchApiRef);
   const [unread, setUnread] = useState(0);
 
   useEffect(() => {
     let active = true;
 
-    const refresh = () => {
-      notificationsApi
-        .getStatus()
-        .then(status => {
-          if (active) setUnread(status.unread);
-        })
-        // A notification failure should not break the global app shell.
-        .catch(() => undefined);
+    const loadStatus = async () => {
+      try {
+        const base = await discovery.getBaseUrl('notifications');
+        const response = await fetchApi.fetch(`${base}/status`);
+        if (!response.ok) return;
+        const { unread: count } = await response.json();
+        if (active && typeof count === 'number') setUnread(count);
+      } catch {
+        // Keep the sidebar usable if notifications are unavailable.
+      }
     };
 
+    const refresh = () => {
+      void loadStatus();
+    };
     refresh();
     const interval = window.setInterval(refresh, REFRESH_INTERVAL_MS);
     window.addEventListener('focus', refresh);
@@ -31,7 +40,7 @@ export function useUnreadNotifications(): number {
       window.clearInterval(interval);
       window.removeEventListener('focus', refresh);
     };
-  }, [notificationsApi]);
+  }, [discovery, fetchApi]);
 
   return unread;
 }

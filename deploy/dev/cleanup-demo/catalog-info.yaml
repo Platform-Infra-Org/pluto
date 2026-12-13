@@ -1,0 +1,122 @@
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: cleanup-demo-parent
+  title: Cleanup demo parent VM
+  description: Local cleanup demonstration; its DELETE workflow only validates the payload.
+  annotations:
+    platform.io/resource-type: cleanup-demo-vm
+    platform.io/resource-data: dir:./parent-data.json
+spec:
+  type: cleanup-demo-vm
+  owner: group:default/payments
+---
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: cleanup-demo-vm
+  title: Cleanup demo VM
+  annotations:
+    platform.io/resource-type: cleanup-demo-vm
+    platform.io/verb-delete: '{"argoSubmit":{"namespace":"argo","workflowTemplate":"cleanup-demo-delete","forwardParams":false,"parameters":{"request-json":"<< requestJson >>"}}}'
+spec:
+  owner: group:default/platform-admins
+  type: infrastructure
+  parameters: []
+  steps: []
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: cleanup-demo-batch-vm
+  title: Failed Postgres — completed VM
+  annotations:
+    platform.io/resource-type: cleanup-demo-vm
+    platform.io/resource-data: dir:./batch-vm-data.json
+spec:
+  type: cleanup-demo-vm
+  owner: group:default/payments
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: cleanup-demo-batch-a
+  title: Failed Postgres — standalone DNS A
+  annotations:
+    platform.io/resource-type: cleanup-demo-dns-a
+    platform.io/resource-data: dir:./batch-a-data.json
+spec:
+  type: cleanup-demo-dns-a
+  owner: group:default/payments
+---
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: cleanup-demo-dns-a
+  title: Cleanup demo DNS A
+  annotations:
+    platform.io/resource-type: cleanup-demo-dns-a
+    platform.io/verb-delete: '{"argoSubmit":{"namespace":"argo","workflowTemplate":"cleanup-demo-delete","forwardParams":false,"parameters":{"request-json":"<< requestJson >>"}}}'
+spec:
+  owner: group:default/domain
+  type: infrastructure
+  parameters: []
+  steps: []
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: cleanup-demo-project-vm
+  title: Payments project — VM
+  annotations:
+    platform.io/resource-type: cleanup-demo-vm
+    platform.io/resource-data: dir:./project-vm-data.json
+spec:
+  type: cleanup-demo-vm
+  owner: group:default/payments
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: cleanup-demo-project-a
+  title: Payments project — DNS A
+  annotations:
+    platform.io/resource-type: cleanup-demo-dns-a
+    platform.io/resource-data: dir:./project-a-data.json
+spec:
+  type: cleanup-demo-dns-a
+  owner: group:default/payments
+
+---
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: cleanup-demo-postgres
+  title: Cleanup demo — failed Postgres request
+  annotations:
+    platform.io/resource-type: cleanup-demo-postgres
+spec:
+  owner: group:default/platform-admins
+  type: infrastructure
+  parameters:
+    - title: Simulate failed provisioning
+      properties:
+        owner:
+          type: string
+          default: group:default/payments
+  steps:
+    - id: submit
+      name: Submit no-op failure demonstration
+      action: platform:request:submit
+      input:
+        resourceType: cleanup-demo-postgres
+        resourceName: cleanup-demo-postgres
+        kind: CREATE
+        params:
+          owner: ${{ parameters.owner }}
+        argoSubmit:
+          namespace: argo
+          workflowTemplate: cleanup-demo-create-failure
+          forwardParams: false
+          parameters:
+            owner: ${{ parameters.owner }}
