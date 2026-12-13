@@ -1,0 +1,47 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: child-workflow-demo
+  title: Child Workflow Demo
+  description: >
+    Submit and approve a demo request, then watch its parent and child workflows
+    in the request graph. The child simulates a first-attempt failure and
+    succeeds when a platform admin retries that child from the request graph.
+    Retrying the child leaves the parent and request in their failed state.
+  tags:
+    - create
+    - general
+  annotations:
+    platform.io/resource-type: child-workflow-demo
+spec:
+  owner: group:default/owners-payments
+  type: demo
+  parameters:
+    - title: Demo resource
+      required:
+        - name
+      properties:
+        name:
+          title: Name
+          type: string
+          default: child-workflow-demo
+          pattern: '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'
+  steps:
+    - id: submit
+      name: Submit request
+      action: platform:request:submit
+      input:
+        resourceType: child-workflow-demo
+        resourceName: ${{ parameters.name }}
+        kind: CREATE
+        params:
+          name: ${{ parameters.name }}
+        argoSubmit:
+          namespace: argo
+          workflowTemplate: child-workflow-demo
+          entrypoint: main
+        resultOutput: resource-ref
+  output:
+    links:
+      - title: Open request
+        url: /requests/${{ steps.submit.output.requestId }}
