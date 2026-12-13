@@ -462,7 +462,13 @@ body { font-optical-sizing: auto; }
    rather than bui's 20px, so its title and actions line up with the content
    edges below instead of sticking out past them. */
 [class*="bui-PluginHeader"]:has(+ .sc-page) {
-  padding-inline: 32px !important;
+  padding: 12px 32px !important;
+}
+/* Equal space above and below, set here rather than through bui's
+   --bui-plugin-header-* variables, whose top and bottom come from different
+   rules and could leave the actions sitting high in the bar. */
+[class*="bui-PluginHeader"]:has(+ .sc-page) > [class*="bui-PluginHeaderToolbar"] {
+  padding-bottom: 0 !important;
 }
 .sc-route-task [class*="bui-PluginHeaderToolbar"]:has(> [class*="bui-PluginHeaderToolbarContent"]) {
   flex-wrap: wrap;
