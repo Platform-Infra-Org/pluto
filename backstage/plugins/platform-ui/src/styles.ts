@@ -581,6 +581,13 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
   font-size: 14px;
   line-height: 1.25;
 }
+/* The min-height above makes bui buttons taller than their label, and a
+   ButtonLink (an <a>) does not centre its content on its own: the label sat
+   at the top with the spare height all below it. */
+button[class*="bui-Button"], a[class*="bui-Button"] {
+  align-items: center;
+  justify-content: center;
+}
 .sc-btn.sc-btn-sm, [class*="MuiButton-root"][class*="MuiButton-sizeSmall"],
 button[class*="bui-Button"]:not([class*="bui-ButtonIcon"])[data-size="small"],
 a[class*="bui-Button"][data-size="small"] {
