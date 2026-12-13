@@ -22,18 +22,20 @@ export const HIDDEN_NAV_HREFS = [
   '/docs',
   '/catalog-import',
   '/search',
+  // Reached from Admin settings, not the sidebar.
+  '/admin/visualizer',
 ];
 
 /**
  * Routes offered to platform admins only (`platform.rbac.adminGroups`).
  *
- * The app visualizer describes the frontend's own extension tree, and the
- * Admin page is the hub for platform settings and the config API. Hiding them
+ * The Admin page is the hub for platform settings, the config API and the
+ * operator tools (the app visualizer and maintenance live under it). Hiding it
  * from non-admins is decluttering, not access control: the routes still
  * resolve if typed, and what may actually be done there is decided by backend
  * policy.
  */
-export const ADMIN_NAV_HREFS = ['/visualizer', '/admin'];
+export const ADMIN_NAV_HREFS = ['/admin'];
 
 /**
  * Routes offered only when the feature behind them is configured.

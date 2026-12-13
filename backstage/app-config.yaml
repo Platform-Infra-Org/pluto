@@ -41,6 +41,15 @@ app:
           availableLanguages:
             - he
             - en
+    # The app visualizer is an admin tool: it lives under Admin settings and
+    # has no sidebar entry (navVisibility.ts hides /admin/* sub-paths).
+    - page:app-visualizer:
+        config:
+          path: /admin/visualizer
+    # Settings keeps General only; auth providers and feature flags are
+    # developer tooling nobody here needs.
+    - sub-page:user-settings/auth-providers: false
+    - sub-page:user-settings/feature-flags: false
     # Our Home page owns `/`; the catalog index moves to its default /catalog.
     - page:catalog:
         config:

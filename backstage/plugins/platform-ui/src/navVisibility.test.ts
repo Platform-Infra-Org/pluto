@@ -24,6 +24,11 @@ describe('navItemVisible', () => {
     expect(navItemVisible('/admin', true)).toBe(true);
   });
 
+  it('never offers the visualizer, which lives under Admin settings', () => {
+    expect(navItemVisible('/admin/visualizer', true)).toBe(false);
+    expect(navItemVisible('/admin/visualizer', false)).toBe(false);
+  });
+
   it('still hides the always-hidden routes from admins', () => {
     expect(navItemVisible('/catalog-graph', true)).toBe(false);
     expect(navItemVisible('/create', true)).toBe(false);

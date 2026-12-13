@@ -4,6 +4,7 @@ import { CardHeader, Page, PageHeader } from '@internal/plugin-platform-ui';
 import { ProjectsPage } from './ProjectsPage';
 import { CoordinatesPage } from './CoordinatesPage';
 import { QuotasPage } from './QuotasPage';
+import { MaintenancePage } from './MaintenancePage';
 
 type Section = {
   title: string;
@@ -31,7 +32,7 @@ const SECTIONS: Section[] = [
   {
     title: 'Platform',
     description: 'Platform-wide switches',
-    links: [{ label: 'Maintenance mode', to: '/settings/maintenance' }],
+    links: [{ label: 'Maintenance mode', to: '/admin/maintenance' }],
   },
   {
     title: 'Operator tools',
@@ -39,7 +40,7 @@ const SECTIONS: Section[] = [
     links: [
       { label: 'API explorer', to: '/api-docs' },
       { label: 'Register existing component', to: '/catalog-import' },
-      { label: 'App visualizer', to: '/visualizer' },
+      { label: 'App visualizer', to: '/admin/visualizer' },
     ],
   },
 ];
@@ -87,6 +88,7 @@ export function AdminPage() {
       <Route path="coordinates" element={<CoordinatesPage />} />
       <Route path="projects" element={<ProjectsPage />} />
       <Route path="quotas" element={<QuotasPage />} />
+      <Route path="maintenance" element={<MaintenancePage />} />
     </Routes>
   );
 }
