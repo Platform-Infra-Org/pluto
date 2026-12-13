@@ -386,6 +386,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#template-catalog-tags" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Template catalog tags
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#catalog-user-and-group-selectors" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1430,6 +1441,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#template-catalog-tags" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Template catalog tags
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#catalog-user-and-group-selectors" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1577,9 +1599,26 @@
 files a request and submits an Argo workflow.</p>
 <h2 id="1-create-the-template-file">1. Create the template file<a class="headerlink" href="#1-create-the-template-file" title="Permanent link">&para;</a></h2>
 <p>Add <code>templates/&lt;name&gt;/template.yaml</code> to the software-templates repo. The minimum:</p>
+<h3 id="template-catalog-tags">Template catalog tags<a class="headerlink" href="#template-catalog-tags" title="Permanent link">&para;</a></h3>
+<p>Pluto groups the template catalog by category, then operation. Keep the first
+three <code>metadata.tags</code> in this order: operation (<code>create</code> or <code>delete</code>),
+category (<code>vm</code>, <code>db</code>, <code>ad</code>, or <code>general</code>), and resource (for example
+<code>virtual-machine</code>, <code>postgres</code>, or <code>git-resource</code>). For example:</p>
+<div class="language-yaml highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1</span>
+<span class="normal">2</span>
+<span class="normal">3</span>
+<span class="normal">4</span>
+<span class="normal">5</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nt">metadata</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">tags</span><span class="p">:</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">create</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">db</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">postgres</span>
+</code></pre></div></td></tr></table></div>
+<p>The catalog shows category-operation sections such as <code>DB / Create</code> and
+<code>DB / Delete</code>. Additional tags can follow the first three.</p>
 <h3 id="catalog-user-and-group-selectors">Catalog user and group selectors<a class="headerlink" href="#catalog-user-and-group-selectors" title="Permanent link">&para;</a></h3>
-<p>For fields that should show a friendly Catalog display name but submit only the
-entity's short name, use Pluto's <code>CatalogUserPicker</code> or <code>CatalogGroupPicker</code>:</p>
+<p>For fields that should select Catalog identities but submit only the entity's
+short name, use Pluto's <code>CatalogUserPicker</code> or <code>CatalogGroupPicker</code>:</p>
 <div class="language-yaml highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"> 1</span>
 <span class="normal"> 2</span>
 <span class="normal"> 3</span>
@@ -1610,14 +1649,35 @@ entity's short name, use Pluto's <code>CatalogUserPicker</code> or <code>Catalog
 <span class="w">        </span><span class="nt">ui:options</span><span class="p">:</span>
 <span class="w">          </span><span class="nt">showCatalogOnlyToggle</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 </code></pre></div></td></tr></table></div>
-<p>Both fields display <code>spec.profile.displayName</code> or the catalog title (falling
-back to the entity name), while their form values are simple names such as
-<code>gaia</code> or <code>platform</code>. Both selectors only include entities from the <code>default</code>
-namespace. With <code>showCatalogOnlyToggle: true</code>, each field has a switch that is
-on by default and restricts entry to catalog choices; switching it off allows
-manual text. Forward those values from the template's submit step in the usual
-way, for example
+<p>The user selector displays the Catalog username; the group selector displays
+<code>spec.profile.displayName</code> or the catalog title (falling back to its entity
+name). Both form values are simple names such as <code>gaia</code> or <code>platform</code>. Both
+selectors only include entities from the <code>default</code> namespace. With
+<code>showCatalogOnlyToggle: true</code>, each field has a switch that is on by default
+and restricts entry to catalog choices; switch it off to enter free text.
+Choose a different visible label per field with <code>displayField</code>. Supported
+values are <code>metadata.name</code>, <code>metadata.title</code>, <code>spec.profile.displayName</code>, and
+<code>entityRef</code>. If the selected property is missing, the picker falls back to the
+entity's display name or short name. This changes only the option label; the
+submitted value stays <code>metadata.name</code>.
+Forward those values from the template's submit step in the usual way, for
+example
 <code>params.member: ${{ parameters.member }}</code>.</p>
+<p>For example, to show a user's Catalog display name instead of their username:</p>
+<div class="language-yaml highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1</span>
+<span class="normal">2</span>
+<span class="normal">3</span>
+<span class="normal">4</span>
+<span class="normal">5</span>
+<span class="normal">6</span>
+<span class="normal">7</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nt">member</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">string</span>
+<span class="w">  </span><span class="nt">title</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">User to add</span>
+<span class="w">  </span><span class="nt">ui:field</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CatalogUserPicker</span>
+<span class="w">  </span><span class="nt">ui:options</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">showCatalogOnlyToggle</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">    </span><span class="nt">displayField</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">spec.profile.displayName</span>
+</code></pre></div></td></tr></table></div>
 <div class="language-yaml highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"> 1</span>
 <span class="normal"> 2</span>
 <span class="normal"> 3</span>

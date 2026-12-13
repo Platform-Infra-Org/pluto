@@ -693,10 +693,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#why-every-host-is-hostdockerinternal" class="md-nav__link">
+  <a href="#hostnames-for-the-browser-and-container" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Why every host is host.docker.internal
+        Hostnames for the browser and container
       
     </span>
   </a>
@@ -1335,10 +1335,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#why-every-host-is-hostdockerinternal" class="md-nav__link">
+  <a href="#hostnames-for-the-browser-and-container" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Why every host is host.docker.internal
+        Hostnames for the browser and container
       
     </span>
   </a>
@@ -1424,15 +1424,16 @@ produce. Two configs are mounted over the baked-in <code>app-config.yaml</code>:
 <p>It is <strong>not</strong> <code>app-config.production.yaml</code>: that one points the catalog at
 Bitbucket and drops Gitea, neither of which exists on a laptop. The goal is
 production <em>build</em> semantics against dev <em>infrastructure</em>.</p>
-<h2 id="why-every-host-is-hostdockerinternal">Why every host is <code>host.docker.internal</code><a class="headerlink" href="#why-every-host-is-hostdockerinternal" title="Permanent link">&para;</a></h2>
+<h2 id="hostnames-for-the-browser-and-container">Hostnames for the browser and container<a class="headerlink" href="#hostnames-for-the-browser-and-container" title="Permanent link">&para;</a></h2>
 <p><code>localhost</code> inside a container is the container. Postgres, Gitea, Keycloak, LDAP
 and the port-forwarded argo-server all run on the host, so the overlay addresses
 them as <code>host.docker.internal</code>.</p>
-<p>Keycloak is the one that bites if you shortcut it. It runs <code>start-dev</code> with no
-<code>KC_HOSTNAME</code>, so it derives its issuer and endpoints from the request's <code>Host</code>
-header — reach it as <code>keycloak:8081</code> from the container and the <em>browser</em> gets
-redirected to a name it cannot resolve. <code>host.docker.internal</code> resolves from
-both sides, which is why it is used even where a container name would connect.</p>
+<p>Keycloak is the exception: the browser cannot resolve Docker's
+<code>host.docker.internal</code> name. The local Keycloak service advertises
+<code>http://localhost:8081</code> as its frontend hostname, while dynamic backchannel
+URLs let the Pluto container exchange tokens through <code>host.docker.internal</code>.
+This keeps the browser redirect on a resolvable host without sending backend
+requests to the container's own localhost.</p>
 <p><code>app.baseUrl</code> stays <code>localhost:7007</code>: that is the redirect URI registered in the
 dev realm, and the browser reaches the container on the published port.</p>
 <h2 id="secrets-are-off-in-this-flow">Secrets are off in this flow<a class="headerlink" href="#secrets-are-off-in-this-flow" title="Permanent link">&para;</a></h2>
