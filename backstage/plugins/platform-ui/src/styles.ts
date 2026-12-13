@@ -55,6 +55,10 @@ export const SHADCN_CSS = `
      the same variable, so the two cannot drift: MUI positions a standard-variant
      label at left:0 because that variant has no box, and we give it one. */
   --sc-field-x: 10px;
+  --sc-button-height: 36px;
+  --sc-button-compact-height: 32px;
+  --sc-button-icon-size: 18px;
+  --sc-button-gap: 10px;
   --sc-border-w: 2px;
   --sc-shadow: 3px 3px 0 hsl(var(--sc-fg) / .16);
   --sc-font-ui: 'Mona Sans VF', 'Heebo', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans Backtick Fix', 'Noto Sans', Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
@@ -454,6 +458,30 @@ body { font-optical-sizing: auto; }
 [class*="bui-PluginHeaderToolbar"] {
   border-bottom: none !important;
 }
+.sc-route-task [class*="bui-PluginHeaderToolbar"]:has(> [class*="bui-PluginHeaderToolbarContent"]) {
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding-block: 8px;
+}
+.sc-route-task [class*="bui-PluginHeaderToolbarContent"] {
+  flex: 1 1 min(100%, 24rem);
+  min-inline-size: 0;
+}
+.sc-route-task [class*="bui-PluginHeaderBreadcrumbs"] ol {
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  line-height: 1.5;
+}
+.sc-route-task [class*="bui-PluginHeaderBreadcrumbs"] li[data-current] {
+  flex: 0 1 auto;
+  max-inline-size: 100%;
+}
+.sc-route-task [class*="bui-PluginHeaderBreadcrumbs"] li[data-current] [data-truncate] {
+  min-inline-size: 0;
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 /* Three canon components that read a different token from the one the map
    fills, so mapping alone leaves them looking like Backstage on an entity
    page. Measured on a group page with the map in place: --bui-border-1 was
@@ -532,7 +560,26 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
   transform: none;
   box-shadow: inset 0 0 0 2em hsl(var(--sc-fg) / .14) !important;
 }
-[class*="MuiIconButton-root"] { border: none !important; box-shadow: none !important; }
+/* Shared sizing for Pluto, Material UI and Backstage UI actions. */
+.sc-btn, [class*="MuiButton-root"], button[class*="bui-Button"]:not([class*="bui-ButtonIcon"]), a[class*="bui-Button"] {
+  min-height: var(--sc-button-height);
+  min-width: 0;
+  height: auto;
+  padding: 6px 12px;
+  font-size: 14px;
+  line-height: 1.25;
+}
+.sc-btn.sc-btn-sm, [class*="MuiButton-root"][class*="MuiButton-sizeSmall"],
+button[class*="bui-Button"]:not([class*="bui-ButtonIcon"])[data-size="small"],
+a[class*="bui-Button"][data-size="small"] {
+  min-height: var(--sc-button-compact-height);
+  padding: 4px 10px;
+  font-size: 13px;
+}
+:is(button, a)[class*="bui-Button"] [class*="bui-ButtonContent"],
+a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
+  font-size: inherit;
+}
 [class*="MuiButton-text"], [class*="MuiButton-textPrimary"] {
   border: var(--sc-border-w) solid hsl(var(--sc-border)) !important;
   background: hsl(var(--sc-card)) !important;
@@ -542,9 +589,7 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
   border-color: hsl(var(--sc-primary) / .7) !important;
   background: hsl(var(--sc-accent)) !important;
 }
-[class*="MuiIconButton-root"] {
-  min-width: 36px;
-  min-height: 36px;
+[class*="MuiIconButton-root"]:not(:is([class*="MuiSwitch-switchBase"], [class*="MuiCheckbox-root"], [class*="MuiRadio-root"])) {
   border: 1px solid hsl(var(--sc-border)) !important;
   border-radius: var(--sc-radius-sm) !important;
   background: hsl(var(--sc-card)) !important;
@@ -554,8 +599,69 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
   border-color: hsl(var(--sc-primary) / .7) !important;
   background: hsl(var(--sc-accent)) !important;
 }
+:is([class*="MuiIconButton-root"]:not(:is([class*="MuiSwitch-switchBase"], [class*="MuiCheckbox-root"], [class*="MuiRadio-root"])), button[class*="bui-ButtonIcon"]) {
+  width: var(--sc-button-compact-height);
+  height: var(--sc-button-compact-height);
+  min-width: var(--sc-button-compact-height);
+  min-height: var(--sc-button-compact-height);
+  flex-shrink: 0;
+  padding: 0;
+}
+:is([class*="MuiIconButton-root"]:not(:is([class*="MuiSwitch-switchBase"], [class*="MuiCheckbox-root"], [class*="MuiRadio-root"])), button[class*="bui-ButtonIcon"]) svg {
+  width: var(--sc-button-icon-size);
+  height: var(--sc-button-icon-size);
+  font-size: var(--sc-button-icon-size);
+}
+[class*="bui-HeaderControls"], .MuiDialogActions-root {
+  gap: var(--sc-button-gap);
+}
+.MuiDialogActions-root > :not(:first-child) {
+  margin-inline-start: 0;
+}
+[class*="MuiToolbar-root"]:has(.MuiInputAdornment-positionEnd [class*="MuiIconButton-root"]),
+.MuiTablePagination-root .MuiTablePagination-toolbar {
+  padding-block: 12px;
+  padding-inline: clamp(12px, 2vw, 24px);
+}
+.MuiTablePagination-root div:has(> span > [class*="MuiIconButton-root"]),
+.MuiTablePagination-root .MuiTablePagination-actions {
+  align-items: center;
+  column-gap: var(--sc-button-gap);
+}
+.MuiTablePagination-root .MuiTablePagination-actions {
+  display: flex;
+}
+:is(.sc-route-catalog, .sc-route-template-catalog, .sc-route-task) .MuiAutocomplete-endAdornment {
+  display: flex;
+  align-items: center;
+  column-gap: 10px;
+  top: 50%;
+  right: auto;
+  inset-inline-end: 12px;
+  transform: translateY(-50%);
+}
+:is(.sc-route-catalog, .sc-route-template-catalog, .sc-route-task) .MuiAutocomplete-endAdornment button[class*="MuiIconButton-root"] {
+  margin-inline: 0;
+}
+:is(.sc-route-catalog, .sc-route-template-catalog, .sc-route-task) .MuiAutocomplete-root:is(.MuiAutocomplete-hasClearIcon, .MuiAutocomplete-hasPopupIcon) .MuiAutocomplete-inputRoot {
+  min-height: 48px;
+  padding-inline-end: 52px;
+}
+:is(.sc-route-catalog, .sc-route-template-catalog, .sc-route-task) .MuiAutocomplete-root.MuiAutocomplete-hasClearIcon.MuiAutocomplete-hasPopupIcon .MuiAutocomplete-inputRoot {
+  padding-inline-end: 94px;
+}
+[class*="MuiToolbar-root"] .MuiInputBase-root:has(.MuiInputAdornment-positionEnd [class*="MuiIconButton-root"]) {
+  min-height: 48px;
+  padding-inline-end: 12px;
+}
+.MuiTableBody-root [class*="MuiIconButton-root"] + [class*="MuiIconButton-root"] {
+  margin-inline-start: 10px;
+}
+.sc-route-catalog .MuiChip-deleteIcon {
+  font-size: 16px;
+}
 /* Never a border or shadow on the inner content span. */
-[class*="bui-ButtonContent"], [class*="bui-ButtonIcon"] {
+[class*="bui-ButtonContent"], span[class*="bui-ButtonIcon"] {
   border: none !important;
   box-shadow: none !important;
 }
@@ -594,6 +700,29 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
    declaration covers all three rather than three slot selectors. */
 [class*="MuiSlider-root"], [class*="MuiSlider-colorPrimary"] {
   color: hsl(var(--sc-primary));
+}
+/* Give the language label and its custom chevron separate space. */
+.sc-route-settings .MuiListItemSecondaryAction-root .MuiInputBase-root > .MuiSelect-select {
+  min-inline-size: 100px;
+  padding-block: 8px;
+  padding-inline: 10px 38px;
+}
+.sc-route-settings .MuiListItemSecondaryAction-root .MuiInputBase-root:has(> .MuiSelect-select) > .MuiSvgIcon-root {
+  right: auto;
+  inset-inline-end: 12px;
+  font-size: 18px;
+}
+/* The switch thumb travels inside a fixed track. Remove the icon-button frame from its moving base. */
+.sc-route-settings .MuiSwitch-root:has(input[name="pin"]) [class*="MuiSwitch-switchBase"] {
+  min-width: 0;
+  min-height: 0;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.sc-route-settings .MuiListItemSecondaryAction-root:has(input[name="pin"]) {
+  right: auto;
+  inset-inline-end: 20px;
 }
 /* The Profile card on /settings is MUI's default #bdbdbd circle. Clean class:
    /settings is not one of the three counter-suffixed routes. */
@@ -1106,8 +1235,6 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
   display: none;
 }
 .sc-route-template-catalog [class*="MuiCard-root"] > .MuiBox-root:first-child > h3 > div > div:last-child [class*="MuiIconButton-root"] {
-  min-width: 36px !important;
-  min-height: 36px !important;
   border: 1px solid hsl(var(--sc-border)) !important;
   border-radius: var(--sc-radius-sm) !important;
   background: hsl(var(--sc-card)) !important;
@@ -1170,16 +1297,24 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
 .sc-route-template-catalog [data-testid="template-card-actions--footer"] {
   width: 100%;
   min-width: 0;
-  gap: 8px;
+  gap: 10px;
 }
 .sc-route-template-catalog [data-testid="template-card-actions--ownedby"] {
   min-width: 0;
   overflow-wrap: anywhere;
   font-size: 11px;
 }
+.sc-route-template-catalog div:has(> [data-testid="header-title"]) + div {
+  gap: 10px;
+}
+.sc-route-template-catalog div:has(> [data-testid="header-title"]) + div > [class*="MuiButton-root"],
 .sc-route-template-catalog [data-testid="template-card-actions--create"] {
-  min-height: 30px;
+  flex-shrink: 0;
+  min-width: 0;
+  min-height: var(--sc-button-compact-height);
   padding: 4px 10px;
+  font-size: 13px;
+  line-height: 1.25;
   white-space: nowrap;
 }
 @media (max-width: 600px) {
@@ -1656,8 +1791,8 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
 
 /* buttons */
 .sc-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  height: 36px; padding: 0 14px; border-radius: var(--sc-radius);
-  font-size: 13.5px; font-weight: 500; cursor: pointer; border: 1px solid transparent;
+  border-radius: var(--sc-radius);
+  font-weight: 500; cursor: pointer; border: 1px solid transparent;
   transition: background .15s, opacity .15s; white-space: nowrap; text-decoration: none; }
 .sc-btn:disabled { opacity: .5; cursor: not-allowed; }
 .sc-btn-primary { background: hsl(var(--sc-primary)); color: hsl(var(--sc-primary-fg)); }
@@ -1680,7 +1815,6 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
   border-color: hsl(var(--sc-destructive));
   color: hsl(var(--sc-destructive));
 }
-.sc-btn-sm { min-height: 36px; height: auto; padding: 6px 11px; font-size: 14px; }
 
 /* badge */
 .sc-badge { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px;
@@ -1896,6 +2030,23 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
 .sc-request-queues .sc-tab:hover { background: hsl(var(--sc-accent)); }
 .sc-request-queues .sc-tab.active:not(.sc-tab-cleanup) { color: hsl(var(--sc-fg)); }
 .sc-request-back { display: inline-block; margin-bottom: 16px; }
+.sc-request-back:not(.sc-template-return) + .sc-header {
+  flex-wrap: wrap;
+  gap: 14px 24px;
+}
+.sc-request-back:not(.sc-template-return) + .sc-header > :first-child {
+  flex: 1 1 min(100%, 24rem);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.sc-request-back:not(.sc-template-return) + .sc-header > .sc-row {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.sc-request-back:not(.sc-template-return) + .sc-header .sc-sub {
+  margin-block-start: 8px;
+  line-height: 1.5;
+}
 .sc-page:has(> .sc-request-queues) .sc-header { flex-wrap: wrap; }
 @media (max-width: 600px) {
   .sc-page:has(> :is(.sc-request-queues, .sc-request-back)) { padding: 16px; }
@@ -2366,7 +2517,6 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
 .sc-nav.collapsed .sc-nav-sign-out { justify-content: center; padding-inline: 0; }
 .sc-nav-item { position: relative; display: flex; align-items: center; gap: 11px; padding: 8px 10px; border-radius: var(--sc-radius);
   text-decoration: none; font-size: 14px; font-weight: 500; transition: background .12s, color .12s; white-space: nowrap; }
-.sc-nav-item.sc-nav-request .sc-nav-tx { color: hsl(var(--sc-fg)); font-weight: 650; }
 .sc-nav-ic { display: flex; align-items: center; color: hsl(var(--sc-muted-fg)); flex: 0 0 auto; }
 .sc-nav-ic svg { width: 19px; height: 19px; }
 .sc-nav-tx { color: hsl(var(--sc-muted-fg)); overflow: hidden; text-overflow: ellipsis; }
@@ -2989,7 +3139,7 @@ h1, h2, h3, h4, h5, h6,
 .sc-dialog-h { font-size: 16px; font-weight: 600; line-height: 1.3; }
 .sc-card-title { font-size: 18px; font-weight: 600; line-height: 1.3; }
 .sc-nav-word { font-size: 16px; font-weight: 700; }
-.sc-btn { font-size: 16px; font-weight: 500; letter-spacing: 0; }
+.sc-btn { letter-spacing: 0; }
 .sc-nav-tx { font-size: 16px; font-weight: 500; }
 .sc-badge { font-size: 15px; font-weight: 500; letter-spacing: 0; }
 /* The one uppercase left standing, and the only one with positive tracking. */
@@ -3019,7 +3169,6 @@ h1, h2, h3, h4, h5, h6,
   transform: none;
   box-shadow: inset 0 0 0 2em hsl(var(--sc-fg) / .14);
 }
-.sc-btn.sc-btn-sm { min-height: 36px; height: auto; padding: 6px 11px; font-size: 14px; }
 .sc-btn-primary:hover:not(:disabled) { border-color: hsl(var(--sc-primary)); box-shadow: 0 3px 8px hsl(var(--sc-primary) / .28); }
 .sc-btn-outline:hover:not(:disabled) { border-color: hsl(var(--sc-primary) / .75); box-shadow: 0 2px 5px hsl(var(--sc-fg) / .12); }
 .sc-btn-ghost:hover:not(:disabled) { border-color: hsl(var(--sc-border)); box-shadow: 0 1px 3px hsl(var(--sc-fg) / .1); }
