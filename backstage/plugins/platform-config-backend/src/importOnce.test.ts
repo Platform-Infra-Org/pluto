@@ -26,7 +26,7 @@ describe('importOnce', () => {
       '../../../deploy/dev/config-api',
     );
     expect(await importOnce(await store(), devDir)).toEqual({
-      nodes: 30,
+      nodes: 32,
       naming: 22,
     });
   });

@@ -16,16 +16,18 @@ export async function importOnce(
   dir: string,
 ): Promise<{ nodes: number; naming: number } | undefined> {
   if (!(await store.isEmpty())) return undefined;
-  const [enterprise, naming] = await Promise.all(
-    FILES.map(async file => {
-      const p = path.join(dir, file);
-      try {
-        return JSON.parse(await fs.readFile(p, 'utf8'));
-      } catch (e) {
-        throw new Error(`config import: cannot read ${p}: ${e}`);
-      }
-    }),
-  );
+  // In order, not Promise.all: with both missing, the error must name the
+  // first file every time, not whichever read happened to fail first.
+  const read = async (file: string) => {
+    const p = path.join(dir, file);
+    try {
+      return JSON.parse(await fs.readFile(p, 'utf8'));
+    } catch (e) {
+      throw new Error(`config import: cannot read ${p}: ${e}`);
+    }
+  };
+  const enterprise = await read(FILES[0]);
+  const naming = await read(FILES[1]);
   const rows = mongoToRows(enterprise, naming);
   await store.replaceAll(rows.nodes, rows.naming);
   return { nodes: rows.nodes.length, naming: rows.naming.length };
