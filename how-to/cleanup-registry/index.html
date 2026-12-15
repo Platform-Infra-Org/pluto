@@ -693,6 +693,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migrate-from-config-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrate from config-api
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -874,6 +902,34 @@
     
   
     Request model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/config-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Config API (/api/config)
   
 
     
@@ -1249,28 +1305,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#origin-and-project-ownership" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Origin and project ownership
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#delete-workflow-contract" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        DELETE workflow contract
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#review-and-execution" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1443,37 +1477,89 @@ reported in admin diagnostics without starting workflows.</p>
 </code></pre></div></td></tr></table></div>
 <p>The Kubernetes identity needs only <code>get</code> on this named ConfigMap. See
 <code>deploy/dev/cleanup-demo/registry-reader-rbac.yaml</code> and replace its example
-service account for your deployment. The reader never acknowledges/removes
-entries or writes registry payloads. Argo execution uses <code>platform.argo</code>,
-independently of the ConfigMap namespace/context. Origin workflow lookups use
-<code>platform.argo.namespace</code>.</p>
-<h2 id="origin-and-project-ownership">Origin and project ownership<a class="headerlink" href="#origin-and-project-ownership" title="Permanent link">&para;</a></h2>
-<p>Pluto resolves <code>$</code> through the original workflow's <code>platform.io/request-id</code>
-label and its stored CREATE request. Failed CREATE requests are supported.
-Stored workflow-name/namespace correlation also works after Argo TTL removes
-the original workflow. The workflow name is retained even if no Pluto request
-can be linked; the UI distinguishes this from a linked source.</p>
-<p>For an existing Resource, its catalog <code>spec.type</code> selects its Template, and
-<code>ownedBy</code> / <code>spec.owner</code> determines its project groups. For a partial Resource
-that has no catalog entity, the typed root selects the DELETE Template. Project
-ownership comes from the linked original CREATE Resource, when available, or
-the configured owner field in that CREATE request's stored parameters. That
-owner must resolve to a real catalog Group. A field inside <code>request-json</code> never
-grants access by itself. New canonical entries require envelope ownership; legacy entries with unknown ownership are admin-only.</p>
-<p>Project members must have access to every root to see or request a whole grouped
-cleanup. Membership in a service Template's owning team grants no extra cleanup
-access. The human who originally submitted CREATE is historical metadata only.
-Admins can see and manage every cleanup. Project ownership is refreshed while
-a cleanup is pending; the captured DELETE inputs and workflow mapping remain
-unchanged. Child DELETEs expose only their own root's project scope.</p>
-<h2 id="delete-workflow-contract">DELETE workflow contract<a class="headerlink" href="#delete-workflow-contract" title="Permanent link">&para;</a></h2>
-<p>The resource type's catalog Template declares <code>platform.io/verb-delete</code>:</p>
-<div class="language-yaml highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1</span>
-<span class="normal">2</span>
-<span class="normal">3</span>
-<span class="normal">4</span>
-<span class="normal">5</span>
-<span class="normal">6</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nt">metadata</span><span class="p">:</span>
+service account for your deployment.</p>
+<p>With the Helm chart, the registry is read from <code>argo.namespace</code> (it lives
+with the workflows) and the chart creates that <code>get</code> Role there for you:</p>
+<div class="language-yaml highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"> 1</span>
+<span class="normal"> 2</span>
+<span class="normal"> 3</span>
+<span class="normal"> 4</span>
+<span class="normal"> 5</span>
+<span class="normal"> 6</span>
+<span class="normal"> 7</span>
+<span class="normal"> 8</span>
+<span class="normal"> 9</span>
+<span class="normal">10</span>
+<span class="normal">11</span>
+<span class="normal">12</span>
+<span class="normal">13</span>
+<span class="normal">14</span>
+<span class="normal">15</span>
+<span class="normal">16</span>
+<span class="normal">17</span>
+<span class="normal">18</span>
+<span class="normal">19</span>
+<span class="normal">20</span>
+<span class="normal">21</span>
+<span class="normal">22</span>
+<span class="normal">23</span>
+<span class="normal">24</span>
+<span class="normal">25</span>
+<span class="normal">26</span>
+<span class="normal">27</span>
+<span class="normal">28</span>
+<span class="normal">29</span>
+<span class="normal">30</span>
+<span class="normal">31</span>
+<span class="normal">32</span>
+<span class="normal">33</span>
+<span class="normal">34</span>
+<span class="normal">35</span>
+<span class="normal">36</span>
+<span class="normal">37</span>
+<span class="normal">38</span>
+<span class="normal">39</span>
+<span class="normal">40</span>
+<span class="normal">41</span>
+<span class="normal">42</span>
+<span class="normal">43</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nt">platform</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">cleanup</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">    </span><span class="nt">configMap</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cleanup-registry</span>
+<span class="err">```</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">The reader never acknowledges/removes</span>
+<span class="l l-Scalar l-Scalar-Plain">entries or writes registry payloads. Argo execution uses `platform.argo`,</span>
+<span class="l l-Scalar l-Scalar-Plain">independently of the ConfigMap namespace/context. Origin workflow lookups use</span>
+<span class="err">`</span><span class="l l-Scalar l-Scalar-Plain">platform.argo.namespace`.</span>
+
+<span class="c1">## Origin and project ownership</span>
+
+<span class="l l-Scalar l-Scalar-Plain">Pluto resolves `$` through the original workflow&#39;s `platform.io/request-id`</span>
+<span class="l l-Scalar l-Scalar-Plain">label and its stored CREATE request. Failed CREATE requests are supported.</span>
+<span class="l l-Scalar l-Scalar-Plain">Stored workflow-name/namespace correlation also works after Argo TTL removes</span>
+<span class="l l-Scalar l-Scalar-Plain">the original workflow. The workflow name is retained even if no Pluto request</span>
+<span class="l l-Scalar l-Scalar-Plain">can be linked; the UI distinguishes this from a linked source.</span>
+
+<span class="l l-Scalar l-Scalar-Plain">For an existing Resource, its catalog `spec.type` selects its Template, and</span>
+<span class="err">`</span><span class="l l-Scalar l-Scalar-Plain">ownedBy` / `spec.owner` determines its project groups. For a partial Resource</span>
+<span class="l l-Scalar l-Scalar-Plain">that has no catalog entity, the typed root selects the DELETE Template. Project</span>
+<span class="l l-Scalar l-Scalar-Plain">ownership comes from the linked original CREATE Resource, when available, or</span>
+<span class="l l-Scalar l-Scalar-Plain">the configured owner field in that CREATE request&#39;s stored parameters. That</span>
+<span class="l l-Scalar l-Scalar-Plain">owner must resolve to a real catalog Group. A field inside `request-json` never</span>
+<span class="l l-Scalar l-Scalar-Plain">grants access by itself. New canonical entries require envelope ownership; legacy entries with unknown ownership are admin-only.</span>
+
+<span class="l l-Scalar l-Scalar-Plain">Project members must have access to every root to see or request a whole grouped</span>
+<span class="l l-Scalar l-Scalar-Plain">cleanup. Membership in a service Template&#39;s owning team grants no extra cleanup</span>
+<span class="l l-Scalar l-Scalar-Plain">access. The human who originally submitted CREATE is historical metadata only.</span>
+<span class="l l-Scalar l-Scalar-Plain">Admins can see and manage every cleanup. Project ownership is refreshed while</span>
+<span class="l l-Scalar l-Scalar-Plain">a cleanup is pending; the captured DELETE inputs and workflow mapping remain</span>
+<span class="l l-Scalar l-Scalar-Plain">unchanged. Child DELETEs expose only their own root&#39;s project scope.</span>
+
+<span class="c1">## DELETE workflow contract</span>
+
+<span class="l l-Scalar l-Scalar-Plain">The resource type&#39;s catalog Template declares `platform.io/verb-delete`</span><span class="p p-Indicator">:</span>
+
+<span class="err">```</span><span class="l l-Scalar l-Scalar-Plain">yaml</span>
+<span class="nt">metadata</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">annotations</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">platform.io/resource-type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">linux-vm</span>
 <span class="w">    </span><span class="nt">platform.io/verb-delete</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">&gt;-</span>

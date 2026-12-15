@@ -697,6 +697,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-to/migrate-from-config-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrate from config-api
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -878,6 +906,34 @@
     
   
     Request model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/config-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Config API (/api/config)
   
 
     
@@ -1503,8 +1559,9 @@ to the requester only.</p>
 request flow. That is worth knowing when they appear not to arrive — check the
 backend log, not the request state.</p>
 <h2 id="the-sidebar-is-decluttering-not-access-control">The sidebar is decluttering, not access control<a class="headerlink" href="#the-sidebar-is-decluttering-not-access-control" title="Permanent link">&para;</a></h2>
-<p>Three routes are offered to admins only — <strong>APIs</strong> (<code>/api-docs</code>), <strong>Register
-Existing Component</strong> (<code>/catalog-import</code>) and <strong>Visualizer</strong> (<code>/visualizer</code>).
+<p>Operator tools are offered to admins only — <strong>APIs</strong> (<code>/api-docs</code>), <strong>Register
+Existing Component</strong> (<code>/catalog-import</code>), <strong>Visualizer</strong> (<code>/admin/visualizer</code>)
+and <strong>Maintenance</strong> (<code>/admin/maintenance</code>), all linked from <strong>Admin settings</strong>.
 They are operator tooling, and a self-service user has no errand that starts
 there. The list lives in <code>plugins/platform-ui/src/navVisibility.ts</code>, and the
 admin test is the same group membership the backend policy uses.</p>

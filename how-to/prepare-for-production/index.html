@@ -14,7 +14,7 @@
         <link rel="prev" href="../deploy-with-helm/">
       
       
-        <link rel="next" href="../../reference/plugins/">
+        <link rel="next" href="../migrate-from-config-api/">
       
       
         
@@ -782,6 +782,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#5-config-api-replacing-config-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Config API (replacing config-api)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-already-needs-no-change" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -807,6 +818,34 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migrate-from-config-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrate from config-api
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -993,6 +1032,34 @@
     
   
     Request model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/config-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Config API (/api/config)
   
 
     
@@ -1390,6 +1457,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#5-config-api-replacing-config-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Config API (replacing config-api)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-already-needs-no-change" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1553,6 +1631,41 @@ switch to a resolver keyed on a stable claim.</p>
 <li>Drop or rotate the static <code>externalAccess</code> token; it exists for seed scripts
   and smoke tests.</li>
 </ul>
+<h2 id="5-config-api-replacing-config-api">5. Config API (replacing config-api)<a class="headerlink" href="#5-config-api-replacing-config-api" title="Permanent link">&para;</a></h2>
+<p>Pluto serves <code>/api/config</code> itself; nothing ships config-api's data or its
+Swagger entry to production by default.</p>
+<ul>
+<li><strong>Data, once.</strong> Export config-api's two Mongo collections, mount them, set
+  <code>platform.config.importDir</code> (Helm: <code>extraVolumes</code>/<code>extraVolumeMounts</code> plus
+  <code>extraAppConfig</code>). Pluto imports on start while its tables are empty; then
+  remove the mount and the key. Steps: <strong><a href="../migrate-from-config-api/">Migrate from
+  config-api</a></strong>.</li>
+<li><strong>Projects.</strong> Every <code>project</code> a caller sends must be a catalog group in the
+  <code>default</code> namespace (from LDAP). Compare config-api's <code>project_registry</code>
+  with <code>GET /api/config/projects</code> before switching callers.</li>
+<li><strong>Callers' tokens.</strong> To keep existing SSO tokens working, pass config-api's
+  <code>AUTH_*</code> variables through Helm <code>extraEnv</code> (secrets via <code>secretKeyRef</code>).
+  Unlike config-api, pluto never serves anonymously — callers without SSO
+  need a <code>backend.auth.externalAccess</code> token. Such a token can read every
+  project's quotas but never write them: <code>PUT /quotas</code> is refused (403) for
+  every service except the requests plugin, so quota changes go through an
+  admin or an approved <code>change-quota</code> request.</li>
+<li><strong>Swagger.</strong> Copy <code>backstage/plugins/platform-config-backend/catalog-info.yaml</code>
+  into the catalog repo, list it in that repo's Location, and add <code>API</code> to the
+  catalog location's <code>rules</code> (in <code>app-config.production.yaml</code> and the Helm
+  <code>configmap-app-config.yaml</code>). The dev-only <code>file</code> location in
+  <code>app-config.yaml</code> does not apply.</li>
+<li><strong>Quotas.</strong> Copy <code>deploy/dev/seed/software-templates/templates/change-quota/</code>
+  into the production templates repo and list it in that repo's Location (the
+  Quota page's "Request a change" button links to it by that name). Leave
+  <code>platform.config.quotaUsage.source</code> unset until the clouds-team usage sync
+  exists; usage then shows as unknown. The <code>fake</code> source is dev-only.</li>
+<li><strong>Database.</strong> Nothing to do beyond what the other plugins need: the plugin's
+  tables (<code>config_nodes</code>, <code>config_naming</code>) live in its own database, created
+  the same way as the others'.</li>
+<li><strong>Cut-over.</strong> Change each caller's base URL from <code>…/api/v1/infra</code> to
+  <code>https://&lt;pluto&gt;/api/config</code>, then retire config-api and Mongo.</li>
+</ul>
 <h2 id="what-already-needs-no-change">What already needs no change<a class="headerlink" href="#what-already-needs-no-change" title="Permanent link">&para;</a></h2>
 <p>The plugin suite itself, per-team RBAC driven by LDAP groups, the
 request/approval state machine, completion-gated Argo tracking, notifications,
@@ -1574,6 +1687,7 @@ page and <code>argoSubmit</code> / <code>resource-data</code> conventions.</p>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> A retention policy decided: either <code>platform.requests.retention.enabled</code>
       with windows that suit your compliance position, or a deliberate choice to
       keep every request forever</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Config API: data imported (then <code>importDir</code> removed), projects match catalog groups, <code>AUTH_*</code> set if callers use SSO, <code>config-api</code> API entity registered and <code>API</code> allowed on the catalog location</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <code>yarn tsc</code>, <code>yarn lint:all</code> and <code>yarn test</code> green</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Smoke: LDAP login, request → approve → workflow, edit, delete, Resource Data tab</li>
 </ul>
@@ -1623,13 +1737,13 @@ page and <code>argoSubmit</code> / <code>resource-data</code> conventions.</p>
         
         
           
-          <a href="../../reference/plugins/" class="md-footer__link md-footer__link--next" aria-label="Next: Plugins">
+          <a href="../migrate-from-config-api/" class="md-footer__link md-footer__link--next" aria-label="Next: Migrate from config-api">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Plugins
+                Migrate from config-api
               </div>
             </div>
             <div class="md-footer__button md-icon">

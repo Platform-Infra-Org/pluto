@@ -895,6 +895,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migrate-from-config-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrate from config-api
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1076,6 +1104,34 @@
     
   
     Request model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/config-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Config API (/api/config)
   
 
     
@@ -1758,6 +1814,16 @@ example
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">title</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Open request</span>
 <span class="w">        </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/requests/${{ steps.submit.output.requestId }}</span>
 </code></pre></div></td></tr></table></div>
+<p>To change something inside Backstage instead of running a workflow (today
+only <code>quota:set</code>, see <code>change-quota</code>), replace <code>argoSubmit</code> with
+<code>internalAction: { name, params }</code>. It is CREATE-only, cannot be combined with
+<code>argoSubmit</code> or cleanup, and only a platform admin can approve it: approval runs
+the action in-process and the request goes straight to <code>SUCCEEDED</code> or <code>FAILED</code>.
+Whatever the action returns on success is stored on the request as
+<code>internalResult</code> — <code>quota:set</code> returns <code>{ before: { cpuCores, memoryGib,
+storageGib } }</code>, the limits it replaced, which the request page shows as
+before → after. <code>quota:set</code> only raises limits: a value below the quota at
+approval time fails the request.</p>
 <p>Two templating layers meet here — keep them straight:
 <code>${{ parameters.x }}</code> is <strong>Scaffolder</strong> (form input); <code>&lt;&lt; token &gt;&gt;</code> is resolved by
 <strong>the backend at submit time</strong>. See <strong><a href="../../reference/tokens/">Submit tokens</a></strong>.</p>

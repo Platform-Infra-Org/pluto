@@ -11,7 +11,7 @@
       
       
       
-        <link rel="prev" href="../../how-to/prepare-for-production/">
+        <link rel="prev" href="../../how-to/migrate-from-config-api/">
       
       
         <link rel="next" href="../annotations/">
@@ -697,6 +697,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-to/migrate-from-config-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrate from config-api
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -938,6 +966,34 @@
     
   
     Request model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../config-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Config API (/api/config)
   
 
     
@@ -1319,7 +1375,7 @@
 
 
 <h1 id="reference-plugins">Reference: plugins<a class="headerlink" href="#reference-plugins" title="Permanent link">&para;</a></h1>
-<p>The suite is eight <code>@internal/*</code> workspace packages under <code>backstage/plugins/</code>.</p>
+<p>The suite is nine <code>@internal/*</code> workspace packages under <code>backstage/plugins/</code>.</p>
 <table>
 <thead>
 <tr>
@@ -1340,9 +1396,14 @@
 <td>The core: request store + migrations, approval <strong>state machine</strong>, <strong>Argo client</strong>, completion-gating poll loop, notifications, resolvers (owner / verb-config / resource-data), REST router.</td>
 </tr>
 <tr>
+<td><code>backstage-plugin-platform-config-backend</code></td>
+<td>backend plugin</td>
+<td>The config API at <code>/api/config</code>: coordinate tree, cascading config and naming tokens in Postgres; projects from catalog groups; config-api-compatible JWT auth; one-time import. See <strong><a href="../config-api/">Config API</a></strong>.</td>
+</tr>
+<tr>
 <td><code>plugin-platform-requests</code></td>
 <td>frontend plugin</td>
-<td>Pages (Home, Requests, Request detail), the Resource entity <strong>cards/tab</strong> (relations graph, manage, resource data), the requests API client.</td>
+<td>Pages (Home, Requests, Request detail, Admin), the Resource entity <strong>cards/tab</strong> (relations graph, manage, resource data), the requests API client.</td>
 </tr>
 <tr>
 <td><code>plugin-platform-ui</code></td>
@@ -1399,7 +1460,7 @@
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../../how-to/prepare-for-production/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Prepare for production">
+          <a href="../../how-to/migrate-from-config-api/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Migrate from config-api">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
@@ -1409,7 +1470,7 @@
                 Previous
               </span>
               <div class="md-ellipsis">
-                Prepare for production
+                Migrate from config-api
               </div>
             </div>
           </a>

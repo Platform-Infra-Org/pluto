@@ -697,6 +697,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-to/migrate-from-config-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrate from config-api
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1020,6 +1048,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#platformconfig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        platform.config
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#platformuploads" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1109,6 +1148,34 @@
     
   
     Request model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../config-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Config API (/api/config)
   
 
     
@@ -1578,6 +1645,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#platformconfig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        platform.config
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#platformuploads" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1817,14 +1895,29 @@ held blobs. See <strong><a href="../../explanation/secrets-lifecycle/">Secret li
 <span class="w">  </span><span class="nt">demoOptions</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 </code></pre></div></td></tr></table></div>
 <p>Serves the demo option sets at <code>/options/:name</code> — the stand-in "external" API
-the DynamicSelect examples reach through the <code>/demo-options</code> proxy, including
-the nested <code>coordinate-tree</code> the cascading example walks.</p>
+the DynamicSelect examples reach through the <code>/demo-options</code> proxy. (The
+coordinate tree the cascading examples walk is real data now, from
+<code>/api/config</code> — see <strong><a href="../config-api/">Config API</a></strong>.)</p>
 <p><strong>Off unless set</strong>, and it should stay off in production: this is demo data
 living in a production binary, so the default is the safe one and every
 environment that wants it says so. The dev stack switches it on in the
 gitignored <code>app-config.local.yaml</code> that <code>scripts/backstage-up.sh</code> writes. With
 it off the route answers 404 naming this key, so an example that goes quiet
 explains itself.</p>
+<h2 id="platformconfig"><code>platform.config</code><a class="headerlink" href="#platformconfig" title="Permanent link">&para;</a></h2>
+<div class="language-yaml highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1</span>
+<span class="normal">2</span>
+<span class="normal">3</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nt">platform</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">config</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">importDir</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/config-import</span>
+</code></pre></div></td></tr></table></div>
+<p><code>importDir</code> holds <code>enterprise_configuration.json</code> and <code>naming_conventions.json</code>
+(<code>mongoexport --jsonArray</code> output). Imported on startup <strong>only while the
+config tables are empty</strong> — the one-time migration from config-api, and the
+dev stack's sample data. See <strong><a href="../../how-to/migrate-from-config-api/">Migrate from
+config-api</a></strong>. The API's <code>AUTH_*</code>
+variables are environment variables, not config keys — see
+<strong><a href="../config-api/#auth">Config API</a></strong>.</p>
 <h2 id="platformuploads"><code>platform.uploads</code><a class="headerlink" href="#platformuploads" title="Permanent link">&para;</a></h2>
 <div class="language-yaml highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1</span>
 <span class="normal">2</span>
@@ -1918,14 +2011,6 @@ and a <code>schedule</code>. See <strong><a href="../../explanation/identity-and
 <h2 id="proxyendpoints"><code>proxy.endpoints</code><a class="headerlink" href="#proxyendpoints" title="Permanent link">&para;</a></h2>
 <p>Server-side proxy routes (e.g. <code>/demo-options</code> for DynamicSelect, <code>/argo-workflows</code>
 for Argo). Inject upstream auth here so secrets never reach the browser/plugin.</p>
-<p>The <code>/infra</code> route feeds the cascading <code>DynamicSelect</code> example
-(<code>provision-database</code>, see <strong><a href="../../how-to/add-a-dynamic-select-field/">Add a DynamicSelect
-field</a></strong>). It needs two env vars:</p>
-<ul>
-<li><code>INFRA_CONFIG_API_URL</code> — base URL of the coordinate-tree API.</li>
-<li><code>INFRA_CONFIG_API_TOKEN</code> — bearer token the proxy injects server-side; the
-  browser only ever calls <code>/api/proxy/infra/...</code> and never sees it.</li>
-</ul>
 <h2 id="auth">Auth<a class="headerlink" href="#auth" title="Permanent link">&para;</a></h2>
 <p><code>auth.providers.oidc</code> (Keycloak), <code>auth.session.secret</code>. See
 <strong><a href="../../how-to/prepare-for-production/">Prepare for production</a></strong> for the

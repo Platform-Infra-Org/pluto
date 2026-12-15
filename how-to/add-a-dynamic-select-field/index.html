@@ -508,6 +508,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#plutos-own-backend-pluginpath" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pluto's own backend: pluginPath
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#dependent-selects" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -801,6 +812,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migrate-from-config-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrate from config-api
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -982,6 +1021,34 @@
     
   
     Request model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/config-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Config API (/api/config)
   
 
     
@@ -1357,6 +1424,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#plutos-own-backend-pluginpath" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pluto's own backend: pluginPath
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#dependent-selects" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1451,6 +1529,12 @@ browser. Define the endpoint in <code>app-config.yaml</code>:</p>
 <span class="w">        </span><span class="nt">Authorization</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Bearer ${OPTIONS_API_TOKEN}</span>
 </code></pre></div></td></tr></table></div>
 <p>Use <code>url:</code> (direct) only for public, unauthenticated endpoints.</p>
+<h2 id="plutos-own-backend-pluginpath">Pluto's own backend: <code>pluginPath</code><a class="headerlink" href="#plutos-own-backend-pluginpath" title="Permanent link">&para;</a></h2>
+<p>For a route served by a pluto backend plugin, use <code>pluginPath:
+&lt;pluginId&gt;/&lt;path&gt;</code> — for example <code>config/coordinates/tree</code> for the config API
+(<code>/api/config</code>). The plugin's URL comes from discovery, and the request carries
+the signed-in user's own token, so there is no proxy entry and no secret to
+manage.</p>
 <h2 id="dependent-selects">Dependent selects<a class="headerlink" href="#dependent-selects" title="Permanent link">&para;</a></h2>
 <p>Five fields can cascade over one API call that returns a whole hierarchy,
 rather than each level having its own endpoint. Both shapes are seeded:
@@ -1497,31 +1581,34 @@ either way.</p>
 <span class="w">            </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">string</span>
 <span class="w">            </span><span class="nt">title</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Space</span>
 <span class="w">            </span><span class="nt">ui:field</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">DynamicSelect</span>
-<span class="w">            </span><span class="nt">ui:options</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> proxyPath</span><span class="p">:</span><span class="w"> </span><span class="nv">/infra/coordinate-tree</span><span class="p p-Indicator">,</span><span class="nt"> treePath</span><span class="p">:</span><span class="w"> </span><span class="nv">coordinates</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<span class="w">            </span><span class="nt">ui:options</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> pluginPath</span><span class="p">:</span><span class="w"> </span><span class="nv">config/coordinates/tree</span><span class="p p-Indicator">,</span><span class="nt"> treePath</span><span class="p">:</span><span class="w"> </span><span class="nv">coordinates</span><span class="w"> </span><span class="p p-Indicator">}</span>
 <span class="w">          </span><span class="nt">network</span><span class="p">:</span>
 <span class="w">            </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">string</span>
 <span class="w">            </span><span class="nt">title</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Network</span>
 <span class="w">            </span><span class="nt">ui:field</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">DynamicSelect</span>
-<span class="w">            </span><span class="nt">ui:options</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> proxyPath</span><span class="p">:</span><span class="w"> </span><span class="nv">/infra/coordinate-tree</span><span class="p p-Indicator">,</span><span class="nt"> treePath</span><span class="p">:</span><span class="w"> </span><span class="nv">coordinates</span><span class="p p-Indicator">,</span><span class="nt"> dependsOn</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">space</span><span class="p p-Indicator">]</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<span class="w">            </span><span class="nt">ui:options</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> pluginPath</span><span class="p">:</span><span class="w"> </span><span class="nv">config/coordinates/tree</span><span class="p p-Indicator">,</span><span class="nt"> treePath</span><span class="p">:</span><span class="w"> </span><span class="nv">coordinates</span><span class="p p-Indicator">,</span><span class="nt"> dependsOn</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">space</span><span class="p p-Indicator">]</span><span class="w"> </span><span class="p p-Indicator">}</span>
 <span class="w">          </span><span class="nt">region</span><span class="p">:</span>
 <span class="w">            </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">string</span>
 <span class="w">            </span><span class="nt">title</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Region</span>
 <span class="w">            </span><span class="nt">ui:field</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">DynamicSelect</span>
-<span class="w">            </span><span class="nt">ui:options</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> proxyPath</span><span class="p">:</span><span class="w"> </span><span class="nv">/infra/coordinate-tree</span><span class="p p-Indicator">,</span><span class="nt"> treePath</span><span class="p">:</span><span class="w"> </span><span class="nv">coordinates</span><span class="p p-Indicator">,</span><span class="nt"> dependsOn</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">space</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">network</span><span class="p p-Indicator">]</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<span class="w">            </span><span class="nt">ui:options</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> pluginPath</span><span class="p">:</span><span class="w"> </span><span class="nv">config/coordinates/tree</span><span class="p p-Indicator">,</span><span class="nt"> treePath</span><span class="p">:</span><span class="w"> </span><span class="nv">coordinates</span><span class="p p-Indicator">,</span><span class="nt"> dependsOn</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">space</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">network</span><span class="p p-Indicator">]</span><span class="w"> </span><span class="p p-Indicator">}</span>
 <span class="w">          </span><span class="nt">island</span><span class="p">:</span>
 <span class="w">            </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">string</span>
 <span class="w">            </span><span class="nt">title</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Island</span>
 <span class="w">            </span><span class="nt">ui:field</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">DynamicSelect</span>
-<span class="w">            </span><span class="nt">ui:options</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> proxyPath</span><span class="p">:</span><span class="w"> </span><span class="nv">/infra/coordinate-tree</span><span class="p p-Indicator">,</span><span class="nt"> treePath</span><span class="p">:</span><span class="w"> </span><span class="nv">coordinates</span><span class="p p-Indicator">,</span><span class="nt"> dependsOn</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">space</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">network</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">region</span><span class="p p-Indicator">]</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<span class="w">            </span><span class="nt">ui:options</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> pluginPath</span><span class="p">:</span><span class="w"> </span><span class="nv">config/coordinates/tree</span><span class="p p-Indicator">,</span><span class="nt"> treePath</span><span class="p">:</span><span class="w"> </span><span class="nv">coordinates</span><span class="p p-Indicator">,</span><span class="nt"> dependsOn</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">space</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">network</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">region</span><span class="p p-Indicator">]</span><span class="w"> </span><span class="p p-Indicator">}</span>
 <span class="w">          </span><span class="nt">environment</span><span class="p">:</span>
 <span class="w">            </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">string</span>
 <span class="w">            </span><span class="nt">title</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Environment</span>
 <span class="w">            </span><span class="nt">ui:field</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">DynamicSelect</span>
-<span class="w">            </span><span class="nt">ui:options</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> proxyPath</span><span class="p">:</span><span class="w"> </span><span class="nv">/infra/coordinate-tree</span><span class="p p-Indicator">,</span><span class="nt"> treePath</span><span class="p">:</span><span class="w"> </span><span class="nv">coordinates</span><span class="p p-Indicator">,</span><span class="nt"> dependsOn</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">space</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">network</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">region</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">island</span><span class="p p-Indicator">]</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<span class="w">            </span><span class="nt">ui:options</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> pluginPath</span><span class="p">:</span><span class="w"> </span><span class="nv">config/coordinates/tree</span><span class="p p-Indicator">,</span><span class="nt"> treePath</span><span class="p">:</span><span class="w"> </span><span class="nv">coordinates</span><span class="p p-Indicator">,</span><span class="nt"> dependsOn</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">space</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">network</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">region</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">island</span><span class="p p-Indicator">]</span><span class="w"> </span><span class="p p-Indicator">}</span>
 </code></pre></div></td></tr></table></div>
 <p>The endpoint at <code>treePath</code> returns the whole hierarchy in one call — nested
 objects keyed by name, four levels deep, with a sorted array of leaf values
-(e.g. environment names) at the bottom:</p>
+(e.g. environment names) at the bottom. The config API's
+<code>/api/config/coordinates/tree</code> returns exactly this, with the projects (catalog
+groups) alongside — so a <code>project</code> field is <code>{ pluginPath:
+config/coordinates/tree, treePath: projects }</code>:</p>
 <div class="language-json highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"> 1</span>
 <span class="normal"> 2</span>
 <span class="normal"> 3</span>
@@ -1533,13 +1620,13 @@ objects keyed by name, four levels deep, with a sorted array of leaf values
 <span class="normal"> 9</span>
 <span class="normal">10</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;coordinates&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="nt">&quot;prod&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<span class="w">      </span><span class="nt">&quot;core&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<span class="w">        </span><span class="nt">&quot;eu-west&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;mgmt&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;dev&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;prod&quot;</span><span class="p">],</span><span class="w"> </span><span class="nt">&quot;paris&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;prod&quot;</span><span class="p">]</span><span class="w"> </span><span class="p">},</span>
-<span class="w">        </span><span class="nt">&quot;us-east&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;ashburn&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;dev&quot;</span><span class="p">]</span><span class="w"> </span><span class="p">}</span>
+<span class="w">    </span><span class="nt">&quot;core-infrastructure&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">&quot;backbone-net&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">&quot;us-east&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;compute-island-a&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;production&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;staging&quot;</span><span class="p">]</span><span class="w"> </span><span class="p">}</span>
 <span class="w">      </span><span class="p">}</span>
 <span class="w">    </span><span class="p">}</span>
-<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;projects&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;checkout&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;payments&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;search&quot;</span><span class="p">]</span>
 <span class="p">}</span>
 </code></pre></div></td></tr></table></div>
 <p>Two rules:</p>
@@ -1556,7 +1643,7 @@ objects keyed by name, four levels deep, with a sorted array of leaf values
   coordinate nobody can resolve. A field is disabled with a "Pick <code>&lt;parent&gt;</code>
   first" placeholder until every field it <code>dependsOn</code> has a value.</li>
 </ul>
-<p>All five levels share one request to the same <code>proxyPath</code> — five fields asking
+<p>All five levels share one request to the same endpoint — five fields asking
 the same endpoint for the same tree is not five fetches.</p>
 <p><code>intervalMs</code> works here too, and it is shared the same way: one timer and one
 request for the whole cascade, however many levels are reading it. Every level
@@ -1575,29 +1662,15 @@ four clicks that could never have gone differently. It only ever fills an empty
 field, so a value you picked yourself is never overwritten — and it applies to a
 plain (non-<code>treePath</code>) field too, when its endpoint returns a single option.</p>
 <h2 id="try-it-against-the-dev-stack">Try it against the dev stack<a class="headerlink" href="#try-it-against-the-dev-stack" title="Permanent link">&para;</a></h2>
-<p><code>templates/coordinate-demo</code> (<strong>Coordinates (demo)</strong> on the Create page) wires all
-five levels against a tree the platform backend serves itself, so the cascade is
-clickable without an external API:</p>
-<div class="language-yaml highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nt">ui:options</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> proxyPath</span><span class="p">:</span><span class="w"> </span><span class="nv">/demo-options/coordinate-tree</span><span class="p p-Indicator">,</span><span class="nt"> treePath</span><span class="p">:</span><span class="w"> </span><span class="nv">coordinates</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<p><code>templates/coordinate-demo</code> (<strong>Coordinates (demo)</strong> on the Create page) wires a
+project picker and all five levels against the config API:</p>
+<div class="language-yaml highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nt">ui:options</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> pluginPath</span><span class="p">:</span><span class="w"> </span><span class="nv">config/coordinates/tree</span><span class="p p-Indicator">,</span><span class="nt"> treePath</span><span class="p">:</span><span class="w"> </span><span class="nv">coordinates</span><span class="w"> </span><span class="p p-Indicator">}</span>
 </code></pre></div></td></tr></table></div>
-<p>It needs <code>platform.demoOptions: true</code> — the demo option sets are off unless
-asked for (see <strong>Reference → Configuration</strong>), and <code>scripts/backstage-up.sh</code>
-turns them on in the gitignored <code>app-config.local.yaml</code> it writes. Without it
-the field reports that it could not load its options, and the route says which
-key to set.</p>
-<p>Three things are worth doing in that form, because each is a behaviour the
-plain example cannot show:</p>
-<ul>
-<li>Pick <code>aurora</code> → <code>core</code> → <code>eu-west</code>, then switch the region. The island and
-  environment below it clear, because their values no longer exist on the new
-  branch.</li>
-<li>Pick <code>borealis</code> → <code>lab</code>. That branch has one region and one island, so both
-  fill themselves and you land on the environment in a single click.</li>
-<li>Watch the network tab: five fields, one request.</li>
-</ul>
-<p>The only difference from a real deployment is where the tree comes from —
-<code>proxyPath</code> points at the demo route here and at the config API
-(<code>/infra/coordinate-tree</code>) there. The field cannot tell them apart.</p>
+<p>The dev stack loads config-api's sample tree into pluto on first start
+(<code>platform.config.importDir</code>, which <code>scripts/backstage-up.sh</code> sets in the
+gitignored <code>app-config.local.yaml</code>), so the cascade is clickable straight away.
+The sample tree has one branch per level, so every level fills itself in — one
+option is not a choice. Watch the network tab: six fields, one request.</p>
 <h2 id="notes">Notes<a class="headerlink" href="#notes" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Options refresh on <code>intervalMs</code>; the current selection is preserved across
