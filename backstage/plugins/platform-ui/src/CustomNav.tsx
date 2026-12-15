@@ -184,6 +184,18 @@ function CustomNav({ navItems }: { navItems: any }) {
       );
     }
   };
+  // New request has its own sidebar item only when an admin shows /create;
+  // otherwise Requests stands in for it.
+  const newRequestShown = items.some(
+    item =>
+      item.href === '/create' &&
+      navItemVisible(
+        item.href,
+        isAdmin,
+        grafanaConfigured,
+        settings?.overrides,
+      ),
+  );
   const renderItem = (item: (typeof items)[number]) => {
     // Some routes are never offered here, and some only to admins — see
     // navVisibility.ts for which, and why.
@@ -201,6 +213,7 @@ function CustomNav({ navItems }: { navItems: any }) {
       isActive(pathname, item.href) ||
       (item.href === '/create' && isActive(pathname, '/request-catalog')) ||
       (isRequests &&
+        !newRequestShown &&
         (isActive(pathname, '/create') ||
           isActive(pathname, '/request-catalog')));
     const label = screenName(t(item.title), flavour);
