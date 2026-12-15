@@ -12,7 +12,12 @@
 # Alternatively, there is also a multi-stage Dockerfile documented here:
 # https://backstage.io/docs/deployment/docker#multi-stage-build
 
-FROM node:24-trixie-slim
+# Two stages: `build` has the compilers that `yarn install` needs for native
+# modules (isolated-vm, for the Scaffolder); the final image copies only /app
+# out of it, so neither the compilers (~350 MB) nor a second copy of /app made
+# by changing ownership in a later layer (~500 MB) ship. Both stages use the
+# same base, so native modules run on the Node they were compiled against.
+FROM node:24-trixie-slim AS build
 
 # Set Python interpreter for `node-gyp` to use
 ENV PYTHON=/usr/bin/python3
@@ -71,9 +76,17 @@ RUN tar xzf bundle.tar.gz && rm bundle.tar.gz
 #
 # Group-owning by root and giving the group the owner's rights is the
 # documented convention: it costs nothing on a normal cluster, where the
-# process is uid 1000 and uses the owner bits regardless.
-USER root
-RUN chgrp -R 0 /app && chmod -R g=u /app
+# process is uid 1000 and uses the owner bits regardless. Done here, in the
+# build stage: the final stage's COPY keeps these modes, and sets the group.
+RUN chmod -R g=u /app
+
+FROM node:24-trixie-slim
+
+ENV NODE_ENV=production
+ENV NODE_OPTIONS="--no-node-snapshot"
+
 USER node
+WORKDIR /app
+COPY --from=build --chown=node:0 /app /app
 
 CMD ["node", "packages/backend", "--config", "app-config.yaml", "--config", "app-config.production.yaml"]
