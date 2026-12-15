@@ -9,6 +9,7 @@ const HEBREW: Record<string, string> = {
   Requests: 'בקשות',
   Resources: 'משאבים',
   'Sign out': 'התנתקות',
+  unread: 'לא נקראו',
   'Switch language': 'החלפת שפה',
   'Switch language to English': 'מעבר לממשק באנגלית',
   'Switch language to Hebrew': 'מעבר לממשק בעברית',

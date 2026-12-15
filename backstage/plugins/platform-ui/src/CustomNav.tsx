@@ -26,6 +26,7 @@ import { setNavEntries, useNavSettings } from './navSettings';
 import { useIsAdmin } from './useIsAdmin';
 import { isGrafanaConfigured } from './grafana';
 import { usePlutoLanguage } from './language';
+import { useUnreadNotifications } from './useUnreadNotifications';
 
 // The nav renders outside react-router's context, so derive the active path
 // from the browser location + history events rather than useLocation().
@@ -146,6 +147,7 @@ function CustomNav({ navItems }: { navItems: any }) {
   const config = useApi(configApiRef);
   const errorApi = useApi(errorApiRef);
   const identityApi = useApi(identityApiRef);
+  const unread = useUnreadNotifications();
   const isAdmin = useIsAdmin();
   const grafanaConfigured = isGrafanaConfigured(config);
   const settings = useNavSettings();
@@ -218,17 +220,21 @@ function CustomNav({ navItems }: { navItems: any }) {
           isActive(pathname, '/request-catalog')));
     const label = screenName(t(item.title), flavour);
     const current = pathname === item.href ? 'page' : 'location';
+    const count = item.href === '/notifications' ? unread : 0;
     return (
       <Link
         key={item.href}
         to={item.href === '/create' ? '/request-catalog' : item.href}
         title={label}
-        aria-label={label}
+        aria-label={count ? `${label}, ${count} ${t('unread')}` : label}
         aria-current={active ? current : undefined}
         className={`sc-nav-item${active ? ' active' : ''}`}
       >
         <span className="sc-nav-ic" aria-hidden="true">
           {item.icon}
+          {count > 0 && (
+            <span className="sc-nav-count">{count > 99 ? '99+' : count}</span>
+          )}
         </span>
         <span className="sc-nav-tx" dir={isHebrew ? 'rtl' : 'ltr'}>
           {label}

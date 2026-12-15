@@ -501,6 +501,7 @@ export const platformRequestsPlugin = createBackendPlugin({
           const { name, phase, message, suspendedNodes } = await argo.statusFor(
             r.id,
             r.workflowNamespace,
+            r.workflowName,
           );
           // Nothing carries the request's label any more: Argo's TTL deleted the
           // workflow, so there is nothing left to mirror (or to retry).
@@ -701,8 +702,12 @@ export const platformRequestsPlugin = createBackendPlugin({
             },
             onCreated: notify.approvalNeeded,
             onDecided: notify.decided,
-            workflowNodesFor: (name, namespace) =>
-              argo.nodesFor(name, namespace),
+            workflowGraphFor: (name, namespace) =>
+              argo.workflowGraphFor(name, namespace),
+            retryWorkflow: (name, namespace, uid) =>
+              argo.retryWorkflow(name, namespace, uid),
+            podLogsFor: (workflow, pod, namespace) =>
+              argo.podLogsFor(workflow, pod, namespace),
             suspendedNodesFor: (name, namespace) =>
               argo.suspendedNodesFor(name, namespace),
             resumeNode: (name, nodeId, opts) =>
