@@ -1594,7 +1594,8 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .sc-home-resource-list h3 { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .sc-home-resource-list h3 .sc-badge { flex: none; font-size: 12px; height: 22px; }
 .sc-resource-foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-block-start: auto; }
-.sc-resource-activity { display: inline-flex; flex: none; }
+.sc-resource-activity { display: inline-flex; flex: none; font-size: 14px; }
+.sc .sc-home-resource-list h3 .sc-link { font-weight: 700; }
 .sc-resources-list .sc-home-resource-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 1100px) { .sc-resources-list .sc-home-resource-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 700px) { .sc-resources-list .sc-home-resource-list { grid-template-columns: minmax(0, 1fr); } }
