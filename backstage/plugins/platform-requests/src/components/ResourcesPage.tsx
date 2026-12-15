@@ -48,6 +48,7 @@ const CREATED_RANGES: Array<[string, string, number]> = [
   ['7d', 'Last week', 7],
   ['30d', 'Last month', 30],
   ['90d', 'Last 3 months', 90],
+  ['365d', 'Last year', 365],
 ];
 
 export interface ResourceFilter {
@@ -258,7 +259,7 @@ export function OwnedResources({
             value={filter.created}
             onChange={e => set({ created: e.target.value })}
           >
-            <option value="">{t('Any time')}</option>
+            <option value="">{t('All')}</option>
             {CREATED_RANGES.map(([v, label]) => (
               <option key={v} value={v}>
                 {t(label)}

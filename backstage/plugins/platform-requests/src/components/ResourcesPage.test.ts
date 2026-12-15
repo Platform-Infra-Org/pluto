@@ -40,6 +40,7 @@ describe('filterResources', () => {
   it('filters by created range and drops undated rows', () => {
     expect(names({ created: '1d' })).toEqual(['new-db']);
     expect(names({ created: '7d' })).toEqual(['new-db', 'week-vm']);
+    expect(names({ created: '365d' })).toEqual(['new-db', 'week-vm', 'old-vm']);
   });
   it('sorts oldest first with undated last, or by name', () => {
     expect(names({ sort: 'oldest' })).toEqual([
