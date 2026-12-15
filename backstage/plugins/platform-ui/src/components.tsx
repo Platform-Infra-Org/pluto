@@ -231,13 +231,24 @@ export function PlatformMark({ className }: { className?: string }) {
   return <PixelSprite sprite={TEMPLE} className={className} />;
 }
 
-export function Page({ children }: { children: ReactNode }) {
+/**
+ * The page frame. In Hebrew a translated page mirrors right-to-left; `ltr`
+ * keeps a page that is not translated (Admin settings) left-to-right, where
+ * mirrored English and code-like values read badly.
+ */
+export function Page({
+  children,
+  ltr = false,
+}: {
+  children: ReactNode;
+  ltr?: boolean;
+}) {
   const { isHebrew } = usePlutoLanguage();
   return (
     <div
       className="sc sc-page"
       lang={isHebrew ? 'he' : 'en'}
-      dir={isHebrew ? 'rtl' : 'ltr'}
+      dir={isHebrew && !ltr ? 'rtl' : 'ltr'}
     >
       {children}
     </div>

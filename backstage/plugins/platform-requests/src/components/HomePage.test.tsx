@@ -2,6 +2,7 @@ import '@testing-library/jest-dom';
 import { render, screen, waitFor } from '@testing-library/react';
 import { ConfigReader } from '@backstage/config';
 import { configApiRef, identityApiRef } from '@backstage/core-plugin-api';
+import type { Entity } from '@backstage/catalog-model';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
 import { TestApiProvider } from '@backstage/test-utils';
 import { MemoryRouter } from 'react-router-dom';
@@ -14,20 +15,30 @@ function renderHome(
   showCleanup = false,
   showWorkCards = false,
 ) {
-  const getEntitiesByRefs = jest.fn().mockResolvedValue({
-    items: [
-      {
-        kind: 'User',
-        metadata: { name: 'gaia' },
-        spec: { profile: { displayName: 'גאיה' } },
-      },
-      {
-        kind: 'Group',
-        metadata: { name: 'PLATFORM_Checkout' },
-        spec: { profile: { displayName: 'PLATFORM_Checkout' } },
-      },
-    ],
-  });
+  const entities: Record<string, unknown> = {
+    'user:default/gaia': {
+      kind: 'User',
+      metadata: { name: 'gaia' },
+      spec: { profile: { displayName: 'גאיה' } },
+    },
+    // Projects as imported: in namespace default, the display name filled
+    // from the AD description.
+    'group:default/platform': {
+      kind: 'Group',
+      metadata: { name: 'platform' },
+      spec: { profile: { displayName: 'Platform team infrastructure' } },
+    },
+    'group:default/checkout': {
+      kind: 'Group',
+      metadata: { name: 'Checkout' },
+      spec: { profile: { displayName: 'Checkout service' } },
+    },
+  };
+  const getEntitiesByRefs = jest.fn(
+    async ({ entityRefs }: { entityRefs: string[] }) => ({
+      items: entityRefs.map(r => entities[r] as Entity | undefined),
+    }),
+  );
   const userEntityRef = 'user:default/gaia';
   render(
     <MemoryRouter>
@@ -117,22 +128,30 @@ function renderHome(
   return getEntitiesByRefs;
 }
 
-it('greets the user, shows their platform group names, and omits the group-list heading', async () => {
-  const project = 'group:engineering/platform_checkout';
+it('greets the user, shows their groups in namespace default as projects, and omits the group-list heading', async () => {
   const lookup = renderHome([
     'user:default/gaia',
-    'group:default/platform-admins',
+    'group:default/platform',
     'group:default/checkout',
-    project,
-    project,
+    'group:default/checkout',
+    'group:groups/elsewhere',
   ]);
 
   const heading = await screen.findByRole('heading', { name: 'Hi גאיה' });
   expect(heading.querySelector('bdi')).toHaveAttribute('dir', 'auto');
+  // Groups in namespace default are the projects, whatever their names;
+  // groups elsewhere are not.
   expect(lookup).toHaveBeenCalledWith({
-    entityRefs: ['user:default/gaia', project],
+    entityRefs: [
+      'user:default/gaia',
+      'group:default/platform',
+      'group:default/checkout',
+    ],
   });
+  // By name, as quota shows them; the description is not the name.
+  expect(screen.getByText('platform')).toBeVisible();
   expect(screen.getByText('Checkout')).toBeVisible();
+  expect(screen.queryByText('Platform team infrastructure')).toBeNull();
   expect(
     screen.queryByRole('heading', { name: 'Your platform projects' }),
   ).toBeNull();
@@ -142,7 +161,7 @@ it('greets the user, shows their platform group names, and omits the group-list 
 });
 
 it('offers the configured onboarding links when the user has no project groups', async () => {
-  renderHome(['group:default/platform-admins']);
+  renderHome(['group:groups/elsewhere']);
 
   const join = await screen.findByRole<HTMLAnchorElement>('link', {
     name: 'Join an existing project',

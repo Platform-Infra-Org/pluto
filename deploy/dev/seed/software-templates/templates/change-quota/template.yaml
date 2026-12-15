@@ -1,0 +1,65 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: change-quota
+  title: Change quota
+  description: Needs platform admin approval. Applied as soon as it is approved.
+  tags:
+    - quota
+spec:
+  owner: group:default/platform-admins
+  type: quota
+  parameters:
+    - title: New limits
+      required:
+        - project
+        - location
+        - limits
+      properties:
+        project:
+          type: string
+          title: Project
+          ui:field: DynamicSelect
+          ui:options: { pluginPath: config/quotas/projects }
+        location:
+          type: string
+          title: Location
+          ui:field: DynamicSelect
+          ui:options: { pluginPath: config/quotas/locations }
+        # Shows the current quota for the picked project+location and only
+        # accepts values at or above it (checked again at approval).
+        limits:
+          type: object
+          title: New limits
+          ui:field: QuotaLimits
+          required: [cpuCores, memoryGib, storageGib]
+          properties:
+            cpuCores: { type: integer, minimum: 0 }
+            memoryGib: { type: integer, minimum: 0 }
+            storageGib: { type: integer, minimum: 0 }
+        reason:
+          type: string
+          title: Reason
+          ui:widget: textarea
+  steps:
+    - id: submit
+      name: Submit request
+      action: platform:request:submit
+      input:
+        resourceType: quota
+        resourceName: quota-${{ parameters.project }}
+        kind: CREATE
+        params:
+          reason: ${{ parameters.reason }}
+        internalAction:
+          name: quota:set
+          params:
+            project: ${{ parameters.project }}
+            location: ${{ parameters.location }}
+            cpuCores: ${{ parameters.limits.cpuCores }}
+            memoryGib: ${{ parameters.limits.memoryGib }}
+            storageGib: ${{ parameters.limits.storageGib }}
+  output:
+    links:
+      - title: Open request
+        url: /requests/${{ steps.submit.output.requestId }}

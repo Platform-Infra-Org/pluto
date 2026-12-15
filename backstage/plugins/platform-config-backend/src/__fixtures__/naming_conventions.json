@@ -1,0 +1,39 @@
+[
+  {
+    "_id": {
+      "$oid": "000000000000000000000002"
+    },
+    "network": {
+      "backbone-net": {
+        "host": "bb",
+        "cname": "net"
+      }
+    },
+    "region": {
+      "us-east": {
+        "host": "use1",
+        "cname": "east"
+      }
+    },
+    "island": {
+      "compute-island-a": {
+        "host": "isla",
+        "cname": "alpha"
+      }
+    },
+    "environment": {
+      "staging": {
+        "host": "stg",
+        "cname": "stage"
+      },
+      "production": {
+        "host": "prd",
+        "cname": "prod"
+      }
+    },
+    "space": {
+      "core-infrastructure": "core.internal",
+      "tenant-alpha": "alpha.tenant.com"
+    }
+  }
+]

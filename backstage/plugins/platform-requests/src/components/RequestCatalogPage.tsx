@@ -12,6 +12,7 @@ import StorageIcon from '@material-ui/icons/Storage';
 import AddCircleOutlineIcon from '@material-ui/icons/AddCircleOutline';
 import DeleteOutlineIcon from '@material-ui/icons/DeleteOutline';
 import ChevronRightIcon from '@material-ui/icons/ChevronRight';
+import ArrowBackIcon from '@material-ui/icons/ArrowBack';
 import {
   Page,
   PageHeader,
@@ -268,10 +269,25 @@ export function RequestCatalogPage() {
     return `/request-catalog${query.size ? `?${query.toString()}` : ''}`;
   };
   const currentCategory = categories.find(item => item.key === category);
+  // One step back: action -> resource -> category -> start.
+  let backTo: string | undefined;
+  if (category && !resourceKey) backTo = '/request-catalog';
+  else if (category && !operation) backTo = urlFor({ category });
+  else if (category)
+    backTo = urlFor({ category, resource: resourceKey ?? undefined });
 
   return (
     <Page>
       <div className="sc-request-catalog">
+        {backTo && (
+          <Link
+            to={backTo}
+            className="sc-btn sc-btn-outline sc-template-return"
+          >
+            <ArrowBackIcon aria-hidden="true" fontSize="small" />
+            <span>{t('Back to previous page')}</span>
+          </Link>
+        )}
         <PageHeader
           title={t('New request')}
           subtitle={t(
@@ -330,9 +346,6 @@ export function RequestCatalogPage() {
           if (!resourceKey)
             return (
               <>
-                <Link className="sc-request-catalog-back" to="/request-catalog">
-                  ← {t('Back')}
-                </Link>
                 <div className="sc-request-catalog-step-heading">
                   <div>
                     <p className="sc-request-catalog-eyebrow">
@@ -384,12 +397,6 @@ export function RequestCatalogPage() {
           if (!operation)
             return (
               <>
-                <Link
-                  className="sc-request-catalog-back"
-                  to={urlFor({ category: category ?? undefined })}
-                >
-                  ← {t('Back')}
-                </Link>
                 <div className="sc-request-catalog-step-heading">
                   <div>
                     <p className="sc-request-catalog-eyebrow">
@@ -476,15 +483,6 @@ export function RequestCatalogPage() {
             );
           return (
             <>
-              <Link
-                className="sc-request-catalog-back"
-                to={urlFor({
-                  category: category ?? undefined,
-                  resource: resourceKey,
-                })}
-              >
-                ← {t('Back')}
-              </Link>
               <div className="sc-request-catalog-step-heading">
                 <div>
                   <p className="sc-request-catalog-eyebrow">

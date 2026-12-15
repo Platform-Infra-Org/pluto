@@ -159,6 +159,26 @@ describe('requester recipients honour the configured namespace', () => {
     expect(recipientsOf(send)).toEqual(['user:acme/alice']);
   });
 
+  // An internal action (or a failed submit) ends inside the decision, so the
+  // poller never sends `finished` — `decided` must, with the same wording.
+  it.each([
+    ['SUCCEEDED', true],
+    ['FAILED', false],
+  ] as const)(
+    'a decision that ends %s sends the finished alert once',
+    async (state, ok) => {
+      const viaDecided = notifierWith();
+      await viaDecided.notify.decided(request({ state }));
+      const viaFinished = notifierWith();
+      await viaFinished.notify.finished(request(), ok);
+      expect(viaDecided.send).toHaveBeenCalledTimes(1);
+      expect(viaDecided.send.mock.calls[0][0]).toEqual(
+        viaFinished.send.mock.calls[0][0],
+      );
+      expect(recipientsOf(viaDecided.send)).toEqual(['user:default/alice']);
+    },
+  );
+
   it('says nothing while a request is still pending', async () => {
     const { send, notify } = notifierWith();
     await notify.decided(request({ state: 'PENDING_APPROVAL' }));

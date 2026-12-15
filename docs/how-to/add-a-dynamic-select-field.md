@@ -40,6 +40,14 @@ proxy:
 
 Use `url:` (direct) only for public, unauthenticated endpoints.
 
+## Pluto's own backend: `pluginPath`
+
+For a route served by a pluto backend plugin, use `pluginPath:
+<pluginId>/<path>` — for example `config/coordinates/tree` for the config API
+(`/api/config`). The plugin's URL comes from discovery, and the request carries
+the signed-in user's own token, so there is no proxy entry and no secret to
+manage.
+
 ## Dependent selects
 
 Five fields can cascade over one API call that returns a whole hierarchy,
@@ -59,43 +67,46 @@ parameters:
             type: string
             title: Space
             ui:field: DynamicSelect
-            ui:options: { proxyPath: /infra/coordinate-tree, treePath: coordinates }
+            ui:options: { pluginPath: config/coordinates/tree, treePath: coordinates }
           network:
             type: string
             title: Network
             ui:field: DynamicSelect
-            ui:options: { proxyPath: /infra/coordinate-tree, treePath: coordinates, dependsOn: [space] }
+            ui:options: { pluginPath: config/coordinates/tree, treePath: coordinates, dependsOn: [space] }
           region:
             type: string
             title: Region
             ui:field: DynamicSelect
-            ui:options: { proxyPath: /infra/coordinate-tree, treePath: coordinates, dependsOn: [space, network] }
+            ui:options: { pluginPath: config/coordinates/tree, treePath: coordinates, dependsOn: [space, network] }
           island:
             type: string
             title: Island
             ui:field: DynamicSelect
-            ui:options: { proxyPath: /infra/coordinate-tree, treePath: coordinates, dependsOn: [space, network, region] }
+            ui:options: { pluginPath: config/coordinates/tree, treePath: coordinates, dependsOn: [space, network, region] }
           environment:
             type: string
             title: Environment
             ui:field: DynamicSelect
-            ui:options: { proxyPath: /infra/coordinate-tree, treePath: coordinates, dependsOn: [space, network, region, island] }
+            ui:options: { pluginPath: config/coordinates/tree, treePath: coordinates, dependsOn: [space, network, region, island] }
 ```
 
 The endpoint at `treePath` returns the whole hierarchy in one call — nested
 objects keyed by name, four levels deep, with a sorted array of leaf values
-(e.g. environment names) at the bottom:
+(e.g. environment names) at the bottom. The config API's
+`/api/config/coordinates/tree` returns exactly this, with the projects (catalog
+groups) alongside — so a `project` field is `{ pluginPath:
+config/coordinates/tree, treePath: projects }`:
 
 ```json
 {
   "coordinates": {
-    "prod": {
-      "core": {
-        "eu-west": { "mgmt": ["dev", "prod"], "paris": ["prod"] },
-        "us-east": { "ashburn": ["dev"] }
+    "core-infrastructure": {
+      "backbone-net": {
+        "us-east": { "compute-island-a": ["production", "staging"] }
       }
     }
-  }
+  },
+  "projects": ["checkout", "payments", "search"]
 }
 ```
 
@@ -113,7 +124,7 @@ Two rules:
   coordinate nobody can resolve. A field is disabled with a "Pick `<parent>`
   first" placeholder until every field it `dependsOn` has a value.
 
-All five levels share one request to the same `proxyPath` — five fields asking
+All five levels share one request to the same endpoint — five fields asking
 the same endpoint for the same tree is not five fetches.
 
 `intervalMs` works here too, and it is shared the same way: one timer and one
@@ -137,33 +148,18 @@ plain (non-`treePath`) field too, when its endpoint returns a single option.
 
 ## Try it against the dev stack
 
-`templates/coordinate-demo` (**Coordinates (demo)** on the Create page) wires all
-five levels against a tree the platform backend serves itself, so the cascade is
-clickable without an external API:
+`templates/coordinate-demo` (**Coordinates (demo)** on the Create page) wires a
+project picker and all five levels against the config API:
 
 ```yaml
-ui:options: { proxyPath: /demo-options/coordinate-tree, treePath: coordinates }
+ui:options: { pluginPath: config/coordinates/tree, treePath: coordinates }
 ```
 
-It needs `platform.demoOptions: true` — the demo option sets are off unless
-asked for (see **Reference → Configuration**), and `scripts/backstage-up.sh`
-turns them on in the gitignored `app-config.local.yaml` it writes. Without it
-the field reports that it could not load its options, and the route says which
-key to set.
-
-Three things are worth doing in that form, because each is a behaviour the
-plain example cannot show:
-
-- Pick `aurora` → `core` → `eu-west`, then switch the region. The island and
-  environment below it clear, because their values no longer exist on the new
-  branch.
-- Pick `borealis` → `lab`. That branch has one region and one island, so both
-  fill themselves and you land on the environment in a single click.
-- Watch the network tab: five fields, one request.
-
-The only difference from a real deployment is where the tree comes from —
-`proxyPath` points at the demo route here and at the config API
-(`/infra/coordinate-tree`) there. The field cannot tell them apart.
+The dev stack loads config-api's sample tree into pluto on first start
+(`platform.config.importDir`, which `scripts/backstage-up.sh` sets in the
+gitignored `app-config.local.yaml`), so the cascade is clickable straight away.
+The sample tree has one branch per level, so every level fills itself in — one
+option is not a choice. Watch the network tab: six fields, one request.
 
 ## Notes
 

@@ -51,27 +51,27 @@ spec:
           type: string
           title: Space
           ui:field: DynamicSelect
-          ui:options: { proxyPath: /infra/coordinate-tree, treePath: coordinates }
+          ui:options: { pluginPath: config/coordinates/tree, treePath: coordinates }
         network:
           type: string
           title: Network
           ui:field: DynamicSelect
-          ui:options: { proxyPath: /infra/coordinate-tree, treePath: coordinates, dependsOn: [space] }
+          ui:options: { pluginPath: config/coordinates/tree, treePath: coordinates, dependsOn: [space] }
         region:
           type: string
           title: Region
           ui:field: DynamicSelect
-          ui:options: { proxyPath: /infra/coordinate-tree, treePath: coordinates, dependsOn: [space, network] }
+          ui:options: { pluginPath: config/coordinates/tree, treePath: coordinates, dependsOn: [space, network] }
         island:
           type: string
           title: Island
           ui:field: DynamicSelect
-          ui:options: { proxyPath: /infra/coordinate-tree, treePath: coordinates, dependsOn: [space, network, region] }
+          ui:options: { pluginPath: config/coordinates/tree, treePath: coordinates, dependsOn: [space, network, region] }
         environment:
           type: string
           title: Environment
           ui:field: DynamicSelect
-          ui:options: { proxyPath: /infra/coordinate-tree, treePath: coordinates, dependsOn: [space, network, region, island] }
+          ui:options: { pluginPath: config/coordinates/tree, treePath: coordinates, dependsOn: [space, network, region, island] }
   steps:
     - id: submit
       name: Submit request

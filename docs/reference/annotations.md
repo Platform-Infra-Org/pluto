@@ -20,6 +20,7 @@
 |---|---|---|
 | `platform.io/resource-type` | string | The resource's type (maps back to its template/owner). **Decides visibility:** admins, the resource's owner, and the type's service-owner may see it; everyone else sees nothing. A Resource without this annotation is not narrowed by the visibility policy. |
 | `platform.io/resource-data` | `dir:<rel>` \| `url:<abs>` \| `<rel>` | Ref to the resource's data JSON/YAML file. Rendered on the **Resource Data** tab and resolved as `<< resourceData >>`. Falls back to `spec.resourceData`. |
+| `platform.io/created-at` | ISO-8601 time | When the resource was created. Written by `git-ops` on create (kept if the file is re-created); shown and filtered on the **Resources** page. Missing means "—" and the resource drops out of any Created range filter. |
 
 | `platform.io/create-request-id` | Positive request ID | Disambiguates cleanup's original requester; must reference a successful CREATE matching this Resource and type. See [cleanup registry](../how-to/cleanup-registry.md). |
 

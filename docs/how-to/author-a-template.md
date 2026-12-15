@@ -118,6 +118,17 @@ spec:
         url: /requests/${{ steps.submit.output.requestId }}
 ```
 
+To change something inside Backstage instead of running a workflow (today
+only `quota:set`, see `change-quota`), replace `argoSubmit` with
+`internalAction: { name, params }`. It is CREATE-only, cannot be combined with
+`argoSubmit` or cleanup, and only a platform admin can approve it: approval runs
+the action in-process and the request goes straight to `SUCCEEDED` or `FAILED`.
+Whatever the action returns on success is stored on the request as
+`internalResult` — `quota:set` returns `{ before: { cpuCores, memoryGib,
+storageGib } }`, the limits it replaced, which the request page shows as
+before → after. `quota:set` only raises limits: a value below the quota at
+approval time fails the request.
+
 Two templating layers meet here — keep them straight:
 `${{ parameters.x }}` is **Scaffolder** (form input); `<< token >>` is resolved by
 **the backend at submit time**. See **[Submit tokens](../reference/tokens.md)**.

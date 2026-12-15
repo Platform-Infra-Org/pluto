@@ -15,7 +15,6 @@ import {
   Card,
   PlutoMark,
   PixelStar,
-  identityOption,
   usePlutoLanguage,
 } from '@internal/plugin-platform-ui';
 import { requestsApiRef } from '../api';
@@ -63,9 +62,12 @@ function useHomeIdentity() {
         .catch(() => undefined);
       if (!account) return { name: (await profile)?.displayName?.trim() };
 
+      // A project is a catalog group in namespace `default`: the same rule
+      // the config API uses for quota, so both agree on what "your
+      // projects" are. Other directory groups live in other namespaces.
       const refs = [...new Set(account.ownershipEntityRefs)].filter(ref => {
-        const { kind, name } = parseEntityRef(ref);
-        return kind === 'group' && /^platform_.+/i.test(name);
+        const { kind, namespace } = parseEntityRef(ref);
+        return kind === 'group' && namespace === 'default';
       });
       const [result, profileInfo] = await Promise.all([
         catalog
@@ -83,20 +85,15 @@ function useHomeIdentity() {
           displayName?.displayName?.trim() ||
           profileInfo?.displayName?.trim() ||
           parseEntityRef(account.userEntityRef).name,
+        // Shown by name, as the quota screens show them. Not the display
+        // name: for projects that is the AD description.
         projects: refs
-          .map((ref, index) => {
-            const groupEntity = groups[index] as Entity | undefined;
-            const pickerLabel = groupEntity
-              ? identityOption(groupEntity, 'spec.profile.displayName').label
-              : '';
-            const projectName = (pickerLabel || parseEntityRef(ref).name)
-              .replace(/^PLATFORM[_-]/i, '')
-              .trim();
-            return {
-              ref,
-              name: projectName || parseEntityRef(ref).name,
-            };
-          })
+          .map((ref, index) => ({
+            ref,
+            name:
+              (groups[index] as Entity | undefined)?.metadata.name ??
+              parseEntityRef(ref).name,
+          }))
           .sort((a, b) => a.name.localeCompare(b.name)),
       };
     }
@@ -170,15 +167,11 @@ function PlatformProjects({
                   <bdi dir="ltr" translate="no">
                     Pluto
                   </bdi>{' '}
-                  מוצגים הפרויקטים לפי החברות שלך בקבוצות{' '}
+                  מוצגים הפרויקטים שאתם חברים בקבוצת ה־
                   <bdi dir="ltr" translate="no">
                     Active Directory
                   </bdi>{' '}
-                  ששמן מתחיל ב־
-                  <bdi dir="ltr" translate="no">
-                    <code>PLATFORM_</code>
-                  </bdi>
-                  .
+                  שלהם.
                 </p>
                 <p>
                   <strong>מה החברות מאפשרת?</strong> החברות בקבוצות עוזרת לקבוע
@@ -188,13 +181,9 @@ function PlatformProjects({
             ) : (
               <>
                 <p>
-                  <strong>Which projects appear here?</strong> Pluto lists
-                  projects based on your membership in Active Directory groups
-                  whose names start with{' '}
-                  <bdi dir="ltr" translate="no">
-                    <code>PLATFORM_</code>
-                  </bdi>
-                  .
+                  <strong>Which projects appear here?</strong> Pluto lists the
+                  projects whose Active Directory project group you are a member
+                  of.
                 </p>
                 <p>
                   <strong>What does membership provide?</strong> Group
@@ -229,11 +218,11 @@ function TourButton() {
       onClick={() => window.dispatchEvent(new Event('platform:quickstart'))}
     >
       {t('Take the tour')}
-        <span className="sc-tour-stars" aria-hidden="true">
-          {[0, 1, 2, 3, 4, 5].map(i => (
-            <PixelStar key={i} className={`sc-tour-star sc-tour-star-${i}`} />
-          ))}
-        </span>
+      <span className="sc-tour-stars" aria-hidden="true">
+        {[0, 1, 2, 3, 4, 5].map(i => (
+          <PixelStar key={i} className={`sc-tour-star sc-tour-star-${i}`} />
+        ))}
+      </span>
     </button>
   );
 }

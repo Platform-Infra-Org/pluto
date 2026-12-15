@@ -492,8 +492,12 @@ export function equipScheme(id: string) {
   }
 }
 
-// Theme the login gate immediately, before React mounts anything.
-applyScheme();
+// Theme the login gate immediately, before React mounts anything. Not under
+// Jest: importing this package would otherwise put the whole stylesheet into
+// every test's jsdom, and each role query then recomputes styles against
+// thousands of rules — the full suite ran tests past their 5s timeout.
+// Tests that need the sheet call applyScheme() themselves.
+if (process.env.NODE_ENV !== 'test') applyScheme();
 
 /**
  * The live color-scheme swatches. Self-contained (own state, persisted +

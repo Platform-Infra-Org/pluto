@@ -43,6 +43,7 @@ import { RequestsStore } from './store';
 import { Cipher } from './crypto';
 import { filterSuppliedOutputs } from './suspend';
 import { presignUpload, UploadConfig, validateUpload } from './uploads';
+import { InternalActions, runInternalAction } from './internalActions';
 
 /**
  * Resolves the acting user's admin flag + raw group memberships (from their
@@ -145,6 +146,8 @@ export interface RouterOptions {
   ) => Promise<boolean>;
   /** Called on APPROVED before flipping to IN_PROGRESS. No-op until P2. */
   submitWorkflow?: (request: PlatformRequest) => Promise<void>;
+  /** In-process handlers a request may name instead of a workflow. Default none. */
+  internalActions?: InternalActions;
   /** Envelope cipher for user-provided secrets; absent when no key is configured. */
   cipher?: Cipher;
   /** Whether platform.secrets is enabled (gates requests that need a Secret). */
@@ -207,6 +210,10 @@ const newRequestSchema = z
     policy: policySchema.optional(),
     // Loose: the spec is validated/normalized when building the Argo submit body.
     argoSubmit: z.record(z.any()).optional(),
+    // Runs in-process on approval instead of a workflow (admin-approved only).
+    internalAction: z
+      .object({ name: z.string().min(1), params: z.record(z.unknown()) })
+      .optional(),
     // Argo output parameter to read on success (created resource ref/URL).
     resultOutput: z.string().optional(),
     // Secret fields to materialise at approval (see SecretFieldSpec).
@@ -274,6 +281,7 @@ export async function createRouter(
     options.mayDeleteLookup ??
     (async (_u, _t, names) => ({ allowed: false, denied: names }));
   const submitWorkflow = options.submitWorkflow ?? (async () => undefined);
+  const internalActions = options.internalActions ?? {};
   const cipher: Cipher | undefined = options.cipher;
 
   const router = Router();
@@ -321,6 +329,24 @@ export async function createRouter(
       );
       if (decision.result !== AuthorizeResult.ALLOW) {
         throw new NotAllowedError('Not allowed to create requests');
+      }
+    }
+
+    if (data.internalAction) {
+      if (
+        data.argoSubmit ||
+        data.kind !== 'CREATE' ||
+        data.cleanupKey ||
+        data.secretSpec?.length
+      ) {
+        throw new InputError(
+          'internalAction requires a CREATE request without argoSubmit or secretSpec',
+        );
+      }
+      if (!Object.hasOwn(internalActions, data.internalAction.name)) {
+        throw new InputError(
+          `Unknown internal action ${data.internalAction.name}`,
+        );
       }
     }
 
@@ -489,7 +515,8 @@ export async function createRouter(
   });
 
   // Demo options endpoint for DynamicSelect fields (map for regions, list for
-  // sizes) — shows both response shapes a choice box can consume.
+  // sizes) — shows both response shapes a choice box can consume. The
+  // coordinate tree is real now: the config plugin serves it at /api/config.
   const OPTION_SETS: Record<string, unknown> = {
     regions: {
       'US East (N. Virginia)': 'us-east-1',
@@ -497,40 +524,6 @@ export async function createRouter(
       'AP South (Mumbai)': 'ap-south-1',
     },
     sizes: ['small', 'medium', 'large'],
-    // Demo coordinate hierarchy for the cascading DynamicSelect, in the shape
-    // the real config API returns: space -> network -> region -> island, with
-    // the island's environments as the leaf. Served from here rather than as a
-    // file under packages/app/public/, because everything in that folder is
-    // copied into dist and served publicly by EVERY deployment — a demo
-    // fixture would have shipped to production. This route is demo data that
-    // already exists, and it sits behind the same auth as its neighbours.
-    'coordinate-tree': {
-      coordinates: {
-        aurora: {
-          core: {
-            'eu-west': {
-              mgmt: ['dev', 'staging', 'prod'],
-              paris: ['prod'],
-              dublin: ['dev', 'prod'],
-            },
-            'us-east': { ashburn: ['dev', 'staging'], reston: ['prod'] },
-          },
-          edge: {
-            'eu-north': { stockholm: ['dev'] },
-            'ap-south': { mumbai: ['dev', 'prod'] },
-          },
-        },
-        borealis: {
-          core: {
-            'eu-central': { frankfurt: ['staging', 'prod'], munich: ['dev'] },
-          },
-          // One region, one island: the branch that shows auto-select filling
-          // the rest of the chain from a single pick.
-          lab: { 'eu-west': { cork: ['sandbox'] } },
-        },
-      },
-      projects: ['checkout', 'payments', 'search'],
-    },
   };
   // Demo data in a production binary, so it is opt-in rather than opt-out.
   // Answering 404 with the reason beats registering nothing: a developer whose
@@ -991,6 +984,10 @@ export async function createRouter(
         );
 
       const { isAdmin, groups } = await principalResolver(credentials);
+      // An internal action changes platform state directly, with no workflow
+      // or Git review in between — the template's approver group is not enough.
+      if (request.internalAction && !isAdmin)
+        throw new NotAllowedError('Only admins approve this request');
       if (decision === 'approve' && request.cleanupPayloadHash) {
         if (!options.cleanupRegistry)
           throw new InputError(
@@ -1014,7 +1011,24 @@ export async function createRouter(
       await store.addApproval(request.id, approval);
       await store.setState(request.id, nextState);
 
-      if (nextState === 'APPROVED') {
+      if (nextState === 'APPROVED' && request.internalAction) {
+        // No workflow: the handler is the whole job, so it lands terminal here
+        // and the poller (which only advances requests with a workflow) never
+        // sees it. Failure takes the same shape as a failed submit below.
+        const result = await runInternalAction(
+          internalActions,
+          (await store.get(request.id))!,
+        );
+        if (result.ok) {
+          if (result.result) {
+            await store.setInternalResult(request.id, result.result);
+          }
+          await store.setState(request.id, 'SUCCEEDED');
+        } else {
+          await store.setWorkflow(request.id, { error: result.error });
+          await store.setState(request.id, 'FAILED');
+        }
+      } else if (nextState === 'APPROVED') {
         try {
           await submitWorkflow((await store.get(request.id))!);
           await store.setState(request.id, 'IN_PROGRESS');
@@ -1290,7 +1304,10 @@ export async function createRouter(
       res.json({ request, changed: false, reason: 'not-failed' });
       return;
     }
-    if (!options.reconcileRequest) {
+    // An internal action never ran a workflow, so Argo has nothing to say
+    // about it — and a workflow that happens to carry its request-id label
+    // must not flip it to SUCCEEDED without the action having run.
+    if (!options.reconcileRequest || request.internalAction) {
       // Argo is not wired (unit tests, a stripped deployment). Nothing to
       // re-read, so the request is exactly as failed as it was.
       res.json({ request, changed: false, reason: 'still-failed' });
@@ -1396,6 +1413,103 @@ export async function createRouter(
     const enabled = Boolean(req.body?.enabled);
     await store.setSetting('maintenance', enabled ? 'true' : 'false');
     res.json({ enabled });
+  });
+
+  // Admin › Sidebar visibility: who each sidebar entry is offered to, by href.
+  // Decluttering, not access control — a hidden route still resolves if
+  // typed, as with the built-in defaults (navVisibility.ts).
+  const readNavOverrides = async (): Promise<Record<string, string>> => {
+    try {
+      return JSON.parse((await store.getSetting('nav-visibility')) ?? '{}');
+    } catch {
+      return {};
+    }
+  };
+
+  const readNavOrder = async (): Promise<string[]> => {
+    try {
+      const order = JSON.parse((await store.getSetting('nav-order')) ?? '[]');
+      return Array.isArray(order) ? order : [];
+    } catch {
+      return [];
+    }
+  };
+
+  // An admin-set default ("Set as new default"): what Reset returns to and
+  // what the editor's "changed" marks compare with. Null means the built-in
+  // defaults in navVisibility.ts.
+  const readNavDefaults = async () => {
+    try {
+      const d = JSON.parse((await store.getSetting('nav-defaults')) ?? 'null');
+      return d && typeof d === 'object' ? d : null;
+    } catch {
+      return null;
+    }
+  };
+
+  // Validates `{ overrides, order? }`; a missing order keeps `fallbackOrder`.
+  const parseNavSettings = (raw: any, fallbackOrder: string[]) => {
+    const body = raw?.overrides;
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      throw new InputError('overrides must be an object of href → audience');
+    }
+    const overrides: Record<string, string> = {};
+    for (const [href, audience] of Object.entries(body)) {
+      if (!href.startsWith('/')) throw new InputError(`Not a route: ${href}`);
+      if (!['all', 'admins', 'nobody'].includes(audience as string)) {
+        throw new InputError(`${href}: audience must be all, admins or nobody`);
+      }
+      // The Admin tab is fixed to admins: hiding it would lock admins out of
+      // this very screen.
+      if (href === '/admin') continue;
+      overrides[href] = audience as string;
+    }
+    // The sidebar order, as hrefs. Admin is left out: it is always last.
+    let order = fallbackOrder;
+    if (raw.order !== undefined) {
+      const list = raw.order;
+      if (
+        !Array.isArray(list) ||
+        list.length > 200 ||
+        list.some(h => typeof h !== 'string' || !h.startsWith('/'))
+      ) {
+        throw new InputError('order must be a list of routes');
+      }
+      order = [...new Set(list as string[])].filter(h => h !== '/admin');
+    }
+    return { overrides, order };
+  };
+
+  router.get('/nav-visibility', async (req, res) => {
+    await httpAuth.credentials(req, { allow: ['user', 'service'] });
+    res.json({
+      overrides: await readNavOverrides(),
+      order: await readNavOrder(),
+      defaults: await readNavDefaults(),
+    });
+  });
+
+  router.put('/nav-visibility', async (req, res) => {
+    const credentials = await httpAuth.credentials(req, { allow: ['user'] });
+    const { isAdmin } = await principalResolver(credentials);
+    if (!isAdmin)
+      throw new NotAllowedError(
+        'Only platform admins may change sidebar visibility',
+      );
+    const { overrides, order } = parseNavSettings(
+      req.body,
+      await readNavOrder(),
+    );
+    // Optional: an object sets a new default, null goes back to the built-in
+    // one, absent keeps what is saved.
+    let defaults = await readNavDefaults();
+    if (req.body?.defaults === null) defaults = null;
+    else if (req.body?.defaults !== undefined)
+      defaults = parseNavSettings(req.body.defaults, []);
+    await store.setSetting('nav-visibility', JSON.stringify(overrides));
+    await store.setSetting('nav-order', JSON.stringify(order));
+    await store.setSetting('nav-defaults', JSON.stringify(defaults));
+    res.json({ overrides, order, defaults });
   });
 
   return router;

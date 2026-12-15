@@ -342,6 +342,7 @@ describe('createRouter', () => {
       kind: string,
     ) => Promise<{ argoSubmit?: unknown } | undefined>;
     submitWorkflow?: jest.Mock<Promise<void>, [PlatformRequest]>;
+    internalActions?: RouterOptions['internalActions'];
     cipher?: Cipher;
     secretsEnabled?: boolean;
     reconcileRequest?: jest.Mock<Promise<ReconcileOutcome>, [PlatformRequest]>;
@@ -373,6 +374,7 @@ describe('createRouter', () => {
       ownerResolver: opts.ownerResolver,
       verbConfigResolver: opts.verbConfigResolver,
       submitWorkflow: opts.submitWorkflow,
+      internalActions: opts.internalActions,
       cipher: opts.cipher,
       secretsEnabled: opts.secretsEnabled,
       reconcileRequest: opts.reconcileRequest,
@@ -1021,6 +1023,155 @@ describe('createRouter', () => {
       .send({});
     expect(res.status).toBe(200);
     expect(res.body.state).toBe('IN_PROGRESS');
+  });
+
+  describe('internal-action requests', () => {
+    const INTERNAL = {
+      ...NEW_REQUEST,
+      internalAction: { name: 'quota:set', params: { cpu: 4 } },
+    };
+    const groupMember: PrincipalResolver = async credentials => ({
+      isAdmin:
+        (credentials.principal as { userEntityRef?: string }).userEntityRef ===
+        'user:default/admin',
+      groups: ['group:default/team-a'],
+    });
+    const setup = (handler: jest.Mock) => {
+      const submitWorkflow = jest.fn<Promise<void>, [PlatformRequest]>();
+      return makeApp({
+        result: AuthorizeResult.ALLOW,
+        ownerResolver: async () => 'group:default/team-a',
+        principalResolver: groupMember,
+        submitWorkflow,
+        internalActions: { 'quota:set': handler },
+      }).then(r => ({ ...r, submitWorkflow }));
+    };
+
+    it('refuses an unknown action name (400)', async () => {
+      const { app } = await setup(jest.fn());
+      const res = await request(app)
+        .post('/requests')
+        .send({ ...INTERNAL, internalAction: { name: 'x', params: {} } });
+      expect(res.status).toBe(400);
+    });
+
+    it('refuses internalAction combined with argoSubmit (400)', async () => {
+      const { app } = await setup(jest.fn());
+      const res = await request(app)
+        .post('/requests')
+        .send({ ...INTERNAL, argoSubmit: { workflowTemplate: 'w' } });
+      expect(res.status).toBe(400);
+    });
+
+    it('refuses internalAction on a non-CREATE kind (400)', async () => {
+      const { app } = await setup(jest.fn());
+      const res = await request(app)
+        .post('/requests')
+        .send({ ...INTERNAL, kind: 'UPDATE' });
+      expect(res.status).toBe(400);
+    });
+
+    it('refuses internalAction combined with secretSpec (400)', async () => {
+      const { app } = await setup(jest.fn());
+      const res = await request(app)
+        .post('/requests')
+        .send({
+          ...INTERNAL,
+          secretSpec: [{ name: 'pw', source: 'generate' }],
+        });
+      expect(res.status).toBe(400);
+    });
+
+    it('/refresh never reconciles a FAILED internal request against Argo', async () => {
+      const reconcileRequest = jest.fn() as jest.Mock<
+        Promise<ReconcileOutcome>,
+        [PlatformRequest]
+      >;
+      const { app } = await makeApp({
+        result: AuthorizeResult.ALLOW,
+        ownerResolver: async () => 'group:default/team-a',
+        principalResolver: groupMember,
+        internalActions: {
+          'quota:set': jest.fn().mockRejectedValue(new Error('boom')),
+        },
+        reconcileRequest,
+      });
+      const created = await request(app).post('/requests').send(INTERNAL);
+      await request(app)
+        .post(`/requests/${created.body.id}/approve`)
+        .set('Authorization', asAdmin)
+        .send({});
+      const res = await request(app)
+        .post(`/requests/${created.body.id}/refresh`)
+        .send({});
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({
+        changed: false,
+        reason: 'still-failed',
+      });
+      expect(res.body.request.state).toBe('FAILED');
+      expect(reconcileRequest).not.toHaveBeenCalled();
+    });
+
+    it('a non-admin in the approver group cannot approve (403)', async () => {
+      const { app, store } = await setup(jest.fn());
+      const created = await request(app).post('/requests').send(INTERNAL);
+      expect(created.status).toBe(201);
+      expect(created.body.internalAction).toEqual(INTERNAL.internalAction);
+      const res = await request(app)
+        .post(`/requests/${created.body.id}/approve`)
+        .send({});
+      expect(res.status).toBe(403);
+      expect((await store.get(created.body.id))!.state).toBe(
+        'PENDING_APPROVAL',
+      );
+    });
+
+    it('admin approves; handler resolves -> SUCCEEDED without a workflow', async () => {
+      const handler = jest.fn().mockResolvedValue(undefined);
+      const { app, submitWorkflow } = await setup(handler);
+      const created = await request(app).post('/requests').send(INTERNAL);
+      const res = await request(app)
+        .post(`/requests/${created.body.id}/approve`)
+        .set('Authorization', asAdmin)
+        .send({});
+      expect(res.status).toBe(200);
+      expect(res.body.state).toBe('SUCCEEDED');
+      expect(handler).toHaveBeenCalledWith(
+        expect.objectContaining({ internalAction: INTERNAL.internalAction }),
+      );
+      expect(submitWorkflow).not.toHaveBeenCalled();
+    });
+
+    it('admin approves; handler throws -> FAILED with the error', async () => {
+      const { app, store } = await setup(
+        jest.fn().mockRejectedValue(new Error('boom')),
+      );
+      const created = await request(app).post('/requests').send(INTERNAL);
+      const res = await request(app)
+        .post(`/requests/${created.body.id}/approve`)
+        .set('Authorization', asAdmin)
+        .send({});
+      expect(res.body.state).toBe('FAILED');
+      expect((await store.get(created.body.id))!.error).toBe('boom');
+    });
+
+    it('stores the handler result as internalResult on SUCCEEDED', async () => {
+      const before = { cpuCores: 2, memoryGib: 8, storageGib: 50 };
+      const { app, store } = await setup(
+        jest.fn().mockResolvedValue({ before }),
+      );
+      const created = await request(app).post('/requests').send(INTERNAL);
+      const res = await request(app)
+        .post(`/requests/${created.body.id}/approve`)
+        .set('Authorization', asAdmin)
+        .send({});
+      expect(res.body.state).toBe('SUCCEEDED');
+      expect(res.body.internalResult).toEqual({ before });
+      expect((await store.get(created.body.id))!.internalResult).toEqual({
+        before,
+      });
+    });
   });
 
   it('rejects a request -> REJECTED', async () => {
@@ -2079,23 +2230,6 @@ describe('createRouter', () => {
         'AP South (Mumbai)': 'ap-south-1',
       });
     });
-
-    it('serves the coordinate tree the cascading select reads', async () => {
-      const { app } = await makeApp({
-        result: AuthorizeResult.ALLOW,
-        config: mockServices.rootConfig({
-          data: { platform: { demoOptions: true } },
-        }),
-      });
-      const res = await request(app).get('/options/coordinate-tree');
-      expect(res.status).toBe(200);
-      // Shape matters more than the values: nested objects to the island, with
-      // the environments as a leaf array. That is what walkTree expects.
-      expect(Object.keys(res.body.coordinates)).toEqual(['aurora', 'borealis']);
-      expect(res.body.coordinates.borealis.lab['eu-west'].cork).toEqual([
-        'sandbox',
-      ]);
-    });
   });
 
   describe('maintenance mode', () => {
@@ -2135,6 +2269,121 @@ describe('createRouter', () => {
       expect((await request(app).get('/maintenance').send()).body).toEqual({
         enabled: false,
       });
+    });
+  });
+
+  describe('sidebar visibility', () => {
+    const adminApp = () =>
+      makeApp({
+        result: AuthorizeResult.ALLOW,
+        principalResolver: async () => ({ isAdmin: true, groups: [] }),
+      });
+
+    it('has no overrides until an admin saves some', async () => {
+      const { app } = await adminApp();
+      const res = await request(app).get('/nav-visibility').send();
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ overrides: {}, order: [], defaults: null });
+    });
+
+    it("stores an admin's overrides, dropping any for the Admin tab", async () => {
+      const { app } = await adminApp();
+      const put = await request(app)
+        .put('/nav-visibility')
+        .set('Authorization', asAdmin)
+        .send({
+          overrides: {
+            '/api-docs': 'all',
+            '/catalog': 'nobody',
+            '/admin': 'nobody',
+          },
+        });
+      expect(put.status).toBe(200);
+      const get = await request(app).get('/nav-visibility').send();
+      expect(get.body).toEqual({
+        overrides: { '/api-docs': 'all', '/catalog': 'nobody' },
+        order: [],
+        defaults: null,
+      });
+    });
+
+    it('stores the sidebar order, deduped and without Admin, and keeps it when a save leaves it out', async () => {
+      const { app } = await adminApp();
+      await request(app)
+        .put('/nav-visibility')
+        .set('Authorization', asAdmin)
+        .send({
+          overrides: {},
+          order: ['/quota', '/', '/admin', '/quota', '/requests'],
+        });
+      await request(app)
+        .put('/nav-visibility')
+        .set('Authorization', asAdmin)
+        .send({ overrides: { '/catalog': 'nobody' } });
+      const get = await request(app).get('/nav-visibility').send();
+      expect(get.body.order).toEqual(['/quota', '/', '/requests']);
+    });
+
+    it.each([
+      ['not a list', '/quota'],
+      ['a non-route', ['quota']],
+      ['a non-string', [1]],
+    ])('400s an order that is %s', async (_name, order) => {
+      const { app } = await adminApp();
+      const res = await request(app)
+        .put('/nav-visibility')
+        .set('Authorization', asAdmin)
+        .send({ overrides: {}, order });
+      expect(res.status).toBe(400);
+    });
+
+    it.each([
+      ['an unknown audience', { '/catalog': 'everyone' }],
+      ['a key that is not a route', { catalog: 'all' }],
+      ['a list', ['/catalog']],
+    ])('400s %s', async (_name, overrides) => {
+      const { app } = await adminApp();
+      const res = await request(app)
+        .put('/nav-visibility')
+        .set('Authorization', asAdmin)
+        .send({ overrides });
+      expect(res.status).toBe(400);
+    });
+
+    it('sets a new default, keeps it when a save leaves it out, and clears it with null', async () => {
+      const { app } = await adminApp();
+      const put = (body: object) =>
+        request(app)
+          .put('/nav-visibility')
+          .set('Authorization', asAdmin)
+          .send(body);
+      const mine = {
+        overrides: { '/catalog': 'nobody' },
+        order: ['/quota', '/'],
+      };
+      await put({ ...mine, defaults: mine });
+      await put({ overrides: {} });
+      let get = await request(app).get('/nav-visibility').send();
+      expect(get.body.defaults).toEqual(mine);
+      expect(get.body.overrides).toEqual({});
+
+      expect(
+        (await put({ overrides: {}, defaults: { overrides: 'x' } })).status,
+      ).toBe(400);
+      await put({ overrides: {}, defaults: null });
+      get = await request(app).get('/nav-visibility').send();
+      expect(get.body.defaults).toBeNull();
+    });
+
+    it('refuses a non-admin', async () => {
+      const { app } = await makeApp({
+        result: AuthorizeResult.ALLOW,
+        principalResolver: async () => ({ isAdmin: false, groups: [] }),
+      });
+      const res = await request(app)
+        .put('/nav-visibility')
+        .send({ overrides: { '/catalog': 'nobody' } });
+      expect(res.status).toBe(403);
     });
   });
 

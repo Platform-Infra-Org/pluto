@@ -1,0 +1,54 @@
+[
+  {
+    "_id": {
+      "$oid": "000000000000000000000001"
+    },
+    "config": {
+      "global_timeout_ms": 3000,
+      "monitoring_provider": "datadog"
+    },
+    "space": {
+      "core-infrastructure": {
+        "config": {
+          "space_policy_class": "tier-1-governed"
+        },
+        "network": {
+          "backbone-net": {
+            "config": {
+              "ntp_server": "pool.ntp.org",
+              "dns_servers": [
+                "10.0.0.1",
+                "10.0.0.2"
+              ]
+            },
+            "region": {
+              "us-east": {
+                "config": {
+                  "aws_vpc_id": "vpc-0a1b2c3d"
+                },
+                "island": {
+                  "compute-island-a": {
+                    "config": {
+                      "cluster_size": 5
+                    },
+                    "environment": {
+                      "staging": {
+                        "config": {}
+                      },
+                      "production": {
+                        "config": {
+                          "cluster_size": 20,
+                          "debug_mode": false
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+]
