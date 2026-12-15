@@ -21,8 +21,8 @@ import ExitToAppIcon from '@material-ui/icons/ExitToApp';
 import { NavContentBlueprint } from '@backstage/plugin-app-react';
 import { PlatformMark } from './components';
 import { screenName, Flavour } from './flavour';
-import { navItemVisible } from './navVisibility';
-import { setNavEntries, useNavOverrides } from './navSettings';
+import { navItemVisible, orderNavItems } from './navVisibility';
+import { setNavEntries, useNavSettings } from './navSettings';
 import { useIsAdmin } from './useIsAdmin';
 import { isGrafanaConfigured } from './grafana';
 import { usePlutoLanguage } from './language';
@@ -139,8 +139,6 @@ function CustomNav({ navItems }: { navItems: any }) {
     e.preventDefault();
   };
 
-  // withComponent maps each discovered nav item (icon node + href + title) to
-  // our shadcn link; rest() returns them all (sorted).
   // Screen names only, and only when app.branding.flavour says so. Read through
   // the hook rather than the module-level branding relay: that relay is filled
   // from an effect and mutating it re-injects CSS, which never re-renders this
@@ -150,14 +148,24 @@ function CustomNav({ navItems }: { navItems: any }) {
   const identityApi = useApi(identityApiRef);
   const isAdmin = useIsAdmin();
   const grafanaConfigured = isGrafanaConfigured(config);
-  const overrides = useNavOverrides();
-  // The full list, before any filtering, for Admin › Sidebar visibility.
-  // Collected as the items pass through the renderer below: every item does,
-  // pinned (take) and the rest alike, including the ones it then hides.
-  const allEntries: { href: string; title: string }[] = [];
+  const settings = useNavSettings();
+  // Every discovered item, in sidebar order: the admin's saved order, else
+  // the default (see orderNavItems). rest() on the untouched collection is
+  // all of them, the hidden ones included.
+  const items: {
+    href: string;
+    title: string;
+    icon: JSX.Element;
+  }[] = orderNavItems(navItems.rest(), settings?.order);
+  // The full list, before any filtering and in the default order, for
+  // Admin › Sidebar visibility, which applies its own draft order.
   useEffect(() =>
     setNavEntries(
-      [...allEntries].sort((a, b) => a.title.localeCompare(b.title)),
+      orderNavItems(items).map(({ href, title, icon }) => ({
+        href,
+        title,
+        icon,
+      })),
     ),
   );
   const { isHebrew, t, setLanguage } = usePlutoLanguage();
@@ -176,11 +184,17 @@ function CustomNav({ navItems }: { navItems: any }) {
       );
     }
   };
-  const bag = navItems.withComponent((item: any) => {
-    allEntries.push({ href: item.href, title: item.title });
+  const renderItem = (item: (typeof items)[number]) => {
     // Some routes are never offered here, and some only to admins — see
     // navVisibility.ts for which, and why.
-    if (!navItemVisible(item.href, isAdmin, grafanaConfigured, overrides))
+    if (
+      !navItemVisible(
+        item.href,
+        isAdmin,
+        grafanaConfigured,
+        settings?.overrides,
+      )
+    )
       return null;
     const isRequests = item.href === '/requests';
     const active =
@@ -192,6 +206,7 @@ function CustomNav({ navItems }: { navItems: any }) {
     const current = pathname === item.href ? 'page' : 'location';
     return (
       <Link
+        key={item.href}
         to={item.href}
         title={label}
         aria-label={label}
@@ -206,11 +221,7 @@ function CustomNav({ navItems }: { navItems: any }) {
         </span>
       </Link>
     );
-  });
-
-  // Admin is pinned last, below the alphabetical rest. Taken before rest(),
-  // which then leaves it out.
-  const admin = bag.take('page:platform-requests/admin');
+  };
 
   return (
     <aside
@@ -244,11 +255,7 @@ function CustomNav({ navItems }: { navItems: any }) {
         id="platform-navigation"
         aria-label={t('Main navigation')}
       >
-        {bag.take('page:platform-requests/home')}
-        {bag.take('page:platform-requests/requests')}
-        {bag.take('page:platform-requests/resources')}
-        {bag.rest({ sortBy: 'title' })}
-        {admin}
+        {items.map(renderItem)}
       </nav>
       <div className="sc-nav-footer">
         <button

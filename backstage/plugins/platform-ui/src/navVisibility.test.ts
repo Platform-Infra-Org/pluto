@@ -1,4 +1,9 @@
-import { ADMIN_NAV_HREFS, navAudience, navItemVisible } from './navVisibility';
+import {
+  ADMIN_NAV_HREFS,
+  navAudience,
+  navItemVisible,
+  orderNavItems,
+} from './navVisibility';
 
 describe('navItemVisible', () => {
   it('offers ordinary routes to everyone', () => {
@@ -96,5 +101,35 @@ describe('admin overrides', () => {
       navItemVisible('/create', true, false, { '/catalog': 'admins' }),
     ).toBe(false);
     expect(navItemVisible('/requests', false, false, {})).toBe(true);
+  });
+});
+
+describe('orderNavItems', () => {
+  const items = [
+    { href: '/admin', title: 'Admin' },
+    { href: '/quota', title: 'Quota' },
+    { href: '/catalog', title: 'Catalog' },
+    { href: '/requests', title: 'Requests' },
+    { href: '/', title: 'Home' },
+  ];
+  const hrefs = (order?: string[]) =>
+    orderNavItems(items, order).map(i => i.href);
+
+  it('defaults to Home, Requests, the rest by title, Admin last', () => {
+    expect(hrefs()).toEqual(['/', '/requests', '/catalog', '/quota', '/admin']);
+  });
+
+  it('follows a saved order; pages it does not name follow in default order', () => {
+    expect(hrefs(['/quota', '/requests'])).toEqual([
+      '/quota',
+      '/requests',
+      '/',
+      '/catalog',
+      '/admin',
+    ]);
+  });
+
+  it('keeps Admin last even when the saved order puts it first', () => {
+    expect(hrefs(['/admin', '/catalog'])[4]).toBe('/admin');
   });
 });

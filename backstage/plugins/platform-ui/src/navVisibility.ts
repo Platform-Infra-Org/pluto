@@ -95,3 +95,34 @@ export function navItemVisible(
   if (audience === 'nobody') return false;
   return audience === 'all' || isAdmin === true;
 }
+
+/** Pinned to the top, in this order, until an admin saves an order. */
+export const DEFAULT_NAV_FIRST = ['/', '/requests', '/resources'];
+
+/**
+ * Sidebar order. Items in the saved `order` come first, as saved; any it does
+ * not name (a page added since, or no order saved yet) follow in the default
+ * order: the pinned ones, then by title. Locked items (Admin) are always last,
+ * whatever was saved.
+ */
+export function orderNavItems<T extends { href: string; title: string }>(
+  items: T[],
+  order: string[] = [],
+): T[] {
+  const rank = (href: string, list: string[]) => {
+    const i = list.indexOf(href);
+    return i === -1 ? Infinity : i;
+  };
+  return [...items].sort((a, b) => {
+    const locked =
+      Number(LOCKED_NAV_HREFS.includes(a.href)) -
+      Number(LOCKED_NAV_HREFS.includes(b.href));
+    if (locked) return locked;
+    const saved = rank(a.href, order) - rank(b.href, order);
+    if (saved) return saved;
+    const pinned =
+      rank(a.href, DEFAULT_NAV_FIRST) - rank(b.href, DEFAULT_NAV_FIRST);
+    if (pinned) return pinned;
+    return a.title.localeCompare(b.title);
+  });
+}

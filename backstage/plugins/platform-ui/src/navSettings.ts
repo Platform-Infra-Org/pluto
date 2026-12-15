@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { ReactNode, useEffect, useState, useSyncExternalStore } from 'react';
 import {
   discoveryApiRef,
   fetchApiRef,
@@ -8,17 +8,20 @@ import type { NavOverrides } from './navVisibility';
 
 const OVERRIDES_EVENT = 'sc-nav-overrides';
 
+/** What Admin settings › Sidebar visibility saves: who sees what, and the order. */
+export type NavSettings = { overrides: NavOverrides; order: string[] };
+
 /**
- * Admin overrides for the sidebar, from `GET /nav-visibility` on
+ * Admin settings for the sidebar, from `GET /nav-visibility` on
  * platform-requests-backend. `undefined` until the first answer: the sidebar
  * uses the built-in defaults meanwhile, and on a failed fetch, so an outage
  * shows the stock sidebar rather than none. A save from Admin settings is
  * applied at once through `publishNavOverrides`, without a reload.
  */
-export function useNavOverrides(): NavOverrides | undefined {
+export function useNavSettings(): NavSettings | undefined {
   const discovery = useApi(discoveryApiRef);
   const fetchApi = useApi(fetchApiRef);
-  const [overrides, setOverrides] = useState<NavOverrides>();
+  const [settings, setSettings] = useState<NavSettings>();
 
   useEffect(() => {
     let live = true;
@@ -26,11 +29,15 @@ export function useNavOverrides(): NavOverrides | undefined {
       const base = await discovery.getBaseUrl('platform-requests');
       const res = await fetchApi.fetch(`${base}/nav-visibility`);
       if (!res.ok) return;
-      const body = (await res.json()) as { overrides: NavOverrides };
-      if (live) setOverrides(body.overrides);
+      const body = (await res.json()) as Partial<NavSettings>;
+      if (live)
+        setSettings({
+          overrides: body.overrides ?? {},
+          order: body.order ?? [],
+        });
     })().catch(() => undefined);
     const onSaved = (e: Event) =>
-      setOverrides((e as CustomEvent<NavOverrides>).detail);
+      setSettings((e as CustomEvent<NavSettings>).detail);
     window.addEventListener(OVERRIDES_EVENT, onSaved);
     return () => {
       live = false;
@@ -38,16 +45,16 @@ export function useNavOverrides(): NavOverrides | undefined {
     };
   }, [discovery, fetchApi]);
 
-  return overrides;
+  return settings;
 }
 
-/** Tell the sidebar about freshly saved overrides. */
-export function publishNavOverrides(overrides: NavOverrides) {
-  window.dispatchEvent(new CustomEvent(OVERRIDES_EVENT, { detail: overrides }));
+/** Tell the sidebar about freshly saved settings. */
+export function publishNavSettings(settings: NavSettings) {
+  window.dispatchEvent(new CustomEvent(OVERRIDES_EVENT, { detail: settings }));
 }
 
 /** A sidebar entry, as the app discovered it. */
-export type NavEntry = { href: string; title: string };
+export type NavEntry = { href: string; title: string; icon?: ReactNode };
 
 // Every page the app offers a nav entry for, hidden ones included. CustomNav
 // is the only place that sees the discovered items, so it publishes them here

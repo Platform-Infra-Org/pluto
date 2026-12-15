@@ -3499,6 +3499,43 @@ button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); ou
 .sc-quota-pickers .sc-field { flex: 0 1 280px; min-width: 200px; }
 /* Wide enough for "✓ Saved", so the button keeps its size when it switches. */
 .sc-input:disabled { opacity: .5; cursor: not-allowed; }
+/* Admin › Sidebar visibility: one row per sidebar page, draggable. */
+.sc-navset-k { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: hsl(var(--sc-muted-fg)); padding: 12px 4px 6px; }
+.sc-navset-list { list-style: none; margin: 0; padding: 0; border: var(--sc-border-w) solid hsl(var(--sc-border)); border-radius: var(--sc-radius); }
+.sc-navset-row { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid hsl(var(--sc-border)); background: hsl(var(--sc-card)); }
+.sc-navset-row:last-child { border-bottom: 0; }
+.sc-navset-row.off { opacity: .75; }
+.sc-navset-row.locked .sc-seg { opacity: .5; }
+.sc-navset-row.dragging { background: hsl(var(--sc-accent)); outline: 2px dashed hsl(var(--sc-primary)); outline-offset: -2px; }
+.sc-navset-grip { width: 24px; height: 36px; flex: none; display: flex; align-items: center; justify-content: center; background: none; border: 0; padding: 0; color: hsl(var(--sc-muted-fg)); cursor: grab; }
+.sc-navset-grip:focus-visible { outline: 2px solid hsl(var(--sc-ring)); }
+.sc-navset-ic { width: 32px; height: 32px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 6px; background: hsl(var(--sc-muted)); }
+.sc-navset-ic svg { width: 18px; height: 18px; }
+.sc-navset-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.sc-navset-title { font-weight: 600; }
+.sc-navset-path { font-size: 12px; color: hsl(var(--sc-muted-fg)); }
+.sc-navset-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.sc-seg { display: inline-flex; flex: none; border: var(--sc-border-w) solid hsl(var(--sc-border)); border-radius: var(--sc-radius); overflow: hidden; }
+.sc-seg button { font: inherit; font-size: 13px; font-weight: 600; min-height: 36px; padding: 0 12px; background: transparent; color: hsl(var(--sc-fg)); border: 0; border-right: 1px solid hsl(var(--sc-border)); cursor: pointer; }
+.sc-seg button:last-child { border-right: 0; }
+.sc-seg button:disabled { cursor: not-allowed; }
+.sc-seg button.on { background: hsl(var(--sc-primary)); color: hsl(var(--sc-primary-fg)); }
+.sc-seg button.on-nobody { background: hsl(var(--sc-muted)); color: hsl(var(--sc-fg)); }
+.sc-seg button:focus-visible { outline: 2px solid hsl(var(--sc-ring)); outline-offset: -2px; }
+/* The preview drawer, from the right. */
+.sc-drawer-backdrop { position: fixed; inset: 0; z-index: 1300; background: hsl(0 0% 0% / .5); }
+.sc-drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 1301; width: min(520px, 100vw); box-sizing: border-box; overflow-y: auto; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; background: hsl(var(--sc-card)); color: hsl(var(--sc-card-fg)); border-left: var(--sc-border-w) solid hsl(var(--sc-border)); box-shadow: var(--sc-shadow); }
+.sc-drawer-h { display: flex; justify-content: space-between; align-items: center; }
+.sc-navset-pvs { display: flex; flex-wrap: wrap; gap: 16px; }
+.sc-navset-pv { flex: 1 1 200px; }
+.sc-navset-pv-title { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+.sc-navset-pv-list { list-style: none; margin: 0; padding: 8px; border: var(--sc-border-w) solid hsl(var(--sc-border)); border-radius: var(--sc-radius); background: hsl(var(--sc-bg)); }
+.sc-navset-pv-list li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; font-size: 13px; }
+.sc-navset-pv-list svg { width: 16px; height: 16px; }
+@media (prefers-reduced-motion: no-preference) {
+  .sc-drawer { animation: sc-drawer-in .2s steps(5) both; }
+}
+@keyframes sc-drawer-in { from { transform: translateX(100%); } }
 .sc-quota-caption { margin-top: 4px; font-size: 13px; white-space: nowrap; }
 .sc-quota-save { min-width: 7.5em; justify-content: center; text-align: center; }
 .sc-quota-rings { display: flex; flex-wrap: wrap; justify-content: space-around; gap: 24px; }

@@ -70,12 +70,14 @@ export {
   NAV_AUDIENCES,
   LOCKED_NAV_HREFS,
   defaultNavAudience,
+  navItemVisible,
+  orderNavItems,
   navAudience,
 } from './navVisibility';
 export type { NavAudience, NavOverrides } from './navVisibility';
 export {
-  publishNavOverrides,
+  publishNavSettings,
   setNavEntries,
   useNavEntries,
 } from './navSettings';
-export type { NavEntry } from './navSettings';
+export type { NavEntry, NavSettings } from './navSettings';

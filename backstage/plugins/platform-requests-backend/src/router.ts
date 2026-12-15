@@ -1263,9 +1263,21 @@ export async function createRouter(
     }
   };
 
+  const readNavOrder = async (): Promise<string[]> => {
+    try {
+      const order = JSON.parse((await store.getSetting('nav-order')) ?? '[]');
+      return Array.isArray(order) ? order : [];
+    } catch {
+      return [];
+    }
+  };
+
   router.get('/nav-visibility', async (req, res) => {
     await httpAuth.credentials(req, { allow: ['user', 'service'] });
-    res.json({ overrides: await readNavOverrides() });
+    res.json({
+      overrides: await readNavOverrides(),
+      order: await readNavOrder(),
+    });
   });
 
   router.put('/nav-visibility', async (req, res) => {
@@ -1290,8 +1302,23 @@ export async function createRouter(
       if (href === '/admin') continue;
       overrides[href] = audience as string;
     }
+    // The sidebar order, as hrefs. Optional: a body without it keeps the
+    // saved order. Admin is left out: it is always last.
+    let order = await readNavOrder();
+    if (req.body?.order !== undefined) {
+      const raw = req.body.order;
+      if (
+        !Array.isArray(raw) ||
+        raw.length > 200 ||
+        raw.some(h => typeof h !== 'string' || !h.startsWith('/'))
+      ) {
+        throw new InputError('order must be a list of routes');
+      }
+      order = [...new Set(raw as string[])].filter(h => h !== '/admin');
+    }
     await store.setSetting('nav-visibility', JSON.stringify(overrides));
-    res.json({ overrides });
+    await store.setSetting('nav-order', JSON.stringify(order));
+    res.json({ overrides, order });
   });
 
   return router;

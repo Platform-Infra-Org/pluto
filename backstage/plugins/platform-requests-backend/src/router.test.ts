@@ -2047,7 +2047,7 @@ describe('createRouter', () => {
       const { app } = await adminApp();
       const res = await request(app).get('/nav-visibility').send();
       expect(res.status).toBe(200);
-      expect(res.body).toEqual({ overrides: {} });
+      expect(res.body).toEqual({ overrides: {}, order: [] });
     });
 
     it("stores an admin's overrides, dropping any for the Admin tab", async () => {
@@ -2066,7 +2066,38 @@ describe('createRouter', () => {
       const get = await request(app).get('/nav-visibility').send();
       expect(get.body).toEqual({
         overrides: { '/api-docs': 'all', '/catalog': 'nobody' },
+        order: [],
       });
+    });
+
+    it('stores the sidebar order, deduped and without Admin, and keeps it when a save leaves it out', async () => {
+      const { app } = await adminApp();
+      await request(app)
+        .put('/nav-visibility')
+        .set('Authorization', asAdmin)
+        .send({
+          overrides: {},
+          order: ['/quota', '/', '/admin', '/quota', '/requests'],
+        });
+      await request(app)
+        .put('/nav-visibility')
+        .set('Authorization', asAdmin)
+        .send({ overrides: { '/catalog': 'nobody' } });
+      const get = await request(app).get('/nav-visibility').send();
+      expect(get.body.order).toEqual(['/quota', '/', '/requests']);
+    });
+
+    it.each([
+      ['not a list', '/quota'],
+      ['a non-route', ['quota']],
+      ['a non-string', [1]],
+    ])('400s an order that is %s', async (_name, order) => {
+      const { app } = await adminApp();
+      const res = await request(app)
+        .put('/nav-visibility')
+        .set('Authorization', asAdmin)
+        .send({ overrides: {}, order });
+      expect(res.status).toBe(400);
     });
 
     it.each([
