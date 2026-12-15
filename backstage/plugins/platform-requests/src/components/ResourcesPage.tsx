@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from '@backstage/core-components';
 import { useApi, identityApiRef } from '@backstage/core-plugin-api';
 import { RELATION_OWNED_BY } from '@backstage/catalog-model';
@@ -40,6 +40,54 @@ const formatResourceDate = (value?: string): string => {
       }).format(date);
 };
 
+const PAGE_SIZE = 12;
+const DAY = 24 * 60 * 60 * 1000;
+// Created filter: value -> days back. '' means any time.
+const CREATED_RANGES: Array<[string, string, number]> = [
+  ['1d', 'Last day', 1],
+  ['7d', 'Last week', 7],
+  ['30d', 'Last month', 30],
+  ['90d', 'Last 3 months', 90],
+];
+
+export interface ResourceFilter {
+  q: string;
+  owner: string;
+  type: string;
+  created: string;
+  sort: string;
+}
+
+/** Applies the Resources page filters and sort. Pure, so it is tested alone. */
+export function filterResources<T extends Omit<OwnedResource, 'namespace'>>(
+  rows: T[],
+  f: ResourceFilter,
+  now = Date.now(),
+): T[] {
+  const q = f.q.trim().toLowerCase();
+  const days = CREATED_RANGES.find(([v]) => v === f.created)?.[2];
+  const time = (r: T) => (r.createdAt ? Date.parse(r.createdAt) : Number.NaN);
+  const out = rows.filter(
+    r =>
+      (!q ||
+        [r.name, r.title, r.description].some(v =>
+          v?.toLowerCase().includes(q),
+        )) &&
+      (!f.owner || r.owner === f.owner) &&
+      (!f.type || r.type === f.type) &&
+      (days === undefined || time(r) >= now - days * DAY),
+  );
+  const label = (r: T) => r.title ?? r.name;
+  if (f.sort === 'name')
+    return out.sort((a, b) => label(a).localeCompare(label(b)));
+  // Rows arrive newest first (undated last); oldest first keeps undated last.
+  if (f.sort === 'oldest') {
+    const dated = out.filter(r => Number.isFinite(time(r))).reverse();
+    return [...dated, ...out.filter(r => !Number.isFinite(time(r)))];
+  }
+  return out;
+}
+
 export function OwnedResources({
   max = 0,
   standalone = false,
@@ -53,6 +101,34 @@ export function OwnedResources({
   const namespace = useCatalogNamespace();
   const [rows, setRows] = useState<OwnedResource[]>();
   const [failed, setFailed] = useState(false);
+  const [filter, setFilter] = useState<ResourceFilter>({
+    q: '',
+    owner: '',
+    type: '',
+    created: '',
+    sort: 'newest',
+  });
+  const [page, setPage] = useState(0);
+  const set = (patch: Partial<ResourceFilter>) => {
+    setFilter(f => ({ ...f, ...patch }));
+    setPage(0);
+  };
+  const owners = useMemo(
+    () => [...new Set(rows?.map(r => r.owner))].sort(),
+    [rows],
+  );
+  const types = useMemo(
+    () => [...new Set(rows?.map(r => r.type))].sort(),
+    [rows],
+  );
+  const shown = useMemo(
+    () => (rows && standalone ? filterResources(rows, filter) : rows),
+    [rows, filter, standalone],
+  );
+  const pages = Math.max(1, Math.ceil((shown?.length ?? 0) / PAGE_SIZE));
+  const visible = standalone
+    ? shown?.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
+    : shown?.slice(0, max > 0 ? max : undefined);
 
   useEffect(() => {
     let live = true;
@@ -140,9 +216,75 @@ export function OwnedResources({
           {t('No catalog resources are owned by you or your groups yet.')}
         </div>
       )}
-      {!!rows?.length && (
+      {standalone && !!rows?.length && (
+        <div className="sc-card-b sc-resource-filters">
+          <input
+            type="search"
+            className="sc-input"
+            aria-label={t('Search resources')}
+            placeholder={t('Search by name or description')}
+            value={filter.q}
+            onChange={e => set({ q: e.target.value })}
+          />
+          <select
+            className="sc-select"
+            aria-label={t('Owner')}
+            value={filter.owner}
+            onChange={e => set({ owner: e.target.value })}
+          >
+            <option value="">{t('All owners')}</option>
+            {owners.map(o => (
+              <option key={o} value={o}>
+                {displayEntityRef(o)}
+              </option>
+            ))}
+          </select>
+          <select
+            className="sc-select"
+            aria-label={t('Type')}
+            value={filter.type}
+            onChange={e => set({ type: e.target.value })}
+          >
+            <option value="">{t('All types')}</option>
+            {types.map(o => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ))}
+          </select>
+          <select
+            className="sc-select"
+            aria-label={t('Created')}
+            value={filter.created}
+            onChange={e => set({ created: e.target.value })}
+          >
+            <option value="">{t('Any time')}</option>
+            {CREATED_RANGES.map(([v, label]) => (
+              <option key={v} value={v}>
+                {t(label)}
+              </option>
+            ))}
+          </select>
+          <select
+            className="sc-select"
+            aria-label={t('Sort')}
+            value={filter.sort}
+            onChange={e => set({ sort: e.target.value })}
+          >
+            <option value="newest">{t('Newest first')}</option>
+            <option value="oldest">{t('Oldest first')}</option>
+            <option value="name">{t('Name A–Z')}</option>
+          </select>
+        </div>
+      )}
+      {standalone && !!rows?.length && shown?.length === 0 && (
+        <div className="sc-card-b sc-muted" role="status">
+          {t('No resources match these filters.')}
+        </div>
+      )}
+      {!!visible?.length && (
         <ul className="sc-card-b sc-home-resource-list">
-          {(max > 0 ? rows.slice(0, max) : rows).map(r => {
+          {visible.map(r => {
             const path = catalogPath(
               r.namespace ?? namespace,
               'resource',
@@ -154,34 +296,63 @@ export function OwnedResources({
                   <Link to={path} className="sc-link" title={r.name}>
                     {r.title ?? r.name}
                   </Link>
+                  <span className="sc-badge sc-badge-muted">{r.type}</span>
                 </h3>
                 {r.description && <p>{r.description}</p>}
-                <dl>
-                  <dt>{t('Type')}</dt>
-                  <dd>{r.type}</dd>
-                  <dt>{t('Owner')}</dt>
-                  <dd>{displayEntityRef(r.owner)}</dd>
-                  <dt>{t('Created')}</dt>
-                  <dd>{formatResourceDate(r.createdAt)}</dd>
-                </dl>
-                {standalone && (
-                  <Link
-                    to={`/requests?${new URLSearchParams({
-                      tab: 'all',
-                      resource: r.name,
-                    }).toString()}`}
-                    className="sc-link sc-resource-activity"
-                    aria-label={`${t('Related requests for')} ${
-                      r.title ?? r.name
-                    }`}
-                  >
-                    {t('Related requests')}
-                  </Link>
-                )}
+                <div className="sc-resource-foot">
+                  <dl>
+                    <dt>{t('Owner')}</dt>
+                    <dd>{displayEntityRef(r.owner)}</dd>
+                    <dt>{t('Created')}</dt>
+                    <dd>{formatResourceDate(r.createdAt)}</dd>
+                  </dl>
+                  {standalone && (
+                    <Link
+                      to={`/requests?${new URLSearchParams({
+                        tab: 'all',
+                        resource: r.name,
+                      }).toString()}`}
+                      className="sc-link sc-resource-activity"
+                      aria-label={`${t('Related requests for')} ${
+                        r.title ?? r.name
+                      }`}
+                    >
+                      {t('Related Requests')}
+                    </Link>
+                  )}
+                </div>
               </li>
             );
           })}
         </ul>
+      )}
+      {standalone && pages > 1 && (
+        <nav className="sc-card-b sc-pager" aria-label={t('Pages')}>
+          <button
+            type="button"
+            className="sc-btn sc-btn-outline"
+            aria-label={t('Previous page')}
+            disabled={page === 0}
+            onClick={() => setPage(p => p - 1)}
+          >
+            ‹
+          </button>
+          <span role="status" dir="ltr">
+            {`${(page * PAGE_SIZE + 1).toLocaleString()}–${Math.min(
+              (page + 1) * PAGE_SIZE,
+              shown?.length ?? 0,
+            ).toLocaleString()} / ${(shown?.length ?? 0).toLocaleString()}`}
+          </span>
+          <button
+            type="button"
+            className="sc-btn sc-btn-outline"
+            aria-label={t('Next page')}
+            disabled={page >= pages - 1}
+            onClick={() => setPage(p => p + 1)}
+          >
+            ›
+          </button>
+        </nav>
       )}
     </Card>
   );
