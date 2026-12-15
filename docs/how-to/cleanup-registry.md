@@ -95,7 +95,18 @@ platform:
 
 The Kubernetes identity needs only `get` on this named ConfigMap. See
 `deploy/dev/cleanup-demo/registry-reader-rbac.yaml` and replace its example
-service account for your deployment. The reader never acknowledges/removes
+service account for your deployment.
+
+With the Helm chart, set these in the values instead; the chart creates that
+`get` Role in the right namespace for you:
+
+```yaml
+platform:
+  cleanup:
+    enabled: true
+    namespace: ""               # empty: argo.namespace
+    configMap: cleanup-registry
+``` The reader never acknowledges/removes
 entries or writes registry payloads. Argo execution uses `platform.argo`,
 independently of the ConfigMap namespace/context. Origin workflow lookups use
 `platform.argo.namespace`.
