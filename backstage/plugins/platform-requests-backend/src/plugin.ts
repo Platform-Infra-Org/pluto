@@ -31,6 +31,8 @@ import { createCipher } from './crypto';
 import { createResourceResolver, createSubmitWorkflow } from './provisioning';
 import { planRetention, readRetentionConfig } from './retention';
 import { isAdminRef } from './maintenance';
+import { createAncestorGroups } from './groupAncestry';
+import { createQuotaSetAction, QuotaBody, QuotaLimits } from './quotaSetAction';
 import { newGates } from './suspend';
 
 /**
@@ -275,18 +277,73 @@ export const platformRequestsPlugin = createBackendPlugin({
         // transitively (or resolve through the same ownership-refs machinery
         // `getUserInfo` uses) if nested-group admins need this to agree with
         // the others too.
+        const memberOfRefs = async (userRef: string) => {
+          const entity = await catalog.getEntityByRef(
+            `user:${catalogNamespace}/${userRef}`,
+            { credentials: await auth.getOwnServiceCredentials() },
+          );
+          return (
+            entity?.relations
+              ?.filter(r => r.type === 'memberOf')
+              .map(r => r.targetRef) ?? []
+          );
+        };
+        const withAncestors = createAncestorGroups({ catalog, auth });
         const adminLookup = async (userRef: string) => {
           try {
-            const entity = await catalog.getEntityByRef(
-              `user:${catalogNamespace}/${userRef}`,
-              { credentials: await auth.getOwnServiceCredentials() },
-            );
-            const groups = entity?.relations
-              ?.filter(r => r.type === 'memberOf')
-              .map(r => r.targetRef);
-            return isAdminRef(groups, adminGroups);
+            return isAdminRef(await memberOfRefs(userRef), adminGroups);
           } catch {
             return false;
+          }
+        };
+
+        const configRequest = async (path: string, init: RequestInit = {}) => {
+          const token = await auth.getPluginRequestToken({
+            onBehalfOf: await auth.getOwnServiceCredentials(),
+            targetPluginId: 'config',
+          });
+          return fetch(`${await discovery.getBaseUrl('config')}${path}`, {
+            ...init,
+            headers: {
+              'Content-Type': 'application/json',
+              ...init.headers,
+              Authorization: `Bearer ${token.token}`,
+            },
+          });
+        };
+        // A service principal reads any project (quotaPrincipalOf); locations
+        // with no row come back as zeros, so undefined = unknown location.
+        const getQuota = async (
+          project: string,
+          location: string,
+        ): Promise<QuotaLimits | undefined> => {
+          const res = await configRequest(
+            `/quotas?${new URLSearchParams({ project })}`,
+          );
+          if (!res.ok) {
+            throw new Error(
+              `Could not read the current quota (HTTP ${res.status})`,
+            );
+          }
+          const { quotas } = (await res.json()) as {
+            quotas: Array<{ location: string; limits: QuotaLimits }>;
+          };
+          return quotas.find(q => q.location === location)?.limits;
+        };
+        const putQuota = async (body: QuotaBody) => {
+          const res = await configRequest('/quotas', {
+            method: 'PUT',
+            body: JSON.stringify(body),
+          });
+          if (!res.ok) {
+            const { detail } = (await res.json().catch(() => ({}))) as {
+              detail?: unknown;
+            };
+            throw new Error(
+              typeof detail === 'string'
+                ? detail
+                : JSON.stringify(detail ?? `HTTP ${res.status}`),
+            );
           }
         };
 
@@ -632,6 +689,17 @@ export const platformRequestsPlugin = createBackendPlugin({
               request.cleanupTargets
                 ? cleanupBatch.start(request)
                 : submitWorkflow(request),
+            internalActions: {
+              'quota:set': createQuotaSetAction({
+                // Ancestors too, like the config API's ownershipEntityRefs:
+                // a sub-group member who can see a project can change it.
+                groupsOf: async userRef =>
+                  withAncestors(await memberOfRefs(userRef)),
+                isAdmin: adminLookup,
+                getQuota,
+                putQuota,
+              }),
+            },
             onCreated: notify.approvalNeeded,
             onDecided: notify.decided,
             workflowGraphFor: (name, namespace) =>

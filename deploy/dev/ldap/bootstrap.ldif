@@ -44,6 +44,16 @@ sn: Checkout
 mail: sam@platform.dev
 userPassword: sam
 
+# nina belongs to no group, so no project: the empty state of every
+# project picker (Quota, requests) is reachable by signing in as her.
+dn: uid=nina,ou=people,dc=platform,dc=local
+objectClass: inetOrgPerson
+uid: nina
+cn: Nina Noproject
+sn: Noproject
+mail: nina@platform.dev
+userPassword: nina
+
 # pat and quinn answer the team-gates workflow's two gates (payments' cost,
 # search's schema) without owning the request — the shape that went untested
 # while neither gate team had a person in it.
@@ -79,9 +89,9 @@ objectClass: groupOfNames
 cn: platform-admins
 member: uid=admin,ou=people,dc=platform,dc=local
 
-dn: cn=PLATFORM_platform,ou=groups,dc=platform,dc=local
+dn: cn=platform,ou=groups,dc=platform,dc=local
 objectClass: groupOfNames
-cn: PLATFORM_platform
+cn: platform
 member: uid=admin,ou=people,dc=platform,dc=local
 
 dn: cn=platform-auditors,ou=groups,dc=platform,dc=local

@@ -458,6 +458,18 @@ body { font-optical-sizing: auto; }
 [class*="bui-PluginHeaderToolbar"] {
   border-bottom: none !important;
 }
+/* Over one of our pages, the bar uses the page's gutter (.sc-page, 32px)
+   rather than bui's 20px, so its title and actions line up with the content
+   edges below instead of sticking out past them. */
+[class*="bui-PluginHeader"]:has(+ .sc-page) {
+  padding: 12px 32px !important;
+}
+/* Equal space above and below, set here rather than through bui's
+   --bui-plugin-header-* variables, whose top and bottom come from different
+   rules and could leave the actions sitting high in the bar. */
+[class*="bui-PluginHeader"]:has(+ .sc-page) > [class*="bui-PluginHeaderToolbar"] {
+  padding-bottom: 0 !important;
+}
 .sc-route-task [class*="bui-PluginHeaderToolbar"]:has(> [class*="bui-PluginHeaderToolbarContent"]) {
   flex-wrap: wrap;
   gap: 8px 16px;
@@ -568,6 +580,13 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
   padding: 6px 12px;
   font-size: 14px;
   line-height: 1.25;
+}
+/* The min-height above makes bui buttons taller than their label, and a
+   ButtonLink (an <a>) does not centre its content on its own: the label sat
+   at the top with the spare height all below it. */
+button[class*="bui-Button"], a[class*="bui-Button"] {
+  align-items: center;
+  justify-content: center;
 }
 .sc-btn.sc-btn-sm, [class*="MuiButton-root"][class*="MuiButton-sizeSmall"],
 button[class*="bui-Button"]:not([class*="bui-ButtonIcon"])[data-size="small"],
@@ -1591,7 +1610,20 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 }
 .sc-home-resource-list dt { color: hsl(var(--sc-muted-fg)); }
 .sc-home-resource-list dd { margin: 0; }
-.sc-resource-activity { display: inline-flex; margin-block-start: 12px; }
+.sc-home-resource-list li { display: flex; flex-direction: column; }
+.sc-home-resource-list h3 { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.sc-home-resource-list h3 .sc-badge { flex: none; font-size: 12px; height: 22px; }
+.sc-resource-foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-block-start: auto; }
+.sc-resource-activity { display: inline-flex; flex: none; font-size: 14px; }
+.sc .sc-home-resource-list h3 .sc-link { font-weight: 700; }
+.sc-resources-list .sc-home-resource-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .sc-resources-list .sc-home-resource-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .sc-resources-list .sc-home-resource-list { grid-template-columns: minmax(0, 1fr); } }
+.sc-resource-filters { display: flex; flex-wrap: wrap; gap: 10px; padding-block-end: 0; }
+.sc-resource-filters .sc-input { flex: 1 1 260px; }
+.sc-resource-filters .sc-select { flex: 0 1 180px; width: auto; }
+.sc-pager { display: flex; justify-content: center; align-items: center; gap: 12px; }
+.sc-pager button:dir(rtl) { transform: scaleX(-1); }
 .sc-request-resource-filter { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 12px; overflow-wrap: anywhere; }
 .sc-page:has(> .sc-resources-list) .sc-header { flex-wrap: wrap; }
 @media (max-width: 600px) {
@@ -1723,13 +1755,8 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
   color: hsl(var(--sc-primary)) !important;
 }
 .sc-route-create [class*="MuiStepper-root"] + div {
-  width: min(100%, 840px);
-  margin: 0 auto 20px;
+  margin: 0 0 20px;
   padding: 22px clamp(14px, 3vw, 28px) !important;
-}
-.sc-route-create [class*="MuiStepper-root"] + div form {
-  max-width: 760px;
-  margin-inline: auto;
 }
 .sc-route-create [class*="MuiStepper-root"] + div [class*="MuiFormControl-root"] {
   width: 100%;
@@ -2839,6 +2866,9 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
   max-width: calc(var(--sc-nav-w) - 16px);
   flex-wrap: wrap; justify-content: center; }
 .sc-picker-docked { cursor: default; touch-action: manipulation; }
+/* Collapsed, the footer stacks language over sign-out and grows to ~99px, so
+   the 74px dock above would sit on the language button. */
+:root[data-nav-collapsed='true'] .sc-picker-docked { bottom: 110px; }
 /* A movable floating picker drops its corner anchors after a drag, or it would
    be pinned by both edges and stretch instead of move. The docked sidebar
    picker never receives this attribute and stays above its footer. */
@@ -3430,11 +3460,15 @@ h1, h2, h3, h4, h5, h6,
 .sc-skip-link:not(:focus) { clip-path: inset(50%); }
 .sc-skip-link:focus-visible { outline: 2px solid hsl(var(--sc-ring)); }
 
-/* Match Pluto's request-page back link, aligned to the language's start edge. */
-.sc-template-return-wrap { box-sizing: border-box; display: flex; justify-content: flex-start; width: min(100%, 1200px); margin: 0 auto; padding: 16px 32px 0; }
-.sc-template-return { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; }
+/* Template form: the back button replaces the scaffolder's own header
+   (Create › Templates breadcrumbs and its tabs), lined up with the form card. */
+.sc-template-return-wrap { display: flex; padding: 24px 24px 0; }
+.sc .sc-template-return { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding-inline: 12px 16px; font-size: 14px; font-weight: 600; text-decoration: none; }
 .sc-template-return svg { flex: 0 0 auto; }
-.sc-template-return[dir="rtl"] svg { transform: scaleX(-1); }
+.sc-template-return:dir(rtl) svg { transform: scaleX(-1); }
+.sc .sc-request-catalog > .sc-template-return { margin-block-end: 16px; }
+.sc .sc-request-catalog-section-title + .sc-request-catalog-grid { margin-block-start: 14px; }
+#platform-page-content:has(> .sc-template-return-wrap) > .bui-PluginHeader { display: none; }
 
 /* The page bar (PageLayout.tsx): one row holding a nested page's way back, the
    page's tabs and its actions, on the page's own ground rather than a strip of
@@ -3593,9 +3627,6 @@ tr[id^="cleanup-target-"] { scroll-margin-top: 24px; }
    hierarchy clear without the scaffolder's decorative template artwork. */
 .sc .sc-request-catalog { width: 100%; max-width: 1280px; margin-inline: auto; }
 .sc .sc-request-catalog .sc-header { margin-bottom: 22px; }
-.sc .sc-request-catalog-back { display: inline-flex; margin: 0 0 12px; color: hsl(var(--sc-muted-fg)); font-size: 15px; font-weight: 600; text-decoration: none; }
-.sc .sc-request-catalog-back:hover { color: hsl(var(--sc-primary)); text-decoration: underline; }
-.sc .sc-request-catalog-back:focus-visible { outline: 2px solid hsl(var(--sc-ring)); outline-offset: 3px; border-radius: 3px; }
 .sc .sc-request-catalog-section-title { margin: 0; color: hsl(var(--sc-fg)); font: 700 21px/1.3 var(--sc-font-title); letter-spacing: -.02em; }
 .sc .sc-request-catalog-step-heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
 .sc .sc-request-catalog-eyebrow { margin: 0 0 5px; color: hsl(var(--sc-primary)); font-size: 15px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
@@ -3634,9 +3665,11 @@ tr[id^="cleanup-target-"] { scroll-margin-top: 24px; }
 .sc-page[dir="rtl"] .sc-card-h,
 .sc-page[dir="rtl"] .sc-request-catalog-step-heading { text-align: right; }
 .sc-page[dir="rtl"] .sc-table { direction: rtl; }
+/* ...unless a block opted back into left to right (the quota change table). */
+.sc-page[dir="rtl"] [dir="ltr"] .sc-table { direction: ltr; }
 .sc-page[dir="rtl"] :is(input, textarea, select)[dir="auto"] { text-align: start; }
 @media (max-width: 640px) {
-  .sc-template-return-wrap { padding: 12px 16px 0; }
+  .sc-template-return-wrap { padding: 16px 16px 0; }
   .sc .sc-request-catalog .sc-header { margin-bottom: 18px; }
   .sc .sc-request-catalog-step-heading { align-items: flex-start; }
   .sc .sc-request-catalog-card { min-height: 88px; padding: 14px; gap: 11px; }
@@ -3644,4 +3677,173 @@ tr[id^="cleanup-target-"] { scroll-margin-top: 24px; }
   .sc .sc-request-catalog-template { align-items: flex-start; flex-wrap: wrap; padding: 13px; }
   .sc .sc-request-catalog-template-copy { flex-basis: calc(100% - 30px); }
 }
+
+
+/* Admin hub: a settings index. A card per area, its links as full-width rows
+   with a rule between them, the way settings indexes read. */
+.sc-settings-grid { display: grid; gap: 20px; align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); grid-auto-rows: auto auto; }
+/* Each card spans two rows of the grid (header, links) through subgrid, so the
+   headers in a row share one height and every card's first link lines up,
+   however long a description runs. A subgrid always fills both rows, so the
+   card's surface is drawn on its two parts instead: the links part ends at its
+   last entry rather than at the tallest card's. */
+.sc-settings-card { display: grid; grid-row: span 2; grid-template-rows: subgrid;
+  row-gap: 0; align-self: stretch; background: none; border: 0; border-radius: 0;
+  overflow: visible; }
+.sc-settings-card > .sc-card-h, .sc-settings-card > .sc-settings-links {
+  background: hsl(var(--sc-card));
+  border: var(--sc-border-w) solid hsl(var(--sc-border)); }
+.sc-settings-card > .sc-card-h { border-bottom: 0;
+  border-radius: var(--sc-radius) var(--sc-radius) 0 0; }
+.sc-settings-card > .sc-settings-links { align-self: start; border-top: 0;
+  overflow: hidden; border-radius: 0 0 var(--sc-radius) var(--sc-radius); }
+.sc-settings-card .sc-card-h { padding-bottom: 14px;
+  border-bottom: 1px solid hsl(var(--sc-border) / .35); }
+.sc-settings-links { list-style: none; margin: 0; padding: 0; }
+.sc-settings-links li + li { border-top: 1px solid hsl(var(--sc-border) / .35); }
+.sc-settings-links a { display: block; padding: 11px 20px; font-size: 15px;
+  color: hsl(var(--sc-primary)); text-decoration: none; }
+.sc-settings-links a:hover { background: hsl(var(--sc-muted) / .5); text-decoration: underline; }
+.sc-settings-links a:focus-visible { outline: 2px solid hsl(var(--sc-primary)); outline-offset: -2px; }
+
+/* Admin -> Coordinates: the tree on the left, what resolves at the picked
+   place on the right. The tree panel stretches to the tables' height when it
+   is the shorter one. Selection is a fill plus bold text and aria-current,
+   never colour alone; the level is a letter badge and its name as a title. */
+.sc-coord { display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch; }
+.sc-coord-tree { flex: 1 1 260px; max-width: 340px; min-width: 0; padding: 12px; display: flex;
+  flex-direction: column; gap: 2px; }
+/* Names keep one line at their full length; the list scrolls sideways. */
+.sc-coord-tree-list { overflow-x: auto; display: flex; flex-direction: column; gap: 2px; }
+.sc-coord-tree .sc-input { margin-bottom: 8px; }
+.sc-coord-label { font-weight: 600; margin: 2px 4px 6px; }
+.sc-coord-row { display: flex; align-items: center; gap: 2px; width: max-content; min-width: 100%; }
+.sc-coord-caret { flex: 0 0 28px; height: 28px; display: inline-flex; align-items: center;
+  justify-content: center; border: 0; border-radius: var(--sc-radius-sm); background: none;
+  color: hsl(var(--sc-muted-fg)); font: inherit; font-size: 14px; cursor: pointer; }
+button.sc-coord-caret:hover { background: hsl(var(--sc-muted)); color: hsl(var(--sc-fg)); }
+button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); outline-offset: -2px; }
+.sc-coord-node { display: flex; align-items: center; gap: 8px; flex: 1 0 auto;
+  min-height: 40px; padding: 6px 10px; border: 0; border-radius: var(--sc-radius-sm);
+  background: none; color: hsl(var(--sc-fg)); font: inherit; text-align: left; cursor: pointer;
+  white-space: nowrap; }
+.sc-coord-node:hover { background: hsl(var(--sc-muted)); }
+.sc-coord-node:focus-visible { outline: 2px solid hsl(var(--sc-ring)); outline-offset: -2px; }
+.sc-coord-node[aria-current="true"] { background: hsl(var(--sc-primary) / .12); font-weight: 600; }
+.sc-coord-badge { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  width: 20px; height: 20px; border-radius: 50%; font-size: 11px; font-weight: 700; }
+.sc-coord-badge[data-level="space"] { background: #ede9fe; color: #5b21b6; }
+.sc-coord-badge[data-level="network"] { background: #e0f2fe; color: #075985; }
+.sc-coord-badge[data-level="region"] { background: #dcfce7; color: #166534; }
+.sc-coord-badge[data-level="island"] { background: #ffedd5; color: #9a3412; }
+.sc-coord-badge[data-level="environment"] { background: #e0e7ff; color: #3730a3; }
+.sc-dark .sc-coord-badge[data-level="space"] { background: #2e2350; color: #c4b5fd; }
+.sc-dark .sc-coord-badge[data-level="network"] { background: #0f2a3d; color: #7dd3fc; }
+.sc-dark .sc-coord-badge[data-level="region"] { background: #0f2e1d; color: #86efac; }
+.sc-dark .sc-coord-badge[data-level="island"] { background: #3a2410; color: #fdba74; }
+.sc-dark .sc-coord-badge[data-level="environment"] { background: #1e2448; color: #a5b4fc; }
+.sc-coord-main { flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+/* Stacked, each full width: side by side the naming table was too narrow
+   for its host/cname columns. */
+.sc-coord-panel { min-width: 0; }
+.sc-coord-table th, .sc-coord-table td { white-space: nowrap; }
+/* Compact on purpose: a dense reference view, smaller than the app's 17px tables. */
+.sc-coord-tree, .sc-coord-tree .sc-input { font-size: 14px; }
+.sc-coord-label { font-size: 13px; }
+.sc-coord-panel .sc-card-title { font-size: 16px; }
+.sc-coord-panel .sc-card-desc { font-size: 13px; }
+.sc-coord-table td { font-size: 14px; padding: 9px 12px; }
+.sc-coord-table th { padding: 9px 12px; }
+.sc-coord-table .sc-mono { font-family: var(--sc-font-mono, ui-monospace, monospace); font-size: .92em; }
+/* The space's domain sits on its own line: it is one value, not a host and a
+   cname, so it never shares the table's columns. */
+.sc-coord-domain { display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 12px 14px; margin-bottom: 14px; border: 1px solid hsl(var(--sc-border));
+  border-radius: var(--sc-radius-sm); background: hsl(var(--sc-muted) / .4); }
+.sc-coord-domain-label { font-size: 12px; font-weight: 600; letter-spacing: .04em;
+  text-transform: uppercase; color: hsl(var(--sc-muted-fg)); }
+.sc-coord-domain-value { margin-left: 24px; font-size: 15px; font-weight: 600; }
+.sc-coord-domain-of { margin-left: auto; display: inline-flex; align-items: center; gap: 8px;
+  font-size: 13px; white-space: nowrap; }
+.sc-coord-level { display: inline-flex; align-items: center; gap: 8px; }
+.sc-coord-over { color: #8a4b0f; }
+.sc-dark .sc-coord-over { color: #f2b56b; }
+/* Quota page: three usage rings per location card. Track and arc are theme
+   tokens, so light and dark both hold; an unsynced ring is track only. */
+.sc-quota-pickers { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 20px; }
+.sc-quota-pickers .sc-field { flex: 0 1 280px; min-width: 200px; }
+/* Wide enough for "✓ Saved", so the button keeps its size when it switches. */
+.sc-input:disabled { opacity: .5; cursor: not-allowed; }
+/* Admin › Sidebar visibility: one row per sidebar page, draggable. */
+.sc-navset-k { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: hsl(var(--sc-muted-fg)); padding: 12px 4px 6px; }
+.sc-navset-list { list-style: none; margin: 0; padding: 0; border: var(--sc-border-w) solid hsl(var(--sc-border)); border-radius: var(--sc-radius); }
+.sc-navset-row { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid hsl(var(--sc-border)); background: hsl(var(--sc-card)); }
+.sc-navset-row:last-child { border-bottom: 0; }
+.sc-navset-row.off { opacity: .75; }
+.sc-navset-row.locked .sc-seg { opacity: .5; }
+.sc-navset-row.dragging { background: hsl(var(--sc-accent)); outline: 2px dashed hsl(var(--sc-primary)); outline-offset: -2px; }
+.sc-navset-grip { width: 24px; height: 36px; flex: none; display: flex; align-items: center; justify-content: center; background: none; border: 0; padding: 0; color: hsl(var(--sc-muted-fg)); cursor: grab; }
+.sc-navset-grip:focus-visible { outline: 2px solid hsl(var(--sc-ring)); }
+.sc-navset-ic { width: 32px; height: 32px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 6px; background: hsl(var(--sc-muted)); }
+.sc-navset-ic svg { width: 18px; height: 18px; }
+.sc-navset-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.sc-navset-title { font-weight: 600; display: flex; align-items: center; gap: 10px; }
+.sc-navset-path { font-size: 12px; color: hsl(var(--sc-muted-fg)); }
+.sc-navset-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 28px; padding-top: 20px; border-top: 1px solid hsl(var(--sc-border)); }
+.sc-seg { display: inline-flex; flex: none; border: var(--sc-border-w) solid hsl(var(--sc-border)); border-radius: var(--sc-radius); overflow: hidden; }
+.sc-seg button { font: inherit; font-size: 13px; font-weight: 600; min-height: 36px; padding: 0 12px; background: transparent; color: hsl(var(--sc-fg)); border: 0; border-right: 1px solid hsl(var(--sc-border)); cursor: pointer; }
+.sc-seg button:last-child { border-right: 0; }
+.sc-seg button:disabled { cursor: not-allowed; }
+.sc-seg button.on { background: hsl(var(--sc-primary)); color: hsl(var(--sc-primary-fg)); }
+.sc-seg button.on-nobody { background: hsl(var(--sc-muted)); color: hsl(var(--sc-fg)); }
+.sc-seg button:focus-visible { outline: 2px solid hsl(var(--sc-ring)); outline-offset: -2px; }
+/* The preview drawer, from the right. */
+.sc-drawer-backdrop { position: fixed; inset: 0; z-index: 1300; background: hsl(0 0% 0% / .5); }
+.sc-drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 1301; width: min(520px, 100vw); box-sizing: border-box; overflow-y: auto; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; background: hsl(var(--sc-card)); color: hsl(var(--sc-card-fg)); border-left: var(--sc-border-w) solid hsl(var(--sc-border)); box-shadow: var(--sc-shadow); }
+.sc-drawer-h { display: flex; justify-content: space-between; align-items: center; }
+/* One grid for both columns: the titles share a row and the lists share a
+   row, so a title that wraps on one side cannot push its list down. */
+.sc-navset-pvs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto; grid-auto-flow: column; column-gap: 16px; row-gap: 8px; align-items: start; }
+.sc-navset-pv { display: contents; }
+.sc-navset-pv-title { font-size: 13px; font-weight: 600; align-self: end; }
+.sc-navset-pv-list { list-style: none; margin: 0; padding: 8px; border: var(--sc-border-w) solid hsl(var(--sc-border)); border-radius: var(--sc-radius); background: hsl(var(--sc-bg)); }
+/* One line per entry, so the same entry sits at the same height in both. */
+.sc-navset-pv-list li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; font-size: 13px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sc-navset-pv-list li > span { flex: none; display: flex; }
+.sc-navset-pv-list svg { width: 16px; height: 16px; }
+@media (prefers-reduced-motion: no-preference) {
+  .sc-drawer { animation: sc-drawer-in .2s steps(12) both; }
+}
+@keyframes sc-drawer-in { from { transform: translateX(100%); } }
+.sc-quota-caption { margin-top: 4px; font-size: 13px; white-space: nowrap; }
+.sc-quota-save { min-width: 7.5em; justify-content: center; text-align: center; }
+.sc-quota-rings { display: flex; flex-wrap: wrap; justify-content: space-around; gap: 24px; }
+.sc-quota-ring { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.sc-quota-ring-label { font-weight: 700; font-size: 15px; }
+.sc-quota-ring-dial { position: relative; width: 170px; height: 170px; }
+.sc-quota-ring-dial svg { display: block; }
+.sc-quota-ring-track { fill: none; stroke: hsl(var(--sc-border)); }
+.sc-quota-ring-arc { fill: none; stroke: hsl(var(--sc-primary)); }
+/* The fill animation (arc and number) lives in QuotaRing.tsx: stepped, eased
+   out, and only with motion allowed. */
+.sc-quota-ring-centre { position: absolute; inset: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; text-align: center; }
+.sc-quota-ring-centre b { font-size: 28px; line-height: 1.1; }
+.sc-quota-ring-centre span { font-size: 13px; color: hsl(var(--sc-muted-fg)); }
+.sc-quota-legend { margin: 0; padding: 0; list-style: none; font-size: 13px; text-align: center; }
+.sc-quota-legend li { display: flex; align-items: center; gap: 6px; }
+.sc-quota-key { display: inline-block; width: 10px; height: 10px; background: hsl(var(--sc-border)); }
+.sc-quota-key-used { background: hsl(var(--sc-primary)); }
+.sc-quota-limits { display: flex; flex-direction: column; gap: 14px; }
+.sc-quota-limit-row { display: flex; align-items: center; gap: 10px; }
+.sc-quota-limit-current { width: 96px; flex: none; font-size: 13px; }
+.sc-quota-limit-row .sc-input { width: 124px; }
+.sc-field-error { color: hsl(var(--sc-destructive)); font-size: 13px; margin-top: 4px; }
+.sc-input[aria-invalid="true"] { border-color: hsl(var(--sc-destructive)); }
+.sc-quota-change { margin-top: 16px; }
+.sc-quota-change-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+.sc-quota-change .sc-table tbody tr.sc-quota-change-row td { background: hsl(var(--sc-success) / .08); }
+.sc-quota-delta { color: hsl(var(--sc-success)); font-weight: 700; }
+.sc-quota-delta-down { color: hsl(var(--sc-destructive)); font-weight: 700; }
 `;

@@ -66,8 +66,9 @@ backend log, not the request state.
 
 ## The sidebar is decluttering, not access control
 
-Three routes are offered to admins only — **APIs** (`/api-docs`), **Register
-Existing Component** (`/catalog-import`) and **Visualizer** (`/visualizer`).
+Operator tools are offered to admins only — **APIs** (`/api-docs`), **Register
+Existing Component** (`/catalog-import`), **Visualizer** (`/admin/visualizer`)
+and **Maintenance** (`/admin/maintenance`), all linked from **Admin settings**.
 They are operator tooling, and a self-service user has no errand that starts
 there. The list lives in `plugins/platform-ui/src/navVisibility.ts`, and the
 admin test is the same group membership the backend policy uses.

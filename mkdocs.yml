@@ -27,12 +27,14 @@ nav:
       - Run the production image locally: how-to/run-the-production-image.md
       - Deploy to Kubernetes with Helm: how-to/deploy-with-helm.md
       - Prepare for production: how-to/prepare-for-production.md
+      - Migrate from config-api: how-to/migrate-from-config-api.md
   - Reference:
       - Plugins: reference/plugins.md
       - Annotations: reference/annotations.md
       - Submit tokens (<< >>): reference/tokens.md
       - Configuration keys: reference/configuration.md
       - Request model: reference/request-model.md
+      - Config API (/api/config): reference/config-api.md
   - Explanation:
       - Architecture: explanation/architecture.md
       - Request lifecycle: explanation/request-lifecycle.md

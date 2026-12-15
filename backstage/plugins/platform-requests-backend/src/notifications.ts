@@ -56,7 +56,7 @@ export function createNotifier(
     cleanupRequestGroup?: string;
   }) => [...new Set([...adminGroups, ...cleanupOwnerGroups(r)])];
 
-  return {
+  const notifier = {
     async approvalNeeded(r: {
       id: number;
       kind: string;
@@ -182,6 +182,12 @@ export function createNotifier(
     // Alert the requester when their request changes state after a decision
     // (approved → workflow running, or rejected).
     async decided(r: PlatformRequest) {
+      // Ended inside the decision (an internal action, or a submit that
+      // failed): no workflow, so the poller never sends `finished` — do it here.
+      if (r.state === 'SUCCEEDED' || r.state === 'FAILED') {
+        await notifier.finished(r, r.state === 'SUCCEEDED');
+        return;
+      }
       const map: Record<
         string,
         { title: string; sev: 'normal' | 'high' } | undefined
@@ -263,4 +269,5 @@ export function createNotifier(
       }
     },
   };
+  return notifier;
 }

@@ -115,7 +115,9 @@ function EditNode({
         tabIndex={0}
         aria-expanded={open}
         onClick={() => setOpen(o => !o)}
-        onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && setOpen(o => !o)}
+        onKeyDown={e =>
+          (e.key === 'Enter' || e.key === ' ') && setOpen(o => !o)
+        }
       >
         <span className="sc-json-chevron">{open ? '▾' : '▸'}</span>
         {name !== undefined && <span className="sc-json-key">{name}: </span>}
@@ -208,7 +210,9 @@ export function JsonEditTree({
           Collapse all
         </button>
       </div>
-      <div key={gen}>
+      {/* Always left to right, as JsonTree: JSON mirrored under dir="rtl" is
+          unreadable. */}
+      <div dir="ltr" key={gen}>
         <EditNode
           value={data}
           path={[]}

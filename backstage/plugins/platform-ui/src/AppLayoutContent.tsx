@@ -1,12 +1,13 @@
 import { ReactNode, useEffect } from 'react';
 import { Link, SidebarPage } from '@backstage/core-components';
 import ArrowBackIcon from '@material-ui/icons/ArrowBack';
-import { useLocation } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { MaintenanceGate } from './MaintenanceGate';
 import { usePlutoLanguage } from './language';
 
 const LAST_NON_FORM_PATH_KEY = 'pluto:last-non-template-form-path';
 const TEMPLATE_FORM_PREFIX = '/create/templates/';
+const OLD_TEMPLATE_LISTS = new Set(['/create', '/create/templates']);
 
 function isTemplateForm(pathname: string) {
   const normalized = pathname.replace(/\/+$/, '');
@@ -35,7 +36,7 @@ function returnPathFromStorage() {
 
 function TemplateFormReturnLink() {
   const location = useLocation();
-  const { isHebrew, t } = usePlutoLanguage();
+  const { t } = usePlutoLanguage();
   const selectedTemplate = isTemplateForm(location.pathname);
 
   useEffect(() => {
@@ -50,17 +51,23 @@ function TemplateFormReturnLink() {
     }
   }, [location.hash, location.pathname, location.search, selectedTemplate]);
 
+  // The old scaffolder template list is replaced by the request catalog. A
+  // search link (Home's join/create project) still needs the list itself.
+  if (
+    !location.search &&
+    OLD_TEMPLATE_LISTS.has(location.pathname.replace(/\/+$/, ''))
+  )
+    return <Navigate to="/request-catalog" replace />;
   if (!selectedTemplate) return null;
 
   const returnPath = returnPathFromStorage();
   const label = t('Back to previous page');
 
   return (
-    <div className="sc-template-return-wrap" dir={isHebrew ? 'rtl' : 'ltr'}>
+    <div className="sc-template-return-wrap">
       <Link
         to={returnPath}
-        className="sc-link sc-request-back sc-template-return"
-        dir={isHebrew ? 'rtl' : 'ltr'}
+        className="sc-btn sc-btn-outline sc-template-return"
       >
         <ArrowBackIcon aria-hidden="true" fontSize="small" />
         <span>{label}</span>

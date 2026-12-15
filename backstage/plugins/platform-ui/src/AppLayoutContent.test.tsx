@@ -2,6 +2,7 @@ import '@testing-library/jest-dom';
 import { fireEvent, screen } from '@testing-library/react';
 import { Link } from '@backstage/core-components';
 import { renderInTestApp } from '@backstage/test-utils';
+import { useLocation } from 'react-router-dom';
 import { AppLayoutContent } from './AppLayoutContent';
 import { useMaintenance } from './useMaintenance';
 import { useIsAdmin } from './useIsAdmin';
@@ -80,13 +81,36 @@ describe('AppLayoutContent', () => {
     expect(back).toHaveAttribute('href', '/request-catalog');
   });
 
-  it('does not show the return action on the template list', async () => {
+  it.each(['/create', '/create/templates', '/create/'])(
+    'sends the old template list %s to the request catalog',
+    async path => {
+      mockMaintenance.mockReturnValue(false);
+      mockIsAdmin.mockReturnValue(false);
+      const Where = () => <p>at {useLocation().pathname}</p>;
+      await renderLayout(path, <Where />);
+
+      expect(
+        await screen.findByText('at /request-catalog'),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('link', { name: 'Back to previous page' }),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it('keeps a template search link on the list', async () => {
     mockMaintenance.mockReturnValue(false);
     mockIsAdmin.mockReturnValue(false);
-    await renderLayout('/create/templates');
+    const Where = () => <p>at {useLocation().pathname}</p>;
+    await renderLayout('/create/templates?filters%5Btext%5D=member', <Where />);
+    expect(screen.getByText('at /create/templates')).toBeInTheDocument();
+  });
 
-    expect(
-      screen.queryByRole('link', { name: 'Back to previous page' }),
-    ).not.toBeInTheDocument();
+  it('leaves the other scaffolder pages alone', async () => {
+    mockMaintenance.mockReturnValue(false);
+    mockIsAdmin.mockReturnValue(false);
+    const Where = () => <p>at {useLocation().pathname}</p>;
+    await renderLayout('/create/tasks', <Where />);
+    expect(screen.getByText('at /create/tasks')).toBeInTheDocument();
   });
 });
