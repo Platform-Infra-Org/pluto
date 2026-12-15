@@ -99,10 +99,12 @@ postgres:
 oidc:
   metadataUrl: https://sso.example.com/realms/platform/.well-known/openid-configuration
   clientId: backstage
-  # The sign-in resolver. The default maps the email local part to the catalog
-  # user name; if your directory's uid differs from the email local part, use
-  # a resolver keyed on a stable claim instead.
-  signInResolver: emailLocalPartMatchingUserEntityName
+  # The OIDC provider must expose the AD sAMAccountName in UserInfo.
+  # Optional Backstage built-in resolver override.
+  signInResolver: ""
+  signInMapping:
+    claim: sAMAccountName
+    match: entityName
   # Extra scopes beyond openid/profile/email.
   additionalScopes: []
 

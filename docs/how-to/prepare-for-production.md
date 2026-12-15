@@ -45,9 +45,10 @@ secret manager.
 - Set `auth.environment: production` and add a `production:` block under the
   `oidc` provider — the demo only defines `development:`.
 - Leave `backend.auth.dangerouslyDisableDefaultAuthPolicy` **unset**.
-- The sign-in resolver (`emailLocalPartMatchingUserEntityName`) assumes the email
-  local part equals the LDAP `uid`. Confirm that holds in your directory, or
-  switch to a resolver keyed on a stable claim.
+- Configure the OIDC client to return the claim selected in
+  `oidc.signInMapping` as a string in UserInfo. The chart defaults to
+  matching the directory-managed `sAMAccountName` to the catalog user name. See
+  [Identity and LDAP](../explanation/identity-and-ldap.md).
 
 ## 3. Replace the local demo services
 
