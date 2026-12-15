@@ -60,6 +60,9 @@ spec:
             git config user.email platform@backstage.local
             git config user.name 'Platform (git-ops)'
             mkdir -p resources
+            # Keep the first creation date if the file is being re-created.
+            CREATED_AT=$(sed -n 's/^ *platform.io\/created-at: *"\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "resources/$NAME.yaml" 2>/dev/null || true)
+            [ -n "$CREATED_AT" ] || CREATED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
             cat > "resources/$NAME.yaml" <<YAML
             apiVersion: backstage.io/v1alpha1
             kind: Resource
@@ -68,6 +71,7 @@ spec:
               annotations:
                 platform.io/resource-type: $TYPE
                 platform.io/resource-data: dir:./$NAME-data.json
+                platform.io/created-at: "$CREATED_AT"
             spec:
               type: $TYPE
               owner: $OWNER
