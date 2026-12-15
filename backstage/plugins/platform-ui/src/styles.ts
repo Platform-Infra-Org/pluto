@@ -3421,7 +3421,12 @@ tr[id^="cleanup-target-"] { scroll-margin-top: 24px; }
 /* Admin hub: a settings index. A card per area, its links as full-width rows
    with a rule between them, the way settings indexes read. */
 .sc-settings-grid { display: grid; gap: 20px; align-items: start;
-  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); }
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); grid-auto-rows: auto auto; }
+/* Each card spans two rows of the grid (header, links) through subgrid, so the
+   headers in a row share one height and every card's first link lines up,
+   however long a description runs. */
+.sc-settings-card { display: grid; grid-row: span 2; grid-template-rows: subgrid;
+  row-gap: 0; align-self: stretch; align-content: start; }
 .sc-settings-card .sc-card-h { padding-bottom: 14px;
   border-bottom: 1px solid hsl(var(--sc-border) / .35); }
 .sc-settings-links { list-style: none; margin: 0; padding: 0; }
