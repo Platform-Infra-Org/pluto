@@ -1272,22 +1272,21 @@ export async function createRouter(
     }
   };
 
-  router.get('/nav-visibility', async (req, res) => {
-    await httpAuth.credentials(req, { allow: ['user', 'service'] });
-    res.json({
-      overrides: await readNavOverrides(),
-      order: await readNavOrder(),
-    });
-  });
+  // An admin-set default ("Set as new default"): what Reset returns to and
+  // what the editor's "changed" marks compare with. Null means the built-in
+  // defaults in navVisibility.ts.
+  const readNavDefaults = async () => {
+    try {
+      const d = JSON.parse((await store.getSetting('nav-defaults')) ?? 'null');
+      return d && typeof d === 'object' ? d : null;
+    } catch {
+      return null;
+    }
+  };
 
-  router.put('/nav-visibility', async (req, res) => {
-    const credentials = await httpAuth.credentials(req, { allow: ['user'] });
-    const { isAdmin } = await principalResolver(credentials);
-    if (!isAdmin)
-      throw new NotAllowedError(
-        'Only platform admins may change sidebar visibility',
-      );
-    const body = req.body?.overrides;
+  // Validates `{ overrides, order? }`; a missing order keeps `fallbackOrder`.
+  const parseNavSettings = (raw: any, fallbackOrder: string[]) => {
+    const body = raw?.overrides;
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       throw new InputError('overrides must be an object of href → audience');
     }
@@ -1302,23 +1301,52 @@ export async function createRouter(
       if (href === '/admin') continue;
       overrides[href] = audience as string;
     }
-    // The sidebar order, as hrefs. Optional: a body without it keeps the
-    // saved order. Admin is left out: it is always last.
-    let order = await readNavOrder();
-    if (req.body?.order !== undefined) {
-      const raw = req.body.order;
+    // The sidebar order, as hrefs. Admin is left out: it is always last.
+    let order = fallbackOrder;
+    if (raw.order !== undefined) {
+      const list = raw.order;
       if (
-        !Array.isArray(raw) ||
-        raw.length > 200 ||
-        raw.some(h => typeof h !== 'string' || !h.startsWith('/'))
+        !Array.isArray(list) ||
+        list.length > 200 ||
+        list.some(h => typeof h !== 'string' || !h.startsWith('/'))
       ) {
         throw new InputError('order must be a list of routes');
       }
-      order = [...new Set(raw as string[])].filter(h => h !== '/admin');
+      order = [...new Set(list as string[])].filter(h => h !== '/admin');
     }
+    return { overrides, order };
+  };
+
+  router.get('/nav-visibility', async (req, res) => {
+    await httpAuth.credentials(req, { allow: ['user', 'service'] });
+    res.json({
+      overrides: await readNavOverrides(),
+      order: await readNavOrder(),
+      defaults: await readNavDefaults(),
+    });
+  });
+
+  router.put('/nav-visibility', async (req, res) => {
+    const credentials = await httpAuth.credentials(req, { allow: ['user'] });
+    const { isAdmin } = await principalResolver(credentials);
+    if (!isAdmin)
+      throw new NotAllowedError(
+        'Only platform admins may change sidebar visibility',
+      );
+    const { overrides, order } = parseNavSettings(
+      req.body,
+      await readNavOrder(),
+    );
+    // Optional: an object sets a new default, null goes back to the built-in
+    // one, absent keeps what is saved.
+    let defaults = await readNavDefaults();
+    if (req.body?.defaults === null) defaults = null;
+    else if (req.body?.defaults !== undefined)
+      defaults = parseNavSettings(req.body.defaults, []);
     await store.setSetting('nav-visibility', JSON.stringify(overrides));
     await store.setSetting('nav-order', JSON.stringify(order));
-    res.json({ overrides, order });
+    await store.setSetting('nav-defaults', JSON.stringify(defaults));
+    res.json({ overrides, order, defaults });
   });
 
   return router;

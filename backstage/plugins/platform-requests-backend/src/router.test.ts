@@ -2047,7 +2047,7 @@ describe('createRouter', () => {
       const { app } = await adminApp();
       const res = await request(app).get('/nav-visibility').send();
       expect(res.status).toBe(200);
-      expect(res.body).toEqual({ overrides: {}, order: [] });
+      expect(res.body).toEqual({ overrides: {}, order: [], defaults: null });
     });
 
     it("stores an admin's overrides, dropping any for the Admin tab", async () => {
@@ -2067,6 +2067,7 @@ describe('createRouter', () => {
       expect(get.body).toEqual({
         overrides: { '/api-docs': 'all', '/catalog': 'nobody' },
         order: [],
+        defaults: null,
       });
     });
 
@@ -2111,6 +2112,31 @@ describe('createRouter', () => {
         .set('Authorization', asAdmin)
         .send({ overrides });
       expect(res.status).toBe(400);
+    });
+
+    it('sets a new default, keeps it when a save leaves it out, and clears it with null', async () => {
+      const { app } = await adminApp();
+      const put = (body: object) =>
+        request(app)
+          .put('/nav-visibility')
+          .set('Authorization', asAdmin)
+          .send(body);
+      const mine = {
+        overrides: { '/catalog': 'nobody' },
+        order: ['/quota', '/'],
+      };
+      await put({ ...mine, defaults: mine });
+      await put({ overrides: {} });
+      let get = await request(app).get('/nav-visibility').send();
+      expect(get.body.defaults).toEqual(mine);
+      expect(get.body.overrides).toEqual({});
+
+      expect(
+        (await put({ overrides: {}, defaults: { overrides: 'x' } })).status,
+      ).toBe(400);
+      await put({ overrides: {}, defaults: null });
+      get = await request(app).get('/nav-visibility').send();
+      expect(get.body.defaults).toBeNull();
     });
 
     it('refuses a non-admin', async () => {

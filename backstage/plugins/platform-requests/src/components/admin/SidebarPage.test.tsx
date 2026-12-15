@@ -14,9 +14,12 @@ import {
   fetchApiRef,
 } from '@backstage/core-plugin-api';
 import { setNavEntries } from '@internal/plugin-platform-ui';
-import { SidebarPage } from './SidebarPage';
+import { movedHrefs, SidebarPage } from './SidebarPage';
 
-function renderPage(saved: Record<string, string> = { '/catalog': 'nobody' }) {
+function renderPage(
+  saved: Record<string, string> = { '/catalog': 'nobody' },
+  defaults: unknown = null,
+) {
   setNavEntries([
     { href: '/', title: 'Home' },
     { href: '/admin', title: 'Admin' },
@@ -29,7 +32,7 @@ function renderPage(saved: Record<string, string> = { '/catalog': 'nobody' }) {
   const fetch = jest.fn(async (_url: string, init?: RequestInit) => {
     const body = init?.body
       ? JSON.parse(String(init.body))
-      : { overrides: saved, order: [] };
+      : { overrides: saved, order: [], defaults };
     return new Response(JSON.stringify(body), { status: 200 });
   });
   render(
@@ -142,5 +145,63 @@ describe('Admin › Sidebar visibility', () => {
     expect(
       screen.queryByRole('dialog', { name: 'Sidebar preview' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('marks a moved page as location changed and a re-picked one as visibility changed', async () => {
+    renderPage({});
+    await screen.findByText('Quota');
+    expect(screen.queryByText(/changed$/)).not.toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('button', { name: /Move Quota/ }), {
+      key: 'ArrowUp',
+    });
+    pick('APIs', 'Admins only');
+    const badges = (title: string) =>
+      within(
+        screen.getByRole('group', { name: `${title} shown to` }).closest('li')!,
+      )
+        .queryAllByText(/changed$/)
+        .map(b => b.textContent);
+    expect(badges('Quota')).toEqual(['location changed']);
+    expect(badges('Requests')).toEqual([]); // pushed down a slot, not moved
+    expect(badges('APIs')).toEqual(['visibility changed']);
+  });
+
+  it('sets the current layout as the new default, which Reset then returns to', async () => {
+    const mine = { overrides: { '/catalog': 'nobody' }, order: ['/quota'] };
+    const fetch = renderPage({ '/catalog': 'nobody' });
+    await screen.findByText('Quota');
+    fireEvent.keyDown(screen.getByRole('button', { name: /Move Quota/ }), {
+      key: 'ArrowUp',
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Set as new default' }));
+    await screen.findByRole('button', { name: '✓ Saved' });
+    const body = putBody(fetch);
+    expect(body.defaults).toEqual({
+      overrides: body.overrides,
+      order: body.order,
+    });
+    // At the new default: nothing is marked and there is nothing to reset.
+    expect(screen.queryByText(/changed$/)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Reset to defaults' }),
+    ).toBeDisabled();
+    expect(mine.overrides).toEqual(body.overrides);
+  });
+});
+
+describe('movedHrefs', () => {
+  it('names only what moved, not what it pushed aside', () => {
+    expect([...movedHrefs(['a', 'b', 'c', 'd'], ['d', 'a', 'b', 'c'])]).toEqual(
+      ['d'],
+    );
+    expect([...movedHrefs(['a', 'b', 'c'], ['a', 'b', 'c'])]).toEqual([]);
+    // A one-step swap: the page dragged this session is the one named.
+    const swap = ['b', 'a', 'c'];
+    expect([...movedHrefs(['a', 'b', 'c'], swap, new Set(['b']))]).toEqual([
+      'b',
+    ]);
+    expect([...movedHrefs(['a', 'b', 'c'], swap, new Set(['a']))]).toEqual([
+      'a',
+    ]);
   });
 });

@@ -25,6 +25,42 @@ import {
 } from '@internal/plugin-platform-ui';
 import { AdminChrome } from './AdminChrome';
 
+const NO_DEFAULTS: NavSettings = { overrides: {}, order: [] };
+
+/**
+ * The hrefs that moved from `before` to `after`: everything outside the
+ * largest set kept in the same relative order. Dragging one page marks that
+ * page, not every page it pushed down a slot. A one-step swap could be either
+ * page, so the ones in `dragged` (moved this session) are marked first.
+ */
+export function movedHrefs(
+  before: string[],
+  after: string[],
+  dragged: Set<string> = new Set(),
+): Set<string> {
+  const pos = after.map(h => before.indexOf(h));
+  // Heaviest increasing subsequence of `pos`, O(n²): a sidebar is short.
+  // Each kept page weighs 1000, a dragged one 999, so ties drop dragged ones.
+  const weight = after.map((h): number => (dragged.has(h) ? 999 : 1000));
+  const best = [...weight];
+  const prev = pos.map(() => -1);
+  pos.forEach((p, i) => {
+    for (let j = 0; j < i; j++)
+      if (pos[j] < p && best[j] + weight[i] > best[i]) {
+        best[i] = best[j] + weight[i];
+        prev[i] = j;
+      }
+  });
+  const kept = new Set<string>();
+  for (let i = best.indexOf(Math.max(0, ...best)); i !== -1; i = prev[i])
+    kept.add(after[i]);
+  return new Set(after.filter(h => !kept.has(h)));
+}
+
+const same = (a: NavSettings, b: NavSettings) =>
+  JSON.stringify([a.order, Object.entries(a.overrides).sort()]) ===
+  JSON.stringify([b.order, Object.entries(b.overrides).sort()]);
+
 const LABEL: Record<NavAudience, string> = {
   all: 'All users',
   admins: 'Admins only',
@@ -45,11 +81,14 @@ export function SidebarPage() {
   const grafana = isGrafanaConfigured(config);
   const entries = useNavEntries();
   const [draft, setDraft] = useState<NavSettings>();
+  // The admin-set default, if any ("Set as new default"); else the built-in.
+  const [defaults, setDefaults] = useState<NavSettings | null>(null);
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>(
     'idle',
   );
   const [preview, setPreview] = useState(false);
   const [dragged, setDragged] = useState<string>();
+  const [touched, setTouched] = useState<Set<string>>(new Set());
   const drawer = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -58,9 +97,12 @@ export function SidebarPage() {
       const base = await discovery.getBaseUrl('platform-requests');
       const res = await fetchApi.fetch(`${base}/nav-visibility`);
       if (!res.ok) throw new Error(`${res.status}`);
-      const body = (await res.json()) as Partial<NavSettings>;
-      if (live)
-        setDraft({ overrides: body.overrides ?? {}, order: body.order ?? [] });
+      const body = (await res.json()) as Partial<NavSettings> & {
+        defaults?: NavSettings | null;
+      };
+      if (!live) return;
+      setDraft({ overrides: body.overrides ?? {}, order: body.order ?? [] });
+      setDefaults(body.defaults ?? null);
     })().catch(() => live && setState('error'));
     return () => {
       live = false;
@@ -94,6 +136,17 @@ export function SidebarPage() {
     LOCKED_NAV_HREFS.includes(href)
       ? 'admins'
       : draft?.overrides[href] ?? defaultNavAudience(href);
+  const baseline = defaults ?? NO_DEFAULTS;
+  const defaultAudienceOf = (href: string): NavAudience =>
+    baseline.overrides[href] ?? defaultNavAudience(href);
+  const unlocked = (list: NavEntry[]) =>
+    list.map(e => e.href).filter(h => !LOCKED_NAV_HREFS.includes(h));
+  const moved = movedHrefs(
+    unlocked(orderNavItems(offered, baseline.order)),
+    unlocked(ordered),
+    touched,
+  );
+  const atDefault = !draft || same(draft, baseline);
   const shown = ordered.filter(e => audienceOf(e.href) !== 'nobody');
   const hidden = ordered.filter(e => audienceOf(e.href) === 'nobody');
 
@@ -112,7 +165,8 @@ export function SidebarPage() {
 
   // Moves `href` to where `target` is, in the full order (hidden pages
   // included, so they come back where they were).
-  const move = (href: string, target: string) =>
+  const move = (href: string, target: string) => {
+    setTouched(t => new Set(t).add(href));
     edit(d => {
       const hrefs = orderNavItems(offered, d.order)
         .map(e => e.href)
@@ -123,6 +177,7 @@ export function SidebarPage() {
       hrefs.splice(to, 0, ...hrefs.splice(from, 1));
       return { ...d, order: hrefs };
     });
+  };
 
   const movable = shown.filter(e => !LOCKED_NAV_HREFS.includes(e.href));
   const onGripKey = (e: KeyboardEvent, href: string) => {
@@ -134,7 +189,9 @@ export function SidebarPage() {
     move(href, next.href);
   };
 
-  const save = async (settings: NavSettings) => {
+  const save = async (
+    settings: NavSettings & { defaults?: NavSettings | null },
+  ) => {
     setState('saving');
     try {
       const base = await discovery.getBaseUrl('platform-requests');
@@ -144,9 +201,13 @@ export function SidebarPage() {
         body: JSON.stringify(settings),
       });
       if (!res.ok) throw new Error(`${res.status}`);
-      const body = (await res.json()) as NavSettings;
-      setDraft(body);
-      publishNavSettings(body);
+      const body = (await res.json()) as NavSettings & {
+        defaults: NavSettings | null;
+      };
+      const current = { overrides: body.overrides, order: body.order };
+      setDraft(current);
+      setDefaults(body.defaults ?? null);
+      publishNavSettings(current);
       setState('saved');
     } catch {
       setState('error');
@@ -156,7 +217,9 @@ export function SidebarPage() {
   const row = (e: NavEntry) => {
     const locked = LOCKED_NAV_HREFS.includes(e.href);
     const audience = audienceOf(e.href);
-    const changed = !locked && !!draft && e.href in draft.overrides;
+    const visibilityChanged =
+      !locked && !!draft && audience !== defaultAudienceOf(e.href);
+    const locationChanged = moved.has(e.href);
     const canMove = !locked && audience !== 'nobody';
     const dragProps = canMove
       ? {
@@ -200,7 +263,10 @@ export function SidebarPage() {
         <span className="sc-navset-name">
           <span className="sc-navset-title">
             {e.title}
-            {changed && <Badge tone="warning">changed</Badge>}
+            {locationChanged && <Badge tone="warning">location changed</Badge>}
+            {visibilityChanged && (
+              <Badge tone="warning">visibility changed</Badge>
+            )}
           </span>
           <span className="sc-navset-path">
             {e.href}
@@ -219,7 +285,7 @@ export function SidebarPage() {
               aria-pressed={audience === a}
               className={audience === a ? `on on-${a}` : ''}
               disabled={locked}
-              title={a === defaultNavAudience(e.href) ? 'Default' : undefined}
+              title={a === defaultAudienceOf(e.href) ? 'Default' : undefined}
               onClick={() => choose(e.href, a)}
             >
               {LABEL[a]}
@@ -282,14 +348,18 @@ export function SidebarPage() {
               <div className="sc-navset-actions">
                 <Button
                   variant="outline"
-                  onClick={() => save({ overrides: {}, order: [] })}
-                  disabled={
-                    state === 'saving' ||
-                    (!Object.keys(draft.overrides).length &&
-                      !draft.order.length)
-                  }
+                  onClick={() => save(baseline)}
+                  disabled={state === 'saving' || atDefault}
                 >
                   Reset to defaults
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => save({ ...draft, defaults: draft })}
+                  disabled={state === 'saving' || atDefault}
+                  title="Save this layout and make it what Reset returns to"
+                >
+                  Set as new default
                 </Button>
                 <Button
                   className="sc-quota-save"
