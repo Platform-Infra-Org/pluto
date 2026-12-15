@@ -1735,13 +1735,8 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
   color: hsl(var(--sc-primary)) !important;
 }
 .sc-route-create [class*="MuiStepper-root"] + div {
-  width: min(100%, 840px);
-  margin: 0 auto 20px;
+  margin: 0 0 20px;
   padding: 22px clamp(14px, 3vw, 28px) !important;
-}
-.sc-route-create [class*="MuiStepper-root"] + div form {
-  max-width: 760px;
-  margin-inline: auto;
 }
 .sc-route-create [class*="MuiStepper-root"] + div [class*="MuiFormControl-root"] {
   width: 100%;
