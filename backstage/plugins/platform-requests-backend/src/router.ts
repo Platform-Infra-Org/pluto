@@ -1252,5 +1252,47 @@ export async function createRouter(
     res.json({ enabled });
   });
 
+  // Admin › Sidebar visibility: who each sidebar entry is offered to, by href.
+  // Decluttering, not access control — a hidden route still resolves if
+  // typed, as with the built-in defaults (navVisibility.ts).
+  const readNavOverrides = async (): Promise<Record<string, string>> => {
+    try {
+      return JSON.parse((await store.getSetting('nav-visibility')) ?? '{}');
+    } catch {
+      return {};
+    }
+  };
+
+  router.get('/nav-visibility', async (req, res) => {
+    await httpAuth.credentials(req, { allow: ['user', 'service'] });
+    res.json({ overrides: await readNavOverrides() });
+  });
+
+  router.put('/nav-visibility', async (req, res) => {
+    const credentials = await httpAuth.credentials(req, { allow: ['user'] });
+    const { isAdmin } = await principalResolver(credentials);
+    if (!isAdmin)
+      throw new NotAllowedError(
+        'Only platform admins may change sidebar visibility',
+      );
+    const body = req.body?.overrides;
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      throw new InputError('overrides must be an object of href → audience');
+    }
+    const overrides: Record<string, string> = {};
+    for (const [href, audience] of Object.entries(body)) {
+      if (!href.startsWith('/')) throw new InputError(`Not a route: ${href}`);
+      if (!['all', 'admins', 'nobody'].includes(audience as string)) {
+        throw new InputError(`${href}: audience must be all, admins or nobody`);
+      }
+      // The Admin tab is fixed to admins: hiding it would lock admins out of
+      // this very screen.
+      if (href === '/admin') continue;
+      overrides[href] = audience as string;
+    }
+    await store.setSetting('nav-visibility', JSON.stringify(overrides));
+    res.json({ overrides });
+  });
+
   return router;
 }

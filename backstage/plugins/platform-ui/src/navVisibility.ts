@@ -46,18 +46,52 @@ export const ADMIN_NAV_HREFS = ['/admin'];
  */
 export const GRAFANA_NAV_HREFS = ['/dashboard'];
 
+/** Who a sidebar item is offered to. */
+export type NavAudience = 'all' | 'admins' | 'nobody';
+
+/** Admin overrides, by href, from Admin settings › Sidebar visibility. */
+export type NavOverrides = Record<string, NavAudience>;
+
+export const NAV_AUDIENCES: NavAudience[] = ['all', 'admins', 'nobody'];
+
+/**
+ * The Admin tab itself is always admins-only: offering it to everyone would
+ * show a page non-admins cannot use, and hiding it would lock every admin out
+ * of the screen that could undo it.
+ */
+export const LOCKED_NAV_HREFS = ['/admin'];
+
+/** Who an item is offered to before any admin override. */
+export function defaultNavAudience(href: string): NavAudience {
+  if (HIDDEN_NAV_HREFS.includes(href)) return 'nobody';
+  if (ADMIN_NAV_HREFS.includes(href)) return 'admins';
+  return 'all';
+}
+
+/** The audience in force: an admin override if there is one, else the default. */
+export function navAudience(
+  href: string,
+  overrides?: NavOverrides,
+): NavAudience {
+  if (LOCKED_NAV_HREFS.includes(href)) return 'admins';
+  return overrides?.[href] ?? defaultNavAudience(href);
+}
+
 /**
  * `isAdmin` is undefined while the identity is still loading, which counts as
  * not-an-admin — the admin links appearing a beat after the rest is a smaller
  * flaw than them showing to everyone and then vanishing. `grafanaConfigured`
- * defaults to false for the same reason.
+ * defaults to false for the same reason. A Grafana tab stays hidden without
+ * Grafana whatever the override: it would only redirect home.
  */
 export function navItemVisible(
   href: string,
   isAdmin: boolean | undefined,
   grafanaConfigured: boolean = false,
+  overrides?: NavOverrides,
 ): boolean {
-  if (HIDDEN_NAV_HREFS.includes(href)) return false;
   if (GRAFANA_NAV_HREFS.includes(href) && !grafanaConfigured) return false;
-  return isAdmin === true || !ADMIN_NAV_HREFS.includes(href);
+  const audience = navAudience(href, overrides);
+  if (audience === 'nobody') return false;
+  return audience === 'all' || isAdmin === true;
 }

@@ -22,6 +22,7 @@ import { NavContentBlueprint } from '@backstage/plugin-app-react';
 import { PlatformMark } from './components';
 import { screenName, Flavour } from './flavour';
 import { navItemVisible } from './navVisibility';
+import { setNavEntries, useNavOverrides } from './navSettings';
 import { useIsAdmin } from './useIsAdmin';
 import { isGrafanaConfigured } from './grafana';
 import { usePlutoLanguage } from './language';
@@ -149,6 +150,16 @@ function CustomNav({ navItems }: { navItems: any }) {
   const identityApi = useApi(identityApiRef);
   const isAdmin = useIsAdmin();
   const grafanaConfigured = isGrafanaConfigured(config);
+  const overrides = useNavOverrides();
+  // The full list, before any filtering, for Admin › Sidebar visibility.
+  // Collected as the items pass through the renderer below: every item does,
+  // pinned (take) and the rest alike, including the ones it then hides.
+  const allEntries: { href: string; title: string }[] = [];
+  useEffect(() =>
+    setNavEntries(
+      [...allEntries].sort((a, b) => a.title.localeCompare(b.title)),
+    ),
+  );
   const { isHebrew, t, setLanguage } = usePlutoLanguage();
   const flavour: Flavour =
     config.getOptionalString('app.branding.flavour') === 'fantasy'
@@ -166,9 +177,11 @@ function CustomNav({ navItems }: { navItems: any }) {
     }
   };
   const bag = navItems.withComponent((item: any) => {
+    allEntries.push({ href: item.href, title: item.title });
     // Some routes are never offered here, and some only to admins — see
     // navVisibility.ts for which, and why.
-    if (!navItemVisible(item.href, isAdmin, grafanaConfigured)) return null;
+    if (!navItemVisible(item.href, isAdmin, grafanaConfigured, overrides))
+      return null;
     const isRequests = item.href === '/requests';
     const active =
       isActive(pathname, item.href) ||
@@ -183,9 +196,7 @@ function CustomNav({ navItems }: { navItems: any }) {
         title={label}
         aria-label={label}
         aria-current={active ? current : undefined}
-        className={`sc-nav-item${
-          active ? ' active' : ''
-        }`}
+        className={`sc-nav-item${active ? ' active' : ''}`}
       >
         <span className="sc-nav-ic" aria-hidden="true">
           {item.icon}

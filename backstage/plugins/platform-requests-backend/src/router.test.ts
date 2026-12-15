@@ -2036,6 +2036,64 @@ describe('createRouter', () => {
     });
   });
 
+  describe('sidebar visibility', () => {
+    const adminApp = () =>
+      makeApp({
+        result: AuthorizeResult.ALLOW,
+        principalResolver: async () => ({ isAdmin: true, groups: [] }),
+      });
+
+    it('has no overrides until an admin saves some', async () => {
+      const { app } = await adminApp();
+      const res = await request(app).get('/nav-visibility').send();
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ overrides: {} });
+    });
+
+    it("stores an admin's overrides, dropping any for the Admin tab", async () => {
+      const { app } = await adminApp();
+      const put = await request(app)
+        .put('/nav-visibility')
+        .set('Authorization', asAdmin)
+        .send({
+          overrides: {
+            '/api-docs': 'all',
+            '/catalog': 'nobody',
+            '/admin': 'nobody',
+          },
+        });
+      expect(put.status).toBe(200);
+      const get = await request(app).get('/nav-visibility').send();
+      expect(get.body).toEqual({
+        overrides: { '/api-docs': 'all', '/catalog': 'nobody' },
+      });
+    });
+
+    it.each([
+      ['an unknown audience', { '/catalog': 'everyone' }],
+      ['a key that is not a route', { catalog: 'all' }],
+      ['a list', ['/catalog']],
+    ])('400s %s', async (_name, overrides) => {
+      const { app } = await adminApp();
+      const res = await request(app)
+        .put('/nav-visibility')
+        .set('Authorization', asAdmin)
+        .send({ overrides });
+      expect(res.status).toBe(400);
+    });
+
+    it('refuses a non-admin', async () => {
+      const { app } = await makeApp({
+        result: AuthorizeResult.ALLOW,
+        principalResolver: async () => ({ isAdmin: false, groups: [] }),
+      });
+      const res = await request(app)
+        .put('/nav-visibility')
+        .send({ overrides: { '/catalog': 'nobody' } });
+      expect(res.status).toBe(403);
+    });
+  });
+
   describe('the maintenance gate on POST /requests', () => {
     // A stub, so the catalog is not needed: 'boss' is an admin, 'dev' is not.
     const adminLookup = async (ref: string) => ref === 'boss';

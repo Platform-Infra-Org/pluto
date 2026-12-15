@@ -66,3 +66,16 @@ export {
 } from './grafana';
 export type { DashboardTarget, GrafanaRequestContext } from './grafana';
 export { fileFormField } from './FileField';
+export {
+  NAV_AUDIENCES,
+  LOCKED_NAV_HREFS,
+  defaultNavAudience,
+  navAudience,
+} from './navVisibility';
+export type { NavAudience, NavOverrides } from './navVisibility';
+export {
+  publishNavOverrides,
+  setNavEntries,
+  useNavEntries,
+} from './navSettings';
+export type { NavEntry } from './navSettings';

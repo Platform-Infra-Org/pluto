@@ -1,4 +1,4 @@
-import { ADMIN_NAV_HREFS, navItemVisible } from './navVisibility';
+import { ADMIN_NAV_HREFS, navAudience, navItemVisible } from './navVisibility';
 
 describe('navItemVisible', () => {
   it('offers ordinary routes to everyone', () => {
@@ -53,5 +53,48 @@ describe('grafana-backed routes', () => {
   it('leaves ordinary routes alone regardless of grafana', () => {
     expect(navItemVisible('/catalog', false, false)).toBe(true);
     expect(navItemVisible('/requests', false, false)).toBe(true);
+  });
+});
+
+describe('admin overrides', () => {
+  it('returns a default-hidden route to everyone, or to admins only', () => {
+    expect(
+      navItemVisible('/api-docs', false, false, { '/api-docs': 'all' }),
+    ).toBe(true);
+    const admins = { '/catalog-import': 'admins' } as const;
+    expect(navItemVisible('/catalog-import', false, false, admins)).toBe(false);
+    expect(navItemVisible('/catalog-import', undefined, false, admins)).toBe(
+      false,
+    );
+    expect(navItemVisible('/catalog-import', true, false, admins)).toBe(true);
+  });
+
+  it('hides an ordinary route from everyone, admins included', () => {
+    const o = { '/catalog': 'nobody' } as const;
+    expect(navItemVisible('/catalog', true, false, o)).toBe(false);
+    expect(navItemVisible('/catalog', false, false, o)).toBe(false);
+  });
+
+  it('never lets an override touch the Admin tab', () => {
+    expect(navAudience('/admin', { '/admin': 'nobody' })).toBe('admins');
+    expect(navItemVisible('/admin', false, false, { '/admin': 'all' })).toBe(
+      false,
+    );
+    expect(navItemVisible('/admin', true, false, { '/admin': 'nobody' })).toBe(
+      true,
+    );
+  });
+
+  it('keeps the Grafana tab hidden without Grafana, whatever the override', () => {
+    expect(
+      navItemVisible('/dashboard', true, false, { '/dashboard': 'all' }),
+    ).toBe(false);
+  });
+
+  it('falls back to the defaults for routes it does not name', () => {
+    expect(
+      navItemVisible('/create', true, false, { '/catalog': 'admins' }),
+    ).toBe(false);
+    expect(navItemVisible('/requests', false, false, {})).toBe(true);
   });
 });
