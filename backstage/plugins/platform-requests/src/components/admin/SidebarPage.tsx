@@ -199,7 +199,8 @@ export function SidebarPage() {
         </span>
         <span className="sc-navset-name">
           <span className="sc-navset-title">
-            {e.title} {changed && <Badge tone="warning">changed</Badge>}
+            {e.title}
+            {changed && <Badge tone="warning">changed</Badge>}
           </span>
           <span className="sc-navset-path">
             {e.href}
