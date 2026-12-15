@@ -9,17 +9,12 @@ import {
 import { parseEntityRef, type Entity } from '@backstage/catalog-model';
 import { Link } from '@backstage/core-components';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
-import {
-  Request,
-  isTerminal,
-  projectLabel,
-} from '@internal/plugin-platform-common';
+import { Request, isTerminal } from '@internal/plugin-platform-common';
 import {
   Page,
   Card,
   PlutoMark,
   PixelStar,
-  identityOption,
   usePlutoLanguage,
 } from '@internal/plugin-platform-ui';
 import { requestsApiRef } from '../api';
@@ -69,8 +64,7 @@ function useHomeIdentity() {
 
       // A project is a catalog group in namespace `default`: the same rule
       // the config API uses for quota, so both agree on what "your
-      // projects" are. Names are not a reliable signal: prod imports AD
-      // groups by sAMAccountName, which has no PLATFORM_ prefix.
+      // projects" are. Other directory groups live in other namespaces.
       const refs = [...new Set(account.ownershipEntityRefs)].filter(ref => {
         const { kind, namespace } = parseEntityRef(ref);
         return kind === 'group' && namespace === 'default';
@@ -91,17 +85,15 @@ function useHomeIdentity() {
           displayName?.displayName?.trim() ||
           profileInfo?.displayName?.trim() ||
           parseEntityRef(account.userEntityRef).name,
+        // Shown by name, as the quota screens show them. Not the display
+        // name: for projects that is the AD description.
         projects: refs
-          .map((ref, index) => {
-            const groupEntity = groups[index] as Entity | undefined;
-            const pickerLabel = groupEntity
-              ? identityOption(groupEntity, 'spec.profile.displayName').label
-              : '';
-            return {
-              ref,
-              name: projectLabel(pickerLabel || parseEntityRef(ref).name),
-            };
-          })
+          .map((ref, index) => ({
+            ref,
+            name:
+              (groups[index] as Entity | undefined)?.metadata.name ??
+              parseEntityRef(ref).name,
+          }))
           .sort((a, b) => a.name.localeCompare(b.name)),
       };
     }
@@ -175,15 +167,11 @@ function PlatformProjects({
                   <bdi dir="ltr" translate="no">
                     Pluto
                   </bdi>{' '}
-                  מוצגים הפרויקטים לפי החברות שלך בקבוצות{' '}
+                  מוצגים הפרויקטים שאתם חברים בקבוצת ה־
                   <bdi dir="ltr" translate="no">
                     Active Directory
                   </bdi>{' '}
-                  ששמן מתחיל ב־
-                  <bdi dir="ltr" translate="no">
-                    <code>PLATFORM_</code>
-                  </bdi>
-                  .
+                  שלהם.
                 </p>
                 <p>
                   <strong>מה החברות מאפשרת?</strong> החברות בקבוצות עוזרת לקבוע
@@ -193,13 +181,9 @@ function PlatformProjects({
             ) : (
               <>
                 <p>
-                  <strong>Which projects appear here?</strong> Pluto lists
-                  projects based on your membership in Active Directory groups
-                  whose names start with{' '}
-                  <bdi dir="ltr" translate="no">
-                    <code>PLATFORM_</code>
-                  </bdi>
-                  .
+                  <strong>Which projects appear here?</strong> Pluto lists the
+                  projects whose Active Directory project group you are a member
+                  of.
                 </p>
                 <p>
                   <strong>What does membership provide?</strong> Group

@@ -215,21 +215,6 @@ describe('GET /quotas/projects', () => {
       search: 'search',
     });
   });
-
-  it('labels PLATFORM_ groups without the prefix, unless two would share a label', async () => {
-    const res = await request(
-      await app({
-        listProjects: async () => ['PLATFORM_platform', 'PLATFORM_x', 'x'],
-      }),
-    )
-      .get('/quotas/projects')
-      .set('Authorization', as(ADMIN));
-    expect(res.body).toEqual({
-      platform: 'PLATFORM_platform',
-      PLATFORM_x: 'PLATFORM_x',
-      x: 'x',
-    });
-  });
 });
 
 describe('GET /quotas/locations', () => {

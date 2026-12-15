@@ -1,4 +1,3 @@
-import { projectLabel } from '@internal/plugin-platform-common';
 import { useEffect, useState } from 'react';
 import { useApi } from '@backstage/core-plugin-api';
 import { Badge, Button, Card, CardBody } from '@internal/plugin-platform-ui';
@@ -90,7 +89,7 @@ function Row({
   };
   return (
     <tr>
-      <td>{projectLabel(row.project)}</td>
+      <td>{row.project}</td>
       <td>
         {row.label ?? row.location}
         {row.stale && (
@@ -225,7 +224,6 @@ function Quotas() {
       (!pickL || r.location === pickL) &&
       (!q ||
         r.project.toLowerCase().includes(q) ||
-        projectLabel(r.project).toLowerCase().includes(q) ||
         (r.label ?? r.location).toLowerCase().includes(q)),
   );
 
@@ -267,9 +265,7 @@ function Quotas() {
                 >
                   <option value="">All projects</option>
                   {projects.map(p => (
-                    <option key={p} value={p}>
-                      {projectLabel(p)}
-                    </option>
+                    <option key={p}>{p}</option>
                   ))}
                 </select>
               </div>

@@ -21,17 +21,17 @@ function renderHome(
       metadata: { name: 'gaia' },
       spec: { profile: { displayName: 'גאיה' } },
     },
-    // As prod imports it: named by sAMAccountName, no PLATFORM_ prefix.
+    // Projects as imported: in namespace default, the display name filled
+    // from the AD description.
     'group:default/platform': {
       kind: 'Group',
       metadata: { name: 'platform' },
-      spec: { profile: { displayName: 'platform' } },
+      spec: { profile: { displayName: 'Platform team infrastructure' } },
     },
-    // As dev names it.
-    'group:default/platform_checkout': {
+    'group:default/checkout': {
       kind: 'Group',
-      metadata: { name: 'PLATFORM_Checkout' },
-      spec: { profile: { displayName: 'PLATFORM_Checkout' } },
+      metadata: { name: 'Checkout' },
+      spec: { profile: { displayName: 'Checkout service' } },
     },
   };
   const getEntitiesByRefs = jest.fn(
@@ -132,9 +132,9 @@ it('greets the user, shows their groups in namespace default as projects, and om
   const lookup = renderHome([
     'user:default/gaia',
     'group:default/platform',
-    'group:default/platform_checkout',
-    'group:default/platform_checkout',
-    'group:engineering/elsewhere',
+    'group:default/checkout',
+    'group:default/checkout',
+    'group:groups/elsewhere',
   ]);
 
   const heading = await screen.findByRole('heading', { name: 'Hi גאיה' });
@@ -145,11 +145,13 @@ it('greets the user, shows their groups in namespace default as projects, and om
     entityRefs: [
       'user:default/gaia',
       'group:default/platform',
-      'group:default/platform_checkout',
+      'group:default/checkout',
     ],
   });
+  // By name, as quota shows them; the description is not the name.
   expect(screen.getByText('platform')).toBeVisible();
   expect(screen.getByText('Checkout')).toBeVisible();
+  expect(screen.queryByText('Platform team infrastructure')).toBeNull();
   expect(
     screen.queryByRole('heading', { name: 'Your platform projects' }),
   ).toBeNull();
@@ -159,7 +161,7 @@ it('greets the user, shows their groups in namespace default as projects, and om
 });
 
 it('offers the configured onboarding links when the user has no project groups', async () => {
-  renderHome(['group:engineering/elsewhere']);
+  renderHome(['group:groups/elsewhere']);
 
   const join = await screen.findByRole<HTMLAnchorElement>('link', {
     name: 'Join an existing project',
