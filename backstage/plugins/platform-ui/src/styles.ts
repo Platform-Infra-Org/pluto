@@ -3232,10 +3232,12 @@ h1, h2, h3, h4, h5, h6,
 .sc-skip-link:focus-visible { outline: 2px solid hsl(var(--sc-ring)); }
 
 /* Match Pluto's request-page back link, aligned to the language's start edge. */
-.sc-template-return-wrap { box-sizing: border-box; display: flex; justify-content: flex-start; width: min(100%, 1200px); margin: 0 auto; padding: 16px 32px 0; }
-.sc-template-return { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; }
+/* Template form: the back button replaces the scaffolder's own header
+   (Create › Templates breadcrumbs and its tabs), lined up with the form card. */
+.sc-template-return-wrap { display: flex; padding: 24px 24px 0; }
+.sc .sc-template-return { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding-inline: 12px 16px; font-size: 14px; font-weight: 600; text-decoration: none; }
 .sc-template-return svg { flex: 0 0 auto; }
-.sc-template-return[dir="rtl"] svg { transform: scaleX(-1); }
+#platform-page-content:has(> .sc-template-return-wrap) > .bui-PluginHeader { display: none; }
 
 /* The resize handle: a 6px hit area straddling the nav's right edge, showing a
    2px accent line on hover/focus. Wider than it looks, because a 2px target is
@@ -3416,7 +3418,7 @@ tr[id^="cleanup-target-"] { scroll-margin-top: 24px; }
 .sc-page[dir="rtl"] [dir="ltr"] .sc-table { direction: ltr; }
 .sc-page[dir="rtl"] :is(input, textarea, select)[dir="auto"] { text-align: start; }
 @media (max-width: 640px) {
-  .sc-template-return-wrap { padding: 12px 16px 0; }
+  .sc-template-return-wrap { padding: 16px 16px 0; }
   .sc .sc-request-catalog .sc-header { margin-bottom: 18px; }
   .sc .sc-request-catalog-step-heading { align-items: flex-start; }
   .sc .sc-request-catalog-card { min-height: 88px; padding: 14px; gap: 11px; }
