@@ -143,7 +143,8 @@ data:
         {{- toYaml .Values.platform.rbac | nindent 8 }}
       cleanup:
         enabled: {{ .Values.platform.cleanup.enabled }}
-        namespace: {{ .Values.platform.cleanup.namespace | default .Values.argo.namespace }}
+        # The registry lives with the workflows it records.
+        namespace: {{ .Values.argo.namespace }}
         configMap: {{ .Values.platform.cleanup.configMap | default "cleanup-registry" }}
       secrets:
         enabled: {{ .Values.platform.secrets.enabled }}

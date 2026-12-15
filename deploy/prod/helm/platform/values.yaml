@@ -152,9 +152,7 @@ platform:
   cleanup:
     # Enables cleanup registry polling and cleanup queues/actions in Pluto.
     enabled: true
-    # Namespace of the cleanup registry ConfigMap. Empty: argo.namespace.
-    namespace: ""
-    # Name of the cleanup registry ConfigMap.
+    # Name of the cleanup registry ConfigMap, in argo.namespace.
     configMap: cleanup-registry
   rbac:
     adminGroups: [group:default/platform-admins]

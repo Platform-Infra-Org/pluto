@@ -51,7 +51,6 @@ subjects:
     namespace: {{ .Release.Namespace }}
 {{- end }}
 {{- if .Values.platform.cleanup.enabled }}
-{{- $cleanupNs := .Values.platform.cleanup.namespace | default .Values.argo.namespace }}
 ---
 {{/*
 Cleanup reads its registry ConfigMap and nothing else: `get` on that one
@@ -61,7 +60,7 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
   name: {{ include "platform.fullname" . }}-cleanup
-  namespace: {{ $cleanupNs }}
+  namespace: {{ .Values.argo.namespace }}
   labels:
     {{- include "platform.labels" . | nindent 4 }}
 rules:
@@ -74,7 +73,7 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: {{ include "platform.fullname" . }}-cleanup
-  namespace: {{ $cleanupNs }}
+  namespace: {{ .Values.argo.namespace }}
   labels:
     {{- include "platform.labels" . | nindent 4 }}
 roleRef:
