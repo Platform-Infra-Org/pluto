@@ -3526,11 +3526,15 @@ button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); ou
 .sc-drawer-backdrop { position: fixed; inset: 0; z-index: 1300; background: hsl(0 0% 0% / .5); }
 .sc-drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 1301; width: min(520px, 100vw); box-sizing: border-box; overflow-y: auto; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; background: hsl(var(--sc-card)); color: hsl(var(--sc-card-fg)); border-left: var(--sc-border-w) solid hsl(var(--sc-border)); box-shadow: var(--sc-shadow); }
 .sc-drawer-h { display: flex; justify-content: space-between; align-items: center; }
-.sc-navset-pvs { display: flex; flex-wrap: wrap; gap: 16px; }
-.sc-navset-pv { flex: 1 1 200px; }
-.sc-navset-pv-title { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+/* One grid for both columns: the titles share a row and the lists share a
+   row, so a title that wraps on one side cannot push its list down. */
+.sc-navset-pvs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto; grid-auto-flow: column; column-gap: 16px; row-gap: 8px; align-items: start; }
+.sc-navset-pv { display: contents; }
+.sc-navset-pv-title { font-size: 13px; font-weight: 600; align-self: end; }
 .sc-navset-pv-list { list-style: none; margin: 0; padding: 8px; border: var(--sc-border-w) solid hsl(var(--sc-border)); border-radius: var(--sc-radius); background: hsl(var(--sc-bg)); }
-.sc-navset-pv-list li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; font-size: 13px; }
+/* One line per entry, so the same entry sits at the same height in both. */
+.sc-navset-pv-list li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; font-size: 13px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sc-navset-pv-list li > span { flex: none; display: flex; }
 .sc-navset-pv-list svg { width: 16px; height: 16px; }
 @media (prefers-reduced-motion: no-preference) {
   .sc-drawer { animation: sc-drawer-in .2s steps(12) both; }
