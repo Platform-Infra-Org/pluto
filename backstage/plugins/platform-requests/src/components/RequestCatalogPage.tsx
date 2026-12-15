@@ -273,7 +273,8 @@ export function RequestCatalogPage() {
   let backTo: string | undefined;
   if (category && !resourceKey) backTo = '/request-catalog';
   else if (category && !operation) backTo = urlFor({ category });
-  else if (category) backTo = urlFor({ category, resource: resourceKey });
+  else if (category)
+    backTo = urlFor({ category, resource: resourceKey ?? undefined });
 
   return (
     <Page>
