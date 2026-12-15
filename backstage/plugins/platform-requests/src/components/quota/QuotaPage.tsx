@@ -1,3 +1,4 @@
+import { projectLabel } from '@internal/plugin-platform-common';
 import { useEffect, useState } from 'react';
 import { useApi } from '@backstage/core-plugin-api';
 import { ButtonLink, PluginHeader } from '@backstage/ui';
@@ -96,7 +97,9 @@ export function QuotaPage() {
                 onChange={e => setProject(e.target.value)}
               >
                 {projects.map(p => (
-                  <option key={p}>{p}</option>
+                  <option key={p} value={p}>
+                    {projectLabel(p)}
+                  </option>
                 ))}
               </select>
             </div>

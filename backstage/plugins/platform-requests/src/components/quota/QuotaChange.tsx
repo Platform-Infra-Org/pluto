@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useApi } from '@backstage/core-plugin-api';
-import { Request } from '@internal/plugin-platform-common';
+import { Request, projectLabel } from '@internal/plugin-platform-common';
 import { Limits, platformConfigApiRef } from '../../platformConfigApi';
 import { QUOTA_RESOURCES } from './QuotaLimitsField';
 
@@ -84,7 +84,9 @@ export function QuotaChange({ request }: { request: Request }) {
     <div className="sc-quota-change" dir="ltr">
       <div className="sc-quota-change-head">
         <b>Applied on approval · quota:set</b>
-        <span className="sc-muted">{`${project} · ${label}`}</span>
+        <span className="sc-muted">{`${projectLabel(
+          project,
+        )} · ${label}`}</span>
       </div>
       <div className="sc-table-wrap">
         <table className="sc-table">

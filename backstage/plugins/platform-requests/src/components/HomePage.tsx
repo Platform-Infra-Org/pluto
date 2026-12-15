@@ -9,7 +9,11 @@ import {
 import { parseEntityRef, type Entity } from '@backstage/catalog-model';
 import { Link } from '@backstage/core-components';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
-import { Request, isTerminal } from '@internal/plugin-platform-common';
+import {
+  Request,
+  isTerminal,
+  projectLabel,
+} from '@internal/plugin-platform-common';
 import {
   Page,
   Card,
@@ -89,12 +93,9 @@ function useHomeIdentity() {
             const pickerLabel = groupEntity
               ? identityOption(groupEntity, 'spec.profile.displayName').label
               : '';
-            const projectName = (pickerLabel || parseEntityRef(ref).name)
-              .replace(/^PLATFORM[_-]/i, '')
-              .trim();
             return {
               ref,
-              name: projectName || parseEntityRef(ref).name,
+              name: projectLabel(pickerLabel || parseEntityRef(ref).name),
             };
           })
           .sort((a, b) => a.name.localeCompare(b.name)),
@@ -229,11 +230,11 @@ function TourButton() {
       onClick={() => window.dispatchEvent(new Event('platform:quickstart'))}
     >
       {t('Take the tour')}
-        <span className="sc-tour-stars" aria-hidden="true">
-          {[0, 1, 2, 3, 4, 5].map(i => (
-            <PixelStar key={i} className={`sc-tour-star sc-tour-star-${i}`} />
-          ))}
-        </span>
+      <span className="sc-tour-stars" aria-hidden="true">
+        {[0, 1, 2, 3, 4, 5].map(i => (
+          <PixelStar key={i} className={`sc-tour-star sc-tour-star-${i}`} />
+        ))}
+      </span>
     </button>
   );
 }

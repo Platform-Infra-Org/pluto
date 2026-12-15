@@ -507,3 +507,5 @@ export function mayStopWorkflow(opts: {
       : 'Only the requester or an admin can stop this workflow',
   };
 }
+
+export { projectLabel } from './projectLabel';

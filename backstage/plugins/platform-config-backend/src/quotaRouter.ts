@@ -1,3 +1,4 @@
+import { projectLabel } from '@internal/plugin-platform-common';
 import {
   BackstageCredentials,
   HttpAuthService,
@@ -71,7 +72,18 @@ export function createQuotaRouter(opts: {
   router.get('/quotas/projects', async (req, res) => {
     const p = await principal(req);
     const mine = (await listProjects()).filter(x => isMember(p, x));
-    res.json(Object.fromEntries(mine.map(x => [x, x])));
+    // Label → group. Two groups that would share a label keep their names.
+    const labels = mine.map(projectLabel);
+    res.json(
+      Object.fromEntries(
+        mine.map((x, i) => [
+          labels.indexOf(labels[i]) === labels.lastIndexOf(labels[i])
+            ? labels[i]
+            : x,
+          x,
+        ]),
+      ),
+    );
   });
 
   router.get('/quotas/locations', async (_req, res) => {

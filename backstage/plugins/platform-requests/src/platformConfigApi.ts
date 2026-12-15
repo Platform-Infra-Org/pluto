@@ -107,9 +107,9 @@ export class PlatformConfigClient implements PlatformConfigApi {
     return (await this.json<{ projects: string[] }>(res)).projects;
   }
 
-  /** `{project: project}`: only the caller's projects (admins: all). */
+  /** `{label: group}`: only the caller's projects (admins: all). */
   async getQuotaProjects() {
-    return Object.keys(
+    return Object.values(
       await this.json<Record<string, string>>(
         await this.get('/quotas/projects'),
       ),
