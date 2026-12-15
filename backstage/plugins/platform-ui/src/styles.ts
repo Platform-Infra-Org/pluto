@@ -3549,7 +3549,7 @@ button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); ou
    all motion here, and only with motion allowed. The number and legend show
    the value either way. */
 @media (prefers-reduced-motion: no-preference) {
-  .sc-quota-ring-arc { animation: sc-ring-fill .6s steps(30) both; }
+  .sc-quota-ring-arc { animation: sc-ring-fill .3s steps(18) both; }
 }
 @keyframes sc-ring-fill { from { stroke-dasharray: 0 var(--sc-ring-c); } }
 .sc-quota-ring-centre { position: absolute; inset: 0; display: flex; flex-direction: column;
