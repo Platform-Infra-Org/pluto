@@ -141,9 +141,6 @@ export function SidebarPage() {
                               </option>
                             ))}
                           </select>{' '}
-                          {locked && (
-                            <span className="sc-muted">always admins</span>
-                          )}
                           {changed && <Badge tone="warning">changed</Badge>}
                         </td>
                       </tr>

@@ -3498,6 +3498,7 @@ button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); ou
 .sc-quota-pickers { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 20px; }
 .sc-quota-pickers .sc-field { flex: 0 1 280px; min-width: 200px; }
 /* Wide enough for "✓ Saved", so the button keeps its size when it switches. */
+.sc-input:disabled { opacity: .5; cursor: not-allowed; }
 .sc-quota-caption { margin-top: 4px; font-size: 13px; white-space: nowrap; }
 .sc-quota-save { min-width: 7.5em; justify-content: center; text-align: center; }
 .sc-quota-rings { display: flex; flex-wrap: wrap; justify-content: space-around; gap: 24px; }
@@ -3511,7 +3512,7 @@ button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); ou
    all motion here, and only with motion allowed. The number and legend show
    the value either way. */
 @media (prefers-reduced-motion: no-preference) {
-  .sc-quota-ring-arc { animation: sc-ring-fill .45s steps(9) both; }
+  .sc-quota-ring-arc { animation: sc-ring-fill .6s steps(30) both; }
 }
 @keyframes sc-ring-fill { from { stroke-dasharray: 0 var(--sc-ring-c); } }
 .sc-quota-ring-centre { position: absolute; inset: 0; display: flex; flex-direction: column;
