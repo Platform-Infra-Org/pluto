@@ -3564,13 +3564,8 @@ button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); ou
 .sc-quota-ring-dial svg { display: block; }
 .sc-quota-ring-track { fill: none; stroke: hsl(var(--sc-border)); }
 .sc-quota-ring-arc { fill: none; stroke: hsl(var(--sc-primary)); }
-/* The arc fills from 0 to its share when the rings appear: quick, stepped like
-   all motion here, and only with motion allowed. The number and legend show
-   the value either way. */
-@media (prefers-reduced-motion: no-preference) {
-  .sc-quota-ring-arc { animation: sc-ring-fill .3s steps(18) both; }
-}
-@keyframes sc-ring-fill { from { stroke-dasharray: 0 var(--sc-ring-c); } }
+/* The fill animation (arc and number) lives in QuotaRing.tsx: stepped, eased
+   out, and only with motion allowed. */
 .sc-quota-ring-centre { position: absolute; inset: 0; display: flex; flex-direction: column;
   align-items: center; justify-content: center; text-align: center; }
 .sc-quota-ring-centre b { font-size: 28px; line-height: 1.1; }

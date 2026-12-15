@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+
 const SIZE = 170;
 const STROKE = 16;
 const R = (SIZE - STROKE) / 2;
@@ -5,6 +7,42 @@ const C = 2 * Math.PI * R;
 
 /** At most one decimal, no trailing zero: 14, 2.5. */
 const fmt = (n: number) => String(Math.round(n * 10) / 10);
+
+const FILL_MS = 600;
+const FILL_STEPS = 18;
+
+/**
+ * Fill progress, 0 → 1, for the arc and the number together. Stepped like all
+ * motion here (equal 33ms ticks), but each tick covers less ground than the
+ * last, along an ease-out curve: it starts fast and settles into its value,
+ * the way chart libraries animate a donut, instead of moving at one speed and
+ * stopping dead. Without matchMedia (tests) or with reduced motion, it is
+ * simply full.
+ */
+export function useFillProgress(): number {
+  const animate =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: no-preference)').matches;
+  const [p, setP] = useState(animate ? 0 : 1);
+  useEffect(() => {
+    if (!animate) return undefined;
+    let raf = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const step = Math.min(
+        Math.floor(((now - start) / FILL_MS) * FILL_STEPS),
+        FILL_STEPS,
+      );
+      const t = step / FILL_STEPS;
+      setP(1 - (1 - t) ** 3); // ease-out cubic
+      if (step < FILL_STEPS) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [animate]);
+  return p;
+}
 
 /**
  * One usage ring. `used === null` means usage has never been synced: the ring
@@ -24,6 +62,10 @@ export function QuotaRing({
 }) {
   const known = used !== null;
   const share = known && limit > 0 ? Math.min(used / limit, 1) : 0;
+  const p = useFillProgress();
+  // The number counts up with the arc; whole numbers until it lands.
+  let shown = fmt(limit);
+  if (known) shown = p < 1 ? String(Math.round(used * p)) : fmt(used);
   const aria = known
     ? `${fmt(used)} of ${fmt(limit)} ${unit} used`
     : `limit ${fmt(limit)} ${unit}, usage unknown`;
@@ -52,15 +94,13 @@ export function QuotaRing({
               cy={SIZE / 2}
               r={R}
               strokeWidth={STROKE}
-              strokeDasharray={`${share * C} ${C}`}
-              // The fill animation (styles.ts) grows the arc from 0 to here.
-              style={{ ['--sc-ring-c' as string]: C }}
+              strokeDasharray={`${share * C * p} ${C}`}
               transform={`rotate(-90 ${SIZE / 2} ${SIZE / 2})`}
             />
           )}
         </svg>
         <div className="sc-quota-ring-centre" aria-hidden="true">
-          <b>{fmt(known ? used : limit)}</b>
+          <b>{shown}</b>
           <span>{known ? `of ${fmt(limit)} ${unit}` : `${unit} limit`}</span>
         </div>
       </div>
