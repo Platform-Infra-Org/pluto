@@ -199,6 +199,7 @@ function CustomNav({ navItems }: { navItems: any }) {
     const isRequests = item.href === '/requests';
     const active =
       isActive(pathname, item.href) ||
+      (item.href === '/create' && isActive(pathname, '/request-catalog')) ||
       (isRequests &&
         (isActive(pathname, '/create') ||
           isActive(pathname, '/request-catalog')));
@@ -207,7 +208,7 @@ function CustomNav({ navItems }: { navItems: any }) {
     return (
       <Link
         key={item.href}
-        to={item.href}
+        to={item.href === '/create' ? '/request-catalog' : item.href}
         title={label}
         aria-label={label}
         aria-current={active ? current : undefined}

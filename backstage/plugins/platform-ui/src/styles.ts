@@ -3237,6 +3237,9 @@ h1, h2, h3, h4, h5, h6,
 .sc-template-return-wrap { display: flex; padding: 24px 24px 0; }
 .sc .sc-template-return { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding-inline: 12px 16px; font-size: 14px; font-weight: 600; text-decoration: none; }
 .sc-template-return svg { flex: 0 0 auto; }
+.sc-template-return:dir(rtl) svg { transform: scaleX(-1); }
+.sc .sc-request-catalog > .sc-template-return { margin-block-end: 16px; }
+.sc .sc-request-catalog-section-title + .sc-request-catalog-grid { margin-block-start: 14px; }
 #platform-page-content:has(> .sc-template-return-wrap) > .bui-PluginHeader { display: none; }
 
 /* The resize handle: a 6px hit area straddling the nav's right edge, showing a
@@ -3373,9 +3376,6 @@ tr[id^="cleanup-target-"] { scroll-margin-top: 24px; }
    hierarchy clear without the scaffolder's decorative template artwork. */
 .sc .sc-request-catalog { width: 100%; max-width: 1280px; margin-inline: auto; }
 .sc .sc-request-catalog .sc-header { margin-bottom: 22px; }
-.sc .sc-request-catalog-back { display: inline-flex; margin: 0 0 12px; color: hsl(var(--sc-muted-fg)); font-size: 15px; font-weight: 600; text-decoration: none; }
-.sc .sc-request-catalog-back:hover { color: hsl(var(--sc-primary)); text-decoration: underline; }
-.sc .sc-request-catalog-back:focus-visible { outline: 2px solid hsl(var(--sc-ring)); outline-offset: 3px; border-radius: 3px; }
 .sc .sc-request-catalog-section-title { margin: 0; color: hsl(var(--sc-fg)); font: 700 21px/1.3 var(--sc-font-title); letter-spacing: -.02em; }
 .sc .sc-request-catalog-step-heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
 .sc .sc-request-catalog-eyebrow { margin: 0 0 5px; color: hsl(var(--sc-primary)); font-size: 15px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }

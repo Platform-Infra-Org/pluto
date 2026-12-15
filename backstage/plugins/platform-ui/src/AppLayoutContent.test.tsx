@@ -98,6 +98,14 @@ describe('AppLayoutContent', () => {
     },
   );
 
+  it('keeps a template search link on the list', async () => {
+    mockMaintenance.mockReturnValue(false);
+    mockIsAdmin.mockReturnValue(false);
+    const Where = () => <p>at {useLocation().pathname}</p>;
+    await renderLayout('/create/templates?filters%5Btext%5D=member', <Where />);
+    expect(screen.getByText('at /create/templates')).toBeInTheDocument();
+  });
+
   it('leaves the other scaffolder pages alone', async () => {
     mockMaintenance.mockReturnValue(false);
     mockIsAdmin.mockReturnValue(false);

@@ -51,8 +51,12 @@ function TemplateFormReturnLink() {
     }
   }, [location.hash, location.pathname, location.search, selectedTemplate]);
 
-  // The old scaffolder template list is replaced by the request catalog.
-  if (OLD_TEMPLATE_LISTS.has(location.pathname.replace(/\/+$/, '')))
+  // The old scaffolder template list is replaced by the request catalog. A
+  // search link (Home's join/create project) still needs the list itself.
+  if (
+    !location.search &&
+    OLD_TEMPLATE_LISTS.has(location.pathname.replace(/\/+$/, ''))
+  )
     return <Navigate to="/request-catalog" replace />;
   if (!selectedTemplate) return null;
 
