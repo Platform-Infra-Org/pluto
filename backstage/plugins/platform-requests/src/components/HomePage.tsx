@@ -67,9 +67,13 @@ function useHomeIdentity() {
         .catch(() => undefined);
       if (!account) return { name: (await profile)?.displayName?.trim() };
 
+      // A project is a catalog group in namespace `default`: the same rule
+      // the config API uses for quota, so both agree on what "your
+      // projects" are. Names are not a reliable signal: prod imports AD
+      // groups by sAMAccountName, which has no PLATFORM_ prefix.
       const refs = [...new Set(account.ownershipEntityRefs)].filter(ref => {
-        const { kind, name } = parseEntityRef(ref);
-        return kind === 'group' && /^platform_.+/i.test(name);
+        const { kind, namespace } = parseEntityRef(ref);
+        return kind === 'group' && namespace === 'default';
       });
       const [result, profileInfo] = await Promise.all([
         catalog
