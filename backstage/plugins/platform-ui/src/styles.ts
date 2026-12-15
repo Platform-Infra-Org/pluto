@@ -3424,9 +3424,19 @@ tr[id^="cleanup-target-"] { scroll-margin-top: 24px; }
   grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); grid-auto-rows: auto auto; }
 /* Each card spans two rows of the grid (header, links) through subgrid, so the
    headers in a row share one height and every card's first link lines up,
-   however long a description runs. */
+   however long a description runs. A subgrid always fills both rows, so the
+   card's surface is drawn on its two parts instead: the links part ends at its
+   last entry rather than at the tallest card's. */
 .sc-settings-card { display: grid; grid-row: span 2; grid-template-rows: subgrid;
-  row-gap: 0; align-self: stretch; align-content: start; }
+  row-gap: 0; align-self: stretch; background: none; border: 0; border-radius: 0;
+  overflow: visible; }
+.sc-settings-card > .sc-card-h, .sc-settings-card > .sc-settings-links {
+  background: hsl(var(--sc-card));
+  border: var(--sc-border-w) solid hsl(var(--sc-border)); }
+.sc-settings-card > .sc-card-h { border-bottom: 0;
+  border-radius: var(--sc-radius) var(--sc-radius) 0 0; }
+.sc-settings-card > .sc-settings-links { align-self: start; border-top: 0;
+  overflow: hidden; border-radius: 0 0 var(--sc-radius) var(--sc-radius); }
 .sc-settings-card .sc-card-h { padding-bottom: 14px;
   border-bottom: 1px solid hsl(var(--sc-border) / .35); }
 .sc-settings-links { list-style: none; margin: 0; padding: 0; }
