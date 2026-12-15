@@ -53,6 +53,8 @@ export function QuotaRing({
               r={R}
               strokeWidth={STROKE}
               strokeDasharray={`${share * C} ${C}`}
+              // The fill animation (styles.ts) grows the arc from 0 to here.
+              style={{ ['--sc-ring-c' as string]: C }}
               transform={`rotate(-90 ${SIZE / 2} ${SIZE / 2})`}
             />
           )}

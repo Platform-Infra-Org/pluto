@@ -2629,6 +2629,9 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
   max-width: calc(var(--sc-nav-w) - 16px);
   flex-wrap: wrap; justify-content: center; }
 .sc-picker-docked { cursor: default; touch-action: manipulation; }
+/* Collapsed, the footer stacks language over sign-out and grows to ~99px, so
+   the 74px dock above would sit on the language button. */
+:root[data-nav-collapsed='true'] .sc-picker-docked { bottom: 110px; }
 /* A movable floating picker drops its corner anchors after a drag, or it would
    be pinned by both edges and stretch instead of move. The docked sidebar
    picker never receives this attribute and stays above its footer. */
@@ -3401,6 +3404,8 @@ tr[id^="cleanup-target-"] { scroll-margin-top: 24px; }
 .sc-page[dir="rtl"] .sc-card-h,
 .sc-page[dir="rtl"] .sc-request-catalog-step-heading { text-align: right; }
 .sc-page[dir="rtl"] .sc-table { direction: rtl; }
+/* ...unless a block opted back into left to right (the quota change table). */
+.sc-page[dir="rtl"] [dir="ltr"] .sc-table { direction: ltr; }
 .sc-page[dir="rtl"] :is(input, textarea, select)[dir="auto"] { text-align: start; }
 @media (max-width: 640px) {
   .sc-template-return-wrap { padding: 12px 16px 0; }
@@ -3502,6 +3507,13 @@ button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); ou
 .sc-quota-ring-dial svg { display: block; }
 .sc-quota-ring-track { fill: none; stroke: hsl(var(--sc-border)); }
 .sc-quota-ring-arc { fill: none; stroke: hsl(var(--sc-primary)); }
+/* The arc fills from 0 to its share when the rings appear: quick, stepped like
+   all motion here, and only with motion allowed. The number and legend show
+   the value either way. */
+@media (prefers-reduced-motion: no-preference) {
+  .sc-quota-ring-arc { animation: sc-ring-fill .45s steps(9) both; }
+}
+@keyframes sc-ring-fill { from { stroke-dasharray: 0 var(--sc-ring-c); } }
 .sc-quota-ring-centre { position: absolute; inset: 0; display: flex; flex-direction: column;
   align-items: center; justify-content: center; text-align: center; }
 .sc-quota-ring-centre b { font-size: 28px; line-height: 1.1; }

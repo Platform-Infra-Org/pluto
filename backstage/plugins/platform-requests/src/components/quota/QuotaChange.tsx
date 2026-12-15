@@ -79,7 +79,9 @@ export function QuotaChange({ request }: { request: Request }) {
   });
 
   return (
-    <div className="sc-quota-change">
+    // Left to right on the Hebrew page too: the table is English, and RTL
+    // mirrored its numbers ("cores 60", "6+") and swapped the columns.
+    <div className="sc-quota-change" dir="ltr">
       <div className="sc-quota-change-head">
         <b>Applied on approval · quota:set</b>
         <span className="sc-muted">{`${project} · ${label}`}</span>

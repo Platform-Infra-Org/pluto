@@ -131,7 +131,9 @@ export function QuotaPage() {
                   {quota.usageStale && <Badge tone="warning">stale</Badge>}
                 </div>
               )}
-              <div className="sc-quota-rings">
+              {/* Keyed by what it shows, so the fill animation replays on
+                  every project or location change. */}
+              <div className="sc-quota-rings" key={`${project}/${location}`}>
                 <QuotaRing
                   label="CPU"
                   unit="cores"
