@@ -325,12 +325,6 @@ auth:
         clientId: backstage
         clientSecret: backstage-dev-secret
         prompt: auto
-        signIn:
-          resolvers:
-            # Map the local part of the Keycloak email (admin@… -> admin) to the
-            # seeded User entity, so the user's group memberships flow into the
-            # Backstage identity for RBAC.
-            - resolver: emailLocalPartMatchingUserEntityName
   # see https://backstage.io/docs/ai/mcp-actions#client-id-metadata-documents
   # to learn more about client id metadata documents
   clientIdMetadataDocuments:
@@ -349,8 +343,8 @@ scaffolder:
 
 catalog:
   # Ingest Users + Groups from the local OpenLDAP (the same directory Keycloak
-  # federates to). User entity name = uid, so it matches the OIDC email
-  # local-part (the sign-in resolver). Membership comes from groupOfNames member.
+  # federates to). Keycloak sends uid as sAMAccountName, matching the User name.
+  # Membership comes from groupOfNames member.
   providers:
     ldapOrg:
       default:
@@ -414,6 +408,9 @@ permission:
 
 # Argo Workflows (argo-server, port-forwarded from the kind cluster).
 platform:
+  oidcSignIn:
+    claim: sAMAccountName
+    match: entityName
   # Cleanup UI is on for local development. The production Helm overlay sets
   # this from platform.cleanup.enabled so its true/false value reaches the UI.
   cleanup:

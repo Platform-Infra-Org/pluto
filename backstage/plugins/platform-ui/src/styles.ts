@@ -3460,7 +3460,6 @@ h1, h2, h3, h4, h5, h6,
 .sc-skip-link:not(:focus) { clip-path: inset(50%); }
 .sc-skip-link:focus-visible { outline: 2px solid hsl(var(--sc-ring)); }
 
-/* Match Pluto's request-page back link, aligned to the language's start edge. */
 /* Template form: the back button replaces the scaffolder's own header
    (Create › Templates breadcrumbs and its tabs), lined up with the form card. */
 .sc-template-return-wrap { display: flex; padding: 24px 24px 0; }

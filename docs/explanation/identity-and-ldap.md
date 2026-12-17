@@ -6,11 +6,11 @@ different purposes.
 ```
 LDAP user ──login──▶ Keycloak (SSO) ──federates──▶ OpenLDAP   ← the user store
                           │                              │
-                    OIDC token (email)             users + groups
+                    OIDC UserInfo                  users + groups
                           ▼                              │
                       Backstage  ◀──ingests Users+Groups─┘
                           │
-              email local-part → catalog User(uid) → groups → RBAC
+              sAMAccountName → catalog User → groups → RBAC
 ```
 
 ## Two consumers, two jobs
@@ -28,19 +28,45 @@ Keycloak needs to know the users to authenticate them; Backstage needs them in i
 *catalog* to resolve identity and RBAC (which read `ownershipEntityRefs`, i.e.
 catalog group membership). LDAP is the single source both draw from.
 
-## The join: email local-part == uid
+## Matching the directory account to a catalog user
 
-The OIDC sign-in resolver is `emailLocalPartMatchingUserEntityName`. The LDAP
-provider maps the catalog **User entity name = `uid`**, and the user's email is
-`uid@…`. So a login as `sam@platform.dev` resolves to the catalog User `sam`,
-whose `memberOf` groups (from LDAP `groupOfNames`) become the identity's
-`ownershipEntityRefs` — which drive **[per-team RBAC](rbac.md)**. Confirm this
-join (email local-part == uid) holds in your real directory, or switch to a
-resolver keyed on a stable claim.
+Pluto's OIDC resolver reads the configured
+`claim` from UserInfo and looks up the catalog user using `match`.
+`entityName` lowercases the claim and matches the name of a User in the
+`default` namespace. For example, `Sam` resolves to `user:default/sam`.
+`profileEmail` matches the complete address against `spec.profile.email`.
+The catalog user's `memberOf` groups become the identity's
+`ownershipEntityRefs` for [per-team RBAC](rbac.md). Sign-in requires a valid
+claim and a matching catalog user.
+
+Set `platform.oidcSignIn` in the app config loaded for each deployment.
+For a deployment where your identity provider returns an authoritative,
+verified email address and the catalog contains the same address, use:
+
+```yaml
+platform:
+  oidcSignIn:
+    claim: email
+    match: profileEmail
+```
+
+For an AD environment, set `claim: sAMAccountName` and `match: entityName`.
+In Helm, put `claim` and `match` under `oidc.signInMapping` in the environment's
+values file. Backstage's explicit `auth.providers.oidc.*.signIn.resolvers`
+configuration (or Helm's `oidc.signInResolver` override) takes precedence.
+Restart Backstage after changing the OIDC configuration.
+
+The seeded Keycloak client exposes the local LDAP username (`uid`) as
+`sAMAccountName`. For an existing local realm, add a **User Property** mapper
+to the `backstage` client with property `username`, token claim name
+`sAMAccountName`, type **String**, and **Add to userinfo** enabled. The realm
+seed applies this mapper when the realm is first imported.
 
 ## Moving to a real directory
 
 The demo uses a small OpenLDAP seeded from an LDIF. For production: repoint
 `connectionUrl` (Keycloak federation) and `catalog.providers.ldapOrg.target`
-(Backstage) at your directory, use **LDAPS**, and a real bind secret — the mapping
-and resolver carry over unchanged.
+(Backstage) at your directory, use **LDAPS**, and a real bind secret. Expose
+the directory-managed `sAMAccountName` in UserInfo and map the LDAP catalog
+user name to the same attribute. The production chart already uses that LDAP
+mapping. Configure the claim before deploying the resolver.
