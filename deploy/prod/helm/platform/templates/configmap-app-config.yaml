@@ -87,9 +87,11 @@ data:
             additionalScopes:
               {{- toYaml . | nindent 14 }}
             {{- end }}
+            {{- with .Values.oidc.signInResolver }}
             signIn:
               resolvers:
-                - resolver: {{ .Values.oidc.signInResolver }}
+                - resolver: {{ . | quote }}
+            {{- end }}
 
     catalog:
       locations:
@@ -132,6 +134,10 @@ data:
             Authorization: Bearer ${ARGO_TOKEN}
 
     platform:
+      {{- if not .Values.oidc.signInResolver }}
+      oidcSignIn:
+        {{- toYaml .Values.oidc.signInMapping | nindent 8 }}
+      {{- end }}
       argo:
         baseUrl: {{ .Values.argo.serverUrl }}
         namespace: {{ .Values.argo.namespace }}
