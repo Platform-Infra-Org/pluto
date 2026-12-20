@@ -21,15 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Add catalog identity pickers and preserve cleanup approvals (#28)
-
-## [1.10.0] - 2026-12-09
-
-### Added
-
-- Improve Pluto UX and enable cleanup
-- Improve request catalog and team membership UX
-- Polish Pluto navigation and request experience
+- Configure OIDC catalog identity mapping per deployment
 - Config tables, store and Mongo import mapper
 - Cascade, catalog, tree, naming and coordinate validation
 - Config-api compatible inbound JWT auth
@@ -65,12 +57,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Send the old template list to the request catalog, tidy the form's back button
 - Back button above the title, roomier categories, Create links straight to it
 - Location/visibility changed badges and Set as new default
-- Show related Argo workflows in request graphs (#30)
+- Add catalog identity pickers and preserve cleanup approvals (#28)
 
 ### Changed
 
-- Improve template return navigation and request catalog readability
-- Refine Pluto button sizing and page layouts (#31)
 - Seed a region without islands (eu-north/noIsland)
 - Projects are default-namespace groups named without PLATFORM_
 - Cleanup registry always in argo.namespace, no separate value
@@ -78,12 +68,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Use browser-resolvable local OIDC host
-- Allow local Pluto frontend CORS origin
-- Allow dev frontend as auth popup origin
-- Expose cleanup in local frontend config
-- Make Pluto buttons visibly interactive
-- Pass lint type and test checks
+- Fixed conflict
 - Keep external tokens off /nodes however the path is spelled
 - Hebrew no longer mirrors the page layout
 - Compact coordinates text, back link above admin titles
@@ -139,6 +124,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Drop the box around the quota limit inputs
 - Drop the New limits heading from the quota field
 - Drop Admin › Projects; line the page bar up with the page
+
+## [1.10.0] - 2026-12-09
+
+### Added
+
+- Improve Pluto UX and enable cleanup
+- Improve request catalog and team membership UX
+- Polish Pluto navigation and request experience
+- Show related Argo workflows in request graphs (#30)
+
+### Changed
+
+- Improve template return navigation and request catalog readability
+- Refine Pluto button sizing and page layouts (#31)
+
+### Fixed
+
+- Use browser-resolvable local OIDC host
+- Allow local Pluto frontend CORS origin
+- Allow dev frontend as auth popup origin
+- Expose cleanup in local frontend config
+- Make Pluto buttons visibly interactive
+- Pass lint type and test checks
 
 ## [1.9.1] - 2026-11-30
 
