@@ -1288,10 +1288,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#the-join-email-local-part-uid" class="md-nav__link">
+  <a href="#matching-the-directory-account-to-a-catalog-user" class="md-nav__link">
     <span class="md-ellipsis">
       
-        The join: email local-part == uid
+        Matching the directory account to a catalog user
       
     </span>
   </a>
@@ -1402,10 +1402,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#the-join-email-local-part-uid" class="md-nav__link">
+  <a href="#matching-the-directory-account-to-a-catalog-user" class="md-nav__link">
     <span class="md-ellipsis">
       
-        The join: email local-part == uid
+        Matching the directory account to a catalog user
       
     </span>
   </a>
@@ -1451,11 +1451,11 @@ different purposes.</p>
 <span class="normal">6</span>
 <span class="normal">7</span></pre></div></td><td class="code"><div><pre><span></span><code>LDAP user ──login──▶ Keycloak (SSO) ──federates──▶ OpenLDAP   ← the user store
                           │                              │
-                    OIDC token (email)             users + groups
+                    OIDC UserInfo                  users + groups
                           ▼                              │
                       Backstage  ◀──ingests Users+Groups─┘
                           │
-              email local-part → catalog User(uid) → groups → RBAC
+              sAMAccountName → catalog User → groups → RBAC
 </code></pre></div></td></tr></table></div>
 <h2 id="two-consumers-two-jobs">Two consumers, two jobs<a class="headerlink" href="#two-consumers-two-jobs" title="Permanent link">&para;</a></h2>
 <ul>
@@ -1470,19 +1470,43 @@ different purposes.</p>
 <p>Keycloak needs to know the users to authenticate them; Backstage needs them in its
 <em>catalog</em> to resolve identity and RBAC (which read <code>ownershipEntityRefs</code>, i.e.
 catalog group membership). LDAP is the single source both draw from.</p>
-<h2 id="the-join-email-local-part-uid">The join: email local-part == uid<a class="headerlink" href="#the-join-email-local-part-uid" title="Permanent link">&para;</a></h2>
-<p>The OIDC sign-in resolver is <code>emailLocalPartMatchingUserEntityName</code>. The LDAP
-provider maps the catalog <strong>User entity name = <code>uid</code></strong>, and the user's email is
-<code>uid@…</code>. So a login as <code>sam@platform.dev</code> resolves to the catalog User <code>sam</code>,
-whose <code>memberOf</code> groups (from LDAP <code>groupOfNames</code>) become the identity's
-<code>ownershipEntityRefs</code> — which drive <strong><a href="../rbac/">per-team RBAC</a></strong>. Confirm this
-join (email local-part == uid) holds in your real directory, or switch to a
-resolver keyed on a stable claim.</p>
+<h2 id="matching-the-directory-account-to-a-catalog-user">Matching the directory account to a catalog user<a class="headerlink" href="#matching-the-directory-account-to-a-catalog-user" title="Permanent link">&para;</a></h2>
+<p>Pluto's OIDC resolver reads the configured
+<code>claim</code> from UserInfo and looks up the catalog user using <code>match</code>.
+<code>entityName</code> lowercases the claim and matches the name of a User in the
+<code>default</code> namespace. For example, <code>Sam</code> resolves to <code>user:default/sam</code>.
+<code>profileEmail</code> matches the complete address against <code>spec.profile.email</code>.
+The catalog user's <code>memberOf</code> groups become the identity's
+<code>ownershipEntityRefs</code> for <a href="../rbac/">per-team RBAC</a>. Sign-in requires a valid
+claim and a matching catalog user.</p>
+<p>Set <code>platform.oidcSignIn</code> in the app config loaded for each deployment.
+For a deployment where your identity provider returns an authoritative,
+verified email address and the catalog contains the same address, use:</p>
+<div class="language-yaml highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1</span>
+<span class="normal">2</span>
+<span class="normal">3</span>
+<span class="normal">4</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nt">platform</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">oidcSignIn</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">claim</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">email</span>
+<span class="w">    </span><span class="nt">match</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">profileEmail</span>
+</code></pre></div></td></tr></table></div>
+<p>For an AD environment, set <code>claim: sAMAccountName</code> and <code>match: entityName</code>.
+In Helm, put <code>claim</code> and <code>match</code> under <code>oidc.signInMapping</code> in the environment's
+values file. Backstage's explicit <code>auth.providers.oidc.*.signIn.resolvers</code>
+configuration (or Helm's <code>oidc.signInResolver</code> override) takes precedence.
+Restart Backstage after changing the OIDC configuration.</p>
+<p>The seeded Keycloak client exposes the local LDAP username (<code>uid</code>) as
+<code>sAMAccountName</code>. For an existing local realm, add a <strong>User Property</strong> mapper
+to the <code>backstage</code> client with property <code>username</code>, token claim name
+<code>sAMAccountName</code>, type <strong>String</strong>, and <strong>Add to userinfo</strong> enabled. The realm
+seed applies this mapper when the realm is first imported.</p>
 <h2 id="moving-to-a-real-directory">Moving to a real directory<a class="headerlink" href="#moving-to-a-real-directory" title="Permanent link">&para;</a></h2>
 <p>The demo uses a small OpenLDAP seeded from an LDIF. For production: repoint
 <code>connectionUrl</code> (Keycloak federation) and <code>catalog.providers.ldapOrg.target</code>
-(Backstage) at your directory, use <strong>LDAPS</strong>, and a real bind secret — the mapping
-and resolver carry over unchanged.</p>
+(Backstage) at your directory, use <strong>LDAPS</strong>, and a real bind secret. Expose
+the directory-managed <code>sAMAccountName</code> in UserInfo and map the LDAP catalog
+user name to the same attribute. The production chart already uses that LDAP
+mapping. Configure the claim before deploying the resolver.</p>
 
 
 

@@ -1583,9 +1583,10 @@ provider is an auth bypass. Only <code>null</code> removes a key.</p>
 - Set <code>auth.environment: production</code> and add a <code>production:</code> block under the
 <code>oidc</code> provider — the demo only defines <code>development:</code>.
 - Leave <code>backend.auth.dangerouslyDisableDefaultAuthPolicy</code> <strong>unset</strong>.
-- The sign-in resolver (<code>emailLocalPartMatchingUserEntityName</code>) assumes the email
-local part equals the LDAP <code>uid</code>. Confirm that holds in your directory, or
-switch to a resolver keyed on a stable claim.</p>
+- Configure the OIDC client to return the claim selected in
+<code>oidc.signInMapping</code> as a string in UserInfo. The chart defaults to
+matching the directory-managed <code>sAMAccountName</code> to the catalog user name. See
+<a href="../../explanation/identity-and-ldap/">Identity and LDAP</a>.</p>
 </li>
 </ul>
 <h2 id="3-replace-the-local-demo-services">3. Replace the local demo services<a class="headerlink" href="#3-replace-the-local-demo-services" title="Permanent link">&para;</a></h2>
