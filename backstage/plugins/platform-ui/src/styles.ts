@@ -55,17 +55,21 @@ export const SHADCN_CSS = `
      the same variable, so the two cannot drift: MUI positions a standard-variant
      label at left:0 because that variant has no box, and we give it one. */
   --sc-field-x: 10px;
-  --sc-button-height: 36px;
+  --sc-button-height: 40px;
   --sc-button-compact-height: 32px;
-  --sc-button-icon-size: 18px;
-  --sc-button-gap: 10px;
+  --sc-button-icon-size: 16px;
+  --sc-button-gap: 8px;
   --sc-border-w: 2px;
   --sc-shadow: 3px 3px 0 hsl(var(--sc-fg) / .16);
   --sc-font-ui: 'Mona Sans VF', 'Heebo', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans Backtick Fix', 'Noto Sans', Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
   /* Keep a separate title token so a visual mode can tune headings without
      changing the readable application font used by controls and body copy. */
   --sc-font-title: 'Mona Sans VF', 'Heebo', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans Backtick Fix', 'Noto Sans', Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
-  --sc-unit: 4px;
+  --sc-unit: 8px;
+  --sc-page-title-size: 32px;
+  --sc-page-title-line: 40px;
+  --sc-button-shadow: 0 1px 2px rgb(23 17 40 / 12%);
+  --sc-button-secondary-shadow: 0 1px 2px rgb(23 17 40 / 7%);
   --sc-nav-w: 240px;
   --sc-bg: 240 10% 98%;
   --sc-fg: 240 10% 12%;
@@ -85,6 +89,8 @@ export const SHADCN_CSS = `
   --sc-destructive: 0 60% 51%;
 }
 :root.sc-dark {
+  --sc-button-shadow: 0 1px 2px rgb(0 0 0 / 28%);
+  --sc-button-secondary-shadow: var(--sc-button-shadow);
   --sc-bg: 240 10% 3.9%;
   --sc-fg: 0 0% 98%;
   --sc-card: 240 10% 6.5%;
@@ -289,7 +295,7 @@ ${egyptianCss()}
 [data-variant="primary"][class*="bui-Button"] { background-color: hsl(var(--sc-primary)) !important; color: hsl(var(--sc-primary-fg)) !important; }
 [data-variant="primary"][class*="bui-Button"]:hover { background-color: hsl(var(--sc-primary) / 0.9) !important; }
 [class*="bui-ButtonLink"], [class*="bui-Button"] { border-radius: var(--sc-radius) !important; }
-body { background: hsl(var(--sc-bg)); font-size: 17px; line-height: 1.5; } /* BackstageContent bg moved to theme.tsx (BackstageContent.styleOverrides.root) */
+body { background: hsl(var(--sc-bg)); font-size: 16px; line-height: 24px; } /* BackstageContent bg moved to theme.tsx (BackstageContent.styleOverrides.root) */
 /* cards / surfaces */
 /* cards/surfaces via stable MUI classes. The InfoCard header is styled in the
    theme (BackstageInfoCard.styleOverrides.header). */
@@ -410,9 +416,8 @@ body { font-optical-sizing: auto; }
 .MuiTableSortLabel-root, .MuiFormLabel-root, .MuiInputLabel-root,
 [class*="bui-Button"] {
   font-family: var(--sc-font-ui) !important;
-  text-transform: uppercase !important;
-  letter-spacing: 0 !important;
-  font-weight: 400 !important;
+  text-transform: none !important;
+  letter-spacing: normal !important;
 }
 /* A native page's title is the same object as the h1 that says "Welcome to
    Platform", so it is set the same way: sentence case, 600, tracked in.
@@ -577,9 +582,10 @@ button[class*="bui-Button"]:active, a[class*="bui-Button"]:active {
   min-height: var(--sc-button-height);
   min-width: 0;
   height: auto;
-  padding: 6px 12px;
+  padding: 8px 16px;
   font-size: 14px;
-  line-height: 1.25;
+  font-weight: 600;
+  line-height: 24px;
 }
 /* The min-height above makes bui buttons taller than their label, and a
    ButtonLink (an <a>) does not centre its content on its own: the label sat
@@ -592,8 +598,8 @@ button[class*="bui-Button"], a[class*="bui-Button"] {
 button[class*="bui-Button"]:not([class*="bui-ButtonIcon"])[data-size="small"],
 a[class*="bui-Button"][data-size="small"] {
   min-height: var(--sc-button-compact-height);
-  padding: 4px 10px;
-  font-size: 13px;
+  padding: 4px 8px;
+  font-size: 14px;
 }
 :is(button, a)[class*="bui-Button"] [class*="bui-ButtonContent"],
 a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
@@ -1708,9 +1714,9 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
    as in theme.tsx. */
 .sc-route-create [class*="MuiInputLabel-formControl"]:not([class*="MuiInputLabel-filled"]) {
   font-size: 14px;
-  line-height: 21px;
+  line-height: 24px;
   font-weight: 600 !important;
-  letter-spacing: 0.04em !important;
+  letter-spacing: normal !important;
 }
 .sc-route-create [class*="MuiInputLabel-formControl"]:not([class*="MuiInputLabel-filled"]):not(.Mui-focused):not(.Mui-error) {
   color: hsl(var(--sc-fg));
@@ -1755,8 +1761,9 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
   color: hsl(var(--sc-primary)) !important;
 }
 .sc-route-create [class*="MuiStepper-root"] + div {
-  margin: 0 0 20px;
-  padding: 22px clamp(14px, 3vw, 28px) !important;
+  max-inline-size: 640px;
+  margin: 0 auto 24px;
+  padding: 24px !important;
 }
 .sc-route-create [class*="MuiStepper-root"] + div [class*="MuiFormControl-root"] {
   width: 100%;
@@ -1833,18 +1840,17 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .sc-card-action { flex: 0 0 auto; font-size: 15px; }
 .sc-card-title { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
 .sc-card-desc { color: hsl(var(--sc-muted-fg)); font-size: 15px; margin-top: 2px; }
-.sc-card-b { padding: 18px 20px; }
+.sc-card-b { padding: 16px 24px; }
 .sc-request-head-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
 
 /* buttons */
-.sc-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  border-radius: var(--sc-radius);
-  font-weight: 500; cursor: pointer; border: 1px solid transparent;
-  transition: background .15s, opacity .15s; white-space: nowrap; text-decoration: none; }
+.sc-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--sc-button-gap);
+  border-radius: 8px; font-weight: 600; cursor: pointer; border: 1px solid transparent;
+  white-space: normal; text-align: center; overflow-wrap: anywhere; text-decoration: none; }
 .sc-btn:disabled { opacity: .5; cursor: not-allowed; }
 .sc-btn-primary { background: hsl(var(--sc-primary)); color: hsl(var(--sc-primary-fg)); }
 .sc-btn-primary:hover:not(:disabled) { background: hsl(var(--sc-primary) / .9); }
-.sc-btn-outline { background: transparent; border-color: hsl(var(--sc-border)); color: hsl(var(--sc-fg)); }
+.sc-btn-outline { background: hsl(var(--sc-card)); border-color: hsl(var(--sc-border)); color: hsl(var(--sc-fg)); }
 .sc-btn-outline:hover:not(:disabled) { background: hsl(var(--sc-accent)); }
 .sc-btn-ghost { background: transparent; color: hsl(var(--sc-fg)); }
 .sc-btn-ghost:hover:not(:disabled) { background: hsl(var(--sc-accent)); }
@@ -1901,7 +1907,7 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
    and near-white in Foudre. The MUI table this sits beside already draws its
    rules at a quarter, so matching it also stops one card's table looking
    heavier than the next. */
-.sc-table th { text-align: left; padding: 10px 14px; font-size: 13px; font-weight: 600;
+.sc-table th { text-align: start; padding: 8px 16px; font-size: 14px; font-weight: 600;
   text-transform: uppercase; letter-spacing: .05em; color: hsl(var(--sc-muted-fg));
   border-bottom: 1px solid hsl(var(--sc-border) / .25); }
 .sc-table td { padding: 12px 14px; border-bottom: 1px solid hsl(var(--sc-border) / .25); color: hsl(var(--sc-fg)); }
@@ -2330,7 +2336,7 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
   line-height: 1.7; background: hsl(var(--sc-muted) / .4); border: var(--sc-border-w) solid hsl(var(--sc-border));
   border-radius: var(--sc-radius); padding: 12px 14px; overflow-x: auto;
   min-width: 0; max-width: 100%; }
-.sc-json-children { padding-left: 16px; border-left: 1px solid hsl(var(--sc-border)); margin-left: 4px;
+.sc-json-children { padding-inline-start: 16px; border-inline-start: 1px solid hsl(var(--sc-border)); margin-inline-start: 4px;
   min-width: 0; }
 /* Structure stays on one line so the tree still reads as a tree; a long scalar
    wraps, because a serialised payload is one unbroken token that no amount of
@@ -2450,7 +2456,7 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
   /* The dim is the ring's own shadow, so there is one element and no gap
      between the cut-out and the overlay to line up. */
   box-shadow: 0 0 0 9999px hsl(var(--sc-fg) / .45); }
-.sc-qs-box { position: fixed; right: 18px; bottom: 18px; width: 320px;
+.sc-qs-box { position: fixed; inset-inline-end: 18px; bottom: 18px; width: 320px;
   pointer-events: auto; padding: 14px 16px 12px;
   background: hsl(var(--sc-card)); border-radius: var(--sc-radius);
   border: var(--sc-border-w) solid hsl(var(--sc-border));
@@ -2482,6 +2488,62 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 /* [xp] Workflow progress as an experience bar: a rupee, a track, and the count
    beside it. The count is the same done/total the fill is drawn from, so the
    decoration can never claim progress the workflow has not made. */
+.sc-request-checkpoints {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0 0 14px;
+  padding: 13px 8px;
+  list-style: none;
+  border: var(--sc-border-w) solid hsl(var(--sc-border));
+  border-radius: var(--sc-radius);
+  background: hsl(var(--sc-card));
+}
+.sc-request-checkpoints > li {
+  position: relative;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 4px;
+  padding-inline: 3px;
+  font-size: 13px;
+  text-align: center;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.sc-request-checkpoints > li + li::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 13px;
+  inset-inline-start: -50%;
+  inline-size: 100%;
+  border-block-start: 1px solid hsl(var(--sc-border));
+}
+.sc .sc-request-checkpoint-node {
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: 6px;
+  border: 1px solid hsl(var(--sc-border));
+  background: hsl(var(--sc-card));
+  color: hsl(var(--sc-muted-fg));
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.sc .sc-request-checkpoint-label { font-weight: 680; }
+.sc-request-checkpoints [data-checkpoint="reached"]::before { border-color: hsl(var(--sc-primary)); }
+.sc .sc-request-checkpoints [data-checkpoint="reached"] .sc-request-checkpoint-node { border-color: hsl(var(--sc-primary)); color: hsl(var(--sc-primary)); }
+.sc .sc-request-checkpoints [aria-current] .sc-request-checkpoint-node {
+  border-color: hsl(var(--sc-primary));
+  background: hsl(var(--sc-primary));
+  color: hsl(var(--sc-primary-fg));
+}
+.sc .sc-request-checkpoint-state { color: hsl(var(--sc-primary)); font-size: 12px; font-weight: 700; }
+.sc [data-checkpoint="waiting"] .sc-request-checkpoint-state { color: hsl(var(--sc-on-warning)); }
+.sc [data-checkpoint="stopped"] .sc-request-checkpoint-state { color: hsl(var(--sc-on-destructive)); }
+.sc [data-checkpoint="success"] .sc-request-checkpoint-state { color: hsl(var(--sc-on-success)); }
+
 .sc-xp { display: flex; align-items: center; gap: 10px; margin-bottom: 14px;
   position: relative; }
 .sc-xp-rupee { width: 18px; height: 18px; flex: 0 0 auto;
@@ -2729,16 +2791,15 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .sc-dialog-f { padding: 12px 22px 20px; display: flex; justify-content: flex-end; gap: 8px; }
 
 /* custom shadcn nav (replaces the Backstage sidebar) */
-.sc-nav { position: fixed; top: 0; left: 0; bottom: 0; width: var(--sc-nav-w); z-index: 1200;
-  background: hsl(var(--sc-card)); border-right: var(--sc-border-w) solid hsl(var(--sc-border));
-  display: flex; flex-direction: column; padding: 12px 12px 16px; overflow-x: hidden;
-  transition: width .16s ease; }
+.sc-nav { position: fixed; inset-block: 0; inset-inline-start: 0; width: var(--sc-nav-w); z-index: 1200;
+  background: hsl(var(--sc-card)); border-inline-end: var(--sc-border-w) solid hsl(var(--sc-border));
+  display: flex; flex-direction: column; padding: 12px 12px 16px; overflow-x: hidden; }
 /* The brand mark and every row icon share one left edge. A row insets its
    content by 2px of transparent border plus 10px of padding, so the brand gets
    the same 12px and the row's own side padding goes to zero rather than being
    added on top of it. Before this the mark sat at 18px and the icons at 24px. */
 .sc-nav-top { display: flex; align-items: center; justify-content: space-between; padding: 4px 0 14px; }
-.sc-nav-brand { padding-left: 12px; }
+.sc-nav-brand { padding-inline-start: 8px; }
 .sc-nav-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; min-width: 0; }
 .sc-nav-mark { width: 26px; height: 26px; border-radius: var(--sc-radius); flex: 0 0 auto;
   display: flex; align-items: center; justify-content: center;
@@ -2782,7 +2843,7 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .sc-nav-item.active { background: hsl(var(--sc-primary) / .10); }
 .sc-nav-item.active .sc-nav-tx { color: hsl(var(--sc-fg)); font-weight: 600; }
 .sc-nav-item.active .sc-nav-ic { color: hsl(var(--sc-fg)); }
-.sc-nav-item.active::before { content: ''; position: absolute; left: 3px; top: 8px; bottom: 8px; width: 3px;
+.sc-nav-item.active::before { content: ''; position: absolute; inset-inline-start: 3px; inset-block: 8px; width: 3px;
   border-radius: var(--sc-radius); background: hsl(var(--sc-primary)); }
 /* collapsed: icons only */
 .sc-nav.collapsed .sc-nav-word, .sc-nav.collapsed .sc-nav-tx { display: none; }
@@ -2798,8 +2859,8 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
   justify-content: center;
 }
 /* Remove the brand inset and row border to keep the collapsed rail centered. */
-.sc-nav.collapsed .sc-nav-brand { padding-left: 0; }
-.sc-nav.collapsed .sc-nav-item { border-left-width: 0; }
+.sc-nav.collapsed .sc-nav-brand { padding-inline-start: 0; }
+.sc-nav.collapsed .sc-nav-item { border-inline-start-width: 0; }
 /* Collapsed, the brand mark and the toggle stack instead of sitting side by
    side. The arithmetic is why: the rail is 68px, less .sc-nav's 24px of padding
    and .sc-nav-top's 12px leaves a 32px row — and it was being asked to hold a
@@ -2821,14 +2882,14 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
     position: static;
     width: 100%;
     padding: 4px 12px 8px;
-    border-right: 0;
-    border-bottom: var(--sc-border-w) solid hsl(var(--sc-border));
+    border-inline-end: 0;
+    border-block-end: var(--sc-border-w) solid hsl(var(--sc-border));
   }
   .sc-nav .sc-nav-top, .sc-nav .sc-nav-resize { display: none; }
   .sc-nav .sc-nav-list { flex-direction: row; overflow-x: auto; padding: 4px; }
   .sc-nav.sc .sc-nav-item { flex: 0 0 auto; min-height: 44px; padding: 8px 10px; }
   .sc-nav.sc .sc-nav-tx { display: block; }
-  .sc-nav-footer { position: fixed; right: 12px; bottom: 12px; z-index: 1501; margin: 0; padding: 0; border: 0; justify-content: flex-end; }
+  .sc-nav-footer { position: fixed; inset-inline-end: 12px; bottom: 12px; z-index: 1501; margin: 0; padding: 0; border: 0; justify-content: flex-end; }
   .sc-nav-language { min-height: 36px; }
   .sc-nav-sign-out { width: 26px; height: 26px; padding: 0; }
   .sc-picker-float { left: 12px; right: auto; bottom: 64px; max-width: calc(100vw - 120px); }
@@ -2865,7 +2926,7 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
   cursor: grab; touch-action: none;
   max-width: calc(var(--sc-nav-w) - 16px);
   flex-wrap: wrap; justify-content: center; }
-.sc-picker-docked { cursor: default; touch-action: manipulation; }
+.sc-picker-docked { left: auto; inset-inline-start: 8px; cursor: default; touch-action: manipulation; }
 /* Collapsed, the footer stacks language over sign-out and grows to ~99px, so
    the 74px dock above would sit on the language button. */
 :root[data-nav-collapsed='true'] .sc-picker-docked { bottom: 110px; }
@@ -2966,7 +3027,7 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
    so this is the way to browse them; the strip stays as the quick shelf. It
    hangs above the box rather than inside it, and takes the same command-window
    frame the box has. */
-.sc-picker-inv { position: absolute; left: 0; bottom: calc(100% + 10px);
+.sc-picker-inv { position: absolute; inset-inline-start: 0; bottom: calc(100% + 10px);
   width: 214px; max-height: 56vh; overflow-y: auto; padding: 8px; cursor: default;
   background: hsl(var(--sc-card)); color: hsl(var(--sc-fg));
   border: var(--sc-border-w) solid hsl(var(--sc-border));
@@ -3150,7 +3211,8 @@ h1, h2, h3, h4, h5, h6,
 /* [flare] The konami code. Flips to a fixed NES-hardware accent and sends a
    block walking along the footer. Stored nowhere and announced nowhere: it
    resets on reload, which is the point of an easter egg. */
-:root.sc-konami {
+:root.sc-konami,
+:root.sc-konami.sc-dark {
   --sc-primary: 212 100% 45%;
   --sc-ring: 212 100% 45%;
   --sc-primary-fg: 0 0% 100%;
@@ -3401,47 +3463,35 @@ h1, h2, h3, h4, h5, h6,
 .sc-btn { letter-spacing: 0; }
 .sc-nav-tx { font-size: 16px; font-weight: 500; }
 .sc-badge { font-size: 15px; font-weight: 500; letter-spacing: 0; }
-/* The one uppercase left standing, and the only one with positive tracking. */
-.sc-label {
-  font-size: 14px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-/* Table headers are labels by another name. */
-.MuiTableCell-head, .sc-table th {
-  font-size: 13px !important;
+.sc-label, .MuiTableCell-head, .sc-table th {
+  font-size: 14px !important;
   font-weight: 600 !important;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+  text-transform: none;
+  letter-spacing: normal;
 }
-
-/* The press IS the shadow collapsing: the button moves into the space its
-   shadow occupied, which is how a 2-frame sprite button reads. */
-.sc-btn {
-  border: var(--sc-border-w) solid hsl(var(--sc-fg) / .8);
-  box-shadow: var(--sc-shadow);
-  transition: none;
+.sc-btn, [class*="MuiButton-root"], [class*="bui-Button"] {
+  text-transform: none !important;
 }
-/* Same rule for our own buttons: highlight, never displace. */
-.sc-btn:active:not(:disabled) {
-  transform: none;
-  box-shadow: inset 0 0 0 2em hsl(var(--sc-fg) / .14);
+:is(.sc-btn-primary, [class*="MuiButton-containedPrimary"], [class*="bui-Button"][data-variant="primary"]) {
+  box-shadow: var(--sc-button-shadow) !important;
 }
-.sc-btn-primary:hover:not(:disabled) { border-color: hsl(var(--sc-primary)); box-shadow: 0 3px 8px hsl(var(--sc-primary) / .28); }
-.sc-btn-outline:hover:not(:disabled) { border-color: hsl(var(--sc-primary) / .75); box-shadow: 0 2px 5px hsl(var(--sc-fg) / .12); }
-.sc-btn-ghost:hover:not(:disabled) { border-color: hsl(var(--sc-border)); box-shadow: 0 1px 3px hsl(var(--sc-fg) / .1); }
-.sc-btn-destructive:hover:not(:disabled) { border-color: hsl(var(--sc-destructive) / .55); box-shadow: 0 2px 5px hsl(var(--sc-destructive) / .12); }
-[class*="MuiButton-text"]:not(.Mui-disabled):hover,
-[class*="MuiButton-textPrimary"]:not(.Mui-disabled):hover {
-  box-shadow: 0 2px 5px hsl(var(--sc-fg) / .12) !important;
+:is(.sc-btn-outline, [class*="MuiButton-outlined"], [class*="bui-Button"][data-variant="secondary"]) {
+  box-shadow: var(--sc-button-secondary-shadow) !important;
 }
-[class*="MuiIconButton-root"]:hover { box-shadow: 0 2px 5px hsl(var(--sc-fg) / .12) !important; }
-.sc-btn:focus-visible,
+:is(.sc-btn-ghost, [class*="bui-Button"][data-variant="tertiary"]) {
+  box-shadow: none !important;
+}
+:is(.sc-btn, [class*="MuiButton-root"], [class*="bui-Button"]):is(:disabled, [aria-disabled="true"], .Mui-disabled) {
+  box-shadow: none !important;
+}
+:root :is(.sc-btn, [class*="MuiButton-root"], [class*="bui-Button"]):active:not(:disabled):not([aria-disabled="true"]) {
+  transform: none !important;
+  box-shadow: inset 0 0 0 2em hsl(var(--sc-fg) / .1) !important;
+}
+:is(.sc-btn, [class*="MuiButton-root"], [class*="MuiIconButton-root"], [class*="bui-Button"], .sc-potion, .sc-inv-potion):focus-visible,
 .sc-input:focus-visible, .sc-select:focus-visible {
-  outline: var(--sc-border-w) solid hsl(var(--sc-ring));
+  outline: 2px solid hsl(var(--sc-ring));
   outline-offset: 2px;
-  box-shadow: none;
 }
 .sc-badge { border: var(--sc-border-w) solid hsl(var(--sc-border)); box-shadow: none;
   border-radius: var(--sc-radius-sm); }
@@ -3450,7 +3500,8 @@ h1, h2, h3, h4, h5, h6,
 
 .sc-skip-link {
   position: fixed;
-  inset: 8px auto auto 8px;
+  inset-block-start: 8px;
+  inset-inline-start: 8px;
   z-index: 1300;
   padding: 12px 16px;
   background: hsl(var(--sc-card));
@@ -3481,13 +3532,13 @@ h1, h2, h3, h4, h5, h6,
 .sc-page-back { align-self: center; padding: 9px 0; color: hsl(var(--sc-muted-fg));
   text-decoration: none; font-weight: 600; white-space: nowrap; }
 .sc-page-back:hover { color: hsl(var(--sc-primary)); }
-.sc-page-actions { margin-left: auto; align-self: center; display: flex; gap: 8px; padding-bottom: 6px; }
+.sc-page-actions { margin-inline-start: auto; align-self: center; display: flex; gap: 8px; padding-bottom: 6px; }
 .sc-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /* Unread count on the Notifications icon. */
 .sc-nav-ic { position: relative; }
-.sc-nav-count { position: absolute; top: -8px; right: -10px; min-width: 18px; height: 18px;
+.sc-nav-count { position: absolute; inset-block-start: -8px; inset-inline-end: -10px; min-width: 18px; height: 18px;
   padding: 0 4px; display: inline-flex; align-items: center; justify-content: center;
   color: white; background: hsl(var(--sc-destructive));
   border: 2px solid hsl(var(--sc-card)); border-radius: 999px;
@@ -3497,12 +3548,12 @@ h1, h2, h3, h4, h5, h6,
    2px accent line on hover/focus. Wider than it looks, because a 2px target is
    a miss. */
 .sc-nav-resize {
-  position: absolute; top: 0; right: 0; width: 6px; height: 100%;
+  position: absolute; inset-block-start: 0; inset-inline-end: 0; width: 6px; height: 100%;
   cursor: col-resize; background: transparent; z-index: 5; }
 .sc-nav-resize:hover, .sc-nav-resize:focus-visible {
   background: linear-gradient(90deg, transparent 2px, hsl(var(--sc-primary)) 2px 4px, transparent 4px);
   outline: none; }
-.sc-nav.dragging { transition: none; user-select: none; }
+.sc-nav.dragging { user-select: none; }
 .sc-nav.dragging .sc-nav-resize {
   background: linear-gradient(90deg, transparent 2px, hsl(var(--sc-primary)) 2px 4px, transparent 4px); }
 
@@ -3628,12 +3679,12 @@ tr[id^="cleanup-target-"] { scroll-margin-top: 24px; }
 .sc .sc-request-catalog { width: 100%; max-width: 1280px; margin-inline: auto; }
 .sc .sc-request-catalog .sc-header { margin-bottom: 22px; }
 .sc .sc-request-catalog-section-title { margin: 0; color: hsl(var(--sc-fg)); font: 700 21px/1.3 var(--sc-font-title); letter-spacing: -.02em; }
-.sc .sc-request-catalog-step-heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
-.sc .sc-request-catalog-eyebrow { margin: 0 0 5px; color: hsl(var(--sc-primary)); font-size: 15px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.sc .sc-request-catalog-step-heading { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+.sc .sc-request-catalog-eyebrow { margin: 0 0 5px; color: hsl(var(--sc-primary)); font-size: 14px; font-weight: 650; letter-spacing: normal; text-transform: none; }
 .sc .sc-request-catalog-help { margin: 7px 0 0; color: hsl(var(--sc-muted-fg)); }
 .sc .sc-request-catalog-step { flex: 0 0 auto; padding: 6px 10px; border: 1px solid hsl(var(--sc-border)); border-radius: 999px; color: hsl(var(--sc-muted-fg)); font-size: 12px; font-weight: 600; }
-.sc .sc-request-catalog-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 14px; }
-.sc .sc-request-catalog-card { display: flex; min-width: 0; min-height: 106px; align-items: center; gap: 14px; padding: 18px; border: 1px solid hsl(var(--sc-border)); border-radius: var(--sc-radius); background: hsl(var(--sc-card)); color: hsl(var(--sc-card-fg)); text-decoration: none; box-shadow: 0 1px 2px hsl(var(--sc-fg) / .04); transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease; }
+.sc .sc-request-catalog-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; }
+.sc .sc-request-catalog-card { display: flex; min-width: 0; min-height: 104px; align-items: center; gap: 16px; padding: 16px; border: 1px solid hsl(var(--sc-border)); border-radius: var(--sc-radius); background: hsl(var(--sc-card)); color: hsl(var(--sc-card-fg)); text-decoration: none; box-shadow: 0 1px 2px hsl(var(--sc-fg) / .04); transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease; }
 .sc .sc-request-catalog-card:hover { transform: translateY(-2px); border-color: hsl(var(--sc-primary) / .55); box-shadow: 0 8px 24px hsl(var(--sc-fg) / .09); }
 .sc .sc-request-catalog-card:focus-visible, .sc .sc-request-catalog-template:focus-visible { outline: 3px solid hsl(var(--sc-ring)); outline-offset: 3px; }
 .sc .sc-request-catalog-icon { display: grid; width: 44px; height: 44px; flex: 0 0 44px; place-items: center; border-radius: 12px; background: hsl(var(--sc-primary) / .1); color: hsl(var(--sc-primary)); }
@@ -3663,7 +3714,7 @@ tr[id^="cleanup-target-"] { scroll-margin-top: 24px; }
 .sc-language-note { margin: 12px 0 0; }
 .sc-page[dir="rtl"] .sc-header,
 .sc-page[dir="rtl"] .sc-card-h,
-.sc-page[dir="rtl"] .sc-request-catalog-step-heading { text-align: right; }
+.sc-page[dir="rtl"] .sc-request-catalog-step-heading { text-align: start; }
 .sc-page[dir="rtl"] .sc-table { direction: rtl; }
 /* ...unless a block opted back into left to right (the quota change table). */
 .sc-page[dir="rtl"] [dir="ltr"] .sc-table { direction: ltr; }
@@ -3672,7 +3723,7 @@ tr[id^="cleanup-target-"] { scroll-margin-top: 24px; }
   .sc-template-return-wrap { padding: 16px 16px 0; }
   .sc .sc-request-catalog .sc-header { margin-bottom: 18px; }
   .sc .sc-request-catalog-step-heading { align-items: flex-start; }
-  .sc .sc-request-catalog-card { min-height: 88px; padding: 14px; gap: 11px; }
+  .sc .sc-request-catalog-card { min-height: 88px; padding: 16px; gap: 8px; }
   .sc .sc-request-catalog-count { display: none; }
   .sc .sc-request-catalog-template { align-items: flex-start; flex-wrap: wrap; padding: 13px; }
   .sc .sc-request-catalog-template-copy { flex-basis: calc(100% - 30px); }
@@ -3706,6 +3757,23 @@ tr[id^="cleanup-target-"] { scroll-margin-top: 24px; }
   color: hsl(var(--sc-primary)); text-decoration: none; }
 .sc-settings-links a:hover { background: hsl(var(--sc-muted) / .5); text-decoration: underline; }
 .sc-settings-links a:focus-visible { outline: 2px solid hsl(var(--sc-primary)); outline-offset: -2px; }
+
+:root[dir="rtl"] .sc-user-settings .MuiListItem-root { text-align: start; }
+:root[dir="rtl"] .sc-user-settings .MuiListItem-container:has(input[name="pin"]) {
+  display: flex;
+  align-items: center;
+  padding-inline-end: 8px;
+}
+:root[dir="rtl"] .sc-user-settings .MuiListItem-container:has(input[name="pin"]) > .MuiListItem-secondaryAction {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 16px 8px;
+}
+:root[dir="rtl"] .sc-user-settings .MuiListItem-container:has(input[name="pin"]) > .MuiListItemSecondaryAction-root {
+  position: static;
+  transform: none;
+}
+:root[dir="rtl"] .sc-user-settings .MuiTypography-root a { unicode-bidi: isolate; }
 
 /* Admin -> Coordinates: the tree on the left, what resolves at the picked
    place on the right. The tree panel stretches to the tables' height when it
@@ -3846,4 +3914,112 @@ button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); ou
 .sc-quota-change .sc-table tbody tr.sc-quota-change-row td { background: hsl(var(--sc-success) / .08); }
 .sc-quota-delta { color: hsl(var(--sc-success)); font-weight: 700; }
 .sc-quota-delta-down { color: hsl(var(--sc-destructive)); font-weight: 700; }
+
+#platform-page-content { container: pluto-content / inline-size; }
+#platform-page-content .sc-page { padding: 32px var(--sc-page-inset, 32px); }
+.sc-nav-toggle-icon { display: inline-block; }
+:root[dir="rtl"] :is(.sc-nav-toggle-icon, .sc-request-catalog-chevron) { transform: scaleX(-1); }
+.sc-page .sc-h1 {
+  font-size: var(--sc-page-title-size) !important;
+  line-height: var(--sc-page-title-line) !important;
+  font-weight: 700;
+}
+.sc-page .sc-home-greeting {
+  font-size: var(--sc-feature-title-size, 48px) !important;
+  line-height: var(--sc-feature-title-line, 56px) !important;
+}
+.sc-page :is(.sc-home-request-copy h2, .sc-request-catalog-section-title),
+.sc-dialog-h { font-size: 24px !important; line-height: 32px !important; font-weight: 650; }
+.sc-card-title, .sc-grid-2 > .sc-card > .sc-card-h .sc-card-title {
+  font-size: 16px !important; line-height: 24px !important; font-weight: 650;
+}
+.sc-table td { font-size: 14px; line-height: 24px; padding: 8px 16px; }
+.sc-table :is(td, th) { text-align: start; }
+.sc-badge { font-size: 12px; line-height: 16px; font-weight: 600; }
+.sc-request-result-id, .sc-request-checkpoint-node { font-variant-numeric: tabular-nums; }
+.sc-request-detail-grid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+.sc-request-detail-grid.sc-cleanup-request-grid { grid-template-columns: minmax(0, 1fr); }
+.sc-btn-destructive { color: hsl(var(--sc-on-destructive)); }
+.sc-btn svg, [class*="MuiButton-startIcon"] svg, [class*="MuiButton-endIcon"] svg {
+  width: var(--sc-button-icon-size); height: var(--sc-button-icon-size);
+}
+.sc-home-request-actions .sc-btn { min-height: var(--sc-button-height); }
+.sc-home-welcome-top { flex-wrap: wrap; }
+.sc-header { flex-wrap: wrap; }
+.sc-toolbar { flex-wrap: wrap; }
+.sc .sc-home-request-entry {
+  grid-template-columns: minmax(0, 1fr); gap: 16px;
+  padding: var(--sc-page-inset, 24px);
+}
+.sc .sc-home-request-actions {
+  min-width: 0; flex-direction: row; flex-wrap: wrap; align-items: stretch;
+}
+.sc-home-grid > :only-child { grid-column: 1 / -1; }
+.sc .sc-request-catalog-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 24px; }
+.sc-request-catalog-grid > * { grid-column: span 4; }
+.sc .sc-btn-primary svg, .sc .sc-badge bdi { color: inherit; }
+.sc-directional-arrow { display: inline-block; }
+:dir(rtl) > .sc-directional-arrow { transform: scaleX(-1); }
+.sc-page:lang(he) :is(.sc-h1, .sc-card-title, th, .sc-label) { letter-spacing: normal; }
+.sc-term { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.sc-term-info { position: relative; display: inline-flex; align-items: center; }
+.sc .sc-term-info button {
+  display: grid; place-items: center; min-width: 24px; min-height: 24px;
+  color: hsl(var(--sc-primary)); background: transparent; border: 0; border-radius: 8px;
+  padding: 0; cursor: pointer;
+}
+.sc-term-info button:hover { background: hsl(var(--sc-accent)); }
+.sc-term-info button:focus-visible { outline: 2px solid hsl(var(--sc-ring)); outline-offset: 2px; }
+.sc-term-info svg { color: inherit; width: 16px; height: 16px; }
+.sc .sc-term-tooltip {
+  position: absolute; z-index: 1400; inset-block-start: 100%; inset-inline-start: 0;
+  inline-size: max-content; max-inline-size: min(160px, 65vw); overflow-wrap: anywhere;
+  padding: 4px 8px; border-radius: 8px; border: 1px solid hsl(var(--sc-border));
+  background: hsl(var(--sc-card)); font: 500 12px/16px var(--sc-font-ui);
+  color: hsl(var(--sc-fg)); box-shadow: var(--sc-button-secondary-shadow);
+}
+.sc-picker-current { margin: 0 0 8px; padding-inline: 4px; font-size: 12px; }
+.sc-request-catalog-card-term { position: relative; min-width: 0; }
+.sc .sc-request-catalog-card-term > .sc-request-catalog-card { height: 100%; padding-inline-end: 48px; }
+.sc-request-catalog-card-term > .sc-term-info { position: absolute; inset-block-start: 8px; inset-inline-end: 8px; }
+.sc-request-catalog-card-term .sc-term-tooltip { inset-inline-start: auto; inset-inline-end: 0; }
+.sc-route-create #platform-page-content [class*="MuiStepper-root"] { max-inline-size: 640px; }
+.sc-route-create #platform-page-content [class*="MuiCard-root"]:has([class*="MuiStepper-root"]) {
+  max-inline-size: 704px;
+  margin-inline-end: auto;
+}
+.sc-route-create :is([class*="MuiCardHeader-title"], [class*="MuiCardHeader-subheader"]) {
+  unicode-bidi: plaintext;
+  text-align: match-parent;
+}
+:root[dir="rtl"] .sc-route-create [class*="MuiStepConnector-alternativeLabel"] {
+  right: calc(-50% + 20px);
+  left: calc(50% + 20px);
+}
+@container pluto-content (max-width: 1023px) {
+  #platform-page-content .sc-page { --sc-page-inset: 24px; }
+  .sc .sc-request-catalog-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 16px; }
+}
+@container pluto-content (max-width: 639px) {
+  .sc-request-detail-grid { grid-template-columns: minmax(0, 1fr); }
+  .sc .sc-request-catalog-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .sc .sc-home-request-actions { flex-direction: column; }
+  #platform-page-content .sc-page {
+    --sc-page-inset: 16px; --sc-page-title-size: 24px; --sc-page-title-line: 32px;
+    --sc-feature-title-size: 32px; --sc-feature-title-line: 40px;
+    padding-block: 16px;
+  }
+}
+@media (max-width: 600px) {
+  .sc-picker-docked { inset-inline-start: 8px; bottom: 16px; }
+  :root[data-nav-collapsed='true'] .sc-picker-docked { bottom: 16px; }
+  .sc-nav.collapsed .sc-nav-footer { flex-direction: row; }
+}
+@media (pointer: coarse) {
+  :root { --sc-button-height: 48px; --sc-button-compact-height: 48px; }
+  .sc-inv-list { grid-template-columns: repeat(4, 1fr); }
+  .sc-picker-inv { width: min(240px, calc(100vw - 16px)); }
+  .sc .sc-request-catalog-card-term > .sc-request-catalog-card { padding-inline-end: 64px; }
+  .sc .sc-term-info button, .sc-picker-toggle, .sc-inv-potion { min-width: 48px; min-height: 48px; }
+}
 `;

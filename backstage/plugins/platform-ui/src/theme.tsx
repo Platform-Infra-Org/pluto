@@ -171,19 +171,16 @@ function makeTheme(mode: 'light' | 'dark', t: Tone) {
         title: {
           color: 'hsl(var(--sc-fg))',
           fontFamily: 'var(--sc-font-title) !important',
-          textTransform: 'uppercase',
-          fontWeight: 400,
-          // 18px/1.35 was a separate class*="BackstageContentHeader-title"
-          // rule in styles.ts, folded in here — same slot, same production
-          // build hazard as the caret below.
-          fontSize: '18px !important',
-          lineHeight: '1.35 !important',
+          textTransform: 'none',
+          fontWeight: 700,
+          fontSize: 'var(--sc-page-title-size) !important',
+          lineHeight: 'var(--sc-page-title-line) !important',
           // The block caret (see .sc-h1::after in styles.ts for the sibling
           // selectors this can't share, since a hashed class fragment
           // doesn't survive a production build).
           '&::after': {
             content: "'\\258C' / ''",
-            marginLeft: 4,
+            marginInlineStart: 4,
             color: 'hsl(var(--sc-primary))',
           },
           '@media (prefers-reduced-motion: no-preference)': {
@@ -208,7 +205,7 @@ function makeTheme(mode: 'light' | 'dark', t: Tone) {
       styleOverrides: {
         title: {
           fontFamily: 'var(--sc-font-ui) !important',
-          textTransform: 'uppercase !important',
+          textTransform: 'none !important',
           letterSpacing: '0 !important',
           fontWeight: '400 !important',
         },
@@ -232,7 +229,7 @@ function makeTheme(mode: 'light' | 'dark', t: Tone) {
         // than a style object for that part), keyed off a stable class.
         root: {
           fontFamily: 'var(--sc-font-ui) !important',
-          textTransform: 'uppercase !important',
+          textTransform: 'none !important',
           letterSpacing: '0 !important',
           fontWeight: '400 !important',
         },
@@ -245,7 +242,7 @@ function makeTheme(mode: 'light' | 'dark', t: Tone) {
       styleOverrides: {
         label: {
           fontFamily: 'var(--sc-font-ui) !important',
-          textTransform: 'uppercase !important',
+          textTransform: 'none !important',
           letterSpacing: '0 !important',
           fontWeight: '400 !important',
         },
@@ -358,10 +355,10 @@ function makeTheme(mode: 'light' | 'dark', t: Tone) {
           // on the label has to be mirrored here, or the two measure
           // differently and the error grows with the title's length.
           '& legend': {
-            textTransform: 'uppercase',
+            textTransform: 'none',
             fontFamily: 'var(--sc-font-ui)',
-            letterSpacing: 0,
-            fontWeight: 400,
+            letterSpacing: 'normal',
+            fontWeight: 600,
           },
           // On the create route the label is pinned above the box
           // (MuiInputLabel formControl), so there is nothing to cut a notch
@@ -377,10 +374,11 @@ function makeTheme(mode: 'light' | 'dark', t: Tone) {
           // padding-left (224px, its default sidebar width) inside a
           // breakpoint, which otherwise wins and misaligns the content
           // against our 240px nav.
-          paddingLeft: 'var(--sc-nav-w) !important',
-          transition: 'padding-left .16s ease',
+          paddingInlineStart: 'var(--sc-nav-w) !important',
+          paddingInlineEnd: '0 !important',
+          transition: 'none',
           '@media (max-width: 600px)': {
-            paddingLeft: '0 !important',
+            paddingInlineStart: '0 !important',
           },
         },
       },

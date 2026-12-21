@@ -2,10 +2,10 @@ import WarningOutlinedIcon from '@material-ui/icons/WarningOutlined';
 import { Link } from '@backstage/core-components';
 import { useCleanupEntities } from '../useCleanupEntities';
 import { Request } from '@internal/plugin-platform-common';
-import { usePlutoLanguage } from '@internal/plugin-platform-ui';
+import { TermWithInfo, usePlutoLanguage } from '@internal/plugin-platform-ui';
 
 export function CleanupWarning({ compact = false }: { compact?: boolean }) {
-  const { isHebrew } = usePlutoLanguage();
+  const { isHebrew, t } = usePlutoLanguage();
   const explanation = (
     <>
       {isHebrew ? (
@@ -31,7 +31,7 @@ export function CleanupWarning({ compact = false }: { compact?: boolean }) {
           {isHebrew ? (
             <>
               לכל משאב ראשי שנבחר יופעל תהליך מחיקה נפרד, שיטפל גם במשאבי המשנה
-              הכלולים במטען המחיקה שלו. לפני בקשת ניקוי יש לבדוק את הקשרים בין
+              הכלולים בנתוני המחיקה שלו. לפני בקשת ניקוי יש לבדוק את הקשרים בין
               המשאבים. הצוות שבבעלותו המשאבים יכול לבקש מחיקה.
             </>
           ) : (
@@ -79,8 +79,8 @@ export function CleanupWarning({ compact = false }: { compact?: boolean }) {
       ) : (
         <>
           <div className="sc-cleanup-warning-title">
-            <WarningOutlinedIcon aria-hidden="true" fontSize="small" /> זהירות:
-            משאבים יתומים — יש לבדוק לפני מחיקה
+            <WarningOutlinedIcon aria-hidden="true" fontSize="small" />{' '}
+            <TermWithInfo term="Orphaned resources" /> · {t('Review before deletion')}
           </div>
           {explanation}
         </>
@@ -102,7 +102,7 @@ function relatedChildren(
   const children = payload.children;
   let entries: [string, unknown][] = [];
   if (Array.isArray(children))
-    entries = children.map(child => ['משאב משנה', child]);
+    entries = children.map(child => ['Child resource', child]);
   else if (record(children)) entries = Object.entries(children);
   const result: Child[] = [];
   for (const [type, value] of entries) {
@@ -124,14 +124,15 @@ function relatedChildren(
 }
 type Matches = ReturnType<typeof useCleanupEntities>;
 function EntityId({ id, matches }: { id: string; matches: Matches }) {
+  const { t } = usePlutoLanguage();
   const match = matches.get(id);
   return (
-    <bdi dir="ltr">
+    <bdi dir="ltr" translate="no">
       {match ? (
         <Link
           to={match.path}
           className="sc-link"
-          title={`Open catalog entity: ${match.title}`}
+          title={`${t('Open catalog entity')}: ${match.title}`}
         >
           {id}
         </Link>
@@ -146,9 +147,11 @@ function Children({ nodes, matches }: { nodes: Child[]; matches: Matches }) {
     <ul>
       {nodes.map((node, index) => (
         <li key={`${node.type}-${node.id ?? index}`}>
-          <bdi dir="ltr" className="sc-cleanup-related-label">
-            {node.type}
-          </bdi>
+          <span className="sc-cleanup-related-label">
+            {node.type === 'Child resource'
+              ? <TermWithInfo term="Child resource" />
+              : <bdi dir="ltr" translate="no">{node.type}</bdi>}
+          </span>
           {node.id && (
             <>
               {' '}
@@ -229,7 +232,7 @@ export function CleanupRelationships({
           let childHint: string;
           if (target.requestJson) {
             childHint = isHebrew
-              ? 'לא מופיעים משאבי משנה במטען המחיקה של משאב זה.'
+              ? 'לא מופיעים משאבי משנה בנתוני המחיקה של משאב זה.'
               : 'No child resources are listed in this resource’s captured DELETE payload.';
           } else {
             childHint = isHebrew
@@ -243,7 +246,7 @@ export function CleanupRelationships({
               </strong>{' '}
               <span className="sc-cleanup-related-label">
                 (<bdi dir="ltr">{target.resourceType}</bdi>) ·{' '}
-                {isHebrew ? 'משאב ראשי למחיקה' : 'root resource for deletion'}
+                <TermWithInfo term="Root resource" />
               </span>
               {!!children.length && (
                 <Children nodes={children} matches={matches} />
@@ -259,7 +262,7 @@ export function CleanupRelationships({
             מזהים עם קישור פותחים את הישות הקיימת בקטלוג ואת קשריה. הופעה בקטלוג
             אינה מעידה שתהליך היצירה הושלם בהצלחה. התרשים הוא סיכום. ניתן לפתוח
             את <bdi dir="ltr">Review captured payload</bdi> בהמשך כדי לבדוק את
-            מטען המחיקה המלא, כולל משאבי משנה עמוקים יותר.
+            נתוני המחיקה המלא, כולל משאבי משנה עמוקים יותר.
           </>
         ) : (
           <>

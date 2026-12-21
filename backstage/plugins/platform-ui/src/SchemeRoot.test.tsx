@@ -81,4 +81,12 @@ describe('SchemeRoot', () => {
     expect(localStorage.getItem('platform-scheme')).toBe('obsidian');
     expect(document.documentElement.classList.contains('sc-obsidian')).toBe(true);
   });
+
+  it('uses the configured default when a saved scheme is no longer available', () => {
+    localStorage.setItem('platform-scheme', 'retired-scheme');
+    renderRoot('github');
+
+    expect(localStorage.getItem('platform-scheme')).toBe('github');
+    expect(document.documentElement.classList.contains('sc-github')).toBe(true);
+  });
 });

@@ -93,10 +93,11 @@ export function AppLayoutContent({
   nav: ReactNode;
   content: ReactNode;
 }) {
+  const { t } = usePlutoLanguage();
   return (
     <SidebarPage>
       <a href="#platform-page-content" className="sc-skip-link">
-        Skip to content
+        {t('Skip to content')}
       </a>
       {nav}
       <div id="platform-page-content" tabIndex={-1}>

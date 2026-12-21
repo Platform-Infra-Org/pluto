@@ -213,12 +213,9 @@ describe('SHADCN_CSS', () => {
     expect(SHADCN_CSS).not.toMatch(/Clash Grotesk|Pixelify Sans|Anton/);
   });
 
-  it('leaves uppercase to the micro-label alone', () => {
-    // The arcade treatment uppercased every piece of chrome, which is right for
-    // a bitmap-derived face and shouting in an outline grotesque. The label
-    // keeps it, with the positive tracking uppercase always needs.
+  it('uses sentence case for form and table labels', () => {
     expect(SHADCN_CSS).toMatch(
-      /\.sc-label\s*\{[^}]*text-transform:\s*uppercase[^}]*letter-spacing:\s*0\.04em/,
+      /\.sc-label,\s*\.MuiTableCell-head,\s*\.sc-table th\s*\{[^}]*text-transform:\s*none[^}]*letter-spacing:\s*normal/,
     );
   });
 
@@ -227,7 +224,7 @@ describe('SHADCN_CSS', () => {
     // other custom fields, so one form does not carry two label styles. The
     // !important answers the global chrome rule (weight 400, tracking 0).
     expect(SHADCN_CSS).toMatch(
-      /\.sc-route-create \[class\*="MuiInputLabel-formControl"\]:not\(\[class\*="MuiInputLabel-filled"\]\) \{[^}]*font-size: 14px;[^}]*line-height: 21px;[^}]*font-weight: 600 !important;[^}]*letter-spacing: 0\.04em !important;/,
+      /\.sc-route-create \[class\*="MuiInputLabel-formControl"\]:not\(\[class\*="MuiInputLabel-filled"\]\) \{[^}]*font-size: 14px;[^}]*line-height: 24px;[^}]*font-weight: 600 !important;[^}]*letter-spacing: normal !important;/,
     );
   });
 
@@ -272,10 +269,8 @@ describe('SHADCN_CSS', () => {
     expect(block).toBeTruthy();
     expect(block![1]).toMatch(/text-transform:\s*none/);
     expect(block![1]).toMatch(/font-family:\s*var\(--sc-font-title\)/);
-    // The micro-label keeps its uppercase: it is a wayfinding convention
-    // rather than a texture, and it is the one place the sheet still shouts.
     expect(rules).toMatch(
-      /\.MuiTableCell-head,[\s\S]{0,300}text-transform:\s*uppercase/,
+      /\.MuiTableCell-head,\s*\.sc-table th\s*\{[^}]*text-transform:\s*none/,
     );
   });
 

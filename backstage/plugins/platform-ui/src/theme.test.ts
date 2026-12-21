@@ -68,10 +68,10 @@ describe('input label geometry', () => {
     // mirrored here or the notch is cut for a different string, and the error
     // grows with the title's length.
     expect(outline.notchedOutline['& legend']).toEqual({
-      textTransform: 'uppercase',
+      textTransform: 'none',
       fontFamily: 'var(--sc-font-ui)',
-      letterSpacing: 0,
-      fontWeight: 400,
+      letterSpacing: 'normal',
+      fontWeight: 600,
     });
   });
 });
