@@ -12,24 +12,44 @@ describe('input label geometry', () => {
   const label = overrides.MuiInputLabel;
   const outline = overrides.MuiOutlinedInput;
 
-  it('insets only the standard variant on the create route', () => {
-    // The boxed field this 10px aligns with (styles.ts, padding 3px
-    // var(--sc-field-x)) is standard-variant and exists on that route alone.
+  it('pins the create-route label above the box, in the flow', () => {
+    // MUI floats this label: empty, it sat inside the box as a 19px
+    // placeholder; filled, it jumped onto (or, outlined, into) the top border.
+    // Pinned, it sits over the box like .sc-label over our own fields, in both
+    // states, and never moves. `position: relative` puts it in the flow, so a
+    // title that wraps pushes the box down instead of overlapping it.
     const keys = Object.keys(label.formControl);
     expect(keys).toHaveLength(1);
     const selector = keys[0];
     expect(selector).toContain('.sc-route-create');
-    expect(label.formControl[selector].left).toBe('var(--sc-field-x)');
+    expect(label.formControl[selector]).toEqual({
+      position: 'relative',
+      left: 0,
+      transform: 'none',
+      transition: 'none',
+      marginBottom: '6px',
+    });
   });
 
-  it('excludes outlined and filled labels from that inset', () => {
-    // This selector is (0,2,0) and the outlined reset is (0,1,0), so without
-    // the :not() pair the inset wins and an outlined label — every entity
-    // picker — lands 10px right of its notch. Substring matching because MUI
-    // v4 suffixes its class names.
+  it('covers standard and outlined labels, not filled', () => {
+    // The pickers (EntityPicker, OwnerPicker, …) are outlined and pin the
+    // same way. Substring matching because MUI v4 suffixes its class names.
     const selector = Object.keys(label.formControl)[0];
-    expect(selector).toContain(':not([class*="MuiInputLabel-outlined"])');
+    expect(selector).not.toContain('MuiInputLabel-outlined');
     expect(selector).toContain(':not([class*="MuiInputLabel-filled"])');
+  });
+
+  it('drops the space MUI reserves for a floating standard label', () => {
+    // The in-flow label brings its own height and gap.
+    expect(overrides.MuiInput.formControl).toEqual({
+      '.sc-route-create label + &': { marginTop: 0 },
+    });
+  });
+
+  it('cuts no notch for a label that is no longer in the border', () => {
+    expect(outline.notchedOutline['.sc-route-create & legend']).toEqual({
+      display: 'none',
+    });
   });
 
   it('keeps the outlined reset and its 2px-border clearance', () => {

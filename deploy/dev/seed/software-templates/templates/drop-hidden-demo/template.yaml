@@ -8,8 +8,9 @@ metadata:
     Tick "Static IP", type an IP, untick it, then compare the Review page and
     the task log. Creates nothing and calls nothing — it only logs the payload.
   tags:
-    - platform
-    - demo
+    - create
+    - vm
+    - virtual-machine
 spec:
   owner: group:default/checkout
   type: demo

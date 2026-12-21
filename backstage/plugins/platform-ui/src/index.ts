@@ -1,5 +1,7 @@
 export { SHADCN_CSS } from './styles';
 export { SCHEMES, SchemePicker, setBrandingImages } from './SchemeRoot';
+export { usePlutoLanguage } from './language';
+export type { PlutoLanguage } from './language';
 export { platformUiModule } from './theme';
 export {
   PixelSprite,
@@ -21,13 +23,7 @@ export {
   PixelCreep,
   PixelStar,
 } from './components';
-export {
-  STATE_SPRITES,
-  TEMPLE,
-  SCROLL,
-  HOURGLASS,
-  LAUREL,
-} from './sprites';
+export { STATE_SPRITES, TEMPLE, SCROLL, HOURGLASS, LAUREL } from './sprites';
 export type { Sprite } from './sprites';
 export { MaintenancePage } from './MaintenancePage';
 export { PlutoMark } from './PlutoMark';
@@ -45,14 +41,23 @@ export { STARFIELD, STAR_WIDE, starfieldCss } from './starfield';
 export { layout, NODE_W, NODE_H } from './graph/layout';
 export { handlePositions, dedupeEdges } from './graph/flow';
 export type { Direction } from './graph/graphUrlState';
-export { GraphDirectionPicker, useGraphDirection, DIRECTION_OPTIONS } from './GraphDirection';
+export {
+  GraphDirectionPicker,
+  useGraphDirection,
+  DIRECTION_OPTIONS,
+} from './GraphDirection';
 export { mergeResourceEdits } from './mergeResourceEdits';
 export type { MergeResult } from './mergeResourceEdits';
 export { leavesOf, mergeDeepEdits, pathKey } from './deepEdits';
 export type { Leaf, DeepMergeResult } from './deepEdits';
 export { DynamicSelect, toChoiceOptions } from './DynamicSelect';
-export type { DynamicSelectProps, ChoiceOption, Fetcher } from './DynamicSelect';
+export type {
+  DynamicSelectProps,
+  ChoiceOption,
+  Fetcher,
+} from './DynamicSelect';
 export { platformScaffolderFieldsModule } from './DynamicSelectField';
+export { identityOption } from './CatalogIdentityField';
 export { GrafanaFrame } from './GrafanaFrame';
 export {
   isGrafanaConfigured,
@@ -61,3 +66,18 @@ export {
 } from './grafana';
 export type { DashboardTarget, GrafanaRequestContext } from './grafana';
 export { fileFormField } from './FileField';
+export {
+  NAV_AUDIENCES,
+  LOCKED_NAV_HREFS,
+  defaultNavAudience,
+  navItemVisible,
+  orderNavItems,
+  navAudience,
+} from './navVisibility';
+export type { NavAudience, NavOverrides } from './navVisibility';
+export {
+  publishNavSettings,
+  setNavEntries,
+  useNavEntries,
+} from './navSettings';
+export type { NavEntry, NavSettings } from './navSettings';

@@ -11,9 +11,9 @@ metadata:
     A third gate carries no annotation and comes back to the owner, so one run
     shows all three ways a suspend step can be gated.
   tags:
-    - platform
-    - demo
-    - approval
+    - create
+    - general
+    - team-gates
   annotations:
     platform.io/resource-type: team-gates
 spec:

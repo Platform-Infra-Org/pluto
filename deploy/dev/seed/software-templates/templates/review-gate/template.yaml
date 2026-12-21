@@ -10,9 +10,9 @@ metadata:
     types a decision, and resumes it. The decision reaches the step that
     applies the change, so the answer is load-bearing rather than decorative.
   tags:
-    - platform
-    - demo
-    - approval
+    - create
+    - general
+    - review-gate
   annotations:
     platform.io/resource-type: review-gate
 spec:

@@ -9,8 +9,9 @@ metadata:
     Every level picks its first value automatically; changing region refreshes
     island and environment from the selected branch. Creates nothing.
   tags:
-    - platform
-    - demo
+    - create
+    - general
+    - git-resource
   # No platform.io/resource-type: this template must not shadow the real
   # git-resource owner. Same note as bulk-delete-resources.
 spec:
@@ -28,30 +29,36 @@ spec:
           type: object
           title: Coordinates
           required:
+            - project
             - space
             - network
             - region
             - island
             - environment
           properties:
-            # Same wiring a real deployment uses: proxyPath through the
-            # Backstage proxy, so the upstream's credentials stay server-side.
-            # Here it points at the platform backend's own demo options route;
-            # in production it points at the config API
-            # (/infra/coordinate-tree).
+            # Projects are the catalog's groups, listed beside the tree.
+            project:
+              type: string
+              title: Project
+              ui:field: DynamicSelect
+              ui:options:
+                { pluginPath: config/coordinates/tree, treePath: projects }
+            # The real coordinate tree, from pluto's config API
+            # (/api/config/coordinates/tree). pluginPath goes straight to the
+            # backend plugin with the user's own token — no proxy entry.
             space:
               type: string
               title: Space
               ui:field: DynamicSelect
               ui:options:
-                { proxyPath: /demo-options/coordinate-tree, treePath: coordinates }
+                { pluginPath: config/coordinates/tree, treePath: coordinates }
             network:
               type: string
               title: Network
               ui:field: DynamicSelect
               ui:options:
                 {
-                  proxyPath: /demo-options/coordinate-tree,
+                  pluginPath: config/coordinates/tree,
                   treePath: coordinates,
                   dependsOn: [space],
                 }
@@ -61,7 +68,7 @@ spec:
               ui:field: DynamicSelect
               ui:options:
                 {
-                  proxyPath: /demo-options/coordinate-tree,
+                  pluginPath: config/coordinates/tree,
                   treePath: coordinates,
                   dependsOn: [space, network],
                 }
@@ -71,7 +78,7 @@ spec:
               ui:field: DynamicSelect
               ui:options:
                 {
-                  proxyPath: /demo-options/coordinate-tree,
+                  pluginPath: config/coordinates/tree,
                   treePath: coordinates,
                   dependsOn: [space, network, region],
                 }
@@ -81,7 +88,7 @@ spec:
               ui:field: DynamicSelect
               ui:options:
                 {
-                  proxyPath: /demo-options/coordinate-tree,
+                  pluginPath: config/coordinates/tree,
                   treePath: coordinates,
                   dependsOn: [space, network, region, island],
                 }
@@ -99,6 +106,7 @@ spec:
           region: ${{ parameters.metadata.region }}
           island: ${{ parameters.metadata.island }}
           environment: ${{ parameters.metadata.environment }}
+          project: ${{ parameters.metadata.project }}
         argoSubmit:
           namespace: argo
           workflowTemplate: param-echo

@@ -4,6 +4,7 @@
   "main": "dist/index.cjs.js",
   "types": "src/index.ts",
   "private": true,
+  "configSchema": "config.d.ts",
   "backstage": {
     "role": "backend"
   },
@@ -17,10 +18,12 @@
   },
   "dependencies": {
     "@backstage/backend-defaults": "^0.17.5",
+    "@backstage/backend-plugin-api": "^1.9.3",
     "@backstage/plugin-app-backend": "^0.5.16",
     "@backstage/plugin-auth-backend": "^0.29.2",
     "@backstage/plugin-auth-backend-module-guest-provider": "^0.2.21",
     "@backstage/plugin-auth-backend-module-oidc-provider": "^0.4.18",
+    "@backstage/plugin-auth-node": "^0.7.3",
     "@backstage/plugin-catalog-backend": "^3.8.1",
     "@backstage/plugin-catalog-backend-module-ldap": "^0.12.7",
     "@backstage/plugin-catalog-backend-module-logs": "^0.1.24",
@@ -41,10 +44,12 @@
     "@backstage/plugin-user-settings-backend": "^0.4.5",
     "@internal/backstage-plugin-ai-chat-backend": "workspace:^",
     "@internal/backstage-plugin-permission-backend-module-platform-rbac": "workspace:^",
+    "@internal/backstage-plugin-platform-config-backend": "workspace:^",
     "@internal/backstage-plugin-platform-requests-backend": "workspace:^",
     "@internal/backstage-plugin-scaffolder-backend-module-platform-actions": "workspace:^",
     "app": "link:../app",
-    "pg": "^8.11.3"
+    "pg": "^8.11.3",
+    "zod": "^3.25.76 || ^4.0.0"
   },
   "devDependencies": {
     "@backstage/cli": "^0.36.4"

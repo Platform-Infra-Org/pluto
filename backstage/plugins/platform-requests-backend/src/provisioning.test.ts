@@ -171,7 +171,7 @@ describe('submitWorkflow resource resolution', () => {
       params: {},
       requester: 'sam',
       ...over,
-    }) as any;
+    } as any);
 
   beforeEach(() => submitSpec.mockClear());
 
@@ -298,5 +298,51 @@ describe('submitWorkflow resource resolution', () => {
     expect(d.resolveResource).not.toHaveBeenCalled();
     expect(submitSpec).toHaveBeenCalled();
     expect((submitSpec.mock.calls[0][1] as any).resources).toBeUndefined();
+  });
+});
+
+it('submits a partial registry child using its captured request-json without catalog or Git reads', async () => {
+  const payload = {
+    children: {
+      resource_id: 'partial-vm',
+      a_record: { resource_id: 'partial-a' },
+    },
+    configured: false,
+  };
+  const submitSpec = jest.fn(async (_spec: unknown, _ctx: unknown) => ({
+    name: 'delete-partial',
+    namespace: 'argo',
+  }));
+  const resolveResource = jest.fn(async () => {
+    throw new Error('Catalog/Git must not be needed');
+  });
+  const submit = createSubmitWorkflow({
+    argo: { submitSpec } as any,
+    store: { setWorkflow: jest.fn() } as any,
+    logger,
+    resolveResource,
+  });
+  await submit({
+    id: 80,
+    kind: 'DELETE',
+    parentCleanupId: 79,
+    cleanupPayloadHash: 'snapshot-hash',
+    resourceName: 'partial-vm',
+    resourceType: 'linux-vm',
+    requester: 'cleanup-registry:test',
+    params: payload,
+    resourceOwnerRefs: ['group:default/payments'],
+    argoSubmit: {
+      workflowTemplate: 'delete-vm',
+      forwardParams: false,
+      parameters: { 'request-json': '<< requestJson >>' },
+    },
+  } as any);
+  expect(resolveResource).not.toHaveBeenCalled();
+  expect(submitSpec.mock.calls[0][1]).toMatchObject({
+    params: payload,
+    requestJson: payload,
+    resourceData: payload,
+    resources: [{ data: payload }],
   });
 });

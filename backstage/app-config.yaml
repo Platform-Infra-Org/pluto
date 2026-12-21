@@ -35,6 +35,21 @@ app:
   packages: all
 
   extensions:
+    - api:app/app-language:
+        config:
+          defaultLanguage: he
+          availableLanguages:
+            - he
+            - en
+    # The app visualizer is an admin tool: it lives under Admin settings and
+    # has no sidebar entry (navVisibility.ts hides /admin/* sub-paths).
+    - page:app-visualizer:
+        config:
+          path: /admin/visualizer
+    # Settings keeps General only; auth providers and feature flags are
+    # developer tooling nobody here needs.
+    - sub-page:user-settings/auth-providers: false
+    - sub-page:user-settings/feature-flags: false
     # Our Home page owns `/`; the catalog index moves to its default /catalog.
     - page:catalog:
         config:
@@ -44,6 +59,139 @@ app:
     - catalog-filter:catalog/kind:
         config:
           initialFilter: resource
+    # Group templates by their second tag (department/category), then their
+    # first tag (operation). Template tags follow: operation, category, resource.
+    - sub-page:scaffolder/templates:
+        config:
+          groups:
+            - title: VM / Create
+              filter:
+                $all:
+                  - metadata.tags:
+                      $contains: vm
+                  - metadata.tags:
+                      $contains: create
+                  - metadata.tags:
+                      $contains:
+                        $all:
+                          - $not: create
+                          - $not: delete
+                          - $not: vm
+                          - $not: db
+                          - $not: ad
+                          - $not: general
+            - title: VM / Delete
+              filter:
+                $all:
+                  - metadata.tags:
+                      $contains: vm
+                  - metadata.tags:
+                      $contains: delete
+                  - metadata.tags:
+                      $contains:
+                        $all:
+                          - $not: create
+                          - $not: delete
+                          - $not: vm
+                          - $not: db
+                          - $not: ad
+                          - $not: general
+            - title: DB / Create
+              filter:
+                $all:
+                  - metadata.tags:
+                      $contains: db
+                  - metadata.tags:
+                      $contains: create
+                  - metadata.tags:
+                      $contains:
+                        $all:
+                          - $not: create
+                          - $not: delete
+                          - $not: vm
+                          - $not: db
+                          - $not: ad
+                          - $not: general
+            - title: DB / Delete
+              filter:
+                $all:
+                  - metadata.tags:
+                      $contains: db
+                  - metadata.tags:
+                      $contains: delete
+                  - metadata.tags:
+                      $contains:
+                        $all:
+                          - $not: create
+                          - $not: delete
+                          - $not: vm
+                          - $not: db
+                          - $not: ad
+                          - $not: general
+            - title: AD / Create
+              filter:
+                $all:
+                  - metadata.tags:
+                      $contains: ad
+                  - metadata.tags:
+                      $contains: create
+                  - metadata.tags:
+                      $contains:
+                        $all:
+                          - $not: create
+                          - $not: delete
+                          - $not: vm
+                          - $not: db
+                          - $not: ad
+                          - $not: general
+            - title: AD / Delete
+              filter:
+                $all:
+                  - metadata.tags:
+                      $contains: ad
+                  - metadata.tags:
+                      $contains: delete
+                  - metadata.tags:
+                      $contains:
+                        $all:
+                          - $not: create
+                          - $not: delete
+                          - $not: vm
+                          - $not: db
+                          - $not: ad
+                          - $not: general
+            - title: General / Create
+              filter:
+                $all:
+                  - metadata.tags:
+                      $contains: general
+                  - metadata.tags:
+                      $contains: create
+                  - metadata.tags:
+                      $contains:
+                        $all:
+                          - $not: create
+                          - $not: delete
+                          - $not: vm
+                          - $not: db
+                          - $not: ad
+                          - $not: general
+            - title: General / Delete
+              filter:
+                $all:
+                  - metadata.tags:
+                      $contains: general
+                  - metadata.tags:
+                      $contains: delete
+                  - metadata.tags:
+                      $contains:
+                        $all:
+                          - $not: create
+                          - $not: delete
+                          - $not: vm
+                          - $not: db
+                          - $not: ad
+                          - $not: general
     # Disable the stock Backstage themes so the platform theme is the default.
     - theme:app/light: false
     - theme:app/dark: false
@@ -136,18 +284,8 @@ proxy:
       # `headers.Authorization` is supplied by app-config.local.yaml alongside
       # the token it has to match, so the two cannot drift apart.
 
-    # Infra coordinate-tree API for the cascading DynamicSelect example
-    # (provision-database). The token stays server-side; the browser only
-    # ever calls /api/proxy/infra/... Uncomment and set INFRA_CONFIG_API_URL
-    # (+ INFRA_CONFIG_API_TOKEN) when that API is available: an unset
-    # ${INFRA_CONFIG_API_URL} is dropped by the config-loader, leaving this
-    # endpoint with no `target`, and proxy-backend refuses to boot the whole
-    # backend over one invalid route (skipInvalidProxies defaults to false).
-    # '/infra':
-    #   target: ${INFRA_CONFIG_API_URL}
-    #   changeOrigin: true
-    #   headers:
-    #     Authorization: Bearer ${INFRA_CONFIG_API_TOKEN}
+    # The coordinate tree the cascading DynamicSelect reads is pluto's own
+    # config API (/api/config, plugin platform-config-backend) — no proxy.
 
     # Production: route Argo REST calls through the proxy so the token/mTLS is
     # injected here (server-side) and never lives in the plugin. Point
@@ -187,12 +325,6 @@ auth:
         clientId: backstage
         clientSecret: backstage-dev-secret
         prompt: auto
-        signIn:
-          resolvers:
-            # Map the local part of the Keycloak email (admin@… -> admin) to the
-            # seeded User entity, so the user's group memberships flow into the
-            # Backstage identity for RBAC.
-            - resolver: emailLocalPartMatchingUserEntityName
   # see https://backstage.io/docs/ai/mcp-actions#client-id-metadata-documents
   # to learn more about client id metadata documents
   clientIdMetadataDocuments:
@@ -211,8 +343,8 @@ scaffolder:
 
 catalog:
   # Ingest Users + Groups from the local OpenLDAP (the same directory Keycloak
-  # federates to). User entity name = uid, so it matches the OIDC email
-  # local-part (the sign-in resolver). Membership comes from groupOfNames member.
+  # federates to). Keycloak sends uid as sAMAccountName, matching the User name.
+  # Membership comes from groupOfNames member.
   providers:
     ldapOrg:
       default:
@@ -258,6 +390,13 @@ catalog:
       target: http://localhost:3001/platform/software-templates/raw/branch/main/catalog-info.yaml
       rules:
         - allow: [Location, Template]
+    # The config API's own entity and OpenAPI spec, read from this repo
+    # (relative to packages/backend). Dev only: the production configs replace
+    # this list; see docs/reference/config-api.md for registering it there.
+    - type: file
+      target: ../../plugins/platform-config-backend/catalog-info.yaml
+      rules:
+        - allow: [API]
 
 kubernetes:
   # see https://backstage.io/docs/features/kubernetes/configuration for kubernetes configuration options
@@ -269,6 +408,13 @@ permission:
 
 # Argo Workflows (argo-server, port-forwarded from the kind cluster).
 platform:
+  oidcSignIn:
+    claim: sAMAccountName
+    match: entityName
+  # Cleanup UI is on for local development. The production Helm overlay sets
+  # this from platform.cleanup.enabled so its true/false value reaches the UI.
+  cleanup:
+    enabled: true
   # Which groups are platform admins / read-only auditors. Multiple groups may
   # map to each. Admins approve anything and see all requests.
   rbac:
@@ -276,18 +422,16 @@ platform:
       - group:default/platform-admins
     auditorGroups:
       - group:default/platform-auditors
-  # Home / landing page. All keys optional; omit to show both sections.
+  # Requests-focused homepage. All keys are optional.
   home:
-    title: Welcome to Platform
-    subtitle: Your resources and open requests at a glance
+    title: Welcome to Pluto
+    subtitle: Start and track infrastructure requests, or review requests that need your input.
     sections:
       - quickActions
+      - awaitingCleanup
       - standingRequests
       - pendingApprovals
-      - ownedResources
-      - recentlyVisited
       - favouriteTemplates
-      - pluto
     maxItems: 8
   # An existing Grafana dashboard, embedded on /dashboard and on request pages
   # (scoped to that request's own time window). See

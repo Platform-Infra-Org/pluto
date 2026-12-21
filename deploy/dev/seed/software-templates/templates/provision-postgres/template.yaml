@@ -10,9 +10,9 @@ metadata:
     logs. Demonstrates a `generate` secret (the DB password) alongside an
     optional `provided` secret (an existing API key wired via ${{ secrets.* }}).
   tags:
-    - platform
-    - database
-    - secrets
+    - create
+    - db
+    - postgres
   annotations:
     platform.io/resource-type: postgres
 spec:

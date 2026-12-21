@@ -7,6 +7,7 @@ import {
 } from 'react';
 import { QUICKSTART_STEPS } from './steps';
 import { needsFlip } from './placement';
+import { usePlutoLanguage } from '../language';
 
 interface Box {
   top: number;
@@ -42,6 +43,7 @@ const RESOLVE_INTERVAL_MS = 120;
  * show people the app, and a modal hides the app.
  */
 export function Quickstart({ onClose }: { onClose: () => void }) {
+  const { t } = usePlutoLanguage();
   const steps = QUICKSTART_STEPS;
   const [index, setIndex] = useState(0);
   const [box, setBox] = useState<Box | null>(null);
@@ -132,7 +134,7 @@ export function Quickstart({ onClose }: { onClose: () => void }) {
   const last = index === steps.length - 1;
 
   return (
-    <div className="sc sc-qs" role="dialog" aria-label="Quickstart tour">
+    <div className="sc sc-qs" role="dialog" aria-label={t('Quickstart tour')}>
       {box && (
         <div
           className="sc-qs-ring"
@@ -152,15 +154,15 @@ export function Quickstart({ onClose }: { onClose: () => void }) {
         <div className="sc-qs-count">
           {index + 1}/{steps.length}
         </div>
-        <h2 className="sc-qs-title">{step.title}</h2>
-        <p className="sc-qs-body">{step.body}</p>
+        <h2 className="sc-qs-title">{t(step.title)}</h2>
+        <p className="sc-qs-body">{t(step.body)}</p>
         <div className="sc-row sc-qs-actions">
           <button
             type="button"
             className="sc-btn sc-btn-ghost"
             onClick={finish}
           >
-            Skip
+            {t('Skip')}
           </button>
           <button
             type="button"
@@ -168,14 +170,14 @@ export function Quickstart({ onClose }: { onClose: () => void }) {
             disabled={index === 0}
             onClick={() => setIndex(i => Math.max(0, i - 1))}
           >
-            Back
+            {t('Back')}
           </button>
           <button
             type="button"
             className="sc-btn"
             onClick={() => (last ? finish() : setIndex(i => i + 1))}
           >
-            {last ? 'Done' : 'Next'}
+            {t(last ? 'Done' : 'Next')}
           </button>
         </div>
       </div>

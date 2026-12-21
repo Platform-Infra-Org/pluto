@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ConfigReader } from '@backstage/config';
 import { configApiRef, identityApiRef } from '@backstage/core-plugin-api';
@@ -7,6 +7,7 @@ import { catalogApiRef } from '@backstage/plugin-catalog-react';
 import { TestApiProvider } from '@backstage/test-utils';
 import { Request } from '@internal/plugin-platform-common';
 import { requestsApiRef } from '../api';
+import { platformConfigApiRef } from '../platformConfigApi';
 import { RequestPage } from './RequestPage';
 
 // RequestPage reads its id via useRouteRefParams rather than react-router, so
@@ -38,28 +39,37 @@ const REQUEST: Request = {
 function renderWith(
   config: Record<string, unknown>,
   request: Partial<Request> = {},
+  ownershipEntityRefs: string[] = [],
+  platformConfigApi: Record<string, unknown> = {
+    getQuotaLocations: async () => [],
+    getQuotas: async () => [],
+  },
 ) {
   const value = { ...REQUEST, ...request };
-  return render(
+  const requestsApi = {
+    get: jest.fn().mockResolvedValue(value),
+    approve: jest.fn().mockResolvedValue(value),
+    requestCleanup: jest.fn().mockResolvedValue({
+      ...value,
+      cleanupRequestedAt: '2026-11-24T00:00:00.000Z',
+    }),
+    // ExperienceBar and the Workflow card both poll this once the fixture
+    // carries a workflowName; unstubbed it throws inside a passive effect.
+    getWorkflow: jest.fn().mockResolvedValue({ nodes: [] }),
+  };
+  const view = render(
     <MemoryRouter>
       <TestApiProvider
         apis={[
           [
             requestsApiRef,
-            {
-              get: jest.fn().mockResolvedValue(value),
-              // ExperienceBar and the Workflow card both poll this once the
-              // fixture carries a workflowName; unstubbed it throws inside a
-              // passive effect and jsdom reports that as an uncaught
-              // exception, failing the test though the assertions never ran.
-              getWorkflow: jest.fn().mockResolvedValue({ nodes: [] }),
-            } as never,
+            requestsApi as never,
           ],
           [
             identityApiRef,
             {
               getBackstageIdentity: jest.fn().mockResolvedValue({
-                ownershipEntityRefs: [],
+                ownershipEntityRefs,
                 userEntityRef: 'user:default/dana',
               }),
             } as never,
@@ -69,12 +79,14 @@ function renderWith(
             { getEntitiesByRefs: jest.fn().mockResolvedValue({ items: [] }) } as never,
           ],
           [configApiRef, new ConfigReader(config as never)],
+          [platformConfigApiRef, platformConfigApi as never],
         ]}
       >
         <RequestPage />
       </TestApiProvider>
     </MemoryRouter>,
   );
+  return { ...view, requestsApi };
 }
 
 describe('RequestPage — Metrics card', () => {
@@ -228,5 +240,258 @@ describe('RequestPage — suspended input team', () => {
     });
     expect(await screen.findByText('Awaiting Input by Cloudcore'))
       .toBeInTheDocument();
+  });
+});
+
+describe('RequestPage — cleanup approval', () => {
+  it('requires resource review acknowledgement before DELETE starts cleanup workflows', async () => {
+    const adminGroup = 'group:default/platform_platform-admins';
+    const { requestsApi } = renderWith(
+      {
+        platform: {
+          cleanup: { enabled: true },
+          rbac: { adminGroups: [adminGroup] },
+        },
+      },
+      {
+        kind: 'DELETE',
+        state: 'PENDING_APPROVAL',
+        resourceType: 'cleanup-batch',
+        resourceName: 'failed-create-1',
+        cleanupKey: 'registry/failed-create-1',
+        cleanupRequestGroup: 'group:default/payments',
+        resourceOwnerRefs: ['group:default/payments'],
+        cleanupRequestedAt: '2026-11-24T00:00:00.000Z',
+        cleanupTargets: [
+          {
+            resourceName: 'payments-db',
+            resourceType: 'postgres',
+            resourceOwnerRefs: ['group:default/payments'],
+            argoSubmit: {},
+            requestJson: { resource_id: 'db-123' },
+          },
+        ],
+      },
+      [adminGroup],
+    );
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Approve DELETE' }),
+    );
+    const dialog = screen.getByRole('dialog', {
+      name: 'Confirm cleanup DELETE',
+    });
+    expect(dialog).toHaveTextContent('payments-db');
+    expect(
+      screen.getByRole('link', { name: 'Review resource and payload' }),
+    ).toHaveAttribute('href', '/#cleanup-target-payments-db');
+    const deleteButton = screen.getByRole('button', { name: 'DELETE' });
+    expect(deleteButton).toBeDisabled();
+
+    fireEvent.click(
+      screen.getByLabelText(
+        'I reviewed the resources and their DELETE payloads.',
+      ),
+    );
+    expect(deleteButton).toBeEnabled();
+    fireEvent.click(deleteButton);
+    await waitFor(() =>
+      expect(requestsApi.approve).toHaveBeenCalledWith(42, undefined),
+    );
+  });
+
+  it('places Request DELETE in the page header for a project member', async () => {
+    const { requestsApi } = renderWith(
+      { platform: { cleanup: { enabled: true } } },
+      {
+        kind: 'DELETE',
+        state: 'PENDING_APPROVAL',
+        resourceType: 'cleanup-batch',
+        resourceName: 'failed-create-1',
+        cleanupKey: 'registry/failed-create-1',
+        cleanupRequestGroup: 'group:default/payments',
+        resourceOwnerRefs: ['group:default/payments'],
+        cleanupTargets: [],
+      },
+      ['group:default/payments'],
+    );
+    const button = await screen.findByRole('button', {
+      name: 'Request DELETE',
+    });
+    expect(button.closest('.sc-request-head-actions')).not.toBeNull();
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(requestsApi.requestCleanup).toHaveBeenCalledWith(42),
+    );
+  });
+});
+
+describe('RequestPage — internal action', () => {
+  const INTERNAL: Partial<Request> = {
+    internalAction: {
+      name: 'quota:set',
+      params: { project: 'payments', location: 'core/net/eu/a', cpuCores: 64 },
+    },
+  };
+
+  it('shows the approver what another action will apply as params', async () => {
+    renderWith(
+      {},
+      {
+        internalAction: { name: 'demo:x', params: { size: 64 } },
+        state: 'PENDING_APPROVAL',
+      },
+    );
+    await waitFor(() =>
+      expect(screen.getByText('Applied on approval')).toBeInTheDocument(),
+    );
+    expect(screen.getByText('demo:x')).toBeInTheDocument();
+    expect(screen.getByText('64')).toBeInTheDocument();
+  });
+
+  const QUOTA_SET: Partial<Request> = {
+    internalAction: {
+      name: 'quota:set',
+      params: {
+        project: 'payments',
+        location: 'core/net/eu/a',
+        cpuCores: 32,
+        memoryGib: 64,
+        storageGib: 600,
+      },
+    },
+  };
+  const configApi = (getQuotas: jest.Mock) => ({
+    getQuotaLocations: async () => [{ label: 'eu › a', path: 'core/net/eu/a' }],
+    getQuotas,
+  });
+  const LIVE = jest.fn(async () => [
+    {
+      location: 'core/net/eu/a',
+      label: 'eu › a',
+      limits: { cpuCores: 20, memoryGib: 64, storageGib: 500 },
+      used: { cpuCores: 1, memoryGib: 1, storageGib: 1, syncedAt: null },
+      usageStale: false,
+    },
+  ]);
+  const row = (name: string) =>
+    screen.getByRole('row', { name: new RegExp(`^${name}`) });
+
+  it('pending: compares the live quota ("Now") with the requested values', async () => {
+    renderWith(
+      {},
+      { ...QUOTA_SET, state: 'PENDING_APPROVAL' },
+      [],
+      configApi(LIVE),
+    );
+    expect(
+      await screen.findByRole('columnheader', { name: 'Now' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Applied on approval · quota:set'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('payments · eu › a')).toBeInTheDocument();
+    expect(LIVE).toHaveBeenCalledWith('payments');
+    expect(row('CPU')).toHaveTextContent('20 cores');
+    expect(row('CPU')).toHaveTextContent('32 cores');
+    expect(row('CPU')).toHaveTextContent('▲ +12');
+    expect(row('Memory')).toHaveTextContent('no change');
+    expect(row('Storage')).toHaveTextContent('▲ +100');
+  });
+
+  it('pending: shows only the requested values when the live quota is unreadable', async () => {
+    renderWith(
+      {},
+      { ...QUOTA_SET, state: 'PENDING_APPROVAL' },
+      [],
+      configApi(jest.fn().mockRejectedValue(new Error('config API 403'))),
+    );
+    expect(
+      await screen.findByRole('columnheader', { name: 'After' }),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole('columnheader', { name: 'Now' })).toBeNull(),
+    );
+    expect(row('CPU')).toHaveTextContent('32 cores');
+  });
+
+  it('pending: a decrease against the live quota is flagged, not celebrated', async () => {
+    const above = jest.fn(async () => [
+      {
+        location: 'core/net/eu/a',
+        label: 'eu › a',
+        limits: { cpuCores: 40, memoryGib: 64, storageGib: 500 },
+        used: { cpuCores: 1, memoryGib: 1, storageGib: 1, syncedAt: null },
+        usageStale: false,
+      },
+    ]);
+    renderWith(
+      {},
+      { ...QUOTA_SET, state: 'PENDING_APPROVAL' },
+      [],
+      configApi(above),
+    );
+    expect(
+      await screen.findByText(
+        'Approving will fail: the quota is already above what was requested.',
+      ),
+    ).toBeInTheDocument();
+    const delta = screen.getByText('▼ -8');
+    expect(delta).toHaveClass('sc-quota-delta-down');
+    expect(delta).not.toHaveClass('sc-quota-delta');
+    expect(row('CPU')).not.toHaveClass('sc-quota-change-row');
+    expect(row('Storage')).toHaveClass('sc-quota-change-row');
+  });
+
+  it('succeeded: compares the recorded "Before" with what was applied', async () => {
+    const getQuotas = jest.fn();
+    renderWith(
+      {},
+      {
+        ...QUOTA_SET,
+        state: 'SUCCEEDED',
+        internalResult: {
+          before: { cpuCores: 16, memoryGib: 64, storageGib: 500 },
+        },
+      },
+      [],
+      configApi(getQuotas),
+    );
+    expect(
+      await screen.findByRole('columnheader', { name: 'Before' }),
+    ).toBeInTheDocument();
+    expect(row('CPU')).toHaveTextContent('▲ +16');
+    expect(getQuotas).not.toHaveBeenCalled();
+  });
+
+  it('rejected: shows only what was requested', async () => {
+    const getQuotas = jest.fn();
+    renderWith(
+      {},
+      { ...QUOTA_SET, state: 'REJECTED' },
+      [],
+      configApi(getQuotas),
+    );
+    expect(
+      await screen.findByRole('columnheader', { name: 'Requested' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Before' })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Now' })).toBeNull();
+    expect(screen.queryByText(/▲/)).toBeNull();
+    expect(row('CPU')).toHaveTextContent('32 cores');
+    expect(getQuotas).not.toHaveBeenCalled();
+  });
+
+  it('offers no Argo re-check on a failed internal request', async () => {
+    renderWith({}, { ...INTERNAL, state: 'FAILED', error: 'boom' });
+    await waitFor(() => expect(screen.getByText(/boom/)).toBeInTheDocument());
+    expect(screen.queryByText('Re-check status')).toBeNull();
+  });
+
+  it('still offers the re-check on an ordinary failed request', async () => {
+    renderWith({}, { state: 'FAILED', error: 'boom' });
+    await waitFor(() =>
+      expect(screen.getByText('Re-check status')).toBeInTheDocument(),
+    );
   });
 });

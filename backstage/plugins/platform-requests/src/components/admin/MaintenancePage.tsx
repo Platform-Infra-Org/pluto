@@ -1,25 +1,30 @@
 import { useState } from 'react';
 import {
-  createFrontendModule,
-  SubPageBlueprint,
-} from '@backstage/frontend-plugin-api';
-import { discoveryApiRef, fetchApiRef, useApi } from '@backstage/core-plugin-api';
+  discoveryApiRef,
+  fetchApiRef,
+  useApi,
+} from '@backstage/core-plugin-api';
 import {
-  Page, PageHeader, Card, CardHeader, CardBody, Button, Badge,
-  useMaintenance, useIsAdmin,
+  Badge,
+  Button,
+  Card,
+  CardBody,
+  CardHeader,
+  useIsAdmin,
+  useMaintenance,
 } from '@internal/plugin-platform-ui';
+import { AdminChrome } from './AdminChrome';
 
 /**
- * The switch nobody could flip: `useMaintenance`/`MaintenanceGate` already
- * read `GET /maintenance`, but nothing in the app called `PUT /maintenance`.
- * Lives under Settings rather than as its own nav item — it's an admin
- * on/off switch, not something anyone browses to day-to-day.
+ * Admin settings › Maintenance: the switch for `PUT /maintenance`, which
+ * `useMaintenance`/`MaintenanceGate` read. Moved here from Settings so every
+ * admin tool sits under Admin settings.
  *
  * Non-admins get a short note instead of the toggle. That's decluttering,
  * not the access check — the backend 403s a non-admin PUT regardless
  * (router.ts), so hiding the button here can't be the real gate.
  */
-function MaintenanceSettingsPage() {
+export function MaintenancePage() {
   const isAdmin = useIsAdmin();
   const maintenance = useMaintenance();
   const discovery = useApi(discoveryApiRef);
@@ -55,8 +60,7 @@ function MaintenanceSettingsPage() {
   };
 
   return (
-    <Page>
-      <PageHeader title="Maintenance" />
+    <AdminChrome title="Maintenance">
       <Card>
         <CardHeader
           title="Maintenance mode"
@@ -87,21 +91,6 @@ function MaintenanceSettingsPage() {
           )}
         </CardBody>
       </Card>
-    </Page>
+    </AdminChrome>
   );
 }
-
-export const maintenanceSettingsModule = createFrontendModule({
-  pluginId: 'app',
-  extensions: [
-    SubPageBlueprint.make({
-      name: 'maintenance',
-      attachTo: { id: 'page:user-settings', input: 'pages' },
-      params: {
-        path: 'maintenance',
-        title: 'Maintenance',
-        loader: async () => <MaintenanceSettingsPage />,
-      },
-    }),
-  ],
-});

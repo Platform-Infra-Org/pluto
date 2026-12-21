@@ -4,9 +4,12 @@ import {
   ReactNode,
   SelectHTMLAttributes,
   TextareaHTMLAttributes,
+  useEffect,
+  useId,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { configApiRef, useApi } from '@backstage/core-plugin-api';
+import { usePlutoLanguage } from './language';
 import {
   Sprite,
   SPRITE_SIZE,
@@ -74,12 +77,24 @@ export function PixelPotion({
     >
       <g fill={liquid}>
         {spriteRects(sprite, '~').map(r => (
-          <rect key={`l-${r.x}-${r.y}`} x={r.x} y={r.y} width={r.w} height={1} />
+          <rect
+            key={`l-${r.x}-${r.y}`}
+            x={r.x}
+            y={r.y}
+            width={r.w}
+            height={1}
+          />
         ))}
       </g>
       <g fill="currentColor">
         {spriteRects(sprite, '#').map(r => (
-          <rect key={`g-${r.x}-${r.y}`} x={r.x} y={r.y} width={r.w} height={1} />
+          <rect
+            key={`g-${r.x}-${r.y}`}
+            x={r.x}
+            y={r.y}
+            width={r.w}
+            height={1}
+          />
         ))}
       </g>
     </svg>
@@ -116,12 +131,24 @@ export function PixelRupee({ className }: { className?: string }) {
     >
       <g fill="hsl(var(--sc-primary))">
         {spriteRects(RUPEE, '~').map(r => (
-          <rect key={`f-${r.x}-${r.y}`} x={r.x} y={r.y} width={r.w} height={1} />
+          <rect
+            key={`f-${r.x}-${r.y}`}
+            x={r.x}
+            y={r.y}
+            width={r.w}
+            height={1}
+          />
         ))}
       </g>
       <g fill="currentColor">
         {spriteRects(RUPEE, '#').map(r => (
-          <rect key={`e-${r.x}-${r.y}`} x={r.x} y={r.y} width={r.w} height={1} />
+          <rect
+            key={`e-${r.x}-${r.y}`}
+            x={r.x}
+            y={r.y}
+            width={r.w}
+            height={1}
+          />
         ))}
       </g>
     </svg>
@@ -204,8 +231,28 @@ export function PlatformMark({ className }: { className?: string }) {
   return <PixelSprite sprite={TEMPLE} className={className} />;
 }
 
-export function Page({ children }: { children: ReactNode }) {
-  return <div className="sc sc-page">{children}</div>;
+/**
+ * The page frame. In Hebrew a translated page mirrors right-to-left; `ltr`
+ * keeps a page that is not translated (Admin settings) left-to-right, where
+ * mirrored English and code-like values read badly.
+ */
+export function Page({
+  children,
+  ltr = false,
+}: {
+  children: ReactNode;
+  ltr?: boolean;
+}) {
+  const { isHebrew } = usePlutoLanguage();
+  return (
+    <div
+      className="sc sc-page"
+      lang={isHebrew ? 'he' : 'en'}
+      dir={isHebrew && !ltr ? 'rtl' : 'ltr'}
+    >
+      {children}
+    </div>
+  );
 }
 
 export function PageHeader({
@@ -281,7 +328,9 @@ export function Button({
   };
   return (
     <button
-      className={`sc-btn ${v[variant]} ${size === 'sm' ? 'sc-btn-sm' : ''} ${className}`}
+      className={`sc-btn ${v[variant]} ${
+        size === 'sm' ? 'sc-btn-sm' : ''
+      } ${className}`}
       {...props}
     />
   );
@@ -309,9 +358,7 @@ export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input className="sc-input" {...props} />;
 }
 
-export function Textarea(
-  props: TextareaHTMLAttributes<HTMLTextAreaElement>,
-) {
+export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   const { className = '', rows = 5, ...rest } = props;
   return (
     <textarea
@@ -355,19 +402,37 @@ export function Dialog({
   children: ReactNode;
   footer?: ReactNode;
 }) {
+  const titleId = useId();
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
   if (!open || typeof document === 'undefined') return null;
   // Portal to <body> so the overlay escapes any ancestor stacking context
   // (e.g. the React Flow graph card) instead of rendering behind it.
   return createPortal(
-    // Backdrop click closes; the dialog itself swallows the click. Both are
-    // presentational — Escape and the footer buttons are the keyboard paths.
-    <div className="sc sc-overlay" role="presentation" onClick={onClose}>
+    // The backdrop is a real button so pointer and keyboard users can dismiss
+    // the dialog; Escape remains available for keyboard users as well.
+    <div className="sc sc-overlay">
+      <button
+        type="button"
+        className="sc-overlay-backdrop"
+        aria-label="Close dialog"
+        onClick={onClose}
+      />
       <div
         className="sc-dialog"
-        role="presentation"
-        onClick={e => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
       >
-        <div className="sc-dialog-h">{title}</div>
+        <div id={titleId} className="sc-dialog-h">
+          {title}
+        </div>
         <div className="sc-dialog-b">{children}</div>
         {footer && <div className="sc-dialog-f">{footer}</div>}
       </div>

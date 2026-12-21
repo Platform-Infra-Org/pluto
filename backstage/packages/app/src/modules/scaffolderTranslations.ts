@@ -10,6 +10,7 @@ const scaffolderMessages = createTranslationMessages({
   messages: {
     'templateListPage.title': 'New Request',
     'templateListPage.pageTitle': 'New Request',
+    'templateListPage.templateGroups.otherTitle': 'Other templates',
   },
 });
 

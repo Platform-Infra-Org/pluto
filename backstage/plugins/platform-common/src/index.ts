@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+export { mayAccessCleanup, cleanupOwnerGroups } from './cleanup';
+
 export {
   DEFAULT_NAMESPACE,
   resourceRef,
@@ -41,13 +43,11 @@ export type RequestKind = 'CREATE' | 'UPDATE' | 'DELETE';
 
 /**
  * How many approvals a request needs (all subject to the owning-team gate:
- * only an admin or a member of the request's owning team may approve).
+ * admins and owning-team members may approve; cleanup is platform-admin-only).
  * - `SINGLE`: one approval.
  * - `N_OF_M`: `n` distinct approvals.
  */
-export type ApprovalPolicy =
-  | { mode: 'SINGLE' }
-  | { mode: 'N_OF_M'; n: number };
+export type ApprovalPolicy = { mode: 'SINGLE' } | { mode: 'N_OF_M'; n: number };
 
 /** A single approve/reject decision recorded against a request. */
 export interface Approval {
@@ -94,6 +94,68 @@ export interface ArgoSubmitSpec {
   labels?: Record<string, string>;
   annotations?: Record<string, string>;
   generateName?: string;
+}
+
+export interface WorkflowNode {
+  id: string;
+  name: string;
+  type?: string;
+  phase?: string;
+  podName?: string;
+  children: string[];
+}
+
+export function isWorkflowFailure(phase?: string): boolean {
+  return phase === 'Failed' || phase === 'Error';
+}
+
+export interface ChildWorkflow {
+  name: string;
+  uid?: string;
+  requestIdLabel?: string;
+  phase?: string;
+  nodes: WorkflowNode[];
+  parentName: string;
+  parentNodeId?: string;
+  /**
+   * The launching step was re-run (an Argo retry) after this run was created,
+   * so a newer sibling from the same step supersedes it. Its phase is untouched.
+   */
+  replaced?: boolean;
+}
+
+/**
+ * A related workflow that belongs to the request's own preparation: it carries
+ * the request's `platform.io/request-id`, like the main workflow does. Resource
+ * workflows (the main workflow's children) share its `run_id` but carry no
+ * request ID. Decided by labels only, never by workflow or step names.
+ */
+export function isPreparationWorkflow(
+  workflow: ChildWorkflow,
+  requestId: number,
+): boolean {
+  return workflow.requestIdLabel === String(requestId);
+}
+
+export interface WorkflowInfo {
+  name?: string;
+  requestIdLabel?: string;
+  runId?: string;
+  phase?: string;
+  nodes: WorkflowNode[];
+  childWorkflows?: ChildWorkflow[];
+  childWorkflowsUnavailable?: boolean;
+  /** Suspend steps waiting on an approver, with secret values already masked. */
+  suspendedNodes?: SuspendedNode[];
+}
+
+/**
+ * An in-process handler a request runs on approval instead of an Argo
+ * workflow. `name` must be registered with the requests backend.
+ */
+export interface InternalAction {
+  name: string;
+  params: Record<string, unknown>;
 }
 
 /**
@@ -181,8 +243,51 @@ export interface SuppliedOutput {
   required: boolean;
 }
 
+/** One independently deletable root, resolved from a cleanup registry entry. */
+export interface CleanupOrigin {
+  workflowName: string;
+  namespace?: string;
+  uid?: string;
+  requestId?: number;
+}
+
+export interface CleanupTarget {
+  /** Exact root DELETE scheme captured from request-json. Absent on legacy entries. */
+  requestJson?: Record<string, unknown>;
+  resourceName: string;
+  resourceType: string;
+  ownerGroup?: string;
+  resourceOwnerRefs: string[];
+  resourceRequester?: string;
+  sourceRequestId?: number;
+  argoSubmit: ArgoSubmitSpec;
+  resultOutput?: string;
+}
+
 /** A resource request tracked through approval + workflow execution. */
 export interface Request {
+  /** Explicit requesting group declared by the trusted cleanup registry. */
+  cleanupRequestGroup?: string;
+  cleanupOrigin?: CleanupOrigin;
+  cleanupRegistryEntry?: string;
+  cleanupPayloadHash?: string;
+  /** Requester/admin explicitly submitted discovered cleanup for admin approval. */
+  cleanupRequestedAt?: string;
+  cleanupRequestedBy?: string;
+  /** One registry entry is one approval containing multiple root deletions. */
+  cleanupTargets?: CleanupTarget[];
+  /** DELETE child authorized by the parent cleanup's approval. */
+  parentCleanupId?: number;
+  /** Child DELETE requests and their individual execution outcomes. */
+  cleanupChildren?: Request[];
+  /** Registry entry identity; present only for cleanup DELETE requests. */
+  cleanupKey?: string;
+  /** Catalog Resource owners, separate from the owning Template team. */
+  resourceOwnerRefs?: string[];
+  /** Verified successful CREATE request for this resource, when history exists. */
+  sourceRequestId?: number;
+  /** Original resource requester; separate from the cleanup importer in requester. */
+  resourceRequester?: string;
   id: number;
   kind: RequestKind;
   resourceType: string;
@@ -204,14 +309,17 @@ export interface Request {
   requester: string;
   approvals: Approval[];
   /**
-   * The owning service team (a group entityRef), resolved at creation from the
-   * owner of the Scaffolder Template for this resourceType. Only a member of
-   * this group (the service owner) — or an admin — may approve/reject. Absent
-   * when no owning template was found (then only admins can decide).
+   * The owning Template's team for ordinary requests. For cleanup this is
+   * metadata only: only Resource project owners/admins may view it, and
+   * only platform admins may approve.
    */
   ownerGroup?: string;
   /** Per-request Argo submit spec; absent = default behavior. */
   argoSubmit?: ArgoSubmitSpec;
+  /** Runs this in-process on approval instead of submitting a workflow. Admin-approved only. */
+  internalAction?: InternalAction;
+  /** What the internal action reported on success, e.g. `quota:set`'s `{ before }`. */
+  internalResult?: Record<string, unknown>;
   /**
    * Name of the Argo workflow **output parameter** to read when the workflow
    * succeeds — its value identifies the created resource (a catalog name or a
@@ -249,6 +357,8 @@ export interface Request {
 
 /** Body accepted by `POST /requests`. */
 export interface NewRequest {
+  /** Stable registry entry identity. Cleanup requests require an admin requester. */
+  cleanupKey?: string;
   kind: RequestKind;
   resourceType: string;
   /** Required unless `resourceNames` is given. */
@@ -259,6 +369,8 @@ export interface NewRequest {
   scaffolderTaskId?: string;
   policy?: ApprovalPolicy;
   argoSubmit?: ArgoSubmitSpec;
+  /** Mutually exclusive with `argoSubmit`; CREATE only. */
+  internalAction?: InternalAction;
   resultOutput?: string;
   /** Secret fields to materialise at approval (see {@link SecretFieldSpec}). */
   secretSpec?: SecretFieldSpec[];

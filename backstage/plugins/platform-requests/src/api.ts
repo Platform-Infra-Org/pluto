@@ -6,24 +6,10 @@ import {
 import {
   NewRequest,
   Request,
-  SuspendedNode,
+  WorkflowInfo,
 } from '@internal/plugin-platform-common';
 
-export interface WorkflowNode {
-  id: string;
-  name: string;
-  type?: string;
-  phase?: string;
-  children: string[];
-}
-
-export interface WorkflowInfo {
-  phase?: string;
-  name?: string;
-  nodes: WorkflowNode[];
-  /** Suspend steps waiting on an approver, with secret values already masked. */
-  suspendedNodes?: SuspendedNode[];
-}
+export type { WorkflowInfo, WorkflowNode } from '@internal/plugin-platform-common';
 
 /** What a resume attempt did. `resumed: false` means someone else got there. */
 export interface ResumeResult {
@@ -58,9 +44,21 @@ export interface RequestsApi {
   }): Promise<Request[]>;
   get(id: number): Promise<Request>;
   create(body: NewRequest): Promise<Request>;
+  requestCleanup(id: number): Promise<Request>;
   approve(id: number, note?: string): Promise<Request>;
   reject(id: number, note?: string): Promise<Request>;
   getWorkflow(id: number): Promise<WorkflowInfo>;
+  retryResourceWorkflow(id: number, workflow: string): Promise<{ phase?: string }>;
+  /** Retry the request's failed main workflow; names the workflow it retried. */
+  retryMainWorkflow(
+    id: number,
+  ): Promise<{ workflow: string; phase?: string; request: Request }>;
+  getWorkflowPodLogs(
+    id: number,
+    workflow: string,
+    nodeId: string,
+    signal?: AbortSignal,
+  ): Promise<{ logs: string }>;
   /** Release a suspended step, optionally answering what it asked. */
   resume(
     id: number,
@@ -124,12 +122,57 @@ export class RequestsClient implements RequestsApi {
   }
 
   async get(id: number): Promise<Request> {
-    return this.json(await this.opts.fetchApi.fetch(`${await this.base()}/requests/${id}`));
+    return this.json(
+      await this.opts.fetchApi.fetch(`${await this.base()}/requests/${id}`),
+    );
   }
 
   async getWorkflow(id: number): Promise<WorkflowInfo> {
     return this.json(
-      await this.opts.fetchApi.fetch(`${await this.base()}/requests/${id}/workflow`),
+      await this.opts.fetchApi.fetch(
+        `${await this.base()}/requests/${id}/workflow`,
+      ),
+    );
+  }
+
+  async retryResourceWorkflow(
+    id: number,
+    workflow: string,
+  ): Promise<{ phase?: string }> {
+    const base = await this.base();
+    return this.json(
+      await this.opts.fetchApi.fetch(
+        `${base}/requests/${id}/workflow/${encodeURIComponent(workflow)}/retry`,
+        { method: 'POST' },
+      ),
+    );
+  }
+
+  async retryMainWorkflow(
+    id: number,
+  ): Promise<{ workflow: string; phase?: string; request: Request }> {
+    return this.json(
+      await this.opts.fetchApi.fetch(
+        `${await this.base()}/requests/${id}/workflow/retry`,
+        { method: 'POST' },
+      ),
+    );
+  }
+
+  async getWorkflowPodLogs(
+    id: number,
+    workflow: string,
+    nodeId: string,
+    signal?: AbortSignal,
+  ): Promise<{ logs: string }> {
+    const base = await this.base();
+    const path = `workflow/${encodeURIComponent(
+      workflow,
+    )}/nodes/${encodeURIComponent(nodeId)}/logs`;
+    return this.json(
+      await this.opts.fetchApi.fetch(`${base}/requests/${id}/${path}`, {
+        signal,
+      }),
     );
   }
 
@@ -177,6 +220,15 @@ export class RequestsClient implements RequestsApi {
   }
   reject(id: number, note?: string) {
     return this.decide(id, 'reject', note);
+  }
+
+  async requestCleanup(id: number): Promise<Request> {
+    return this.json(
+      await this.opts.fetchApi.fetch(
+        `${await this.base()}/requests/${id}/request-delete`,
+        { method: 'POST' },
+      ),
+    );
   }
 
   async resume(

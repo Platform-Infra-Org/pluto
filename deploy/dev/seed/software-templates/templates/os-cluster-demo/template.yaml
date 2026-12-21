@@ -1,0 +1,48 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: os-cluster-demo
+  title: OS Cluster (safe demo)
+  description: >
+    Demonstrates the dynamic OS request category. Submitting uses the local
+    parameter-echo workflow and does not provision or change a cluster.
+  tags:
+    - create
+    - os
+    - cluster
+spec:
+  owner: group:default/checkout
+  type: demo
+  parameters:
+    - title: Demo cluster request
+      required:
+        - clusterName
+      properties:
+        clusterName:
+          type: string
+          title: Cluster name
+          description: This is only sent to the safe demo workflow.
+          default: os-demo-cluster
+  steps:
+    - id: submit
+      name: Submit demo request
+      action: platform:request:submit
+      input:
+        resourceType: git-resource
+        resourceName: ${{ parameters.clusterName }}
+        kind: CREATE
+        params:
+          region: demo
+          size: preview
+          replicas: 1
+          tags: [demo, os, cluster]
+          note: "Safe demo: no cluster is provisioned"
+        argoSubmit:
+          namespace: argo
+          workflowTemplate: param-echo
+          entrypoint: echo-params
+        resultOutput: resource-ref
+  output:
+    links:
+      - title: Open request
+        url: /requests/${{ steps.submit.output.requestId }}

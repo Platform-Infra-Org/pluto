@@ -159,6 +159,26 @@ describe('requester recipients honour the configured namespace', () => {
     expect(recipientsOf(send)).toEqual(['user:acme/alice']);
   });
 
+  // An internal action (or a failed submit) ends inside the decision, so the
+  // poller never sends `finished` — `decided` must, with the same wording.
+  it.each([
+    ['SUCCEEDED', true],
+    ['FAILED', false],
+  ] as const)(
+    'a decision that ends %s sends the finished alert once',
+    async (state, ok) => {
+      const viaDecided = notifierWith();
+      await viaDecided.notify.decided(request({ state }));
+      const viaFinished = notifierWith();
+      await viaFinished.notify.finished(request(), ok);
+      expect(viaDecided.send).toHaveBeenCalledTimes(1);
+      expect(viaDecided.send.mock.calls[0][0]).toEqual(
+        viaFinished.send.mock.calls[0][0],
+      );
+      expect(recipientsOf(viaDecided.send)).toEqual(['user:default/alice']);
+    },
+  );
+
   it('says nothing while a request is still pending', async () => {
     const { send, notify } = notifierWith();
     await notify.decided(request({ state: 'PENDING_APPROVAL' }));
@@ -182,8 +202,7 @@ describe('gateNeeded recipients', () => {
       node('approve-schema', ' group:default/search '),
     ]);
     expect(sends(send)).toEqual({
-      'group:default/platform-admins':
-        'Input required · Postgres',
+      'group:default/platform-admins': 'Input required · Postgres',
       'group:default/payments': 'Input required · Postgres',
       'group:default/search': 'Input required · Postgres',
     });
@@ -202,8 +221,7 @@ describe('gateNeeded recipients', () => {
       node('broken', '  '),
     ]);
     expect(sends(send)).toEqual({
-      'group:default/platform-admins':
-        'Input required · Postgres',
+      'group:default/platform-admins': 'Input required · Postgres',
       'group:default/checkout': 'Input required · Postgres',
     });
   });
@@ -223,4 +241,51 @@ describe('gateNeeded recipients', () => {
       expect.stringContaining('notify gateNeeded failed for 1'),
     );
   });
+});
+
+it('notifies project owners and admins without disclosing cleanup to the CREATE requester or Template team', async () => {
+  const { notify, send } = notifierWith();
+  const row = request({
+    cleanupKey: 'sync/key',
+    requester: 'cleanup-registry:argo-workflows/cleanup-registry',
+    resourceRequester: 'alice',
+    resourceOwnerRefs: ['group:default/cloudcore'],
+    ownerGroup: 'group:default/service',
+    state: 'IN_PROGRESS',
+  });
+  await notify.approvalNeeded(row);
+  await notify.decided(row);
+  await notify.finished(row, true);
+  expect(send).toHaveBeenCalledTimes(3);
+  for (const [notification] of send.mock.calls) {
+    expect(notification.recipients.entityRef).toEqual(
+      expect.arrayContaining([
+        'group:default/cloudcore',
+        'group:default/platform-admins',
+      ]),
+    );
+    expect(JSON.stringify(notification.recipients)).not.toContain(
+      'cleanup-registry',
+    );
+    expect(JSON.stringify(notification.recipients)).not.toContain(
+      'group:default/service',
+    );
+    expect(JSON.stringify(notification.recipients)).not.toContain(
+      'user:default/alice',
+    );
+  }
+});
+
+it('sends submitted cleanup approval notifications only to admins', async () => {
+  const { notify, send } = notifierWith();
+  await notify.approvalNeeded(
+    request({
+      cleanupKey: 'submitted/key',
+      cleanupRequestedAt: '2026-01-01T00:00:00Z',
+      resourceRequester: 'alice',
+      ownerGroup: 'group:default/dba',
+      resourceOwnerRefs: ['group:default/domain'],
+    }),
+  );
+  expect(recipientsOf(send)).toEqual(DEFAULT_ADMINS);
 });

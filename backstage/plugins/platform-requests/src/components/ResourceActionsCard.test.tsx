@@ -16,7 +16,9 @@ jest.mock('@internal/plugin-platform-ui', () => ({
   useIsAdmin: jest.fn(),
 }));
 
-const mockMaintenance = useMaintenance as jest.MockedFunction<typeof useMaintenance>;
+const mockMaintenance = useMaintenance as jest.MockedFunction<
+  typeof useMaintenance
+>;
 const mockIsAdmin = useIsAdmin as jest.MockedFunction<typeof useIsAdmin>;
 
 const ENTITY: Entity = {
@@ -27,22 +29,17 @@ const ENTITY: Entity = {
 };
 
 /**
- * Whether the resource page's buttons submit a request, gated on maintenance
- * + admin. The dialog-open flows (Edit/Delete opening the JSON view) are
- * unaffected — only the follow-up submit ("Request update"/"Request delete")
- * is redirected into the maintenance dialog, which is the boundary the
- * backend's 503 actually sits at (POST /requests only).
+ * Resource actions keep their approval flow, report load/submit failures, and
+ * respect the maintenance gate before POST /requests.
  */
-function renderCard(create: jest.Mock, getResourceData = jest.fn().mockResolvedValue({})) {
+function renderCard(
+  create: jest.Mock,
+  getResourceData = jest.fn().mockResolvedValue({}),
+) {
   return render(
     <MemoryRouter>
       <TestApiProvider
-        apis={[
-          [
-            requestsApiRef,
-            { create, getResourceData } as never,
-          ],
-        ]}
+        apis={[[requestsApiRef, { create, getResourceData } as never]]}
       >
         <EntityProvider entity={ENTITY}>
           <ResourceActionsCard />
@@ -66,12 +63,18 @@ describe('ResourceActionsCard — maintenance', () => {
     renderCard(create);
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    await waitFor(() => expect(screen.getByText('This resource has no data to edit.')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(
+        screen.getByText('This resource has no data to edit.'),
+      ).toBeInTheDocument(),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Request update' }));
 
     // Same copy MaintenancePage shows, so the two surfaces agree.
     expect(
-      screen.getByText(/New requests are paused while the platform is being worked on/),
+      screen.getByText(
+        /New requests are paused while the platform is being worked on/,
+      ),
     ).toBeInTheDocument();
     expect(create).not.toHaveBeenCalled();
   });
@@ -82,11 +85,17 @@ describe('ResourceActionsCard — maintenance', () => {
     renderCard(create);
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Request delete' })).toBeInTheDocument());
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Request delete' }),
+      ).toBeInTheDocument(),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Request delete' }));
 
     expect(
-      screen.getByText(/New requests are paused while the platform is being worked on/),
+      screen.getByText(
+        /New requests are paused while the platform is being worked on/,
+      ),
     ).toBeInTheDocument();
     expect(create).not.toHaveBeenCalled();
   });
@@ -97,15 +106,21 @@ describe('ResourceActionsCard — maintenance', () => {
     renderCard(create);
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Request delete' })).toBeInTheDocument());
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Request delete' }),
+      ).toBeInTheDocument(),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Request delete' }));
 
-    await waitFor(() => expect(create).toHaveBeenCalledWith({
-      kind: 'DELETE',
-      resourceType: 'demo-resource',
-      resourceName: 'my-resource',
-      params: {},
-    }));
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith({
+        kind: 'DELETE',
+        resourceType: 'demo-resource',
+        resourceName: 'my-resource',
+        params: {},
+      }),
+    );
     expect(screen.queryByText('Maintenance')).not.toBeInTheDocument();
   });
 
@@ -115,7 +130,11 @@ describe('ResourceActionsCard — maintenance', () => {
     renderCard(create);
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Request delete' })).toBeInTheDocument());
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Request delete' }),
+      ).toBeInTheDocument(),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Request delete' }));
 
     await waitFor(() => expect(create).toHaveBeenCalled());
@@ -128,41 +147,100 @@ describe('ResourceActionsCard — maintenance', () => {
     // the cached flag still says off, but the backend has moved on.
     mockMaintenance.mockReturnValue(false);
     mockIsAdmin.mockReturnValue(false);
-    create.mockRejectedValue(new Error('503: Platform maintenance is on — new requests are paused.'));
+    create.mockRejectedValue(
+      new Error('503: Platform maintenance is on — new requests are paused.'),
+    );
     renderCard(create);
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Request delete' })).toBeInTheDocument());
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Request delete' }),
+      ).toBeInTheDocument(),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Request delete' }));
 
     await waitFor(() =>
       expect(
-        screen.getByText(/New requests are paused while the platform is being worked on/),
+        screen.getByText(
+          /New requests are paused while the platform is being worked on/,
+        ),
       ).toBeInTheDocument(),
     );
     // No retry — one failed attempt is what surfaces the dialog.
     expect(create).toHaveBeenCalledTimes(1);
   });
 
-  it('does not open the maintenance dialog for a non-503 failure', async () => {
+  it('shows a retryable error when a request submission fails', async () => {
     mockMaintenance.mockReturnValue(false);
     mockIsAdmin.mockReturnValue(false);
     create.mockRejectedValue(new Error('500: boom'));
     renderCard(create);
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Request delete' })).toBeInTheDocument());
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Request delete' }),
+      ).toBeInTheDocument(),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Request delete' }));
 
-    // Only a 503 opens the maintenance dialog. An unrelated failure is left
-    // exactly as it was before this fix: this card has never had a general
-    // error display, so there is nothing new to show for it here either — the
-    // fix only teaches it to recognise one specific status code, not to
-    // swallow every failure into "maintenance".
     await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
     expect(screen.queryByText('Maintenance')).not.toBeInTheDocument();
     expect(
-      screen.queryByText(/New requests are paused while the platform is being worked on/),
+      screen.queryByText(
+        /New requests are paused while the platform is being worked on/,
+      ),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Request could not be sent. Check your connection and try again.',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Request delete' }),
+    ).toBeInTheDocument();
+  });
+
+  it('prevents duplicate submissions while a request is being created', async () => {
+    mockMaintenance.mockReturnValue(false);
+    mockIsAdmin.mockReturnValue(false);
+    let finishCreate: (value: { id: number }) => void = () => {};
+    create.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          finishCreate = resolve;
+        }),
+    );
+    renderCard(create);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Request delete' }),
+      ).toBeInTheDocument(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Request delete' }));
+
+    expect(screen.getByRole('button', { name: 'Submitting…' })).toBeDisabled();
+    expect(create).toHaveBeenCalledTimes(1);
+
+    finishCreate({ id: 7 });
+    await waitFor(() =>
+      expect(screen.getByRole('link', { name: '#7' })).toBeInTheDocument(),
+    );
+  });
+
+  it('reports resource data load failures instead of presenting an empty resource', async () => {
+    mockMaintenance.mockReturnValue(false);
+    mockIsAdmin.mockReturnValue(false);
+    renderCard(create, jest.fn().mockRejectedValue(new Error('500: boom')));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not load resource data. Check your connection and try again.',
+    );
+    expect(
+      screen.queryByText('This resource has no data to edit.'),
     ).not.toBeInTheDocument();
   });
 });

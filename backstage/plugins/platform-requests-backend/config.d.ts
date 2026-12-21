@@ -35,6 +35,27 @@ export interface Config {
     };
   };
   platform?: {
+    /** Read-only ConfigMap discovery; execution still requires approval. */
+    cleanup?: {
+      /** @default false */
+      enabled?: boolean;
+      /** @default argo-workflows */
+      namespace?: string;
+      /** @default cleanup-registry */
+      configMap?: string;
+      /** Kubeconfig context. Omit to use in-cluster credentials/current context. */
+      context?: string;
+      /** Path inside state-json selecting only the parent. @default resource_id */
+      resourceIdPath?: string;
+      /** Scan frequency. @default 30 */
+      pollSeconds?: number;
+      /** Root type aliases, e.g. a_record -> dns-a-record. */
+      typeAliases?: { [type: string]: string };
+      /** Project owner path within the origin CREATE request params, for uncataloged partial roots. @default owner */
+      originProjectOwnerPath?: string;
+      /** Per-origin resource type overrides for the owner param path. */
+      originProjectOwnerPaths?: { [type: string]: string };
+    };
     /**
      * Argo Workflows connection. Backend-only — the browser never talks to
      * argo-server directly, it goes through this plugin's router.

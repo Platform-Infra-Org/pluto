@@ -5,7 +5,167 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.12.1] - 2026-12-15
+
+### Fixed
+
+- Build the production image in two stages, 1.73 GB to 763 MB (#33)
+
+## [1.12.0] - 2026-12-15
+
+### Fixed
+
+- Stop the full suite timing out; deterministic importOnce errors (untested)
+
+## [1.11.0] - 2026-12-13
+
+### Added
+
+- Configure OIDC catalog identity mapping per deployment
+- Config tables, store and Mongo import mapper
+- Cascade, catalog, tree, naming and coordinate validation
+- Config-api compatible inbound JWT auth
+- Serve the config API at /api/config
+- DynamicSelect reads backend plugins directly; coordinate demo uses /api/config
+- Admin tab with read-only coordinates view
+- Admin settings hub and OpenShift-style coordinates topology
+- Coordinates view as a tree with the resolved config
+- Collapsible coordinate tree, shared card styling
+- Rename Admin to Admin settings with a shield icon
+- Naming panel shows the space's domain on its own line
+- OpenAPI spec for /api/config in the API explorer
+- Quota table and store
+- Island locations with short labels
+- Quota API with membership checks
+- Scheduled quota usage sync with a dev source
+- Requests that run an internal action on approval
+- Quota:set applies an approved quota change
+- Quota page with usage rings
+- Admin quota management
+- Change-quota request template and quota docs
+- Quota:set only raises limits and records what it replaced
+- Change-quota form shows the current quota and only accepts raises
+- Quota requests show before → after on the request page
+- Visualizer and maintenance under Admin settings; trim Settings
+- Add nina, a user in no group (no project)
+- Admin › Sidebar visibility — choose who sees each sidebar page
+- Sidebar visibility redesign — drag to reorder, audience toggles, preview drawer
+- Quota rings fill with a stepped ease-out and the number counts up with the arc
+- Configurable cleanup registry namespace and ConfigMap, with read RBAC
+- Search, owner/type/created filters and 12-per-page cards
+- Stamp platform.io/created-at on create
+- Send the old template list to the request catalog, tidy the form's back button
+- Back button above the title, roomier categories, Create links straight to it
+- Location/visibility changed badges and Set as new default
+- Add catalog identity pickers and preserve cleanup approvals (#28)
+
+### Changed
+
+- Seed a region without islands (eu-north/noIsland)
+- Projects are default-namespace groups named without PLATFORM_
+- Cleanup registry always in argo.namespace, no separate value
+- Bold resource names, Related Requests at metadata size
+
+### Fixed
+
+- Fixed conflict
+- Keep external tokens off /nodes however the path is spelled
+- Hebrew no longer mirrors the page layout
+- Compact coordinates text, back link above admin titles
+- Admin sub-page title as gear, Admin link, page
+- Admin breadcrumb title at 18px, not page-title size
+- Admin breadcrumb is its own body-size header
+- Admin breadcrumb beats the global 29px h1 rule
+- Admin breadcrumb at Backstage's page-bar size (14px)
+- Admin sub-pages use Backstage's own page header
+- Coordinate tree scrolls sideways, names stay on one line
+- Name each naming token in its row
+- Naming panel full width under the config table; dark-mode level badges
+- Hebrew mirrors translated pages again; Admin settings stays left-to-right
+- Swagger wording matches config-api; Try it out reaches the dev backend
+- Swagger schemas are config-api's models, not helpers
+- Swagger models and fields carry FastAPI-style titles
+- Cap quota limits at the int4 maximum
+- Notify the requester when a decision ends the request
+- Clear stale quotas on project switch
+- Validate quota limits and keep drafts across filtering
+- Only the requests plugin writes quotas
+- Keep internal requests off Argo, match nested groups
+- Show what an internal request applies, no Argo re-check
+- Quota in the nav, admin table lists every project and location
+- Clearer quota management rows
+- A 0 quota limit shows as a faint placeholder
+- Flag a quota decrease instead of showing it as success
+- Change-quota limits prefill on first load, current beside each input
+- Keep the quota limits box while another location loads
+- Quota limits are whole numbers and never below what is in use
+- Quota usage is stored whole and non-negative
+- Round usage already stored up to whole numbers
+- A quota limit's error replaces its used caption
+- Centre the page bar's actions vertically
+- Centre labels in Backstage UI buttons
+- Collapsed-rail picker overlap, LTR JSON and quota table in Hebrew, quota ring fill
+- Smoother quota ring fill; locked Admin row is just a greyed select
+- Quota rings fill twice as fast (0.3s)
+- Sidebar visibility — space the changed badge, set the buttons apart, smoother preview slide
+- Sidebar preview columns stay aligned when a title or entry wraps
+- Admin settings cards line up their header rules and links
+- Admin settings cards end at their last link
+- Show projects without the PLATFORM_ prefix in quota screens
+- Home page projects are the user's groups in namespace default
+- Hebrew range labels, add Last year, All for any time
+- Let the template form use the full card width
+- Highlight only New request on its pages when it has a sidebar item
+- Pass no resource rather than null to the back link
+
+### Removed
+
+- Drop the location heading from the quota card
+- Drop the box around the quota limit inputs
+- Drop the New limits heading from the quota field
+- Drop Admin › Projects; line the page bar up with the page
+
+## [1.10.0] - 2026-12-09
+
+### Added
+
+- Improve Pluto UX and enable cleanup
+- Improve request catalog and team membership UX
+- Polish Pluto navigation and request experience
+- Show related Argo workflows in request graphs (#30)
+
+### Changed
+
+- Improve template return navigation and request catalog readability
+- Refine Pluto button sizing and page layouts (#31)
+
+### Fixed
+
+- Use browser-resolvable local OIDC host
+- Allow local Pluto frontend CORS origin
+- Allow dev frontend as auth popup origin
+- Expose cleanup in local frontend config
+- Make Pluto buttons visibly interactive
+- Pass lint type and test checks
+
+## [1.9.1] - 2026-11-30
+
+### Fixed
+
+- Resolve PR validation failures
+- Consistent template form labels, stepper numbers and catalog identity pickers (#29)
+
 ## [1.9.0] - 2026-11-29
+
+### Added
+
+- Discover orphaned resources and gate DELETE workflows
+- Add catalog identity pickers
+
+### Changed
+
+- Initial commit
+- Adjust sidebar sign-out and admin group membership
 
 ### Removed
 

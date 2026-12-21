@@ -7,8 +7,9 @@ metadata:
     Provision a checkout service. Owned by the checkout team — only that team
     (or an admin) can approve create/update/delete requests for it.
   tags:
-    - platform
-    - checkout
+    - create
+    - general
+    - checkout-service
   annotations:
     # resourceType 'checkout-service' → this template → its owner (group:default/checkout).
     platform.io/resource-type: checkout-service

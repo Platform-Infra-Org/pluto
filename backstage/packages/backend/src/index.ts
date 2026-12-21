@@ -27,8 +27,10 @@ backend.add(import('@backstage/plugin-auth-backend'));
 // See https://backstage.io/docs/backend-system/building-backends/migrating#the-auth-plugin
 backend.add(import('@backstage/plugin-auth-backend-module-guest-provider'));
 // See https://backstage.io/docs/auth/guest/provider
-// Keycloak (generic OIDC) sign-in provider.
-backend.add(import('@backstage/plugin-auth-backend-module-oidc-provider'));
+// Keycloak (generic OIDC) sign-in provider. Its logout hook still revokes
+// refresh tokens when possible, but a local Keycloak network refusal no longer
+// prevents Backstage from clearing the refresh-token cookie.
+backend.add(import('./oidcProviderModule'));
 
 // catalog plugin
 backend.add(import('@backstage/plugin-catalog-backend'));
@@ -73,11 +75,11 @@ backend.add(import('@backstage/plugin-signals-backend'));
 backend.add(import('@backstage/plugin-mcp-actions-backend'));
 
 backend.add(import('@internal/backstage-plugin-platform-requests-backend'));
+backend.add(import('@internal/backstage-plugin-platform-config-backend'));
 backend.add(
   import(
     '@internal/backstage-plugin-scaffolder-backend-module-platform-actions'
   ),
 );
 backend.add(import('@internal/backstage-plugin-ai-chat-backend'));
-
 backend.start();

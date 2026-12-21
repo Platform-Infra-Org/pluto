@@ -27,6 +27,8 @@
     "@backstage/core-plugin-api": "*",
     "@backstage/frontend-plugin-api": "*",
     "@backstage/plugin-catalog-react": "*",
+    "@backstage/plugin-scaffolder-react": "^2.0.2",
+    "@backstage/ui": "^0.17.0",
     "@internal/plugin-platform-common": "workspace:^",
     "@internal/plugin-platform-ui": "workspace:^",
     "@material-ui/core": "^4.12.2",

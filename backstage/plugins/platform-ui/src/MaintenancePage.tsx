@@ -1,5 +1,6 @@
 import { Page, Card, CardBody } from './components';
 import { PlutoMark } from './PlutoMark';
+import { usePlutoLanguage } from './language';
 
 /**
  * What a non-admin sees instead of the request form while maintenance is on.
@@ -17,6 +18,7 @@ import { PlutoMark } from './PlutoMark';
  * resting; astrology is as good an explanation as most incident reports.
  */
 export function MaintenancePage() {
+  const { isHebrew, t } = usePlutoLanguage();
   return (
     <Page>
       <div className="sc-maint">
@@ -24,13 +26,16 @@ export function MaintenancePage() {
           <CardBody>
             <div className="sc-empty sc-maint-empty">
               <PlutoMark />
-              <div className="sc-empty-title">Maintenance</div>
-              <p className="sc-muted" lang="he" dir="rtl">
-                פלוטו בנסיגה...
-              </p>
+              <div className="sc-empty-title">{t('Maintenance')}</div>
+              {isHebrew && (
+                <p className="sc-muted" lang="he" dir="rtl">
+                  פלוטו בנסיגה...
+                </p>
+              )}
               <p className="sc-muted sc-empty-hint">
-                New requests are paused while the platform is being worked on.
-                Anything already filed is unaffected.
+                {t(
+                  'New requests are paused while the platform is being worked on. Anything already filed is unaffected.',
+                )}
               </p>
             </div>
           </CardBody>

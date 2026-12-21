@@ -7,6 +7,74 @@ files a request and submits an Argo workflow.
 
 Add `templates/<name>/template.yaml` to the software-templates repo. The minimum:
 
+### Template catalog tags
+
+Pluto groups the template catalog by category, then operation. Keep the first
+three `metadata.tags` in this order: operation (`create` or `delete`),
+category (`vm`, `db`, `ad`, or `general`), and resource (for example
+`virtual-machine`, `postgres`, or `git-resource`). For example:
+
+```yaml
+metadata:
+  tags:
+    - create
+    - db
+    - postgres
+```
+
+The catalog shows category-operation sections such as `DB / Create` and
+`DB / Delete`. Additional tags can follow the first three.
+
+### Catalog user and group selectors
+
+For fields that should select Catalog identities but submit only the entity's
+short name, use Pluto's `CatalogUserPicker` or `CatalogGroupPicker`:
+
+```yaml
+parameters:
+  - title: Project membership
+    properties:
+      member:
+        type: string
+        title: User to add
+        ui:field: CatalogUserPicker
+        ui:options:
+          showCatalogOnlyToggle: true
+      group:
+        type: string
+        title: Platform project
+        ui:field: CatalogGroupPicker
+        ui:options:
+          showCatalogOnlyToggle: true
+```
+
+The user selector displays the Catalog username; the group selector displays
+`spec.profile.displayName` or the catalog title (falling back to its entity
+name). Both form values are simple names such as `gaia` or `platform`. Both
+selectors only include entities from the `default` namespace. With
+`showCatalogOnlyToggle: true`, each field has a switch that is on by default
+and restricts entry to catalog choices; switch it off to enter free text.
+Choose a different visible label per field with `displayField`. Supported
+values are `metadata.name`, `metadata.title`, `spec.profile.displayName`, and
+`entityRef`. If the selected property is missing, the picker falls back to the
+entity's display name or short name. This changes only the option label; the
+submitted value stays `metadata.name`.
+Forward those values from the template's submit step in the usual way, for
+example
+`params.member: ${{ parameters.member }}`.
+
+For example, to show a user's Catalog display name instead of their username:
+
+```yaml
+member:
+  type: string
+  title: User to add
+  ui:field: CatalogUserPicker
+  ui:options:
+    showCatalogOnlyToggle: true
+    displayField: spec.profile.displayName
+```
+
 ```yaml
 apiVersion: scaffolder.backstage.io/v1beta3
 kind: Template
@@ -49,6 +117,17 @@ spec:
       - title: Open request
         url: /requests/${{ steps.submit.output.requestId }}
 ```
+
+To change something inside Backstage instead of running a workflow (today
+only `quota:set`, see `change-quota`), replace `argoSubmit` with
+`internalAction: { name, params }`. It is CREATE-only, cannot be combined with
+`argoSubmit` or cleanup, and only a platform admin can approve it: approval runs
+the action in-process and the request goes straight to `SUCCEEDED` or `FAILED`.
+Whatever the action returns on success is stored on the request as
+`internalResult` — `quota:set` returns `{ before: { cpuCores, memoryGib,
+storageGib } }`, the limits it replaced, which the request page shows as
+before → after. `quota:set` only raises limits: a value below the quota at
+approval time fails the request.
 
 Two templating layers meet here — keep them straight:
 `${{ parameters.x }}` is **Scaffolder** (form input); `<< token >>` is resolved by
@@ -95,6 +174,97 @@ so it names `data: "<< paramsJson >>"` explicitly and ignores the forwarded
 parameters. Anything named in `parameters` wins over the forwarded value of the
 same name; `forwardParams: false` suppresses the forwarding entirely. See
 **[Submit tokens](../reference/tokens.md)** for the coercion rules.
+
+### Show workflows launched by a workflow
+
+Pluto's request graph can follow separate Argo Workflows created by a
+dispatcher or a provisioning step. In the same namespace, Pluto groups
+Workflows whose `metadata.labels.run_id` matches the non-empty `run_id` on
+the request's root Workflow. Pluto generates a unique `run_id` for each
+submission unless the template's Argo submit spec supplies one. A launcher can
+copy it to its children with `run_id: "{{workflow.labels.run_id}}"`. Without
+launcher metadata, Pluto shows the matching Workflows alongside one another.
+
+Workflows may also be linked using `platform.io/root-workflow-uid` on the
+child Workflow objects. For children of the root, Argo's
+[`{{workflow.uid}}` variable](https://argo-workflows.readthedocs.io/en/release-3.5/variables/)
+provides the value for the root label.
+
+```yaml
+metadata:
+  labels:
+    platform.io/root-workflow-uid: "{{workflow.uid}}"
+  annotations:
+    platform.io/parent-workflow-uid: "{{workflow.uid}}"
+```
+
+When one child launches another, pass the original root UID through and reuse
+it for `platform.io/root-workflow-uid`. Set
+`platform.io/parent-workflow-uid` to the immediate launcher's Workflow UID,
+or use an Argo Workflow owner reference if the launcher already sets one.
+To draw the connection from the specific step, set the child's
+`platform.io/parent-node` annotation to the launching
+`status.nodes[].id` or full `status.nodes[].name` in that parent. If the
+launcher supplies only the Workflow UID, the graph connects at the workflow
+level. Add the metadata when submitting each child, before it starts running.
+
+For a launcher running in a container or script step, read the node ID from its
+pod and copy the value into the child Workflow's `platform.io/parent-node`
+annotation. [Argo initializes this pod annotation](https://github.com/argoproj/argo-workflows/blob/v3.5.11/workflow/controller/workflowpod.go#L148-L159).
+
+```yaml
+env:
+  - name: PLUTO_PARENT_NODE
+    valueFrom:
+      fieldRef:
+        fieldPath: "metadata.annotations['workflows.argoproj.io/node-id']"
+```
+
+The root Workflow drives the request's outcome. If a request should stay in
+progress until all child work completes, the root must wait for the child
+results and propagate their failures. Pluto reads the graphs from Argo, so
+their availability after completion depends on Argo's retention and archive.
+
+Pluto decides the request graph from labels only, never from Workflow or step
+names. The Workflow carrying the request's `platform.io/request-id` is the
+request's main Workflow, and it alone drives the request's status. Related
+Workflows with the same request label are folded into its box, which carries the main Workflow's name.
+Each resource Workflow, one that shares the main Workflow's `run_id` but has
+no request label, gets a box of its own. Until the first resource Workflow
+exists, the graph shows the main Workflow's own steps. The same labels work for
+create, update and delete requests across resource kinds.
+Failed resource runs open a tab below the graph with the failed Pod's recent
+main-container logs. The Argo identity used by the Pluto backend needs
+permission to read Pod logs in the workflow namespace, and the logs must still
+be available to Argo.
+Platform admins have two retries, and each names the Workflow it restarts and
+asks for confirmation first. Both use Argo's retry operation, which reruns
+failed steps in new Pods and retains successful steps.
+
+- **Retry child workflow**, from a failed resource Workflow's box in the graph
+  or its pod-log tab, retries that child only. Pluto verifies that Argo returns the same Workflow name and UID.
+  It does not touch the main Workflow, so it does not change the request's
+  status. A main Workflow that launches and waits for its children in one step
+  has already failed with the child and stays failed.
+- **Retry main workflow**, from the main Workflow's box in the graph
+  (the box named after it, or its top step when it has no children) once it has
+  failed, retries the main Workflow and moves the request back to in progress. A failed step that launches a child
+  Workflow runs again and launches a new child; the earlier child stays in the
+  graph. The request then follows the main Workflow to its outcome.
+
+A child that carries `platform.io/parent-node` is marked *replaced* in the
+graph when its launching step has run again since the child was created.
+Without that annotation Pluto cannot tell which step launched a child, so the
+earlier and the new child appear side by side.
+
+For a manual test, install
+`backstage/plugins/platform-requests-backend/test-fixtures/argo-retry.yaml`
+in a test namespace and set the test request's Argo submit spec to
+`workflowTemplate: pluto-retry-test` and `forwardParams: false`. The Workflow
+service account needs permission to create and watch Workflows in that
+namespace. Resume the approval step in Pluto and open both failed resource
+tabs. Retry either child as a platform admin and compare its name and UID in
+Argo before and after. Each child deliberately fails on every attempt.
 
 ### Worked examples you can run
 

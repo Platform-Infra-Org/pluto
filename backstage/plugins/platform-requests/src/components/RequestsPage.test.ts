@@ -1,13 +1,18 @@
 import { Entity } from '@backstage/catalog-model';
 import { Request } from '@internal/plugin-platform-common';
 import {
+  inRequestTab,
   replayForRequest,
   replayTemplate,
   startOverData,
   startOverPath,
 } from './RequestsPage';
 
-const template = (name: string, resourceType: string, params: object): Entity => ({
+const template = (
+  name: string,
+  resourceType: string,
+  params: object,
+): Entity => ({
   apiVersion: 'scaffolder.backstage.io/v1beta3',
   kind: 'Template',
   metadata: { name },
@@ -53,9 +58,9 @@ describe('Start Over', () => {
       compute: { cpu: 4 },
       network: 'prod',
     });
-    expect(startOverPath(replay!.path, startOverData(request, replay))).toContain(
-      '/create/templates/default/provision-vm?formData=',
-    );
+    expect(
+      startOverPath(replay!.path, startOverData(request, replay)),
+    ).toContain('/create/templates/default/provision-vm?formData=');
   });
 
   it('selects the template whose mapped fields best match the request', () => {
@@ -70,5 +75,21 @@ describe('Start Over', () => {
     )!;
 
     expect(replayForRequest(request, [partial, exact])).toBe(exact);
+  });
+});
+
+describe('cleanup queue separation', () => {
+  it('keeps cleanup requests in Cleanup and ordinary deletes in normal tabs', () => {
+    const cleanup = {
+      cleanupKey: 'lab/registry/key',
+      kind: 'DELETE',
+    } as Request;
+    const ordinary = { kind: 'DELETE' } as Request;
+    expect(inRequestTab(cleanup, 'cleanup')).toBe(true);
+    expect(inRequestTab(ordinary, 'cleanup')).toBe(false);
+    for (const tab of ['mine', 'approval', 'all'] as const) {
+      expect(inRequestTab(cleanup, tab)).toBe(false);
+      expect(inRequestTab(ordinary, tab)).toBe(true);
+    }
   });
 });

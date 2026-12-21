@@ -7,8 +7,9 @@ metadata:
     Request a demo resource. Submitting creates an approval request; once
     approved, an Argo workflow provisions it and the request tracks it to done.
   tags:
-    - platform
-    - demo
+    - create
+    - general
+    - demo-resource
   annotations:
     # TechDocs for the template itself (Docs tab on the template page).
     backstage.io/techdocs-ref: dir:.

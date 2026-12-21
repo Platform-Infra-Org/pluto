@@ -1,5 +1,11 @@
 import { Link } from '@backstage/core-components';
-import { Card, EmptyState, SCROLL, useVisits } from '@internal/plugin-platform-ui';
+import {
+  Card,
+  EmptyState,
+  SCROLL,
+  useVisits,
+  usePlutoLanguage,
+} from '@internal/plugin-platform-ui';
 
 /**
  * Where you have been lately.
@@ -10,20 +16,30 @@ import { Card, EmptyState, SCROLL, useVisits } from '@internal/plugin-platform-u
  * sees.
  */
 export function RecentlyVisited({ max }: { max: number }) {
+  const { t } = usePlutoLanguage();
   const visits = useVisits();
-  const shown = visits.slice(0, max);
+  const shown = visits
+    .filter(visit => {
+      const [pathname] = visit.path.split(/[?#]/, 1);
+      return (
+        pathname !== '/create' &&
+        pathname !== '/create/templates' &&
+        !pathname.startsWith('/create/templates/')
+      );
+    })
+    .slice(0, max);
 
   return (
     <Card>
       <div className="sc-card-h">
-        <div className="sc-card-title">Recently visited</div>
+        <div className="sc-card-title">{t('Recently visited')}</div>
       </div>
       {shown.length === 0 ? (
         <div className="sc-card-b">
           <EmptyState
             sprite={SCROLL}
-            title="Nothing yet"
-            hint="Pages you open show up here, newest first."
+            title={t('Nothing yet')}
+            hint={t('Pages you open show up here, newest first.')}
           />
         </div>
       ) : (

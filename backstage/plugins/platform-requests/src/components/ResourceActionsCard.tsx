@@ -3,8 +3,19 @@ import { useApi } from '@backstage/core-plugin-api';
 import { Link } from '@backstage/core-components';
 import { useEntity } from '@backstage/plugin-catalog-react';
 import {
-  Card, CardHeader, CardBody, Button, Dialog, JsonTree, JsonEditTree,
-  leavesOf, mergeDeepEdits, pathKey, useMaintenance, useIsAdmin, type Leaf,
+  Card,
+  CardHeader,
+  CardBody,
+  Button,
+  Dialog,
+  JsonTree,
+  JsonEditTree,
+  leavesOf,
+  mergeDeepEdits,
+  pathKey,
+  useMaintenance,
+  useIsAdmin,
+  type Leaf,
 } from '@internal/plugin-platform-ui';
 import { requestsApiRef } from '../api';
 
@@ -36,6 +47,8 @@ export function ResourceActionsCard() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<number>();
   const [maint, setMaint] = useState(false);
+  const [actionError, setActionError] = useState<string>();
+  const [busy, setBusy] = useState(false);
 
   const maintenance = useMaintenance();
   const isAdmin = useIsAdmin();
@@ -55,7 +68,16 @@ export function ResourceActionsCard() {
   // deep. `original` is kept so submit merges over the whole document rather
   // than replacing it with what the form showed.
   const openEdit = async () => {
-    const data = await requests.getResourceData(name).catch(() => ({}));
+    setActionError(undefined);
+    let data: Record<string, unknown>;
+    try {
+      data = await requests.getResourceData(name);
+    } catch {
+      setActionError(
+        'Could not load resource data. Check your connection and try again.',
+      );
+      return;
+    }
     const ls = leavesOf(data);
     setOriginal(data);
     setLeaves(ls);
@@ -64,7 +86,22 @@ export function ResourceActionsCard() {
     setEdit(true);
   };
 
+  const openDelete = async () => {
+    setActionError(undefined);
+    try {
+      const data = await requests.getResourceData(name);
+      setOriginal(data);
+      setDel(true);
+    } catch {
+      setActionError(
+        'Could not load resource data. Check your connection and try again.',
+      );
+    }
+  };
+
   const submitEdit = async () => {
+    if (busy) return;
+    setActionError(undefined);
     if (blocked) {
       setEdit(false);
       setMaint(true);
@@ -75,6 +112,7 @@ export function ResourceActionsCard() {
       setErrors(problems);
       return;
     }
+    setBusy(true);
     try {
       const req = await requests.create({
         kind: 'UPDATE',
@@ -85,24 +123,28 @@ export function ResourceActionsCard() {
       setEdit(false);
       setNotice(req.id);
     } catch (e) {
-      // Only a 503 gets a dialog. Anything else is left exactly as it was
-      // before this fix existed — this card has never had a general error
-      // display, so there is nothing new to show for it — but caught rather
-      // than left as an unhandled rejection, same as `getResourceData`
-      // above.
       if (isMaintenance503(e)) {
         setEdit(false);
         setMaint(true);
+      } else {
+        setActionError(
+          'Request could not be sent. Check your connection and try again.',
+        );
       }
+    } finally {
+      setBusy(false);
     }
   };
 
   const submitDelete = async () => {
+    if (busy) return;
+    setActionError(undefined);
     if (blocked) {
       setDel(false);
       setMaint(true);
       return;
     }
+    setBusy(true);
     try {
       const req = await requests.create({
         kind: 'DELETE',
@@ -113,11 +155,16 @@ export function ResourceActionsCard() {
       setDel(false);
       setNotice(req.id);
     } catch (e) {
-      // See submitEdit's catch — only a 503 gets a dialog.
       if (isMaintenance503(e)) {
         setDel(false);
         setMaint(true);
+      } else {
+        setActionError(
+          'Request could not be sent. Check your connection and try again.',
+        );
       }
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -128,6 +175,15 @@ export function ResourceActionsCard() {
         description="Changes go through approval, then an Argo workflow."
       />
       <CardBody>
+        {actionError && !edit && !del && (
+          <div
+            className="sc-notice sc-notice-fail"
+            role="alert"
+            style={{ marginBottom: 12 }}
+          >
+            {actionError}
+          </div>
+        )}
         {notice && (
           <div style={{ marginBottom: 12 }}>
             Request created —{' '}
@@ -141,15 +197,7 @@ export function ResourceActionsCard() {
           <Button size="sm" variant="outline" onClick={openEdit}>
             Edit
           </Button>
-          <Button
-            size="sm"
-            variant="destructive"
-            onClick={async () => {
-              const data = await requests.getResourceData(name).catch(() => ({}));
-              setOriginal(data);
-              setDel(true);
-            }}
-          >
+          <Button size="sm" variant="destructive" onClick={openDelete}>
             Delete
           </Button>
         </div>
@@ -161,13 +209,28 @@ export function ResourceActionsCard() {
         title={`Edit ${name}`}
         footer={
           <>
-            <Button variant="outline" onClick={() => setEdit(false)}>
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => setEdit(false)}
+            >
               Cancel
             </Button>
-            <Button onClick={submitEdit}>Request update</Button>
+            <Button disabled={busy} onClick={submitEdit}>
+              {busy ? 'Submitting…' : 'Request update'}
+            </Button>
           </>
         }
       >
+        {actionError && (
+          <div
+            className="sc-notice sc-notice-fail"
+            role="alert"
+            style={{ marginBottom: 12 }}
+          >
+            {actionError}
+          </div>
+        )}
         <JsonEditTree
           data={original}
           leaves={leaves}
@@ -186,15 +249,32 @@ export function ResourceActionsCard() {
         title={`Delete ${name}?`}
         footer={
           <>
-            <Button variant="outline" onClick={() => setDel(false)}>
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => setDel(false)}
+            >
               Cancel
             </Button>
-            <Button variant="destructive" onClick={submitDelete}>
-              Request delete
+            <Button
+              variant="destructive"
+              disabled={busy}
+              onClick={submitDelete}
+            >
+              {busy ? 'Submitting…' : 'Request delete'}
             </Button>
           </>
         }
       >
+        {actionError && (
+          <div
+            className="sc-notice sc-notice-fail"
+            role="alert"
+            style={{ marginBottom: 12 }}
+          >
+            {actionError}
+          </div>
+        )}
         {Object.keys(original).length > 0 && (
           <>
             <div className="sc-muted" style={{ marginBottom: 8 }}>

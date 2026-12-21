@@ -21,12 +21,13 @@ import {
   useApi,
   type SignInPageProps,
 } from '@backstage/core-plugin-api';
-import { Button, SchemePicker, PlatformMark } from '@internal/plugin-platform-ui';
+import {
+  Button,
+  SchemePicker,
+  PlatformMark,
+} from '@internal/plugin-platform-ui';
 import { useEffect, useState } from 'react';
 
-// Custom auth API for the generic OIDC (Keycloak) provider — Backstage ships no
-// built-in oidcAuthApiRef, so the app defines one and wires it to the backend's
-// `oidc` provider.
 export const oidcAuthApiRef = createApiRef<
   OAuthApi &
     OpenIdConnectApi &
@@ -35,6 +36,9 @@ export const oidcAuthApiRef = createApiRef<
     SessionApi
 >({ id: 'auth.oidc' });
 
+// Custom auth API for the generic OIDC (Keycloak) provider — Backstage ships no
+// built-in oidcAuthApiRef, so the app defines one and wires it to the backend's
+// `oidc` provider.
 const oidcAuthApi = ApiBlueprint.make({
   name: 'oidc',
   params: defineParams =>

@@ -1,0 +1,1 @@
+{"resource_id":"cleanup-demo-batch-vm","children":{"a_record":{"resource_id":"nested-vm-a"},"cname":{"resource_id":"nested-vm-cname"}},"payload_source":"entity-linked-git-data"}

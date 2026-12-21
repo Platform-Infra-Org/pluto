@@ -85,13 +85,18 @@ function JsonNode({
         role="button"
         tabIndex={0}
         onClick={() => setOpen(o => !o)}
-        onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && setOpen(o => !o)}
+        onKeyDown={e =>
+          (e.key === 'Enter' || e.key === ' ') && setOpen(o => !o)
+        }
       >
         <span className="sc-json-chevron">{open ? '▾' : '▸'}</span>
         {key}
         <span className="sc-json-punc">{openTok}</span>
         {!open && (
-          <span className="sc-json-collapsed"> {summary} {closeTok}</span>
+          <span className="sc-json-collapsed">
+            {' '}
+            {summary} {closeTok}
+          </span>
         )}
         {!open && !last && <span className="sc-json-punc">,</span>}
       </div>
@@ -172,7 +177,9 @@ export function JsonTree({ data }: { data: Json }) {
           </button>
         )}
       </div>
-      <div className="sc-json-body" key={gen}>
+      {/* JSON reads left to right in any UI language: braces, keys and
+          indentation would mirror under the Hebrew page's dir="rtl". */}
+      <div className="sc-json-body" dir="ltr" key={gen}>
         <JsonNode
           value={data}
           depth={0}
