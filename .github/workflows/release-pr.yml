@@ -16,7 +16,6 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, closed]
     branches: [main]
-    paths-ignore: ['pluto-universal-mcp/**', '.github/workflows/mcp.yml']
 
 # One run per PR; new pushes cancel the in-flight test build. (closed/merge runs
 # to completion.)
@@ -155,7 +154,7 @@ jobs:
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
-          latest="$(git describe --tags --match 'v[0-9]*' --abbrev=0 2>/dev/null || echo 'v0.0.0')"
+          latest="$(git describe --tags --abbrev=0 2>/dev/null || echo 'v0.0.0')"
           version="$(git-cliff --config cliff.toml --bumped-version)"
           version="v${version#v}"
 
@@ -183,7 +182,7 @@ jobs:
           # `build` stays a releasing type (it can change what ships).
           range="${latest:+${latest}..}HEAD"
           rel='^(feat|fix|perf|refactor|revert|build)(\(.+\))?!?:|^[a-z]+(\(.+\))?!:'
-          if git log "$range" --format='%s' -- . ':!pluto-universal-mcp' ':!.github/workflows/mcp.yml' | grep -qE "$rel"; then
+          if git log "$range" --format='%s' | grep -qE "$rel"; then
             echo "release=true" >> "$GITHUB_OUTPUT"
           else
             echo "release=false" >> "$GITHUB_OUTPUT"

@@ -71,17 +71,6 @@ spec:
             - name: PGSSLMODE
               value: {{ .Values.postgres.sslMode | quote }}
             {{- include "platform.secretEnv" . | nindent 12 }}
-            {{- if .Values.mcp.enabled }}
-            {{- range .Values.extraEnv }}
-            {{- if has .name (list "MCP_URL" "NODE_EXTRA_CA_CERTS") }}
-            {{- fail "mcp.enabled manages MCP_URL and NODE_EXTRA_CA_CERTS; remove these from extraEnv and use mcp.caConfigMap" }}
-            {{- end }}
-            {{- end }}
-            - name: MCP_URL
-              value: {{ printf "https://%s/mcp" (include "platform.mcp.hostname" .) | quote }}
-            - name: NODE_EXTRA_CA_CERTS
-              value: /etc/platform/mcp-ca/ca.crt
-            {{- end }}
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -105,11 +94,6 @@ spec:
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
           volumeMounts:
-            {{- if .Values.mcp.enabled }}
-            - name: mcp-ca
-              mountPath: /etc/platform/mcp-ca
-              readOnly: true
-            {{- end }}
             - name: app-config
               mountPath: /etc/platform/app-config.production.yaml
               subPath: app-config.production.yaml
@@ -127,11 +111,6 @@ spec:
             {{- toYaml . | nindent 12 }}
             {{- end }}
       volumes:
-        {{- if .Values.mcp.enabled }}
-        - name: mcp-ca
-          configMap:
-            name: {{ required "mcp.caConfigMap is required" .Values.mcp.caConfigMap | quote }}
-        {{- end }}
         - name: app-config
           configMap:
             name: {{ include "platform.fullname" . }}-app-config

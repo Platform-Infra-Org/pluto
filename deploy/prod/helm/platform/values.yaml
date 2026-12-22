@@ -15,36 +15,6 @@ image:
   pullPolicy: IfNotPresent
 imagePullSecrets: []
 
-# Optional private MCP service. Configure the AI provider via extraEnv on Pluto.
-mcp:
-  enabled: false
-  replicaCount: 2
-  image:
-    repository: ""
-    tag: "0.9.5"
-    pullPolicy: IfNotPresent
-  # HTTPS origin reachable from MCP, typically the site's internal TLS ingress.
-  backstageUrl: ""
-  clusterDomain: cluster.local
-  tlsSecret: ""
-  # Existing ConfigMap containing ca.crt, trusted by both Pluto and MCP.
-  caConfigMap: ""
-  # NetworkPolicy egress rule(s) permitting access to backstageUrl, including
-  # the appropriate HTTPS port. DNS is allowed separately by the chart.
-  backstageEgress: []
-  proxyAllowlist: /demo-options/
-  resources:
-    requests: { cpu: 100m, memory: 128Mi }
-    limits: { cpu: "1", memory: 512Mi }
-  podSecurityContext:
-    runAsNonRoot: true
-    runAsUser: 1000
-    fsGroup: 1000
-    seccompProfile: { type: RuntimeDefault }
-  podDisruptionBudget:
-    enabled: true
-    minAvailable: 1
-
 nameOverride: ""
 fullnameOverride: ""
 

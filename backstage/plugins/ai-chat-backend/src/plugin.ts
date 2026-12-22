@@ -4,6 +4,10 @@ import {
   createBackendPlugin,
   type BackstageCredentials,
 } from '@backstage/backend-plugin-api';
+import {
+  actionsRegistryServiceRef,
+  actionsServiceRef,
+} from '@backstage/backend-plugin-api/alpha';
 import { randomUUID } from 'node:crypto';
 import {
   createPermission,
@@ -12,7 +16,8 @@ import {
 import { PLATFORM_PERMISSIONS } from '@internal/plugin-platform-common';
 import { catalogServiceRef } from '@backstage/plugin-catalog-node';
 import { Router, json } from 'express';
-import { McpHttpClient } from './mcp';
+import { createActionsToolClientFactory } from './actionsClient';
+import { registerToolActions } from './tools/actions';
 import { routeSelfServiceIntent } from './self-service-chat';
 import { type ModelConfig } from './agent';
 import { runSmartAgentTurn } from './smart-agent';
@@ -83,6 +88,8 @@ export const aiChatPlugin = createBackendPlugin({
         database: coreServices.database,
         permissions: coreServices.permissions,
         config: coreServices.rootConfig,
+        actionsRegistry: actionsRegistryServiceRef,
+        actionsService: actionsServiceRef,
       },
       async init({
         httpRouter,
@@ -95,7 +102,24 @@ export const aiChatPlugin = createBackendPlugin({
         database,
         config,
         permissions,
+        actionsRegistry,
+        actionsService,
       }) {
+        // The chat's read-only tools, also published to outside MCP clients
+        // through Backstage's MCP server. See tools/actions.ts.
+        registerToolActions({
+          actionsRegistry,
+          auth,
+          discovery,
+          userInfo,
+          proxyAllowlist: config.getOptionalStringArray(
+            'aiChat.tools.proxyAllowlist',
+          ) ?? ['/demo-options/'],
+          diagnosticsDeepRead:
+            config.getOptionalBoolean('aiChat.tools.diagnosticsDeepRead') ??
+            false,
+        });
+        const toolClient = createActionsToolClientFactory(actionsService);
         const router = Router();
         router.use(json({ limit: '8kb' }));
         const sessions = new Sessions();
@@ -111,9 +135,7 @@ export const aiChatPlugin = createBackendPlugin({
         // The configured model may be an authenticated public test provider or an approved internal endpoint.
         const chatConfigured = () =>
           Boolean(
-            process.env.MCP_URL?.trim() &&
-              process.env.QWEN_API_URL?.trim() &&
-              process.env.QWEN_MODEL?.trim(),
+            process.env.QWEN_API_URL?.trim() && process.env.QWEN_MODEL?.trim(),
           );
         // Same group-based authorization as platform-requests PUT /maintenance.
         // Backend enforces it independently of whether Settings renders a button.
@@ -209,21 +231,6 @@ export const aiChatPlugin = createBackendPlugin({
           }
         });
 
-        // Private user-token verification for the standalone MCP bridge.
-        // Backstage's native HTTP auth verifies signature and expiry; allow:user
-        // rejects service credentials. Same bearer is then used by MCP for Catalog.
-        router.get('/auth/validate-user', async (req, res) => {
-          try {
-            await httpAuth.credentials(req, { allow: ['user'] });
-            res.setHeader('Cache-Control', 'no-store');
-            res.status(204).end();
-          } catch {
-            res
-              .status(401)
-              .json({ error: 'Valid Backstage user token required' });
-          }
-        });
-
         async function canSubmitAsUser(credentials: BackstageCredentials) {
           const [decision] = await permissions.authorize(
             [{ permission: requestCreatePermission }],
@@ -244,8 +251,6 @@ export const aiChatPlugin = createBackendPlugin({
           const principal = info.userEntityRef;
           if (typeof principal !== 'string' || !principal.startsWith('user:'))
             throw new Error('Invalid user identity');
-          const mcpUrl = process.env.MCP_URL;
-          if (!mcpUrl) throw new Error('MCP_NOT_CONFIGURED');
           // The browser's fetchApi sent a Backstage user token. It has already
           // been authenticated above as a USER, not a service principal.
           const match = /^Bearer ([^\s]+)$/i.exec(
@@ -269,11 +274,10 @@ export const aiChatPlugin = createBackendPlugin({
               templateRef.toLowerCase()
             );
           };
-          const original = new McpHttpClient(mcpUrl, {
-            token: userToken,
+          const mcp = permissionScopedMcp(
+            toolClient({ credentials, mayReadTemplate }),
             mayReadTemplate,
-          });
-          const mcp = permissionScopedMcp(original, mayReadTemplate);
+          );
           return {
             principal,
             mcp,
@@ -500,12 +504,10 @@ export const aiChatPlugin = createBackendPlugin({
             if (session.state.submissionAttempted || session.state.submission) {
               sessions.finish(session);
               session = undefined;
-              res
-                .status(409)
-                .json({
-                  error:
-                    'This draft already had a submission attempt; start a new chat',
-                });
+              res.status(409).json({
+                error:
+                  'This draft already had a submission attempt; start a new chat',
+              });
               return;
             }
             actions.clear(principal, session.id);
@@ -609,12 +611,10 @@ export const aiChatPlugin = createBackendPlugin({
             if (session.state.submissionAttempted || session.state.submission) {
               sessions.finish(session);
               session = undefined;
-              res
-                .status(409)
-                .json({
-                  error:
-                    'This draft already had a submission attempt; start a new chat',
-                });
+              res.status(409).json({
+                error:
+                  'This draft already had a submission attempt; start a new chat',
+              });
               return;
             }
             actions.clear(principal, session.id);

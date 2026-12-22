@@ -30,19 +30,6 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end -}}
 {{- end -}}
 
-{{- define "platform.mcp.fullname" -}}
-{{- printf "%s-pluto-universal-mcp" (include "platform.fullname" . | trunc 43 | trimSuffix "-") -}}
-{{- end -}}
-
-{{- define "platform.mcp.selectorLabels" -}}
-app.kubernetes.io/name: pluto-universal-mcp
-app.kubernetes.io/instance: {{ .Release.Name }}
-{{- end -}}
-
-{{- define "platform.mcp.hostname" -}}
-{{- printf "%s.%s.svc.%s" (include "platform.mcp.fullname" .) .Release.Namespace .Values.mcp.clusterDomain -}}
-{{- end -}}
-
 {{- define "platform.baseUrl" -}}
 {{- printf "%s://%s" (ternary "https" "http" .Values.ingress.tls.enabled) .Values.ingress.host -}}
 {{- end -}}
