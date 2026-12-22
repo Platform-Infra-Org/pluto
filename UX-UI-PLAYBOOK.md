@@ -1,79 +1,46 @@
-# Pluto UX/UI working playbook
+# Pluto UX/UI working agreement
 
-This agreement guides product and design work on Pluto. The product manager and designer sets the priorities and acceptance criteria with the team.
+This agreement is for product and design work on Pluto's existing platform. It guides UI/UX decisions and collaboration with engineering; it is not a delivery schedule.
 
-## Working agreement
+## Scope
 
-- Keep changes to presentation and interaction design. Work on hierarchy, copy, layouts, navigation presentation, component styling, and feedback that displays existing information.
-- Preserve business logic, APIs, data contracts, authentication, RBAC, routes, form validation and submission, and request and approval rules. Keep user actions and system states accurate.
-- Reuse Pluto components and tokens. Confirm the project's Backstage version in [backstage/backstage.json](backstage/backstage.json) and check the target RHDH version if the change targets Developer Hub. Use supported theme and extension APIs and keep vendor code intact. Follow [AGENTS.md](AGENTS.md) for the frontend design and review skills.
-- Keep Pluto's game character where it helps orient people or celebrate real progress. Preserve the potion picker, saved theme choices, and easter eggs. Keep action labels, approvals, destructive confirmations, and workflow states clear.
-- Document every wide UI change alongside its implementation. A change is wide when it affects the shell or navigation, shared components or design tokens, multiple screens, or a substantial part of a core journey.
+- Work in this agreement covers user experience and interface design: hierarchy, content presentation, interaction clarity, accessibility, responsive behavior, bilingual Hebrew/English support, and visual consistency.
+- Preserve application logic, backend behavior, authentication, RBAC, API contracts, data models, and existing user-facing flows unless the product manager explicitly decides that an exception is needed.
+- A UI improvement may require a small frontend implementation change. If the needed solution crosses into product logic or backend scope, explain the boundary and propose the smallest option for the product manager to decide.
+- Do not push or publish repository changes unless the product manager explicitly asks. When publishing is requested, use a reviewable pull request.
 
-If a change would go beyond the agreement, flag the specific rule, explain why an exception would help, and describe its impact. The product manager and designer decides whether to make an exception or revise the agreement. Continue with work that fits the agreement while the decision is open.
+## Product and design decisions
 
-## Design system and review references
+- The product manager and designer owns product intent, user priority, terminology, and approval of UX exceptions.
+- Engineering owns implementation detail within the agreed intent and established technical boundaries.
+- Resolve routine visual choices with the design system. Ask when a choice changes user meaning, hierarchy, a shared pattern, or an established product rule.
+- A rule exception is discussable, not an automatic blocker. Describe the current rule, the proposed exception, the impacted screens, and the reason; wait for the product manager's decision before making the exception pervasive.
+- Keep UI copy short, concrete, and consistent with the bilingual glossary. Hebrew uses the agreed voice and RTL rules. Preserve raw backend state values when the bilingual decision says they are records.
 
-| Reference | How to use it |
-| --- | --- |
-| **Component and token map** | Use [shared components](backstage/plugins/platform-ui/src/components.tsx) and [styles and tokens](backstage/plugins/platform-ui/src/styles.ts) as the implementation source. Point authors to the [Backstage theme](backstage/plugins/platform-ui/src/theme.tsx), [mode palettes](backstage/plugins/platform-ui/src/brands.ts), [status colors](backstage/plugins/platform-ui/src/statusTokens.ts), and [translations](backstage/plugins/platform-ui/src/language.tsx). Map the selected patterns to the same names in any design library the team uses. |
-| **A small set of reference examples** | Keep one real page that shows the selected patterns in use. Capture the states that are easy to miss in a demo, such as loading, empty, error, disabled, and success where applicable. Include a narrow viewport, Hebrew RTL, and paired light and dark examples. The [Pluto style exploration](design/pluto-style-guide/index.html), if included in the checkout, is a starting point for visual decisions. Use the running app to verify production patterns. |
-| **Repeatable local review** | Use the [local setup in the README](README.md#run-the-dev-stack-locally) and existing dev fixtures. Record the relevant routes, test accounts by role, and review steps. Keep screenshots and test data free of real user or infrastructure details. Reuse the existing test setup for checks that can catch a real regression. |
-| **Decision history** | Keep wide decision records in `design/decisions/`, link them from the PR, and update existing product docs where instructions for users change. |
+## Atomic design as the shared review lens
 
-### Wide-change record
+Use the levels in [the Pluto Design System](design/pluto-design-system.md):
 
-Use a short Markdown file in `design/decisions/`. Link it in the PR and update it if the implementation shifts during review.
+1. **Atoms:** tokens and single controls.
+2. **Molecules:** small controls that work together.
+3. **Organisms:** reusable sections such as page headers, card groups, navigation, and tables.
+4. **Templates:** responsive page structures.
+5. **Pages:** real route content and states.
 
-```markdown
-# <Decision title>
+Atomic Design is a lens, not a required folder structure or a linear sequence. Review an element both in isolation and in context. A page-level finding may expose a shared atom problem; fix the shared source where semantics match. Reuse Backstage and Pluto components rather than making a parallel design system.
 
-## User problem
-Who is affected, which task is difficult, and what we observed.
+## Documentation agreement
 
-## Decision and scope
-What changes, which routes or shared patterns it affects, and why we chose it.
+- Record every wide UI change in `design/decisions/` before treating it as a new shared rule. Include the problem, affected atomic levels and routes, the chosen direction, evidence, and remaining follow-up work.
+- Keep `design/pluto-design-system.md` as the visual source of truth. Keep bilingual content rules in `design/decisions/bilingual-he-en.md`.
+- Update `design/TODO.md` only when an item is actually complete. Do not mark a visual task complete based only on source edits when the rendered surface was not reviewed.
+- Keep the repository skills in `.agents/skills/` aligned with the source documents. The skills describe how to apply and review the rules; they do not create competing rules.
 
-## Behavior contract
-The existing actions, role visibility, request states, and navigation destinations we verified.
+## Review before accepting a UI change
 
-## Before and after
-Evidence from the running app. Include relevant states, viewports, themes, and languages.
-
-## Validation and ownership
-Checks run, known gaps, related PR, and team owner.
-```
-
-## Review before merge
-
-- Walk the modified task from its normal entry point, using the relevant roles and states. Confirm that permissions, submissions, status meanings, and consequential actions behave as before.
-- Check light and dark mode, plus another existing potion when the edit touches shared styling. Check desktop and narrow layouts, and English and Hebrew RTL where the surface supports both.
-- Review keyboard navigation, visible focus, contrast, text wrapping, and reduced motion if animation changes. Check loading, empty, and error states where the edit can affect them.
-- Attach before-and-after screenshots or a short recording to the PR. Link the decision record for wide changes and list any verification gaps.
-- Run focused tests and `yarn tsc` from `backstage/` before review. Run `yarn backstage-cli config:check --strict` if frontend config changed. The [checks workflow](.github/workflows/checks.yml) runs type checks, config validation, lint, tests, and the build.
-
-## Pull requests
-
-Publish agreed work through feature branches and PRs to `main`. Use one branch and one PR per reviewable outcome. Keep a shared component change and its first use together if neither is useful on its own. Separate unrelated cleanup and later screen conversions. Start from a clean checkout of current `origin/main`. If the existing checkout has unfinished work, use a separate worktree or finish the existing branch first.
-
-1. Confirm that the connected account can push a feature branch. Run `gh repo view Platform-Infra-Org/pluto --json viewerPermission`. If access is read-only, use an approved fork or have a teammate with write access publish the branch.
-2. Use a branch name that says what the user can do more easily. Stage only the intended files and review the staged diff. Include the wide-change record in the same PR when applicable.
-3. Push the feature branch and open a draft PR against `main`. Use a Conventional Commit title such as `fix(ui): make request statuses easier to scan` or `docs: add the UX/UI working playbook`. Pluto's CI checks the PR title.
-4. Put the user problem, screenshots, review steps, and scope of the change at the top of the PR. Ask one frontend maintainer for implementation review and get product/design feedback while the work is still easy to adjust.
-5. Keep follow-ups on the same branch. Before merging, check the CI results and follow the team's merge process. The [release workflow](.github/workflows/release-pr.yml) builds PR artifacts and can publish a release after a qualifying merge into `main`. Coordinate merge timing with the maintainer.
-
-Example for a request-status UI change, run from the repo root. The PR description can be added in GitHub after the push.
-
-```bash
-git fetch origin
-git switch -c ui/request-status origin/main
-
-# Make and verify the intended UI change.
-git add -p -- backstage/plugins/platform-requests/src/components/RequestsPage.tsx
-git diff --cached --check
-git diff --cached --stat
-git commit -m "fix(ui): make request statuses easier to scan"
-git push -u origin HEAD
-```
-
-The author or maintainer publishes the branch. Any push or PR creation by an assistant requires explicit authorization.
+- Compare the changed page with other pages that use the same atom, molecule, or organism.
+- Review the real rendered experience in Hebrew and English, light and dark, and wide and narrow layouts when those states are available.
+- Check typography hierarchy, aligned card surfaces, dropdowns and menus, control states, responsive wrapping, keyboard/focus behavior, accessible labels, and page landmarks.
+- Inspect loading, empty, error, and disabled states when the change reaches them. A loading screen is not evidence that the page behind authentication has been reviewed.
+- Record any environment or access limitation as an unverified item. Do not claim the app is visually consistent without inspecting the relevant rendered surfaces.
+- Keep changes within UI scope and preserve the app's authentication, RBAC, backend contracts, and flow behavior.
