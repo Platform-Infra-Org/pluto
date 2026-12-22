@@ -412,10 +412,11 @@ platform:
   oidcSignIn:
     claim: sAMAccountName
     match: entityName
-  # Cleanup UI is on for local development. The production Helm overlay sets
-  # this from platform.cleanup.enabled so its true/false value reaches the UI.
+  # Cleanup (registry polling, the Cleanup tab and its actions) is off by
+  # default; set true to turn it on. The production Helm overlay sets this from
+  # platform.cleanup.enabled so its true/false value reaches the UI.
   cleanup:
-    enabled: true
+    enabled: false
   # Which groups are platform admins / read-only auditors. Multiple groups may
   # map to each. Admins approve anything and see all requests.
   rbac:
