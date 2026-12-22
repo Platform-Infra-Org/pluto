@@ -935,7 +935,7 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .MuiToggleButton-root {
   min-height: var(--sc-button-compact-height);
   /* !important: MUI's own 11px padding otherwise wins, making it 42px. */
-  padding: 2px 12px !important;
+  padding: 2px 8px !important;
   border: var(--sc-border-w) solid hsl(var(--sc-border)) !important;
   border-radius: var(--sc-radius-sm) !important;
   background: hsl(var(--sc-card)) !important;

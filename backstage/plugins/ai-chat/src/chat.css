@@ -61,7 +61,7 @@
   display: inline-flex;
   justify-content: center;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   height: 48px;
   padding: 0 16px;
   border: 1px solid var(--ai-border);
@@ -126,7 +126,7 @@
   min-height: 82px;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   padding: 16px 24px;
   background: var(--ai-surface);
   border-bottom: 1px solid var(--ai-border);
@@ -240,7 +240,7 @@
   display: flex;
   align-items: stretch;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   padding: 0 24px;
   background: var(--ai-surface);
   border-bottom: 1px solid var(--ai-border);
@@ -352,7 +352,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  padding: min(12vh, 80px) 2px 20px;
+  padding: min(12vh, 80px) 2px 24px;
   max-width: 390px;
 }
 .platform-ai-empty-overline {
@@ -369,7 +369,7 @@
   font-weight: var(--sc-font-weight-strong);
   letter-spacing: normal;
   color: var(--ai-fg);
-  margin: 0 0 12px;
+  margin: 0 0 8px;
 }
 .platform-ai-empty p {
   margin: 0;
@@ -410,7 +410,7 @@
 }
 .platform-ai-message {
   display: flex;
-  gap: 12px;
+  gap: 8px;
   align-items: flex-start;
   width: 100%;
   margin: 0 0 24px;
@@ -484,7 +484,7 @@
   border: 1px solid var(--ai-border);
   border-radius: var(--sc-radius) var(--sc-radius) var(--sc-space-1)
     var(--sc-radius);
-  padding: 12px 12px;
+  padding: 16px 16px;
 }
 .platform-ai-tools {
   margin-top: 8px;
@@ -517,7 +517,7 @@
   align-items: center;
   color: var(--ai-muted);
   font-size: var(--sc-type-support-size);
-  padding: 8px 0 20px;
+  padding: 8px 0 24px;
 }
 .platform-ai-thinking-dots {
   display: flex;
@@ -551,12 +551,12 @@
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  margin: 12px 16px 0;
+  margin: 8px 16px 0;
   background: hsl(0 50% 45% / 0.1);
   border: 1px solid hsl(0 55% 55% / 0.35);
   border-radius: var(--sc-radius-sm);
   color: var(--ai-fg);
-  padding: 12px 12px;
+  padding: 16px 16px;
   font-size: var(--sc-type-support-size);
   line-height: 1.5;
 }
@@ -569,7 +569,7 @@
 .platform-ai-composer {
   flex: 0 0 auto;
   background: var(--ai-surface);
-  padding: 16px 20px 8px;
+  padding: 16px 24px 8px;
   border-top: 1px solid var(--ai-border);
 }
 .platform-ai-composer-label {
@@ -643,7 +643,7 @@
   font-size: var(--sc-type-support-size);
   color: var(--ai-muted);
   line-height: 1.5;
-  padding: 4px 12px 12px;
+  padding: 4px 16px 16px;
 }
 
 /* Draft panel — intentionally shares the same visual language as the transcript. */
@@ -651,8 +651,8 @@
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 12px;
-  padding-bottom: 20px;
+  gap: 8px;
+  padding-bottom: 24px;
   border-bottom: 1px solid var(--ai-border);
 }
 .platform-ai-draft-eyebrow {
@@ -752,7 +752,7 @@
   border: 1px solid var(--ai-border);
   background: var(--ai-surface);
   border-radius: var(--sc-radius);
-  padding: 12px 16px;
+  padding: 16px 16px;
 }
 .platform-ai-draft-field-head {
   display: flex;
@@ -772,7 +772,7 @@
   font-size: var(--sc-type-control-size);
   font-weight: 680;
   line-height: 1.5;
-  margin: 12px 0 4px;
+  margin: 8px 0 4px;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
@@ -799,7 +799,7 @@
 .platform-ai-edit-form {
   display: grid;
   gap: 8px;
-  margin-top: 12px;
+  margin-top: 8px;
 }
 .platform-ai-edit-form input,
 .platform-ai-edit-form select {
@@ -824,7 +824,7 @@
 .platform-ai-edit-actions button {
   border: 1px solid var(--ai-border);
   border-radius: var(--sc-radius-sm);
-  padding: 8px 12px;
+  padding: 8px 16px;
   background: var(--ai-surface);
   color: var(--ai-fg);
   font-size: var(--sc-type-support-size);
@@ -842,10 +842,10 @@
 }
 .platform-ai-draft-summary,
 .platform-ai-draft-warning {
-  padding: 12px 16px;
+  padding: 16px 16px;
   border: 1px solid var(--ai-border);
   border-radius: var(--sc-radius-sm);
-  margin-top: 12px;
+  margin-top: 8px;
   font-size: var(--sc-type-support-size);
   line-height: 1.8;
   color: var(--ai-muted);
@@ -865,7 +865,7 @@
 .platform-ai-review-button {
   width: 100%;
   display: block;
-  padding: 12px;
+  padding: 16px;
   margin-top: 16px;
   border-radius: var(--sc-radius-sm);
   border: 0;
@@ -877,7 +877,7 @@
 .platform-ai-review-done {
   border-radius: var(--sc-radius-sm);
   border: 1px solid hsl(156 50% 44% / 0.5);
-  padding: 12px;
+  padding: 16px;
   margin-top: 16px;
   color: var(--ai-ok);
   font-size: var(--sc-type-support-size);
@@ -886,11 +886,11 @@
 .platform-ai-submit-request {
   width: 100%;
   display: block;
-  margin-top: 12px;
+  margin-top: 8px;
   border: 1px solid var(--ai-border);
   background: var(--ai-surface);
   color: var(--ai-fg);
-  padding: 12px;
+  padding: 16px;
   border-radius: var(--sc-radius-sm);
   font-weight: 650 !important;
 }
@@ -932,9 +932,9 @@
   margin-top: 8px;
 }
 .platform-ai-draft-privacy {
-  margin-top: 20px;
+  margin-top: 16px;
   border-top: 1px solid var(--ai-border);
-  padding-top: 12px;
+  padding-top: 16px;
   line-height: 1.8;
   font-size: var(--sc-type-support-size);
   color: var(--ai-muted);
@@ -948,7 +948,7 @@
     bottom: 12px;
   }
   .platform-ai-drawer-top {
-    padding: 12px 16px;
+    padding: 16px 16px;
     min-height: 70px;
   }
   .platform-ai-view-tabs {
@@ -962,7 +962,7 @@
     padding: 16px 16px;
   }
   .platform-ai-composer {
-    padding: 12px 16px 8px;
+    padding: 16px 16px 8px;
   }
   .platform-ai-empty {
     padding-top: 40px;
@@ -1063,7 +1063,7 @@
   background: var(--ai-bg);
   border: 1px solid var(--ai-border);
   border-radius: var(--sc-radius-sm);
-  padding: 12px 12px;
+  padding: 16px 16px;
   color: var(--ai-fg);
   font-size: var(--sc-type-control-size);
   font-family: inherit;
@@ -1086,7 +1086,7 @@
 .platform-ai-guide-actions button,
 .platform-ai-guide-complete button {
   cursor: pointer;
-  padding: 8px 12px;
+  padding: 8px 16px;
   border: 1px solid var(--ai-border);
   border-radius: var(--sc-radius-sm);
   color: var(--ai-fg);
@@ -1303,12 +1303,12 @@
   line-height: 1.7;
 }
 .platform-ai-assistant .platform-ai-evidence {
-  margin-block-start: 12px;
+  margin-block-start: 8px;
 }
 .platform-ai-evidence {
   direction: inherit;
   display: grid;
-  gap: 12px;
+  gap: 8px;
   padding: 16px;
   border: 1px solid var(--ai-border);
   border-radius: var(--sc-radius);
@@ -1327,7 +1327,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   min-width: 0;
 }
 .platform-ai-evidence-heading {
@@ -1366,7 +1366,7 @@
   background: hsl(var(--sc-muted) / 0.4);
   border: 1px solid hsl(var(--sc-border));
   border-radius: var(--sc-radius);
-  padding: 12px 8px;
+  padding: 16px 8px;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -1390,7 +1390,7 @@
   gap: 0;
 }
 .platform-ai-evidence-items li {
-  padding: 12px 0;
+  padding: 16px 0;
   border-block-start: 1px solid hsl(var(--sc-border));
   min-width: 0;
 }
@@ -1438,7 +1438,7 @@
   margin: 0;
 }
 .platform-ai-evidence-result {
-  padding: 12px;
+  padding: 16px;
   border: 1px solid hsl(var(--sc-border));
   border-radius: var(--sc-radius-sm);
   background: hsl(var(--sc-muted) / 0.28);
@@ -1487,7 +1487,7 @@
 .platform-ai-evidence .platform-ai-ltr {
   direction: ltr;
   unicode-bidi: isolate;
-  text-align: left;
+  text-align: start;
 }
 .platform-ai-evidence :focus-visible {
   outline: 2px solid hsl(var(--sc-ring));
@@ -1495,7 +1495,7 @@
 }
 @media (max-width: 540px) {
   .platform-ai-evidence {
-    padding: 12px;
+    padding: 16px;
     gap: 8px;
   }
   .platform-ai-evidence-metrics > div {
@@ -1652,8 +1652,11 @@
 .platform-ai-message-rich pre {
   max-width: 100%;
   overflow: auto;
-  text-align: left;
-  padding: 8px 12px;
+  /* Code reads left to right inside a Hebrew answer too. */
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: start;
+  padding: 8px 16px;
   border-radius: var(--sc-radius-sm);
   background: color-mix(in srgb, currentColor 7%, transparent);
   white-space: pre;
@@ -1858,8 +1861,8 @@
   .platform-ai-message-rich .platform-ai-table-scroll tbody tr {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding: 8px 12px 12px;
-    gap: 8px 12px;
+    padding: 8px 16px 16px;
+    gap: 8px 8px;
     border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
   }
   .platform-ai-message-rich .platform-ai-table-scroll tbody tr:last-child {
