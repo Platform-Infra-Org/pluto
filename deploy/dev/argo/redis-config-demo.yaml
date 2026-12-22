@@ -1,0 +1,69 @@
+# Turns the redis-config-demo form's `config` field into a Helm values file and
+# prints it. Installs nothing; the output is what `helm install -f` would get.
+#
+#   config = {"options": ["master.persistence.size", "replica.replicaCount"],
+#             "master.persistence.size": "20Gi", "replica.replicaCount": 2}
+#   ->
+#   master:
+#     persistence:
+#       size: "20Gi"
+#   replica:
+#     replicaCount: 2
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: redis-config-demo
+  namespace: argo
+spec:
+  entrypoint: main
+  ttlStrategy:
+    secondsAfterCompletion: 3600
+  arguments:
+    parameters:
+      - { name: name, value: redis-demo }
+      - { name: config, value: "{}" }
+  templates:
+    - name: main
+      inputs:
+        parameters:
+          - { name: name }
+          - { name: config }
+      outputs:
+        parameters:
+          - name: resource-ref
+            valueFrom: { path: /tmp/values.yaml }
+      script:
+        image: python:3.12-alpine
+        command: [python3]
+        env:
+          # Through env, not {{ }} in the source: a value with a quote or a
+          # backslash would otherwise break the script.
+          - { name: CONFIG, value: "{{inputs.parameters.config}}" }
+          - { name: NAME, value: "{{inputs.parameters.name}}" }
+        source: |
+          import json, os
+
+          config = json.loads(os.environ["CONFIG"] or "{}")
+          values = {}
+          # Only picked settings: the form already drops unpicked ones, but a
+          # request raised through the API skips the form.
+          for key in config.get("options", []):
+              if key not in config:
+                  continue
+              *parents, leaf = key.split(".")
+              node = values
+              for p in parents:
+                  node = node.setdefault(p, {})
+              node[leaf] = config[key]  # already typed by the form
+
+          def emit(d, indent=0):
+              for k, v in d.items():
+                  if isinstance(v, dict):
+                      yield " " * indent + f"{k}:"
+                      yield from emit(v, indent + 2)
+                  else:
+                      yield " " * indent + f"{k}: {json.dumps(v)}"  # JSON scalars are valid YAML
+
+          out = "\n".join(emit(values)) or "# no overrides: chart defaults"
+          print(f"# values for release {os.environ['NAME']}\n{out}")
+          open("/tmp/values.yaml", "w").write(out + "\n")
