@@ -103,18 +103,25 @@ yarn start
 Frontend on **:3000**, backend on **:7007**. The frontend is what you open; the
 backend serves the API and, in production, the built frontend too.
 
-The AI chat is off until the backend has a model: set `QWEN_API_URL`,
-`QWEN_MODEL` and, if the endpoint needs one, `QWEN_API_KEY`. Its read-only
-tools are Backstage actions (`plugins/ai-chat-backend/src/tools`) and run with
-the signed-in user's own permissions; outside MCP clients reach the same tools
-at `/api/mcp-actions/v1`. Tool settings live under `aiChat.tools` in
-`app-config.yaml`. Any OpenAI-compatible endpoint that supports tool calls
-works; for Cloudflare Workers AI, for example:
+The AI chat is off until the backend has a model, configured under
+`aiChat.model` (`url`, `name` and, if the endpoint needs one, `apiKey`).
+`app-config.yaml` fills them from `AI_CHAT_MODEL_URL`, `AI_CHAT_MODEL` and
+`AI_CHAT_API_KEY`. Any OpenAI-compatible chat-completions endpoint that supports
+tool calls works. Its read-only tools are Backstage actions
+(`plugins/ai-chat-backend/src/tools`) and run with the signed-in user's own
+permissions; outside MCP clients reach the same tools at `/api/mcp-actions/v1`.
+Tool settings live under `aiChat.tools`.
+
+For Cloudflare Workers AI, put this in `backstage/.env` (gitignored):
 
 ```bash
-QWEN_API_URL=https://api.cloudflare.com/client/v4/accounts/<account-id>/ai/v1/chat/completions \
-QWEN_MODEL=@cf/qwen/qwen3.8-27b QWEN_API_KEY=<api-token> yarn start
+AI_CHAT_MODEL_URL=https://api.cloudflare.com/client/v4/accounts/<account-id>/ai/v1/chat/completions
+AI_CHAT_MODEL=@cf/qwen/qwen3.8-27b
+AI_CHAT_API_KEY=<api-token>   # a Cloudflare API token with Workers AI read access
 ```
+
+and start with `set -a; source .env; set +a; yarn start`. In production the
+Helm chart sets these from `aiChat.*` values and a key in the chart's Secret.
 
 To run the **production image** instead of the dev build — same dev stack, one
 container on :7007, minified bundle — use `bash scripts/prod-image-up.sh`. See

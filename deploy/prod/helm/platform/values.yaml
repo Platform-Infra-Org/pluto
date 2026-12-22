@@ -69,6 +69,9 @@ secrets:
     # Envelope key for per-request secrets. A list rotates: first encrypts,
     # all are tried on decrypt. See docs/explanation/secrets-lifecycle.md.
     platformSecretKey: PLATFORM_SECRET_KEY
+    # The AI chat model's API key. Only read when aiChat.model is set; use ""
+    # for an endpoint that needs no key.
+    aiChatApiKey: AI_CHAT_API_KEY
 
   externalSecrets:
     enabled: false
@@ -249,6 +252,29 @@ platform:
 
 # Anything here is merged over the generated config, last-wins. The escape
 # hatch for keys this chart does not model — use it rather than forking.
+# -- AI chat and MCP ------------------------------------------------------------
+aiChat:
+  # Any OpenAI-compatible chat-completions endpoint that supports tool calls
+  # (an internal vLLM/Ollama, Cloudflare Workers AI, ...). Leave url or name
+  # empty to keep the chat off; the rest of Pluto is unaffected. The key comes
+  # from secrets.keys.aiChatApiKey.
+  model:
+    url: ""
+    name: ""
+
+# The chat's read-only tools are Backstage actions, served to outside MCP
+# clients (Claude, IDEs) at <baseUrl>/api/mcp-actions/v1 by the same backend.
+mcp:
+  name: pluto
+  description: Pluto's read-only platform tools for requests, resources, quotas and workflows.
+  # Let MCP clients sign users in with OAuth through Pluto's own login (client
+  # ID metadata documents). Off: the endpoint accepts only Backstage tokens.
+  oauth:
+    enabled: false
+    # Restrict which clients and redirect URIs may use it (empty = any).
+    allowedClientIdPatterns: []
+    allowedRedirectUriPatterns: []
+
 extraAppConfig: {}
 
 # -- Pod shape ---------------------------------------------------------------

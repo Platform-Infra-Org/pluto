@@ -131,12 +131,20 @@ export const aiChatPlugin = createBackendPlugin({
           config.getOptionalStringArray('platform.rbac.adminGroups') ??
           DEFAULT_ADMIN_GROUPS;
 
-        // Availability is based on actual connection settings, not release feature flags.
-        // The configured model may be an authenticated public test provider or an approved internal endpoint.
-        const chatConfigured = () =>
-          Boolean(
-            process.env.QWEN_API_URL?.trim() && process.env.QWEN_MODEL?.trim(),
-          );
+        // The model connection (aiChat.model): any OpenAI-compatible
+        // chat-completions endpoint. The chat is available only when both the
+        // URL and the model name are set; the key is optional.
+        const modelUrl = config.getOptionalString('aiChat.model.url')?.trim();
+        const modelName = config.getOptionalString('aiChat.model.name')?.trim();
+        const modelConfig: ModelConfig | undefined =
+          modelUrl && modelName
+            ? {
+                apiUrl: modelUrl,
+                model: modelName,
+                apiKey: config.getOptionalString('aiChat.model.apiKey') ?? '',
+              }
+            : undefined;
+        const chatConfigured = () => Boolean(modelConfig);
         // Same group-based authorization as platform-requests PUT /maintenance.
         // Backend enforces it independently of whether Settings renders a button.
         async function isAdmin(
@@ -526,12 +534,8 @@ export const aiChatPlugin = createBackendPlugin({
             progress('בודק את הבקשה והראיות הזמינות ב־Pluto…');
             // v1.6.1 configured-model auto agent; no results sent to public LLM
             {
-              const apiUrl = process.env.QWEN_API_URL,
-                apiKey = process.env.QWEN_API_KEY ?? '',
-                model = process.env.QWEN_MODEL;
-              if (!apiUrl || !model)
-                throw new Error('AI provider not configured');
-              const config: ModelConfig = { apiUrl, apiKey, model };
+              if (!modelConfig) throw new Error('AI provider not configured');
+              const config = modelConfig;
               const out = await runSmartAgentTurn({
                 mcp,
                 config,
@@ -633,12 +637,8 @@ export const aiChatPlugin = createBackendPlugin({
             progress('מעבד את השאלה…');
             // v1.6.1 configured-model auto agent; no results sent to public LLM
             {
-              const apiUrl = process.env.QWEN_API_URL,
-                apiKey = process.env.QWEN_API_KEY ?? '',
-                model = process.env.QWEN_MODEL;
-              if (!apiUrl || !model)
-                throw new Error('AI provider not configured');
-              const config: ModelConfig = { apiUrl, apiKey, model };
+              if (!modelConfig) throw new Error('AI provider not configured');
+              const config = modelConfig;
               const out = await runSmartAgentTurn({
                 mcp,
                 config,
@@ -717,14 +717,11 @@ export const aiChatPlugin = createBackendPlugin({
             }
             // Unified model-driven conversation and local validated drafts.
             // User-scoped MCP reads and separate human submission remain mandatory.
-            const apiUrl = process.env.QWEN_API_URL,
-              apiKey = process.env.QWEN_API_KEY ?? '',
-              model = process.env.QWEN_MODEL;
-            if (!apiUrl || !model) {
+            if (!modelConfig) {
               res.status(503).json({ error: 'AI provider not configured' });
               return;
             }
-            const config: ModelConfig = { apiUrl, apiKey, model };
+            const config = modelConfig;
             try {
               session = sessions.acquire(principal, requestedSession);
             } catch (e) {

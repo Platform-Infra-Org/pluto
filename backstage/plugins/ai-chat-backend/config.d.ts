@@ -1,7 +1,23 @@
 export interface Config {
   aiChat?: {
-    /** Optional future config; the model connection is still set through process env. */
+    /** Optional future config. */
     demoEnabled?: boolean;
+    /**
+     * The chat's model: any OpenAI-compatible chat-completions endpoint
+     * (Cloudflare Workers AI, OpenRouter, vLLM, Ollama...). The chat stays off
+     * unless both `url` and `name` are set.
+     */
+    model?: {
+      /** Full chat-completions URL, e.g. https://.../v1/chat/completions */
+      url?: string;
+      /** Model id the endpoint expects, e.g. @cf/qwen/qwen3.8-27b */
+      name?: string;
+      /**
+       * Bearer token for the endpoint, if it needs one.
+       * @visibility secret
+       */
+      apiKey?: string;
+    };
     /** The chat's read-only tools (registered as Backstage actions). */
     tools?: {
       /**

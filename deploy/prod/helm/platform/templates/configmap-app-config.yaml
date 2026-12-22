@@ -92,6 +92,20 @@ data:
               resolvers:
                 - resolver: {{ . | quote }}
             {{- end }}
+      {{- if .Values.mcp.oauth.enabled }}
+      # MCP clients sign users in through this login (OAuth with client ID
+      # metadata documents); /.well-known discovery is served at the root.
+      clientIdMetadataDocuments:
+        enabled: true
+        {{- with .Values.mcp.oauth.allowedClientIdPatterns }}
+        allowedClientIdPatterns:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        {{- with .Values.mcp.oauth.allowedRedirectUriPatterns }}
+        allowedRedirectUriPatterns:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+      {{- end }}
 
     catalog:
       locations:
@@ -171,6 +185,22 @@ data:
       uploads:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+
+    # Outside MCP clients see this server at /api/mcp-actions/v1; the chat's
+    # tools reach it through backend.actions.pluginSources in the base config.
+    mcpActions:
+      name: {{ .Values.mcp.name | quote }}
+      description: {{ .Values.mcp.description | quote }}
+
+    {{- if include "platform.aiChatEnabled" . }}
+    aiChat:
+      model:
+        url: {{ .Values.aiChat.model.url | quote }}
+        name: {{ .Values.aiChat.model.name | quote }}
+        {{- if .Values.secrets.keys.aiChatApiKey }}
+        apiKey: ${AI_CHAT_API_KEY}
+        {{- end }}
+    {{- end }}
 
     {{- with .Values.extraAppConfig }}
     {{- toYaml . | nindent 4 }}

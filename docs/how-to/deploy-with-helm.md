@@ -33,6 +33,7 @@ have rather than copying data around):
 | `BITBUCKET_TOKEN` | reading catalog + template repos |
 | `ARGO_TOKEN` | submitting workflows, injected by the proxy server-side |
 | `PLATFORM_SECRET_KEY` | envelope key for per-request secrets |
+| `AI_CHAT_API_KEY` | the AI chat model's key; read only when `aiChat.model` is set (set `secrets.keys.aiChatApiKey: ""` if the endpoint needs none) |
 
 Either create that Secret yourself, or let External Secrets Operator sync it:
 
@@ -84,6 +85,35 @@ helm upgrade --install platform deploy/prod/helm/platform \
   --namespace platform --create-namespace \
   -f my-values.yaml
 ```
+
+### AI chat and MCP (optional)
+
+The chat is off until it has a model. Any OpenAI-compatible chat-completions
+endpoint that supports tool calls works:
+
+```yaml
+aiChat:
+  model:
+    url: https://llm.acme.internal/v1/chat/completions
+    name: qwen3-32b
+```
+
+Its read-only tools are Backstage actions in the same backend, so there is no
+separate MCP service to deploy. Outside MCP clients (Claude, IDEs) reach them
+at `https://<host>/api/mcp-actions/v1`, under the name in `mcp.name`. To let
+those clients sign users in through Pluto's own login rather than handing them
+Backstage tokens, turn on OAuth (client ID metadata documents):
+
+```yaml
+mcp:
+  oauth:
+    enabled: true
+    allowedRedirectUriPatterns: ["http://localhost:*", "https://*.acme.com/*"]
+```
+
+Discovery is then served at `https://<host>/.well-known/oauth-authorization-server`
+and `https://<host>/.well-known/oauth-protected-resource/api/mcp-actions/v1`;
+the ingress's `/` path already routes both.
 
 ## 3. What to check afterwards
 

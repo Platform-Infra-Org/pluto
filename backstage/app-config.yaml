@@ -498,6 +498,14 @@ platform:
     # go through the proxy, which injects the argo-server auth server-side.
     # proxyPath: /argo-workflows
 
+# The AI chat's model (plugins/ai-chat-backend/config.d.ts). Unset variables
+# leave the chat off; see README "AI chat" for a local setup.
+aiChat:
+  model:
+    url: ${AI_CHAT_MODEL_URL}
+    name: ${AI_CHAT_MODEL}
+    apiKey: ${AI_CHAT_API_KEY}
+
 # see https://backstage.io/docs/ai/mcp-actions for more details
 mcpActions:
   name: 'My Company Backstage' # defaults to "backstage"

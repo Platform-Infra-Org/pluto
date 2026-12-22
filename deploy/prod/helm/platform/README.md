@@ -25,6 +25,8 @@ Full guide, including the credential keys and the two production traps:
 | `oidc.*` / `ldap.*` / `bitbucket.*` | SSO, directory, Git |
 | `argo.*` | workflow engine; `proxyPath` keeps the token server-side |
 | `platform.*` | RBAC groups, per-request secrets, retention, home page |
+| `aiChat.model.*` | the AI chat's model endpoint; empty keeps the chat off |
+| `mcp.*` | MCP server name, and OAuth for outside MCP clients |
 | `extraAppConfig` | merged over the generated config, last-wins |
 
 Rendered config is a ConfigMap; the Deployment restarts on its checksum, so a
