@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useApi } from '@backstage/core-plugin-api';
 import { ButtonLink, PluginHeader } from '@backstage/ui';
-import DataUsageIcon from '@material-ui/icons/DataUsage';
-import { Badge, Card, CardBody, Page } from '@internal/plugin-platform-ui';
+import {
+  Badge,
+  Card,
+  CardBody,
+  Page,
+  usePlutoLanguage,
+} from '@internal/plugin-platform-ui';
 import { platformConfigApiRef, QuotaView } from '../../platformConfigApi';
 import { QuotaRing } from './QuotaRing';
 
@@ -14,14 +19,19 @@ export const changeQuotaUrl = (project: string, location: string) =>
     JSON.stringify({ project, location }),
   )}`;
 
-export const syncedAgo = (iso: string, now = Date.now()) => {
+export const syncedAgo = (iso: string, now = Date.now(), locale = 'en-US') => {
   const min = Math.floor((now - new Date(iso).getTime()) / 60_000);
+  if (locale === 'he-IL') {
+    const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+    return `סנכרון ${relative.format(-Math.max(0, min), 'minute')}`;
+  }
   return min < 1 ? 'synced just now' : `synced ${min} min ago`;
 };
 
 /** A project's quota per location, read-only; changes go through a request. */
 export function QuotaPage() {
   const api = useApi(platformConfigApiRef);
+  const { locale, t } = usePlutoLanguage();
   const [projects, setProjects] = useState<string[]>();
   const [locations, setLocations] = useState<Location[]>([]);
   const [project, setProject] = useState('');
@@ -60,37 +70,50 @@ export function QuotaPage() {
   return (
     <>
       <PluginHeader
-        icon={<DataUsageIcon />}
-        title="Quota"
+        title={t('Quota')}
         customActions={
           project &&
           location && (
             <ButtonLink href={changeQuotaUrl(project, location)}>
-              Request a change
+              {t('Request a change')}
             </ButtonLink>
           )
         }
       />
-      <Page ltr>
+      <Page>
         {error && (
           <Card>
             <CardBody>
-              <Badge tone="destructive">Could not load quotas</Badge>{' '}
-              <span className="sc-muted">{error}</span>
+              <Badge tone="destructive">{t('Could not load quotas')}</Badge>{' '}
+              <span className="sc-muted">
+                <bdi dir="auto">{error}</bdi>
+              </span>
+            </CardBody>
+          </Card>
+        )}
+        {!projects && !error && (
+          <Card>
+            <CardBody>
+              <div className="sc-muted" role="status" aria-live="polite">
+                {t('Loading…')}
+              </div>
             </CardBody>
           </Card>
         )}
         {projects && !projects.length && (
-          <div className="sc-muted">You are not a member of any project.</div>
+          <div className="sc-muted">
+            {t('You are not a member of any project.')}
+          </div>
         )}
         {!!projects?.length && (
           <div className="sc-quota-pickers">
             <div className="sc-field">
               <label className="sc-label" htmlFor="quota-project">
-                Project
+                {t('Project')}
               </label>
               <select
                 id="quota-project"
+                dir="ltr"
                 className="sc-select"
                 value={project}
                 onChange={e => setProject(e.target.value)}
@@ -102,10 +125,11 @@ export function QuotaPage() {
             </div>
             <div className="sc-field">
               <label className="sc-label" htmlFor="quota-location">
-                Location
+                {t('Location')}
               </label>
               <select
                 id="quota-location"
+                dir="auto"
                 className="sc-select"
                 value={location}
                 onChange={e => setLocation(e.target.value)}
@@ -119,16 +143,28 @@ export function QuotaPage() {
             </div>
           </div>
         )}
+        {!!projects?.length && !quotas && !error && (
+          <Card>
+            <CardBody>
+              <div className="sc-muted" role="status" aria-live="polite">
+                {t('Loading…')}
+              </div>
+            </CardBody>
+          </Card>
+        )}
         {quotas && !quota && (
-          <div className="sc-muted">No locations configured.</div>
+          <div className="sc-muted">{t('No locations configured.')}</div>
         )}
         {quota && (
           <Card className="sc-quota-card">
             <CardBody>
               {(quota.used.syncedAt || quota.usageStale) && (
                 <div className="sc-muted">
-                  {quota.used.syncedAt && syncedAgo(quota.used.syncedAt)}{' '}
-                  {quota.usageStale && <Badge tone="warning">stale</Badge>}
+                  {quota.used.syncedAt &&
+                    syncedAgo(quota.used.syncedAt, Date.now(), locale)}{' '}
+                  {quota.usageStale && (
+                    <Badge tone="warning">{t('Stale')}</Badge>
+                  )}
                 </div>
               )}
               {/* Keyed by what it shows, so the fill animation replays on

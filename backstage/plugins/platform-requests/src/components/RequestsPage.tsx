@@ -63,32 +63,6 @@ export function stateBadge(
   compact = false,
   isHebrew = false,
 ) {
-  // ownerGroup is copied from the catalog Template's spec.owner at creation.
-  // inputGroup comes from the suspended WorkflowTemplate's approver annotation.
-  const approverTeam = teamName(ownerGroup);
-  const inputTeam = teamName(inputGroup ?? ownerGroup);
-  const cleanupLabel = cleanupSubmitted
-    ? 'Pending platform admin approval'
-    : 'Awaiting DELETE request';
-  const cleanupLabelHe = cleanupSubmitted
-    ? 'ממתינה לאישור Admin'
-    : 'ממתינה ל־DELETE';
-  let pendingApprovalLabel: string;
-  if (cleanup) pendingApprovalLabel = isHebrew ? cleanupLabelHe : cleanupLabel;
-  else if (isHebrew) pendingApprovalLabel = `ממתינה לאישור של ${approverTeam}`;
-  else pendingApprovalLabel = `Pending Approval by ${approverTeam}`;
-  const label: Record<RequestState, string> = {
-    PENDING_APPROVAL: pendingApprovalLabel,
-    APPROVED: isHebrew ? 'אושרה' : 'Approved',
-    IN_PROGRESS: isHebrew ? 'בתהליך' : 'In progress',
-    SUCCEEDED: isHebrew ? 'הסתיימה בהצלחה' : 'Succeeded',
-    FAILED: isHebrew ? 'נכשלה' : 'Failed',
-    REJECTED: isHebrew ? 'נדחתה' : 'Rejected',
-    AWAITING_INPUT: isHebrew
-      ? `ממתינה לתשובה של ${inputTeam}`
-      : `Awaiting Input by ${inputTeam}`,
-    EXPIRED: isHebrew ? 'פג תוקף' : 'Expired',
-  };
   const tone: Record<
     RequestState,
     'warning' | 'primary' | 'success' | 'destructive' | 'muted'
@@ -103,57 +77,39 @@ export function stateBadge(
     AWAITING_INPUT: 'warning',
     EXPIRED: 'muted',
   };
-  if (compact) {
-    let status = label[s];
-    let team: string | undefined;
-    if (!cleanup && s === 'PENDING_APPROVAL') {
-      status = isHebrew ? 'ממתינה לאישור' : 'Pending approval';
-      team = approverTeam;
-    }
-    if (!cleanup && s === 'AWAITING_INPUT') {
-      status = isHebrew ? 'ממתינה לתשובה' : 'Awaiting input';
-      team = inputTeam;
-    }
-    return (
-      <div
-        className={`sc-queue-status${
-          cleanup ? ' sc-queue-cleanup-status' : ''
-        }`}
-      >
-        <Badge tone={tone[s]} dot={!cleanup}>
-          {cleanup && isHebrew ? (
-            <bdi dir="rtl">
-              {status.replace('DELETE', '')}
-              {status.includes('DELETE') && <span dir="ltr">DELETE</span>}
-            </bdi>
-          ) : (
-            status
-          )}
-        </Badge>
-        {team && (
-          <span className="sc-queue-status-team" title={team}>
-            {isHebrew ? 'אצל' : 'With'}{' '}
-            <bdi dir="auto" translate="no">
-              {team}
-            </bdi>
-          </span>
-        )}
-      </div>
-    );
-  }
+  let team: string | undefined;
+  if (s === 'AWAITING_INPUT') team = teamName(inputGroup ?? ownerGroup);
+  if (s === 'PENDING_APPROVAL' && !cleanup) team = teamName(ownerGroup);
 
+  let cleanupNote: string | undefined;
+  if (cleanup && s === 'PENDING_APPROVAL') {
+    if (cleanupSubmitted) {
+      cleanupNote = isHebrew ? 'נדרש אישור מנהל פלטפורמה' : 'Pending platform admin approval';
+    } else {
+      cleanupNote = isHebrew ? 'ממתינה לבקשת מחיקה' : 'Awaiting DELETE request';
+    }
+  }
   const sprite = STATE_SPRITES[s];
-  if (!sprite) return <Badge>{s}</Badge>;
   return (
-    <span className="sc-state">
-      <PixelSprite
-        sprite={sprite}
-        className={`sc-state-ic${s === 'IN_PROGRESS' ? ' spinning' : ''}`}
-      />
-      <Badge tone={tone[s]} dot>
-        {label[s]}
-      </Badge>
-    </span>
+    <div className={`sc-queue-status${cleanup ? ' sc-queue-cleanup-status' : ''}`}>
+      <span className="sc-state">
+        {!compact && sprite && (
+          <PixelSprite
+            sprite={sprite}
+            className={`sc-state-ic${s === 'IN_PROGRESS' ? ' spinning' : ''}`}
+          />
+        )}
+        <Badge tone={tone[s]} dot={!cleanup}>
+          <bdi dir="ltr" translate="no">{s}</bdi>
+        </Badge>
+      </span>
+      {team && (
+        <span className="sc-queue-status-team" title={team}>
+          {isHebrew ? 'אצל' : 'With'} <bdi dir="auto" translate="no">{team}</bdi>
+        </span>
+      )}
+      {cleanupNote && <span className="sc-queue-status-team">{cleanupNote}</span>}
+    </div>
   );
 }
 
@@ -231,9 +187,6 @@ const STATES: RequestState[] = [
   'FAILED',
   'REJECTED',
 ];
-
-const human = (s: string) =>
-  s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, ' ');
 
 export function startOverPath(
   templatePath: string,
@@ -557,20 +510,7 @@ export function RequestsPage() {
             <option value="ALL">{t('All states')}</option>
             {STATES.map(s => (
               <option key={s} value={s}>
-                {isHebrew
-                  ? (
-                      {
-                        PENDING_APPROVAL: 'ממתינה לאישור',
-                        APPROVED: 'אושרה',
-                        IN_PROGRESS: 'בתהליך',
-                        SUCCEEDED: 'הסתיימה בהצלחה',
-                        FAILED: 'נכשלה',
-                        REJECTED: 'נדחתה',
-                        AWAITING_INPUT: 'ממתינה לתשובה',
-                        EXPIRED: 'פג תוקף',
-                      } as Record<RequestState, string>
-                    )[s]
-                  : human(s)}
+                {s}
               </option>
             ))}
           </select>
@@ -635,9 +575,9 @@ export function RequestsPage() {
                     <Link
                       to={`/requests/${r.id}`}
                       className="sc-link"
-                      aria-label={`Open request #${r.id}`}
+                      aria-label={`${t('Open request')} #${r.id}`}
                     >
-                      #{r.id}
+                      <bdi dir="ltr" translate="no">#{r.id}</bdi>
                     </Link>
                   </td>
                   <td
@@ -659,9 +599,7 @@ export function RequestsPage() {
                     <RequestQueueStatus request={r} />
                   </td>
                   <td role="cell" className="sc-request-result-meta">
-                    {r.kind === 'CREATE' || r.kind === 'DELETE'
-                      ? t(r.kind)
-                      : r.kind}
+                    {t(r.kind)}
                   </td>
                   <td role="cell" className="sc-request-result-meta">
                     <bdi dir="auto" translate="no">

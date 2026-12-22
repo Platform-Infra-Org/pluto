@@ -335,8 +335,7 @@ ${block(`:root.sc-${b.id}.sc-dark`, b.dark)}
 :root.sc-${b.id} .sc-btn,
 :root.sc-${b.id} button[class*="bui-Button"],
 :root.sc-${b.id} a[class*="bui-Button"] {
-  border-radius: ${b.radius.button} !important;
-  box-shadow: none !important;
+  border-radius: 8px !important;
 }
 :root.sc-${b.id} .sc-badge,
 :root.sc-${b.id} [class*="MuiChip-root"] {

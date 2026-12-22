@@ -17,6 +17,9 @@ import {
   Page,
   PageHeader,
   usePlutoLanguage,
+  ENGLISH_INFO_TERMS,
+  InfoTooltip,
+  TermWithInfo,
 } from '@internal/plugin-platform-ui';
 
 type Operation = 'create' | 'delete';
@@ -139,6 +142,7 @@ function CatalogCard({
   title,
   description,
   count,
+  term,
   tone = '',
 }: {
   to: string;
@@ -146,10 +150,11 @@ function CatalogCard({
   title: string;
   description?: string;
   count?: number;
+  term?: string;
   tone?: string;
 }) {
-  const { t } = usePlutoLanguage();
-  return (
+  const { t, isHebrew } = usePlutoLanguage();
+  const card = (
     <Link className={`sc-request-catalog-card ${tone}`} to={to}>
       <span className="sc-request-catalog-icon" aria-hidden="true">
         {icon}
@@ -173,6 +178,12 @@ function CatalogCard({
       />
     </Link>
   );
+  return isHebrew && term && ENGLISH_INFO_TERMS.has(term) ? (
+    <div className="sc-request-catalog-card-term">
+      {card}
+      <InfoTooltip term={term} />
+    </div>
+  ) : card;
 }
 
 export function RequestCatalogPage() {
@@ -327,6 +338,7 @@ export function RequestCatalogPage() {
                           to={urlFor({ category: item.key })}
                           icon={<Icon />}
                           title={t(item.label)}
+                          term={item.label}
                           description={t(
                             info?.description ??
                               'Templates tagged with this category.',
@@ -349,7 +361,7 @@ export function RequestCatalogPage() {
                 <div className="sc-request-catalog-step-heading">
                   <div>
                     <p className="sc-request-catalog-eyebrow">
-                      {currentCategory && t(currentCategory.label)}
+                      {currentCategory && <TermWithInfo term={currentCategory.label} />}
                     </p>
                     <h2 className="sc-request-catalog-section-title">
                       {t('Choose a resource')}
@@ -366,7 +378,8 @@ export function RequestCatalogPage() {
                         key={resource.key}
                         to={urlFor({ category, resource: resource.key })}
                         icon={<AppsIcon />}
-                        title={resource.label}
+                        title={t(resource.label)}
+                        term={resource.label}
                         count={resource.entries.length}
                         description={
                           category === 'other'
@@ -387,7 +400,7 @@ export function RequestCatalogPage() {
           if (!selectedResource)
             return (
               <div className="sc-request-catalog-state">
-                That resource is no longer available.
+                {t('That resource is no longer available.')}
               </div>
             );
           // Category + resource + operation identify a single destination when
@@ -400,10 +413,10 @@ export function RequestCatalogPage() {
                 <div className="sc-request-catalog-step-heading">
                   <div>
                     <p className="sc-request-catalog-eyebrow">
-                      {currentCategory && t(currentCategory.label)}
+                      {currentCategory && <TermWithInfo term={currentCategory.label} />}
                     </p>
                     <h2 className="sc-request-catalog-section-title">
-                      {selectedResource.label}
+                      {t(selectedResource.label)}
                     </h2>
                     <p className="sc-request-catalog-help">
                       {t('What would you like to do?')}
@@ -486,7 +499,7 @@ export function RequestCatalogPage() {
               <div className="sc-request-catalog-step-heading">
                 <div>
                   <p className="sc-request-catalog-eyebrow">
-                    {selectedResource.label}
+                    {t(selectedResource.label)}
                   </p>
                   <h2 className="sc-request-catalog-section-title">
                     {t(

@@ -13016,6 +13016,7 @@ __metadata:
     "@backstage/plugin-catalog": "npm:^2.0.7"
     "@backstage/plugin-catalog-graph": "npm:^0.6.6"
     "@backstage/plugin-catalog-import": "npm:^0.13.15"
+    "@backstage/plugin-catalog-react": "npm:^3.2.0"
     "@backstage/plugin-kubernetes": "npm:^0.12.21"
     "@backstage/plugin-org": "npm:^0.7.6"
     "@backstage/plugin-scaffolder": "npm:^1.38.1"

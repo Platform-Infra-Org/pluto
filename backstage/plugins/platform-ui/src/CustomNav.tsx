@@ -8,6 +8,7 @@ import {
   KeyboardEvent,
   PointerEvent as ReactPointerEvent,
   useEffect,
+  useLayoutEffect,
   useState,
 } from 'react';
 import { Link } from '@backstage/core-components';
@@ -68,13 +69,14 @@ const clampNavWidth = (px: number) =>
   Math.round(Math.min(NAV_MAX, Math.max(NAV_MIN, px)));
 
 /**
- * A fully custom shadcn-style left nav that replaces the Backstage sidebar.
+ * Pluto's custom navigation in the layout's inline-start gutter.
  * Follows the color-scheme picker (active item uses `--sc-primary`) and sits in
  * the layout's reserved gutter (content padding forced to match in styles.ts).
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function CustomNav({ navItems }: { navItems: any }) {
   const pathname = useCurrentPath();
+  const { isHebrew, t, setLanguage } = usePlutoLanguage();
   const [collapsed, setCollapsed] = useState(
     () =>
       typeof localStorage !== 'undefined' &&
@@ -93,7 +95,7 @@ export function CustomNav({ navItems }: { navItems: any }) {
 
   // Drive both the nav width and the content gutter from one variable so they
   // stay aligned; persist both the collapse state and the dragged width.
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.style.setProperty(
       '--sc-nav-w',
       collapsed ? `${NAV_COLLAPSED}px` : `${width}px`,
@@ -112,9 +114,7 @@ export function CustomNav({ navItems }: { navItems: any }) {
     }
   }, [collapsed, width]);
 
-  // Drag the edge to resize. Pointer capture keeps the drag alive when the
-  // cursor leaves the handle, and `.dragging` suspends the width transition so
-  // the edge tracks the cursor exactly instead of easing behind it.
+  // Pointer capture keeps the resize active when the cursor leaves the handle.
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (collapsed) return;
     e.preventDefault();
@@ -122,7 +122,9 @@ export function CustomNav({ navItems }: { navItems: any }) {
     setDragging(true);
   };
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (dragging) setWidth(clampNavWidth(e.clientX));
+    if (dragging) {
+      setWidth(clampNavWidth(isHebrew ? window.innerWidth - e.clientX : e.clientX));
+    }
   };
   const endDrag = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (!dragging) return;
@@ -132,8 +134,8 @@ export function CustomNav({ navItems }: { navItems: any }) {
   // Keyboard equivalent: the separator is focusable and moves by arrow key.
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const step = e.shiftKey ? 32 : 8;
-    if (e.key === 'ArrowLeft') setWidth(w => clampNavWidth(w - step));
-    else if (e.key === 'ArrowRight') setWidth(w => clampNavWidth(w + step));
+    if (e.key === 'ArrowLeft') setWidth(w => clampNavWidth(w + (isHebrew ? step : -step)));
+    else if (e.key === 'ArrowRight') setWidth(w => clampNavWidth(w + (isHebrew ? -step : step)));
     else if (e.key === 'Home') setWidth(NAV_MIN);
     else if (e.key === 'End') setWidth(NAV_MAX);
     else return;
@@ -170,7 +172,6 @@ export function CustomNav({ navItems }: { navItems: any }) {
       })),
     ),
   );
-  const { isHebrew, t, setLanguage } = usePlutoLanguage();
   const flavour: Flavour =
     config.getOptionalString('app.branding.flavour') === 'fantasy'
       ? 'fantasy'
@@ -245,7 +246,6 @@ export function CustomNav({ navItems }: { navItems: any }) {
 
   return (
     <aside
-      dir="ltr"
       aria-label={t('Main')}
       className={`sc sc-nav${collapsed ? ' collapsed' : ''}${
         dragging ? ' dragging' : ''
@@ -256,7 +256,7 @@ export function CustomNav({ navItems }: { navItems: any }) {
           <span className="sc-nav-mark">
             <PlatformMark />
           </span>
-          <span className="sc-nav-word">Platform</span>
+          <bdi className="sc-nav-word" dir="ltr" translate="no">Platform</bdi>
         </Link>
         <button
           type="button"
@@ -267,7 +267,7 @@ export function CustomNav({ navItems }: { navItems: any }) {
           title={t('Toggle sidebar')}
           onClick={() => setCollapsed(c => !c)}
         >
-          {collapsed ? '»' : '«'}
+          <span className="sc-nav-toggle-icon" dir="ltr" aria-hidden="true">{collapsed ? '»' : '«'}</span>
         </button>
       </div>
       <nav

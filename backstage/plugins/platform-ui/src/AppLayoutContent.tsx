@@ -3,7 +3,6 @@ import { Link, SidebarPage } from '@backstage/core-components';
 import ArrowBackIcon from '@material-ui/icons/ArrowBack';
 import { Navigate, useLocation } from 'react-router-dom';
 import { MaintenanceGate } from './MaintenanceGate';
-import { SettingsNavigation } from './SettingsNavigation';
 import { usePlutoLanguage } from './language';
 
 const LAST_NON_FORM_PATH_KEY = 'pluto:last-non-template-form-path';
@@ -94,13 +93,13 @@ export function AppLayoutContent({
   nav: ReactNode;
   content: ReactNode;
 }) {
+  const { t } = usePlutoLanguage();
   return (
     <SidebarPage>
       <a href="#platform-page-content" className="sc-skip-link">
-        Skip to content
+        {t('Skip to content')}
       </a>
       {nav}
-      <SettingsNavigation />
       <div id="platform-page-content" tabIndex={-1}>
         <MaintenanceGate>
           <TemplateFormReturnLink />

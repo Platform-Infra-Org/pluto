@@ -89,6 +89,27 @@ function renderWith(
   return { ...view, requestsApi };
 }
 
+describe('Request checkpoints', () => {
+  it.each([
+    ['PENDING_APPROVAL', 'Awaiting approval', [0]],
+    ['AWAITING_INPUT', 'Awaiting input', [0, 1]],
+    ['SUCCEEDED', 'Completed', [0, 1, 2]],
+    ['FAILED', 'Failed', [0, 1]],
+    ['REJECTED', 'Rejected', [0]],
+    ['EXPIRED', 'Expired', [0]],
+  ] as const)('shows actual progress for %s', async (state, label, reached) => {
+    renderWith({}, { state, workflowName: undefined });
+    const list = await screen.findByRole('list', { name: 'Request checkpoints' });
+    expect(list.querySelector('[aria-current="step"]')).toHaveTextContent(label);
+    const completed = Array.from(list.children)
+      .map((item, index) =>
+        item.getAttribute('data-checkpoint') === 'reached' ? index : -1,
+      )
+      .filter(index => index >= 0);
+    expect(completed).toEqual(reached);
+  });
+});
+
 describe('RequestPage — Metrics card', () => {
   it('shows the dashboard, scoped to the request window, once Grafana is configured', async () => {
     renderWith({
@@ -214,14 +235,14 @@ describe('RequestPage — pending approver team', () => {
         workflowName: undefined,
       });
       const name = team === 'platform-team' ? 'Platform Team' : 'Cloudcore Team';
-      expect(await screen.findByText(`Pending Approval by ${name}`))
+      expect(await screen.findByTitle(name))
         .toBeInTheDocument();
     },
   );
 
   it('names admins when no owning team is available', async () => {
     renderWith({}, { state: 'PENDING_APPROVAL', workflowName: undefined });
-    expect(await screen.findByText('Pending Approval by Admins'))
+    expect(await screen.findByTitle('Admins'))
       .toBeInTheDocument();
   });
 });
@@ -238,7 +259,7 @@ describe('RequestPage — suspended input team', () => {
         suppliedOutputs: [],
       }],
     });
-    expect(await screen.findByText('Awaiting Input by Cloudcore'))
+    expect(await screen.findByTitle('Cloudcore'))
       .toBeInTheDocument();
   });
 });
@@ -388,9 +409,9 @@ describe('RequestPage — internal action', () => {
       await screen.findByRole('columnheader', { name: 'Now' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText('Applied on approval · quota:set'),
-    ).toBeInTheDocument();
-    expect(screen.getByText('payments · eu › a')).toBeInTheDocument();
+      screen.getByText('quota:set').closest('b'),
+    ).toHaveTextContent('Applied on approval · quota:set');
+    expect(screen.getByText('eu › a').closest('.sc-muted')).toHaveTextContent('payments · eu › a');
     expect(LIVE).toHaveBeenCalledWith('payments');
     expect(row('CPU')).toHaveTextContent('20 cores');
     expect(row('CPU')).toHaveTextContent('32 cores');
@@ -433,10 +454,10 @@ describe('RequestPage — internal action', () => {
     );
     expect(
       await screen.findByText(
-        'Approving will fail: the quota is already above what was requested.',
+        'The quota already exceeds the requested limit. Approval will fail.',
       ),
     ).toBeInTheDocument();
-    const delta = screen.getByText('▼ -8');
+    const delta = screen.getByText('▼ -8').closest('span');
     expect(delta).toHaveClass('sc-quota-delta-down');
     expect(delta).not.toHaveClass('sc-quota-delta');
     expect(row('CPU')).not.toHaveClass('sc-quota-change-row');

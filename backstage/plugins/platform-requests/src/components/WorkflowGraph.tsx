@@ -242,16 +242,11 @@ function toFlow(
         opacity: n.replaced ? 0.55 : undefined,
         color: '#e7e7ef',
         borderRadius: 8,
-        // The box has to hold exactly two lines of 12px text. `styles.ts` sets
-        // `.sc *  { font-size: max(12px, 1em) }` as a deliberate legibility
-        // floor, so the label renders at 12px however small this asks — the
-        // arithmetic that matters is 2 x 12 x 1.2 = 28.8px of text, plus 8px
-        // padding and ~3px of border, inside NODE_H (44). It used to be
-        // 2 x 12 x 1.3 = 31.2px inside ~31px, which clipped the second line
-        // through the middle even before any wrapping.
+        // The box is sized for two supporting-text lines (16px line-height),
+        // 8px of vertical padding, and about 3px of border inside NODE_H (44).
         padding: '4px 8px',
-        fontSize: 10,
-        lineHeight: 1.2,
+        fontSize: 'var(--sc-type-support-size)',
+        lineHeight: 'var(--sc-type-support-line)',
         // 160 of the 180 dagre reserves (NODE_W), so ~25% more of the name is
         // visible than at 128 while the gap to the next node stays generous.
         width: 160,

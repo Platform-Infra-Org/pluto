@@ -10,6 +10,8 @@ import {
   FormFieldBlueprint,
 } from '@backstage/plugin-scaffolder-react/alpha';
 import { DynamicSelect } from './DynamicSelect';
+import { InfoTooltip } from './components';
+import { ENGLISH_INFO_TERMS, usePlutoLanguage } from './language';
 import { secretFormField } from './SecretField';
 import { pickPath, walkTree } from './coordinateTree';
 import { subscribeTree } from './treeStore';
@@ -64,6 +66,9 @@ interface UiOptions {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function DynamicSelectFieldComponent(props: any) {
   const { formData, onChange, uiSchema, schema, registry, idSchema } = props;
+  const { isHebrew, t } = usePlutoLanguage();
+  const title = typeof schema?.title === 'string' ? schema.title : '';
+  const translatedTitle = title && t(title);
   // RJSF v5 moved the canonical formContext onto `registry`: FieldProps declares
   // `formContext?` (optional, and undefined under Backstage's Stepper) while
   // RegistryProps declares `formContext` outright, which is what RJSF's own
@@ -221,10 +226,16 @@ export function DynamicSelectFieldComponent(props: any) {
   }
   return (
     <div className="sc">
-      {schema?.title && <label className="sc-label">{schema.title}</label>}
+      {title && (
+        <div className="sc-term">
+          <label className="sc-label" htmlFor={idSchema?.$id}>{translatedTitle}</label>
+          {isHebrew && ENGLISH_INFO_TERMS.has(title) && <InfoTooltip term={title} />}
+        </div>
+      )}
       {url ? (
         <DynamicSelect
           url={url}
+          inputId={idSchema?.$id}
           // In cascade mode this level's options are always resolved here
           // (never undefined, even while blocked or empty) so the child never
           // starts its own fetch against the shared tree URL.
@@ -242,7 +253,7 @@ export function DynamicSelectFieldComponent(props: any) {
           placeholder={
             blockedBy
               ? `Pick ${blockedBy} first`
-              : opts.placeholder ?? schema?.title ?? 'Select…'
+              : opts.placeholder ?? (translatedTitle || t('Select…'))
           }
           fetcher={(u, signal) => fetchApi.fetch(u, { signal })}
         />
@@ -252,11 +263,11 @@ export function DynamicSelectFieldComponent(props: any) {
         // below replaces it. Sharing role=combobox with that real one would
         // let a role query match this stale placeholder instead.
         <div className="sc-select" aria-disabled="true">
-          Loading…
+          {t('Loading…')}
         </div>
       )}
       {schema?.description && (
-        <div className="sc-muted" style={{ fontSize: 12, marginTop: 4 }}>
+        <div className="sc-muted" style={{ fontSize: 'var(--sc-type-support-size)', lineHeight: 'var(--sc-type-support-line)', marginTop: 'var(--sc-space-1)' }}>
           {schema.description}
         </div>
       )}

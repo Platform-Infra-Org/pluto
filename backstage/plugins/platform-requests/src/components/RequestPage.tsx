@@ -11,6 +11,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   Page,
   PageHeader,
+  TermWithInfo,
   Card,
   CardHeader,
   CardBody,
@@ -50,6 +51,7 @@ import { WorkflowGraph } from './WorkflowGraph';
 import { StopWorkflowButton } from './StopWorkflowButton';
 import { SuspendPanel } from './SuspendPanel';
 import { ExperienceBar } from './ExperienceBar';
+import { RequestCheckpoints } from './RequestCheckpoints';
 import { stateBadge, formatTs } from './RequestsPage';
 import { QuotaChange } from './quota/QuotaChange';
 
@@ -107,7 +109,7 @@ const RECHECK_SAID: Record<RefreshResult['reason'], string> = {
 };
 
 export function RequestPage() {
-  const { isHebrew, t } = usePlutoLanguage();
+  const { isHebrew, locale, t } = usePlutoLanguage();
   const api = useApi(requestsApiRef);
   const identity = useApi(identityApiRef);
   const config = useApi(configApiRef);
@@ -336,11 +338,8 @@ export function RequestPage() {
         {t('Back to requests')}
       </Link>
       <PageHeader
-        title={`${t('Request')} #${request.id}`}
-        subtitle={`${t(request.kind)} · ${request.resourceType}/${titleOf(
-          request.resourceName,
-          titles,
-        )}`}
+        title={<>{t('Request')} <bdi dir="ltr" translate="no">#{request.id}</bdi></>}
+        subtitle={<>{t(request.kind)} · <bdi dir="auto" translate="no">{request.resourceType}/{titleOf(request.resourceName, titles)}</bdi></>}
         actions={
           <div className="sc-request-head-actions">
             {stateBadge(
@@ -432,6 +431,7 @@ export function RequestPage() {
           )}
         </div>
       )}
+      <RequestCheckpoints state={request.state} />
       {request.workflowName && (
         <ExperienceBar
           requestId={request.id}
@@ -440,29 +440,24 @@ export function RequestPage() {
         />
       )}
       <div
-        className={`sc-grid${
+        className={`sc-grid sc-request-detail-grid${
           isCleanupRequest ? ' sc-cleanup-request-grid' : ''
         }`}
-        style={{
-          gridTemplateColumns: isCleanupRequest
-            ? 'minmax(0, 1fr)'
-            : '1.4fr 1fr',
-        }}
       >
         <Card>
           <CardHeader title={t('Details')} />
           <CardBody>
             <dl className="sc-kv">
               <dt>{t('State')}</dt>
-              <dd>{isHebrew ? ({ PENDING_APPROVAL: 'ממתינה לאישור', APPROVED: 'אושרה', IN_PROGRESS: 'בתהליך', SUCCEEDED: 'הסתיימה בהצלחה', FAILED: 'נכשלה', REJECTED: 'נדחתה', AWAITING_INPUT: 'ממתינה לתשובה', EXPIRED: 'פג תוקף' } as Record<Request['state'], string>)[request.state] : request.state}</dd>
+              <dd><bdi dir="ltr" translate="no">{request.state}</bdi></dd>
               <dt>{t('Kind')}</dt>
-              <dd>{request.kind === 'CREATE' || request.kind === 'DELETE' ? t(request.kind) : request.kind}</dd>
+              <dd>{t(request.kind)}</dd>
               <dt>{t('Type')}</dt>
-              <dd>{request.resourceType}</dd>
+              <dd><bdi dir="ltr" translate="no">{request.resourceType}</bdi></dd>
               <dt>{t(request.resourceNames ? 'Resources' : 'Resource')}</dt>
               <dd>
                 {request.resourceNames ? (
-                  <ul style={{ margin: 0, paddingLeft: 16 }}>
+                  <ul style={{ margin: 0, paddingInlineStart: 16 }}>
                     {/* `title` because the name is the addressable id — it is
                         what appears in Argo logs and tickets, and the title
                         that replaces it here is not. */}
@@ -474,36 +469,36 @@ export function RequestPage() {
                   </ul>
                 ) : (
                   <span title={request.resourceName}>
-                    {titleOf(request.resourceName, titles)}
+                    <bdi dir="auto" translate="no">{titleOf(request.resourceName, titles)}</bdi>
                   </span>
                 )}
               </dd>
               <dt>{t(isCleanupRequest ? 'Request source' : 'Requester')}</dt>
               <dd title={isCleanupRequest ? undefined : request.requester}>
                 {isCleanupRequest
-                  ? t('Cleanup registry')
-                  : requesterNames.get(request.requester) ?? request.requester}
+                  ? <TermWithInfo term="Cleanup registry" />
+                  : <bdi dir="auto" translate="no">{requesterNames.get(request.requester) ?? request.requester}</bdi>}
               </dd>
               <dt>{t(isCleanupRequest ? 'Approval team' : 'Owner team')}</dt>
-              <dd>{approvalTeam}</dd>
+              <dd><bdi dir="auto">{approvalTeam}</bdi></dd>
               <dt>{t('Policy')}</dt>
-              <dd>{JSON.stringify(request.policy)}</dd>
+              <dd><bdi dir="ltr" translate="no">{JSON.stringify(request.policy)}</bdi></dd>
               <dt>{t('Workflow')}</dt>
               <dd>
                 {workflowUrl ? (
                   <Link to={workflowUrl} className="sc-link">
-                    {request.workflowName}
+                    <bdi dir="ltr" translate="no">{request.workflowName}</bdi>
                   </Link>
                 ) : (
                   request.workflowName ?? '—'
                 )}
               </dd>
               <dt>{t('Phase')}</dt>
-              <dd>{request.workflowPhase ?? '—'}</dd>
+              <dd><bdi dir="ltr" translate="no">{request.workflowPhase ?? '—'}</bdi></dd>
               <dt>{t('Created')}</dt>
-              <dd>{formatTs(request.createdAt, isHebrew ? 'he-IL' : 'en-US')}</dd>
+              <dd>{formatTs(request.createdAt, locale)}</dd>
               <dt>{t('Updated')}</dt>
-              <dd>{formatTs(request.updatedAt, isHebrew ? 'he-IL' : 'en-US')}</dd>
+              <dd>{formatTs(request.updatedAt, locale)}</dd>
               {isCleanupRequest && (
                 <>
                   <dt>{t('DELETE payload source')}</dt>
@@ -573,7 +568,7 @@ export function RequestPage() {
                   {request.cleanupRequestedAt && (
                     <>
                       <dt>DELETE requested at</dt>
-                      <dd>{formatTs(request.cleanupRequestedAt)}</dd>
+                      <dd>{formatTs(request.cleanupRequestedAt, locale)}</dd>
                     </>
                   )}
                   <dt>Cleanup registry key</dt>
@@ -619,11 +614,11 @@ export function RequestPage() {
                 <table className="sc-table">
                   <thead>
                     <tr>
-                      <th>{t('Root resource')}</th>
+                      <th><TermWithInfo term="Root resource" /></th>
                       <th>{t('Type')}</th>
                       <th>{t('DELETE request')}</th>
                       <th>{t('State')}</th>
-                      <th>{t('DELETE payload')}</th>
+                      <th><TermWithInfo term="Payload" /></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -706,7 +701,7 @@ export function RequestPage() {
               <div key={i} style={{ marginBottom: 6 }}>
                 <b>{a.approver}</b> {a.decision}
                 {a.note ? ` — ${a.note}` : ''}
-                <span className="sc-muted"> · {formatTs(a.at)}</span>
+                <span className="sc-muted"> · {formatTs(a.at, locale)}</span>
               </div>
             ))}
             {pending &&
@@ -814,17 +809,17 @@ export function RequestPage() {
               <CardHeader
                 title={
                   <>
-                    Workflow —{' '}
+                    {t('Workflow')} ·{' '}
                     {workflowUrl ? (
                       <Link to={workflowUrl} className="sc-link">
-                        {request.workflowName}
+                        <bdi dir="ltr" translate="no">{request.workflowName}</bdi>
                       </Link>
                     ) : (
-                      request.workflowName
+                      <bdi dir="ltr" translate="no">{request.workflowName}</bdi>
                     )}
                   </>
                 }
-                description={request.workflowPhase ?? undefined}
+                description={request.workflowPhase ? t(request.workflowPhase) : undefined}
                 action={
                   // Beside the direction picker, and present for as long as the
                   // run is: stopping used to live in the suspend panel, so it

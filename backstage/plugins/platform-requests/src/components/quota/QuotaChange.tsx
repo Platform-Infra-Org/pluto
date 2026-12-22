@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useApi } from '@backstage/core-plugin-api';
 import { Request } from '@internal/plugin-platform-common';
+import { TermWithInfo, usePlutoLanguage } from '@internal/plugin-platform-ui';
 import { Limits, platformConfigApiRef } from '../../platformConfigApi';
 import { QUOTA_RESOURCES } from './QuotaLimitsField';
 
@@ -12,6 +13,7 @@ import { QUOTA_RESOURCES } from './QuotaLimitsField';
  */
 export function QuotaChange({ request }: { request: Request }) {
   const api = useApi(platformConfigApiRef);
+  const { t } = usePlutoLanguage();
   const params = (request.internalAction?.params ?? {}) as Partial<Limits> & {
     project?: string;
     location?: string;
@@ -79,22 +81,20 @@ export function QuotaChange({ request }: { request: Request }) {
   });
 
   return (
-    // Left to right on the Hebrew page too: the table is English, and RTL
-    // mirrored its numbers ("cores 60", "6+") and swapped the columns.
-    <div className="sc-quota-change" dir="ltr">
+    <div className="sc-quota-change">
       <div className="sc-quota-change-head">
-        <b>Applied on approval · quota:set</b>
-        <span className="sc-muted">{`${project} · ${label}`}</span>
+        <b>{t('Applied on approval')} · <bdi dir="ltr" translate="no">quota:set</bdi></b>
+        <span className="sc-muted"><bdi dir="auto" translate="no">{project}</bdi> · <bdi dir="auto" translate="no">{label}</bdi></span>
       </div>
       <div className="sc-table-wrap">
         <table className="sc-table">
           <thead>
             <tr>
-              <th>Resource</th>
-              {left && <th>{left.title}</th>}
+              <th>{t('Resource')}</th>
+              {left && <th>{t(left.title)}</th>}
               {left && <th aria-hidden="true" />}
-              <th>{rightTitle}</th>
-              {left && <th>Change</th>}
+              <th>{t(rightTitle)}</th>
+              {left && <th>{t('Change')}</th>}
             </tr>
           </thead>
           <tbody>
@@ -106,10 +106,10 @@ export function QuotaChange({ request }: { request: Request }) {
                   delta && delta > 0 ? 'sc-quota-change-row' : undefined
                 }
               >
-                <td>{r.name}</td>
-                {left && <td>{`${before} ${r.unit}`}</td>}
-                {left && <td aria-hidden="true">→</td>}
-                <td>{`${after ?? '—'} ${r.unit}`}</td>
+                <td><TermWithInfo term={r.name} /></td>
+                {left && <td><bdi dir="ltr">{before}</bdi> <TermWithInfo term={r.unit} /></td>}
+                {left && <td aria-hidden="true"><span className="sc-directional-arrow">→</span></td>}
+                <td><bdi dir="ltr">{after ?? '—'}</bdi> <TermWithInfo term={r.unit} /></td>
                 {left && (
                   <td>
                     {delta ? (
@@ -117,9 +117,9 @@ export function QuotaChange({ request }: { request: Request }) {
                         className={
                           delta > 0 ? 'sc-quota-delta' : 'sc-quota-delta-down'
                         }
-                      >{`${delta > 0 ? '▲ +' : '▼ '}${delta}`}</span>
+                      ><bdi dir="ltr">{`${delta > 0 ? '▲ +' : '▼ '}${delta}`}</bdi></span>
                     ) : (
-                      <span className="sc-muted">no change</span>
+                      <span className="sc-muted">{t('no change')}</span>
                     )}
                   </td>
                 )}
@@ -130,7 +130,7 @@ export function QuotaChange({ request }: { request: Request }) {
       </div>
       {pending && rows.some(x => (x.delta ?? 0) < 0) && (
         <div className="sc-field-error" role="alert">
-          Approving will fail: the quota is already above what was requested.
+          {t('The quota already exceeds the requested limit. Approval will fail.')}
         </div>
       )}
     </div>

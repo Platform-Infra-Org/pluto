@@ -121,7 +121,7 @@ export function FileFieldComponent(props: any) {
       />
       {busy && <div className="sc-muted">Uploading {name}…</div>}
       {!busy && formData && (
-        <div className="sc-muted" style={{ fontSize: 12, marginTop: 4 }}>
+        <div className="sc-muted" style={{ fontSize: 'var(--sc-type-support-size)', lineHeight: 'var(--sc-type-support-line)', marginTop: 'var(--sc-space-1)' }}>
           {name ?? 'Uploaded'} — {String(formData)}{' '}
           <button
             type="button"
@@ -136,12 +136,12 @@ export function FileFieldComponent(props: any) {
         </div>
       )}
       {err && (
-        <div style={{ color: 'hsl(var(--sc-destructive))', fontSize: 12 }}>
+        <div style={{ color: 'hsl(var(--sc-destructive))', fontSize: 'var(--sc-type-support-size)', lineHeight: 'var(--sc-type-support-line)' }}>
           {err}
         </div>
       )}
       {schema?.description && (
-        <div className="sc-muted" style={{ fontSize: 12, marginTop: 4 }}>
+        <div className="sc-muted" style={{ fontSize: 'var(--sc-type-support-size)', lineHeight: 'var(--sc-type-support-line)', marginTop: 'var(--sc-space-1)' }}>
           {schema.description}
         </div>
       )}

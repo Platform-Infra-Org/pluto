@@ -36,8 +36,8 @@ const baseNode = {
   border: '1.5px solid #32303e',
   borderRadius: 8,
   padding: '5px 9px',
-  fontSize: 10,
-  lineHeight: 1.3,
+  fontSize: 'var(--sc-type-support-size)',
+  lineHeight: 'var(--sc-type-support-line)',
   width: NODE,
   whiteSpace: 'pre-line' as const,
   textAlign: 'center' as const,
@@ -113,7 +113,10 @@ export function RelationsGraph() {
         source: centerRef,
         target: ref,
         label: [...byTarget.get(ref)!].join(', '),
-        labelStyle: { fill: '#c9c9d4', fontSize: 10 },
+        labelStyle: {
+          fill: '#c9c9d4',
+          fontSize: 'var(--sc-type-support-size)',
+        },
         labelBgStyle: { fill: '#0a0a10' },
         style: { stroke: 'rgba(255,255,255,.28)' },
       });

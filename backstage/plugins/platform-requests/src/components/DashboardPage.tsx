@@ -5,10 +5,12 @@ import {
   PageHeader,
   GrafanaFrame,
   globalDashboardUrl,
+  usePlutoLanguage,
 } from '@internal/plugin-platform-ui';
 
 export function DashboardPage() {
   const config = useApi(configApiRef);
+  const { t } = usePlutoLanguage();
   const target = globalDashboardUrl(config);
 
   // No Grafana, no page. The nav entry is hidden in this case too
@@ -18,8 +20,8 @@ export function DashboardPage() {
 
   return (
     <Page>
-      <PageHeader title="Dashboard" subtitle="Platform metrics" />
-      <GrafanaFrame target={target} title="Platform dashboard" height={800} />
+      <PageHeader title={t('Dashboard')} subtitle={t('Platform metrics')} />
+      <GrafanaFrame target={target} title={t('Platform dashboard')} height={800} />
     </Page>
   );
 }
