@@ -1,0 +1,8 @@
+[
+  {
+    "name": "plugins/ai-chat-backend/src/smart-agent.ts",
+    "existed": true,
+    "before": "683427d1ad0457cef22db6e333357e49a50be4279e014fa61451b8eeb8981bcc",
+    "after": "e117237d083c139fd83a6b7a757d67b45fde86666425d99628b0d72687e0e16e"
+  }
+]

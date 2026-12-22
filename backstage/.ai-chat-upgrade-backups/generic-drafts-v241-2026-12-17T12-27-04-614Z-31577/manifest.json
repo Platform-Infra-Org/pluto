@@ -1,0 +1,32 @@
+[
+  {
+    "name": "agent.ts",
+    "existed": true,
+    "before": "9a560cfb365a934a0f50770c6caba05f777ca150ef48bf3691ad1e3e21e7580c",
+    "after": "b49248de649c4bd84f13159f7630d16424d755ba1d9fc6ad6c0a7a9642717674"
+  },
+  {
+    "name": "draft.ts",
+    "existed": true,
+    "before": "dbdf291f5d96ec443fe6b243daecdfcdaa0624d47e226cb96fceeb6170f75719",
+    "after": "32749220a53ba7c6eb31b8c81129a7f56f86bd56690b51159b78855c3d47a506"
+  },
+  {
+    "name": "smart-agent.ts",
+    "existed": true,
+    "before": "1d60e8d95a4ba1bc0f881c78e828dea3beaa13ae1d96fbc1fb5c7bf54cc31571",
+    "after": "239e572ce53212bcd5cb65d130f797752c164a403184e1895cec40c42c51a868"
+  },
+  {
+    "name": "draft-policy.ts",
+    "existed": false,
+    "before": null,
+    "after": "a5a3b0547264e93a5f070d55aea61203ef38ab4c38461bc5d02b6a86c9083694"
+  },
+  {
+    "name": "plugin.ts",
+    "existed": true,
+    "before": "cdd8f8aaa9e44217db3b2a5e7c8b751b9f86851a6c3a0b36248e2a7928d70565",
+    "after": "4790f8cc044b82fbbac71fd963720300fa096db0b91d895142cedf1187a6b1c8"
+  }
+]

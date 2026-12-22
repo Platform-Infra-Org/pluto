@@ -84,14 +84,18 @@ export function stateBadge(
   let cleanupNote: string | undefined;
   if (cleanup && s === 'PENDING_APPROVAL') {
     if (cleanupSubmitted) {
-      cleanupNote = isHebrew ? 'נדרש אישור מנהל פלטפורמה' : 'Pending platform admin approval';
+      cleanupNote = isHebrew
+        ? 'נדרש אישור מנהל פלטפורמה'
+        : 'Pending platform admin approval';
     } else {
       cleanupNote = isHebrew ? 'ממתינה לבקשת מחיקה' : 'Awaiting DELETE request';
     }
   }
   const sprite = STATE_SPRITES[s];
   return (
-    <div className={`sc-queue-status${cleanup ? ' sc-queue-cleanup-status' : ''}`}>
+    <div
+      className={`sc-queue-status${cleanup ? ' sc-queue-cleanup-status' : ''}`}
+    >
       <span className="sc-state">
         {!compact && sprite && (
           <PixelSprite
@@ -100,15 +104,22 @@ export function stateBadge(
           />
         )}
         <Badge tone={tone[s]} dot={!cleanup}>
-          <bdi dir="ltr" translate="no">{s}</bdi>
+          <bdi dir="ltr" translate="no">
+            {s}
+          </bdi>
         </Badge>
       </span>
       {team && (
         <span className="sc-queue-status-team" title={team}>
-          {isHebrew ? 'אצל' : 'With'} <bdi dir="auto" translate="no">{team}</bdi>
+          {isHebrew ? 'אצל' : 'With'}{' '}
+          <bdi dir="auto" translate="no">
+            {team}
+          </bdi>
         </span>
       )}
-      {cleanupNote && <span className="sc-queue-status-team">{cleanupNote}</span>}
+      {cleanupNote && (
+        <span className="sc-queue-status-team">{cleanupNote}</span>
+      )}
     </div>
   );
 }
@@ -329,23 +340,28 @@ export function RequestsPage() {
     let live = true;
     setRows(undefined);
     setError(undefined);
-    const load = () =>
-      api
+    let sequence = 0;
+    const load = () => {
+      const current = ++sequence;
+      return api
         .list(resource && tab === 'all' ? {} : FETCH[tab])
         .then(requests => {
-          if (live) {
+          if (live && current === sequence) {
             setRows(requests);
             setError(undefined);
           }
         })
         .catch(e => {
-          if (live) setError(String(e));
+          if (live && current === sequence) setError(String(e));
         });
+    };
     load();
+    window.addEventListener('pluto:platform-data-changed', load);
     const timer = window.setInterval(load, 15000);
     return () => {
       live = false;
       window.clearInterval(timer);
+      window.removeEventListener('pluto:platform-data-changed', load);
     };
   }, [api, resource, tab]);
 
@@ -577,7 +593,9 @@ export function RequestsPage() {
                       className="sc-link"
                       aria-label={`${t('Open request')} #${r.id}`}
                     >
-                      <bdi dir="ltr" translate="no">#{r.id}</bdi>
+                      <bdi dir="ltr" translate="no">
+                        #{r.id}
+                      </bdi>
                     </Link>
                   </td>
                   <td
@@ -739,3 +757,4 @@ export function RequestsPage() {
     </Page>
   );
 }
+// platform-ai-v291-live-ui-sync

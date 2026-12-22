@@ -1,0 +1,38 @@
+[
+  {
+    "name": "plugins/ai-chat-backend/src/smart-agent.ts",
+    "existed": true,
+    "before": "8cf7101650b1ad8b5f7b57ec348bd4c09c984f604a155a14556e79edd24b6b31",
+    "after": "80da5b479a06918e35bd5143723dec6a65e112740c56e92a4ab935461e7c683e"
+  },
+  {
+    "name": "plugins/ai-chat-backend/src/request-intelligence.ts",
+    "existed": true,
+    "before": "61f6dd3fc0cec2d986d443b14c87debf6982d2baeb254ac7546adb39652980a5",
+    "after": "159ed3d9947d27559088d99c85cc3af94b3507bac00470f7374c8733cabdb55b"
+  },
+  {
+    "name": "plugins/ai-chat-backend/src/plugin.ts",
+    "existed": true,
+    "before": "292a08881c2891cf3c4e7ee0aaf33c1c090176dfc09517c74504e73cf1fc922b",
+    "after": "c198bdb6a177d0092562e82c1d9ed7f669ac483257c90c5d7bfff0e82f8e1310"
+  },
+  {
+    "name": "plugins/ai-chat/src/PlatformEvidenceCardV260.tsx",
+    "existed": true,
+    "before": "c593d3f26046f161f553822764f150e29cc77ae49a40763c04d13609da988b5f",
+    "after": "95684ba161a99a0e7fb293cd4590bb58485e329e319ff26a4874c0d2d499b288"
+  },
+  {
+    "name": "plugins/ai-chat-backend/src/action-intelligence.ts",
+    "existed": false,
+    "before": null,
+    "after": "c4eb45e3b5a447b4aade34d1322e43be7257c115de7d5cc8bccf3a9314da6496"
+  },
+  {
+    "name": "plugins/ai-chat/src/AiChatPage.tsx",
+    "existed": true,
+    "before": "f2d3a2280e08aace58088a6f329e0ec6365493a85ef2cc925cc06092402da847",
+    "after": "eaa7a307faf402c36f3feff09dbdd36b6fd9a7604b11b2aaeb10d4ac9c147c7e"
+  }
+]

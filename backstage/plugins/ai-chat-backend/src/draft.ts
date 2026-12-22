@@ -1,5 +1,6 @@
 /** Deterministic, read-only request draft. The model proposes edits; the server validates them. */
 import type { McpClient } from './agent';
+import { draftRefAllowed, sensitiveField } from './draft-policy';
 
 export type DraftValue = string | number | boolean;
 export type DraftValues = Record<string, DraftValue>;
@@ -24,10 +25,6 @@ export type RequestDraft = {
   checkedAt: string;
 };
 
-const DEMO_TEMPLATES = new Set([
-  'template:default/demo-resource',
-  'template:default/coordinate-demo',
-]);
 const SAFE_PATH = /^[a-zA-Z_][a-zA-Z0-9_-]*(\.[a-zA-Z_][a-zA-Z0-9_-]*)*$/;
 const DANGEROUS_SEGMENTS = new Set(['__proto__', 'prototype', 'constructor']);
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -58,12 +55,42 @@ export type FieldDescriptor = {
   title: string;
   type: string;
   required: boolean;
+  requiredInParent: boolean;
   raw: Record<string, unknown>;
   uiField?: string;
   dependsOn: string[];
   supported: boolean;
 };
 
+function unsupportedConstraint(raw: Record<string, unknown>): boolean {
+  return [
+    'oneOf',
+    'anyOf',
+    'allOf',
+    'not',
+    'if',
+    'then',
+    'else',
+    '$ref',
+    '$dynamicRef',
+    'dependencies',
+    'dependentSchemas',
+    'dependentRequired',
+    'patternProperties',
+    'propertyNames',
+    'minProperties',
+    'maxProperties',
+    'unevaluatedProperties',
+    'pattern',
+    'format',
+    'contains',
+    'prefixItems',
+    'items',
+    'multipleOf',
+    'exclusiveMinimum',
+    'exclusiveMaximum',
+  ].some(k => raw[k] !== undefined);
+}
 export function describeFields(
   schema: Record<string, unknown>,
 ): FieldDescriptor[] {
@@ -79,9 +106,11 @@ export function describeFields(
     parentRequired: boolean,
     depth: number,
   ) => {
-    if (depth > 8 || fields.length > 150)
+    if (depth > 8 || fields.length >= 250)
       throw new Error('Form is too complex for draft preview');
     for (const [name, untrusted] of Object.entries(properties)) {
+      if (fields.length >= 250)
+        throw new Error('Form contains too many fields');
       const path = prefix ? `${prefix}.${name}` : name;
       assertPath(path);
       if (visited.has(path)) throw new Error(`Duplicate form field: ${path}`);
@@ -110,37 +139,39 @@ export function describeFields(
               return absolute;
             })
           : [];
-      const sensitive =
-        uiField === 'PlatformSecret' ||
-        raw.format === 'password' ||
-        raw['ui:widget'] === 'password';
-      const complex = [
-        'oneOf',
-        'anyOf',
-        'allOf',
-        'if',
-        'then',
-        'else',
-        '$ref',
-        'dependencies',
-        'dependentSchemas',
-      ].some(k => raw[k] !== undefined);
+      const sensitive = sensitiveField(path, raw);
+      const complex = unsupportedConstraint(raw);
       const supported =
         !complex &&
         !sensitive &&
-        !['PlatformFile', 'MultiEntityPicker'].includes(uiField ?? '') &&
+        (!uiField || uiField === 'DynamicSelect') &&
         ['string', 'number', 'integer', 'boolean'].includes(type);
       fields.push({
         path,
-        title: typeof raw.title === 'string' ? raw.title.slice(0, 120) : name,
+        title:
+          !sensitive && typeof raw.title === 'string'
+            ? raw.title.slice(0, 120)
+            : name,
         type,
         required: parentRequired && required.has(name),
+        requiredInParent: required.has(name),
         raw,
         uiField,
         dependsOn,
         supported,
       });
       if (type === 'object' && isObject(raw.properties)) {
+        if (
+          complex ||
+          sensitive ||
+          uiField ||
+          raw.enum !== undefined ||
+          raw.const !== undefined
+        )
+          throw new Error(`${path}: object requires official Backstage form`);
+        for (const key of asArray(raw.required))
+          if (typeof key !== 'string' || !hasOwn(asObject(raw.properties), key))
+            throw new Error('Unresolved required child field');
         visit(
           raw.properties,
           new Set(
@@ -157,6 +188,22 @@ export function describeFields(
   };
   for (const step of steps) {
     const stepSchema = asObject(asObject(step).schema);
+    if (!isObject(stepSchema.properties))
+      throw new Error('Template section requires official Backstage form');
+    if (
+      unsupportedConstraint(stepSchema) ||
+      stepSchema.enum !== undefined ||
+      stepSchema.const !== undefined
+    )
+      throw new Error(
+        'Conditional or advanced section requires official Backstage form',
+      );
+    for (const key of asArray(stepSchema.required))
+      if (
+        typeof key !== 'string' ||
+        !hasOwn(asObject(stepSchema.properties), key)
+      )
+        throw new Error('Unresolved required field in template');
     visit(
       asObject(stepSchema.properties),
       new Set(
@@ -169,6 +216,28 @@ export function describeFields(
       0,
     );
   }
+  const byPath = new Map(fields.map(f => [f.path, f]));
+  const complete = new Set<string>(),
+    active = new Set<string>();
+  function check(f: FieldDescriptor) {
+    if (complete.has(f.path)) return;
+    if (active.has(f.path))
+      throw new Error('Circular DynamicSelect dependency');
+    active.add(f.path);
+    for (const dep of f.dependsOn) {
+      const parent = byPath.get(dep);
+      if (
+        !parent ||
+        !parent.supported ||
+        !['string', 'number', 'integer'].includes(parent.type)
+      )
+        throw new Error('Unsupported DynamicSelect dependency');
+      check(parent);
+    }
+    active.delete(f.path);
+    complete.add(f.path);
+  }
+  for (const f of fields) check(f);
   return fields;
 }
 
@@ -230,12 +299,40 @@ function publicDraft(
   values: DraftValues,
   issues: string[],
 ): RequestDraft {
+  // An optional object becomes active when any descendant is entered. Its required
+  // children then become required; do not mark a partial nested object ready.
+  const effective = new Map<string, boolean>();
+  for (const f of fields) {
+    const parent = f.path.includes('.')
+      ? f.path.slice(0, f.path.lastIndexOf('.'))
+      : null;
+    const activeParent =
+      !parent ||
+      effective.get(parent) === true ||
+      Object.keys(values).some(k => k.startsWith(parent + '.'));
+    effective.set(f.path, activeParent && f.requiredInParent);
+  }
+  const required = (f: FieldDescriptor) => effective.get(f.path) === true;
   const missingFields = fields
-    .filter(f => f.required && f.supported && !hasOwn(values, f.path))
+    .filter(f => required(f) && f.supported && !hasOwn(values, f.path))
     .map(f => f.path);
   const unsupportedRequired = fields.filter(
-    f => f.required && !f.supported && f.type !== 'object',
+    f =>
+      required(f) &&
+      !f.supported &&
+      (f.type !== 'object' || !isObject(f.raw.properties)),
   );
+  // A required object with no required leaf cannot be represented by the scalar editor.
+  for (const f of fields.filter(x => x.type === 'object' && required(x))) {
+    if (
+      !fields.some(
+        x =>
+          x.path.startsWith(f.path + '.') &&
+          ((required(x) && x.type !== 'object') || hasOwn(values, x.path)),
+      )
+    )
+      issues.push(`${f.path}: צריך ממשק ייעודי`);
+  }
   for (const f of unsupportedRequired)
     issues.push(`${f.path}: צריך ממשק ייעודי`);
   const uiFields: DraftField[] = fields
@@ -244,10 +341,11 @@ function publicDraft(
       path: f.path,
       title: f.title,
       type: f.type,
-      required: f.required,
+      required: required(f),
       ...(f.uiField ? { uiField: f.uiField } : {}),
       ...(f.dependsOn.length ? { dependsOn: f.dependsOn } : {}),
-      ...(Array.isArray(f.raw.enum) &&
+      ...(f.supported &&
+      Array.isArray(f.raw.enum) &&
       f.raw.enum.length <= 30 &&
       f.raw.enum.every(isScalar)
         ? { enum: f.raw.enum as DraftValue[] }
@@ -256,7 +354,7 @@ function publicDraft(
         ? 'unsupported'
         : hasOwn(values, f.path)
         ? 'filled'
-        : f.required
+        : required(f)
         ? 'missing'
         : 'optional',
     }));
@@ -286,8 +384,8 @@ export async function updateDraft({
   values?: Record<string, unknown>;
   clearFields?: unknown[];
 }): Promise<RequestDraft> {
-  if (!DEMO_TEMPLATES.has(templateRef))
-    throw new Error('Template is not allowed in the public model demo');
+  if (!draftRefAllowed(templateRef))
+    throw new Error('Template is not enabled for chat drafting');
   if (
     !isObject(values) ||
     Object.keys(values).length > 25 ||
@@ -297,10 +395,15 @@ export async function updateDraft({
     throw new Error('Invalid draft edit');
   }
   const schema = await mcp.callTool('get_template_schema', { templateRef });
+  if (schema.templateRef !== undefined && schema.templateRef !== templateRef)
+    throw new Error('MCP returned a different template');
   const fields = describeFields(schema);
   const byPath = new Map(fields.map(f => [f.path, f]));
   const next: DraftValues =
     current?.templateRef === templateRef ? { ...current.values } : {};
+  for (const key of Object.keys(next))
+    if (!byPath.has(key))
+      throw new Error('Template schema changed; start a new draft');
   const editPaths = Object.keys(values);
   for (const path of [...editPaths, ...clearFields]) {
     if (typeof path !== 'string') throw new Error('Invalid field name');
@@ -321,7 +424,13 @@ export async function updateDraft({
 
   // If a parent value changes, previously selected descendants may be invalid.
   // Drop only descendants that were not re-entered in this same atomic update.
-  const changed = new Set([...editPaths, ...clearFields]);
+  const changed = new Set([
+    ...editPaths.filter(
+      p =>
+        current?.templateRef !== templateRef || current.values[p] !== next[p],
+    ),
+    ...clearFields,
+  ]);
   let modified: boolean;
   do {
     modified = false;
@@ -350,7 +459,9 @@ export async function updateDraft({
       const optionsData = await mcp.callTool('resolve_dynamic_options', {
         templateRef,
         fieldName: field.path,
-        selectedValues: next,
+        selectedValues: Object.fromEntries(
+          field.dependsOn.map(dep => [dep, next[dep]]),
+        ),
       });
       if (optionsData.needsInput === true)
         throw new Error(`${field.path}: missing parent selection`);
@@ -381,7 +492,7 @@ export function draftSnapshot(draft: RequestDraft | undefined) {
   if (!draft)
     return {
       status: 'no_draft',
-      note: 'Select a demo template before collecting fields',
+      note: 'Select a permitted template before collecting fields',
     };
   return {
     templateRef: draft.templateRef,

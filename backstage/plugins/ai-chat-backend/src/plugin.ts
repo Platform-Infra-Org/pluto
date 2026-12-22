@@ -13,8 +13,18 @@ import { PLATFORM_PERMISSIONS } from '@internal/plugin-platform-common';
 import { catalogServiceRef } from '@backstage/plugin-catalog-node';
 import { Router, json } from 'express';
 import { McpHttpClient } from './mcp';
-import { runAgentTurn, initialConversation, type ModelConfig } from './agent';
+import { routeSelfServiceIntent } from './self-service-chat';
+import { type ModelConfig } from './agent';
+import { runSmartAgentTurn } from './smart-agent';
 import { Sessions } from './sessions';
+import { overview, track, simulate } from './operations';
+import {
+  ActionManager,
+  createPlutoActionTransport,
+  UpstreamError,
+  safeActionError,
+  type ActionIO,
+} from './action-intelligence';
 import { permissionScopedMcp } from './scope';
 import { updateDraft, describeFields } from './draft';
 import { confirmDraftReview, fingerprint } from './review';
@@ -24,13 +34,18 @@ import {
   DEFAULT_ADMIN_GROUPS,
 } from './availability';
 import {
-  SUBMITTABLE_TEMPLATE,
+  OfficialFormRequired,
   validateSubmissionDraft,
-  assertDemoSubmissionTemplate,
+  assertSubmissionTemplate,
   createScaffolderTask,
+  readScaffolderTaskStatus,
   templateRevision,
 } from './submission';
 
+const requestApprovePermission = createPermission({
+  name: PLATFORM_PERMISSIONS.requestApprove,
+  attributes: { action: 'update' },
+});
 const requestCreatePermission = createPermission({
   name: PLATFORM_PERMISSIONS.requestCreate,
   attributes: { action: 'create' },
@@ -84,6 +99,7 @@ export const aiChatPlugin = createBackendPlugin({
         const router = Router();
         router.use(json({ limit: '8kb' }));
         const sessions = new Sessions();
+        const actions = new ActionManager();
         const availability = await createChatSettingStore(
           await database.getClient(),
         );
@@ -91,6 +107,14 @@ export const aiChatPlugin = createBackendPlugin({
           config.getOptionalStringArray('platform.rbac.adminGroups') ??
           DEFAULT_ADMIN_GROUPS;
 
+        // Availability is based on actual connection settings, not release feature flags.
+        // The configured model may be an authenticated public test provider or an approved internal endpoint.
+        const chatConfigured = () =>
+          Boolean(
+            process.env.MCP_URL?.trim() &&
+              process.env.QWEN_API_URL?.trim() &&
+              process.env.QWEN_MODEL?.trim(),
+          );
         // Same group-based authorization as platform-requests PUT /maintenance.
         // Backend enforces it independently of whether Settings renders a button.
         async function isAdmin(
@@ -110,8 +134,8 @@ export const aiChatPlugin = createBackendPlugin({
               isAdmin(req),
             ]);
             res.json({
-              enabled: enabled && process.env.AI_CHAT_DEMO_ENABLED === '1',
-              configured: process.env.AI_CHAT_DEMO_ENABLED === '1',
+              enabled: enabled && chatConfigured(),
+              configured: chatConfigured(),
               canManage,
             });
           } catch (e) {
@@ -141,11 +165,13 @@ export const aiChatPlugin = createBackendPlugin({
               return;
             }
             await availability.setEnabled(req.body.enabled);
-            if (!req.body.enabled) sessions.clearAll();
+            if (!req.body.enabled) {
+              sessions.clearAll();
+              actions.clearAll();
+            }
             res.json({
-              enabled:
-                req.body.enabled && process.env.AI_CHAT_DEMO_ENABLED === '1',
-              configured: process.env.AI_CHAT_DEMO_ENABLED === '1',
+              enabled: req.body.enabled && chatConfigured(),
+              configured: chatConfigured(),
               canManage: true,
             });
           } catch (e) {
@@ -211,8 +237,6 @@ export const aiChatPlugin = createBackendPlugin({
         async function context(
           req: Parameters<typeof httpAuth.credentials>[0],
         ) {
-          if (process.env.AI_CHAT_DEMO_ENABLED !== '1')
-            throw new Error('DEMO_DISABLED');
           const credentials = await httpAuth.credentials(req, {
             allow: ['user'],
           });
@@ -250,8 +274,142 @@ export const aiChatPlugin = createBackendPlugin({
             mayReadTemplate,
           });
           const mcp = permissionScopedMcp(original, mayReadTemplate);
-          return { principal, mcp, credentials };
+          return {
+            principal,
+            mcp,
+            credentials,
+            userToken,
+            groups: info.ownershipEntityRefs,
+          };
         }
+        function actionIO(
+          ctx: Awaited<ReturnType<typeof context>>,
+          sessionId: string,
+        ): ActionIO {
+          const transport = createPlutoActionTransport(
+            service => discovery.getBaseUrl(service),
+            ctx.userToken,
+          );
+          return {
+            ...transport,
+            principal: ctx.principal,
+            sessionId,
+            groups: [...ctx.groups],
+            isAdmin: async () => {
+              try {
+                const x = asRecord(
+                  await transport.get('platform-requests', '/cleanup/status'),
+                );
+                if (typeof x.enabled !== 'boolean' || !Array.isArray(x.entries))
+                  throw Error('Admin gate unavailable');
+                return true;
+              } catch (e) {
+                if (e instanceof UpstreamError && e.status === 403)
+                  return false;
+                throw e;
+              }
+            },
+            mayApprove: async () => {
+              const [decision] = await permissions.authorize(
+                [{ permission: requestApprovePermission }],
+                { credentials: ctx.credentials },
+              );
+              return decision?.result === AuthorizeResult.ALLOW;
+            },
+          };
+        }
+        // Only this separate human-facing endpoint can execute a prepared action.
+        // The LLM never receives challenge IDs, field values, or write capability.
+        router.get('/operations/overview', async (req, res) => {
+          res.setHeader('Cache-Control', 'no-store');
+          try {
+            const ctx = await context(req);
+            res.json(await overview(actionIO(ctx, '')));
+          } catch (e) {
+            res
+              .status(authError(e) ? 401 : 503)
+              .json({ error: 'operations_unavailable' });
+          }
+        });
+        router.post('/operations/track', async (req, res) => {
+          res.setHeader('Cache-Control', 'no-store');
+          try {
+            const ctx = await context(req);
+            res.json(await track(actionIO(ctx, ''), req.body));
+          } catch (e) {
+            res
+              .status(authError(e) ? 401 : 409)
+              .json({ error: 'tracking_unavailable' });
+          }
+        });
+        router.post('/operations/what-if', async (req, res) => {
+          res.setHeader('Cache-Control', 'no-store');
+          try {
+            const ctx = await context(req);
+            res.json(await simulate(actionIO(ctx, ''), req.body));
+          } catch (e) {
+            res
+              .status(authError(e) ? 401 : 409)
+              .json({ error: 'simulation_unavailable' });
+          }
+        });
+        router.post('/actions/confirm', async (req, res) => {
+          res.setHeader('Cache-Control', 'no-store');
+          let session: ReturnType<Sessions['acquire']> | undefined;
+          try {
+            const ctx = await context(req);
+            const body = asRecord(req.body);
+            if (
+              typeof body.challengeId !== 'string' ||
+              !/^[-a-f0-9]{36}$/.test(body.challengeId) ||
+              typeof body.sessionId !== 'string' ||
+              !body.sessionId ||
+              body.sessionId.length > 80 ||
+              Object.keys(body).some(
+                k =>
+                  !['sessionId', 'challengeId', 'values', 'cancel'].includes(k),
+              ) ||
+              (body.cancel !== undefined && body.cancel !== true)
+            ) {
+              res.status(400).json({ error: 'invalid_action_confirmation' });
+              return;
+            }
+            try {
+              session = acquire(ctx.principal, body.sessionId);
+            } catch (e) {
+              const x = safeSessionError(e);
+              res.status(x.status).json({ error: 'action_unavailable' });
+              return;
+            }
+            const io = actionIO(ctx, session.id);
+            if (body.cancel === true) {
+              actions.cancel(io, body.challengeId);
+              res.json({ cancelled: true });
+            } else {
+              const result = await actions.confirm(
+                io,
+                body.challengeId,
+                body.values,
+              );
+              res.json(result);
+            }
+          } catch (e) {
+            const code = safeActionError(e);
+            res
+              .status(
+                authError(e)
+                  ? 401
+                  : code === 'admin_required' ||
+                    code === 'pluto_retry_admin_only' ||
+                    code === 'pluto_approval_permission_required'
+                  ? 403
+                  : 409,
+              )
+              .json({ error: code });
+          } finally {
+            if (session) sessions.finish(session);
+          }
+        });
         function acquire(principal: string, sessionId: unknown) {
           if (typeof sessionId !== 'string' || sessionId.length > 80)
             throw new Error('INVALID_SESSION_ID');
@@ -274,6 +432,7 @@ export const aiChatPlugin = createBackendPlugin({
             }
             try {
               sessions.clear(info.userEntityRef, id);
+              actions.clear(info.userEntityRef, id);
             } catch (e) {
               res
                 .status(
@@ -292,15 +451,12 @@ export const aiChatPlugin = createBackendPlugin({
           }
         });
 
-        const submitEnabled = () =>
-          process.env.AI_CHAT_DEMO_ENABLED === '1' &&
-          process.env.AI_CHAT_SUBMIT_ENABLED === '1';
         router.get('/capabilities', async (req, res) => {
           try {
-            await context(req);
+            const { credentials } = await context(req);
             res.json({
-              submissionEnabled: submitEnabled(),
-              submittableTemplate: SUBMITTABLE_TEMPLATE,
+              submissionEnabled: await canSubmitAsUser(credentials),
+              genericSubmission: true,
             });
           } catch (e) {
             res
@@ -309,10 +465,241 @@ export const aiChatPlugin = createBackendPlugin({
           }
         });
 
-        router.post('/chat', async (req, res) => {
+        router.post('/chat/diagnose-stream', async (req, res) => {
           let session: ReturnType<Sessions['acquire']> | undefined;
           try {
             const { principal, mcp } = await context(req);
+            const message = req.body?.message;
+            const sessionId = req.body?.sessionId;
+            if (
+              typeof message !== 'string' ||
+              !message.trim() ||
+              message.length > 2000 ||
+              (sessionId !== undefined &&
+                (typeof sessionId !== 'string' || sessionId.length > 80))
+            ) {
+              res
+                .status(400)
+                .json({ error: 'Invalid diagnostic message/session' });
+              return;
+            }
+            const intent = routeSelfServiceIntent(message);
+            if (intent?.name !== 'diagnose_failed_request') {
+              res
+                .status(400)
+                .json({ error: 'Only diagnostic questions are accepted here' });
+              return;
+            }
+            try {
+              session = sessions.acquire(principal, sessionId);
+            } catch (e) {
+              const x = safeSessionError(e);
+              res.status(x.status).json({ error: x.message });
+              return;
+            }
+            if (session.state.submissionAttempted || session.state.submission) {
+              sessions.finish(session);
+              session = undefined;
+              res
+                .status(409)
+                .json({
+                  error:
+                    'This draft already had a submission attempt; start a new chat',
+                });
+              return;
+            }
+            actions.clear(principal, session.id);
+            res.status(200).set({
+              'Content-Type': 'application/x-ndjson; charset=utf-8',
+              'Cache-Control': 'no-store, no-transform',
+              'X-Content-Type-Options': 'nosniff',
+              'X-Accel-Buffering': 'no',
+            });
+            res.flushHeaders();
+            const progress = (label: string) => {
+              if (!res.destroyed && !res.writableEnded)
+                res.write(JSON.stringify({ type: 'progress', label }) + '\n');
+            };
+            progress('זהות המשתמש אומתה');
+            progress('בודק את הבקשה והראיות הזמינות ב־Pluto…');
+            // v1.6.1 configured-model auto agent; no results sent to public LLM
+            {
+              const apiUrl = process.env.QWEN_API_URL,
+                apiKey = process.env.QWEN_API_KEY ?? '',
+                model = process.env.QWEN_MODEL;
+              if (!apiUrl || !model)
+                throw new Error('AI provider not configured');
+              const config: ModelConfig = { apiUrl, apiKey, model };
+              const out = await runSmartAgentTurn({
+                mcp,
+                config,
+                state: session.state,
+                userMessage: message,
+                onTool: name => {
+                  if (name.startsWith('agent_degraded_'))
+                    logger.warn('AI response degraded: ' + name);
+                  else progress('בודק מידע ב־Pluto…');
+                },
+              });
+              const id = session.id;
+              sessions.finish(session, out.state);
+              session = undefined;
+              progress('הבדיקה הסתיימה; מציג תשובה ומקורות');
+              res.write(
+                JSON.stringify({
+                  type: 'result',
+                  payload: {
+                    reply: out.reply,
+                    sessionId: id,
+                    toolsUsed: out.toolsUsed,
+                    view: out.view,
+                    choices: out.choices,
+                    degraded: out.degraded,
+                    draft: out.state.draft ?? null,
+                    review: null,
+                    submission: null,
+                  },
+                }) + '\n',
+              );
+              res.end();
+              return;
+            }
+          } catch (e) {
+            if (session) sessions.finish(session);
+            if (!res.headersSent)
+              res.status(503).json({ error: 'Diagnosis unavailable' });
+            else {
+              res.write(
+                JSON.stringify({
+                  type: 'error',
+                  message: 'אבחון לא זמין כרגע',
+                }) + '\n',
+              );
+              res.end();
+            }
+          }
+        });
+
+        router.post('/chat/stream', async (req, res) => {
+          let session: ReturnType<Sessions['acquire']> | undefined;
+          try {
+            const ctx = await context(req);
+            const { principal, mcp } = ctx;
+            const message = req.body?.message;
+            const sessionId = req.body?.sessionId;
+            if (
+              typeof message !== 'string' ||
+              !message.trim() ||
+              message.length > 2000 ||
+              (sessionId !== undefined &&
+                (typeof sessionId !== 'string' || sessionId.length > 80))
+            ) {
+              res
+                .status(400)
+                .json({ error: 'Invalid diagnostic message/session' });
+              return;
+            }
+            try {
+              session = sessions.acquire(principal, sessionId);
+            } catch (e) {
+              const x = safeSessionError(e);
+              res.status(x.status).json({ error: x.message });
+              return;
+            }
+            if (session.state.submissionAttempted || session.state.submission) {
+              sessions.finish(session);
+              session = undefined;
+              res
+                .status(409)
+                .json({
+                  error:
+                    'This draft already had a submission attempt; start a new chat',
+                });
+              return;
+            }
+            actions.clear(principal, session.id);
+            res.status(200).set({
+              'Content-Type': 'application/x-ndjson; charset=utf-8',
+              'Cache-Control': 'no-store, no-transform',
+              'X-Content-Type-Options': 'nosniff',
+              'X-Accel-Buffering': 'no',
+            });
+            res.flushHeaders();
+            const progress = (label: string) => {
+              if (!res.destroyed && !res.writableEnded)
+                res.write(JSON.stringify({ type: 'progress', label }) + '\n');
+            };
+            progress('זהות המשתמש אומתה');
+            progress('מעבד את השאלה…');
+            // v1.6.1 configured-model auto agent; no results sent to public LLM
+            {
+              const apiUrl = process.env.QWEN_API_URL,
+                apiKey = process.env.QWEN_API_KEY ?? '',
+                model = process.env.QWEN_MODEL;
+              if (!apiUrl || !model)
+                throw new Error('AI provider not configured');
+              const config: ModelConfig = { apiUrl, apiKey, model };
+              const out = await runSmartAgentTurn({
+                mcp,
+                config,
+                state: session.state,
+                userMessage: message,
+                operationalIO: actionIO(ctx, ''),
+                prepareAction: input =>
+                  actions.prepare(actionIO(ctx, session!.id), input),
+                onModelProgress: () => progress('המודל מעבד את התשובה…'),
+                onTool: name => {
+                  if (name.startsWith('agent_degraded_'))
+                    logger.warn('AI response degraded: ' + name);
+                  else progress('בודק מידע ב־Pluto…');
+                },
+              });
+              const id = session.id;
+              sessions.finish(session, out.state);
+              session = undefined;
+              progress('הבדיקה הסתיימה; מציג תשובה ומקורות');
+              res.write(
+                JSON.stringify({
+                  type: 'result',
+                  payload: {
+                    reply: out.reply,
+                    sessionId: id,
+                    toolsUsed: out.toolsUsed,
+                    view: out.view,
+                    choices: out.choices,
+                    degraded: out.degraded,
+                    draft: out.state.draft ?? null,
+                    review: null,
+                    submission: null,
+                  },
+                }) + '\n',
+              );
+              res.end();
+              return;
+            }
+          } catch (e) {
+            if (session) sessions.finish(session);
+            if (!res.headersSent)
+              res
+                .status(authError(e) ? 401 : 503)
+                .json({ error: 'Chat unavailable' });
+            else {
+              res.write(
+                JSON.stringify({
+                  type: 'error',
+                  message: 'הצ’אט לא זמין כרגע',
+                }) + '\n',
+              );
+              res.end();
+            }
+          }
+        });
+
+        router.post('/chat', async (req, res) => {
+          let session: ReturnType<Sessions['acquire']> | undefined;
+          try {
+            const ctx = await context(req);
+            const { principal, mcp } = ctx;
             const message = req.body?.message;
             const requestedSession = req.body?.sessionId;
             if (
@@ -328,43 +715,44 @@ export const aiChatPlugin = createBackendPlugin({
               });
               return;
             }
+            // Unified model-driven conversation and local validated drafts.
+            // User-scoped MCP reads and separate human submission remain mandatory.
             const apiUrl = process.env.QWEN_API_URL,
-              apiKey = process.env.QWEN_API_KEY,
+              apiKey = process.env.QWEN_API_KEY ?? '',
               model = process.env.QWEN_MODEL;
-            if (!apiUrl || !apiKey || !model) {
+            if (!apiUrl || !model) {
               res.status(503).json({ error: 'AI provider not configured' });
               return;
             }
-            const config: ModelConfig = {
-              apiUrl,
-              apiKey,
-              model,
-              allowHttpDev: process.env.AI_CHAT_ALLOW_HTTP_DEV === '1',
-            };
+            const config: ModelConfig = { apiUrl, apiKey, model };
             try {
               session = sessions.acquire(principal, requestedSession);
             } catch (e) {
-              const err = safeSessionError(e);
-              res.status(err.status).json({ error: err.message });
+              const x = safeSessionError(e);
+              res.status(x.status).json({ error: x.message });
               return;
             }
-            const id = session.id;
             if (session.state.submissionAttempted || session.state.submission) {
               sessions.finish(session);
               session = undefined;
-              res.status(409).json({
-                error:
-                  'This draft already had a submission attempt; start a new chat',
-              });
+              res
+                .status(409)
+                .json({ error: 'Session already submitted; start a new chat' });
               return;
             }
-            if (!session.state.messages.length)
-              session.state = initialConversation();
-            const out = await runAgentTurn({
+            const id = session.id;
+            actions.clear(principal, id);
+            const out = await runSmartAgentTurn({
               mcp,
               config,
               state: session.state,
               userMessage: message,
+              operationalIO: actionIO(ctx, ''),
+              prepareAction: input => actions.prepare(actionIO(ctx, id), input),
+              onTool: name => {
+                if (name.startsWith('agent_degraded_'))
+                  logger.warn('AI response degraded: ' + name);
+              },
             });
             sessions.finish(session, out.state);
             session = undefined;
@@ -372,15 +760,19 @@ export const aiChatPlugin = createBackendPlugin({
               reply: out.reply,
               sessionId: id,
               toolsUsed: out.toolsUsed,
+              view: out.view,
+              choices: out.choices,
+              degraded: out.degraded,
               draft: out.state.draft ?? null,
               review: null,
               submission: null,
             });
+            return;
           } catch (e) {
             if (session) sessions.finish(session);
             logger.warn(
               `AI chat failure: ${
-                e instanceof Error ? e.name : 'UnknownError'
+                e instanceof Error ? `${e.name}: ${e.message}` : 'UnknownError'
               }`,
             );
             res
@@ -614,10 +1006,6 @@ export const aiChatPlugin = createBackendPlugin({
         router.post('/draft/submit/prepare', async (req, res) => {
           let session: ReturnType<Sessions['acquire']> | undefined;
           try {
-            if (!submitEnabled()) {
-              res.status(403).json({ error: 'Submission is disabled' });
-              return;
-            }
             const { principal, mcp, credentials } = await context(req);
             if (!(await canSubmitAsUser(credentials)))
               throw new Error('Request creation not permitted');
@@ -637,15 +1025,19 @@ export const aiChatPlugin = createBackendPlugin({
               session.state.draft,
               session.state.review,
             );
-            const entity = await catalog.getEntityByRef(SUBMITTABLE_TEMPLATE, {
-              credentials,
-            });
-            assertDemoSubmissionTemplate(entity);
+            const entity = await catalog.getEntityByRef(
+              verified.draft.templateRef,
+              {
+                credentials,
+              },
+            );
+            const target = assertSubmissionTemplate(entity, verified.draft);
             const token = randomUUID();
             session.state.submissionChallenge = {
               token,
               fingerprint: fingerprint(verified.draft),
               templateRevision: templateRevision(entity),
+              templateRef: verified.draft.templateRef,
               expiresAt: Date.now() + 120_000,
             };
             session.state.draft = verified.draft;
@@ -653,13 +1045,19 @@ export const aiChatPlugin = createBackendPlugin({
               confirmationToken: token,
               expiresInSeconds: 120,
               summary: {
-                templateRef: SUBMITTABLE_TEMPLATE,
+                kind: target.kind,
+                resourceType: target.resourceType,
+                templateRef: verified.draft.templateRef,
                 values: verified.values,
                 warning:
-                  'This will start a Scaffolder task that creates a PENDING_APPROVAL Request. No Argo workflow runs until approval.',
+                  'This will start the selected Scaffolder template. Pluto applies its configured approval and execution policy.',
               },
             });
           } catch (e) {
+            if (e instanceof OfficialFormRequired) {
+              res.status(409).json({ error: 'official_form_required' });
+              return;
+            }
             logger.warn(
               `AI submit preflight denied: ${
                 e instanceof Error ? e.name : 'UnknownError'
@@ -677,10 +1075,6 @@ export const aiChatPlugin = createBackendPlugin({
         router.post('/draft/submit', async (req, res) => {
           let session: ReturnType<Sessions['acquire']> | undefined;
           try {
-            if (!submitEnabled()) {
-              res.status(403).json({ error: 'Submission is disabled' });
-              return;
-            }
             if (
               typeof req.body?.confirmationToken !== 'string' ||
               req.body.confirmationToken.length > 80
@@ -708,6 +1102,7 @@ export const aiChatPlugin = createBackendPlugin({
               challenge.token !== req.body.confirmationToken ||
               challenge.expiresAt < Date.now() ||
               !session.state.draft ||
+              challenge.templateRef !== session.state.draft.templateRef ||
               challenge.fingerprint !== fingerprint(session.state.draft)
             ) {
               throw new Error('Confirmation expired or draft changed');
@@ -717,10 +1112,13 @@ export const aiChatPlugin = createBackendPlugin({
               session.state.draft,
               session.state.review,
             );
-            const entity = await catalog.getEntityByRef(SUBMITTABLE_TEMPLATE, {
-              credentials,
-            });
-            assertDemoSubmissionTemplate(entity);
+            const entity = await catalog.getEntityByRef(
+              verified.draft.templateRef,
+              {
+                credentials,
+              },
+            );
+            const target = assertSubmissionTemplate(entity, verified.draft);
             if (challenge.templateRevision !== templateRevision(entity))
               throw new Error(
                 'Catalog template changed after user confirmation',
@@ -732,6 +1130,21 @@ export const aiChatPlugin = createBackendPlugin({
               targetPluginId: 'scaffolder',
             });
             const baseUrl = await discovery.getBaseUrl('scaffolder');
+            const scaffolderUrl = new URL(baseUrl);
+            if (
+              scaffolderUrl.username ||
+              scaffolderUrl.password ||
+              (scaffolderUrl.protocol !== 'https:' &&
+                !(
+                  scaffolderUrl.protocol === 'http:' &&
+                  ['localhost', '127.0.0.1', '[::1]'].includes(
+                    scaffolderUrl.hostname,
+                  )
+                ))
+            )
+              throw new Error(
+                'Scaffolder service requires HTTPS outside localhost',
+              );
             // Recheck the global switch immediately before the only write.
             if (!(await availability.isEnabled()))
               throw new Error('AI_CHAT_DISABLED');
@@ -741,32 +1154,72 @@ export const aiChatPlugin = createBackendPlugin({
             const taskId = await createScaffolderTask({
               baseUrl,
               token,
+              templateRef: verified.draft.templateRef,
               values: verified.values,
+              emptySecrets: target.emptySecrets,
             });
             const submission = {
               taskId,
-              templateRef: SUBMITTABLE_TEMPLATE,
+              templateRef: verified.draft.templateRef,
               submittedAt: new Date().toISOString(),
             };
             session.state.submission = submission;
             session.state.draft = verified.draft;
             logger.info(
-              'AI demo Scaffolder task submitted by authenticated user; task ID returned',
+              'AI Scaffolder task submitted by authenticated user; task ID returned',
             );
             res.status(201).json({ submission });
           } catch (e) {
             logger.warn(
               `AI Scaffolder submit blocked/failed: ${
-                e instanceof Error ? e.name : 'UnknownError'
+                e instanceof Error
+                  ? /^Scaffolder submission HTTP [1-5][0-9]{2}$/.test(e.message)
+                    ? e.message
+                    : e.name
+                  : 'UnknownError'
               }`,
             );
             // After an upstream attempt a timeout might have created a task.
             const attempted = session?.state.submissionAttempted === true;
             res.status(attempted ? 502 : 403).json({
+              code: attempted ? 'submission_uncertain' : 'submission_blocked',
               error: attempted
                 ? 'Submission outcome uncertain. Do not retry this draft; check Scaffolder tasks.'
                 : 'Not permitted or draft/review expired; no submission attempted',
             });
+          } finally {
+            if (session) sessions.finish(session);
+          }
+        });
+        // Task status is restricted to the authenticated user's existing session receipt.
+        router.post('/draft/submit/status', async (req, res) => {
+          let session: ReturnType<Sessions['acquire']> | undefined;
+          try {
+            const { principal, credentials } = await context(req);
+            const sessionId = req.body?.sessionId;
+            if (
+              typeof sessionId !== 'string' ||
+              !sessionId ||
+              sessionId.length > 80
+            )
+              throw Error('Invalid session');
+            session = acquire(principal, sessionId);
+            const receipt = session.state.submission;
+            if (!receipt) throw Error('No submitted task');
+            const { token } = await auth.getPluginRequestToken({
+              onBehalfOf: credentials,
+              targetPluginId: 'scaffolder',
+            });
+            const status = await readScaffolderTaskStatus({
+              baseUrl: await discovery.getBaseUrl('scaffolder'),
+              token,
+              taskId: receipt.taskId,
+            });
+            res.json({ taskId: receipt.taskId, status });
+          } catch (e) {
+            res
+              .status(authError(e) ? 401 : 409)
+              .json({ error: 'task_status_unavailable' });
           } finally {
             if (session) sessions.finish(session);
           }

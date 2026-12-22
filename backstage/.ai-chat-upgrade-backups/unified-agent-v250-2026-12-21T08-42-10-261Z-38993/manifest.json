@@ -1,0 +1,14 @@
+[
+  {
+    "name": "smart-agent.ts",
+    "existed": true,
+    "before": "2e2d17c0e2e353d80f098869d9fb7769e66b1368727d98ea1969054099244bc5",
+    "after": "6932f302f3967ccaf72f654d38bf6672d08d62d53b5205796003b0dd5874909d"
+  },
+  {
+    "name": "plugin.ts",
+    "existed": true,
+    "before": "f085dcf9726f566d952d037690d00db179819ca37648faf863c4abd730b7edb4",
+    "after": "cfb47b2babf42a08559d27b5b9bb22e94d847312a879249ef1e7fe7113369445"
+  }
+]

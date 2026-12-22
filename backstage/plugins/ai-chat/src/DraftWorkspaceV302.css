@@ -1,0 +1,220 @@
+/* One compact draft surface; scoped so no styles leak into Pluto or chat cards. */
+.platform-ai .pa302-draft {
+  --pa302-border: var(--ai-border, #48515e);
+  --pa302-surface: var(--ai-card, #171c25);
+  --pa302-text: var(--ai-fg, #e8edf5);
+  --pa302-muted: var(--ai-muted, #a7b0bf);
+  color: var(--pa302-text);
+  background: var(--pa302-surface);
+  border: 1px solid var(--pa302-border);
+  border-radius: var(--sc-radius);
+  overflow: hidden;
+  margin: 10px 0 16px;
+  min-width: 0;
+  text-align: start;
+  font-size: var(--sc-type-control-size);
+  line-height: 1.5;
+}
+.platform-ai .pa302-draft * {
+  box-sizing: border-box;
+}
+.platform-ai .pa302-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px;
+  gap: 12px;
+}
+.platform-ai .pa302-head h3 {
+  font-size: var(--sc-type-component-size);
+  line-height: 1.4;
+  letter-spacing: normal;
+  margin: 0 0 5px;
+  overflow-wrap: anywhere;
+}
+.platform-ai .pa302-state {
+  font-size: var(--sc-type-support-size);
+  color: var(--pa302-muted);
+}
+.platform-ai .pa302-good,
+.platform-ai .pa302-check {
+  color: hsl(var(--sc-success));
+}
+.platform-ai .pa302-bad {
+  color: hsl(var(--sc-destructive));
+}
+.platform-ai .pa302-check {
+  font-size: 19px;
+  flex-shrink: 0;
+}
+.platform-ai .pa302-fields {
+  margin: 0;
+  padding: 0 16px;
+}
+.platform-ai .pa302-field {
+  border-top: 1px solid var(--pa302-border);
+  min-width: 0;
+}
+.platform-ai .pa302-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
+  gap: 10px;
+  align-items: center;
+  min-height: 48px;
+  padding: 9px 0;
+}
+.platform-ai .pa302-label {
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.platform-ai .pa302-label small {
+  display: block;
+  font-size: var(--sc-type-support-size);
+  font-weight: 400;
+  color: var(--pa302-muted);
+}
+.platform-ai .pa302-value {
+  font-weight: 500;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.platform-ai .pa302-draft .pa302-button {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  min-height: 38px;
+  padding: 8px 13px;
+  border: 1px solid transparent;
+  border-radius: var(--sc-radius-sm);
+  cursor: pointer;
+  line-height: 1.35;
+  white-space: normal;
+  text-align: center;
+  transition: background 0.15s, border-color 0.15s;
+  color: var(--pa302-text);
+  background: transparent;
+  margin: 0;
+  box-shadow: none;
+}
+.platform-ai .pa302-draft .pa302-button:focus-visible,
+.platform-ai .pa302-draft input:focus-visible,
+.platform-ai .pa302-draft select:focus-visible,
+.platform-ai .pa302-native:focus-visible {
+  outline: 2px solid hsl(var(--sc-ring));
+  outline-offset: 2px;
+}
+.platform-ai .pa302-draft .pa302-primary {
+  background: hsl(var(--sc-primary));
+  border-color: hsl(var(--sc-primary));
+  color: var(--ai-primary-ink);
+}
+.platform-ai .pa302-draft .pa302-primary:not(:disabled):hover {
+  background: hsl(var(--sc-primary));
+}
+.platform-ai .pa302-draft .pa302-secondary {
+  border-color: var(--pa302-border);
+  background: transparent;
+  color: var(--pa302-text);
+}
+.platform-ai .pa302-draft .pa302-secondary:not(:disabled):hover {
+  background: rgba(127, 127, 127, 0.12);
+}
+.platform-ai .pa302-draft .pa302-edit,
+.platform-ai .pa302-draft .pa302-link {
+  color: hsl(var(--sc-ring));
+  min-height: 32px;
+  padding: 5px 8px;
+  font-size: var(--sc-type-support-size);
+}
+.platform-ai .pa302-draft .pa302-button:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+.platform-ai .pa302-draft .pa302-wide {
+  width: 100%;
+}
+.platform-ai .pa302-footer,
+.platform-ai .pa302-result {
+  border-top: 1px solid var(--pa302-border);
+  padding: 14px 16px;
+  display: grid;
+  gap: 10px;
+}
+.platform-ai .pa302-footer p,
+.platform-ai .pa302-result p {
+  color: var(--pa302-muted);
+  margin: 0;
+  font-size: var(--sc-type-control-size);
+  line-height: 1.55;
+}
+.platform-ai .pa302-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.platform-ai .pa302-native {
+  font-size: var(--sc-type-support-size);
+  color: var(--pa302-muted);
+  text-align: center;
+  text-underline-offset: 3px;
+  padding: 4px;
+}
+.platform-ai .pa302-confirm {
+  display: grid;
+  gap: 5px;
+}
+.platform-ai .pa302-confirm strong {
+  font-size: var(--sc-type-component-size);
+}
+.platform-ai .pa302-confirm span {
+  font-size: var(--sc-type-support-size);
+  color: var(--pa302-muted);
+  text-align: start;
+}
+.platform-ai .pa302-editor {
+  display: grid;
+  gap: 8px;
+  padding: 0 0 12px;
+}
+.platform-ai .pa302-editor input,
+.platform-ai .pa302-editor select {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 10px;
+  font: inherit;
+  border: 1px solid var(--pa302-border);
+  border-radius: var(--sc-radius-sm);
+  background: var(--pa302-surface);
+  color: var(--pa302-text);
+}
+.platform-ai .pa302-alert {
+  font-size: var(--sc-type-control-size);
+  margin: 10px 16px;
+  color: hsl(var(--sc-destructive));
+  overflow-wrap: anywhere;
+}
+.platform-ai .pa302-status {
+  font-weight: 600;
+  font-size: var(--sc-type-control-size);
+}
+@media (max-width: 450px) {
+  .platform-ai .pa302-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .platform-ai .pa302-head,
+  .platform-ai .pa302-footer,
+  .platform-ai .pa302-result {
+    padding: 12px;
+  }
+  .platform-ai .pa302-fields {
+    padding: 0 12px;
+  }
+}

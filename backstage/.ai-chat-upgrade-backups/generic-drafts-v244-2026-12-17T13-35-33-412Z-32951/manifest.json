@@ -1,0 +1,26 @@
+[
+  {
+    "name": "agent.ts",
+    "existed": true,
+    "before": "b49248de649c4bd84f13159f7630d16424d755ba1d9fc6ad6c0a7a9642717674",
+    "after": "00d5cac649af081a5cbc901c0299e2c582b5e76025573e3a678a7d6aa60c15f7"
+  },
+  {
+    "name": "smart-agent.ts",
+    "existed": true,
+    "before": "239e572ce53212bcd5cb65d130f797752c164a403184e1895cec40c42c51a868",
+    "after": "79d328658c56576cc5ae2026ec11762205862b00757a099ecc5bfef354ee3bad"
+  },
+  {
+    "name": "draft-policy.ts",
+    "existed": true,
+    "before": "a5a3b0547264e93a5f070d55aea61203ef38ab4c38461bc5d02b6a86c9083694",
+    "after": "97a8a8f29fd1b48c0a360c28afc3c9f4be4be79fa1e3731096946053fdf73e26"
+  },
+  {
+    "name": "plugin.ts",
+    "existed": true,
+    "before": "4790f8cc044b82fbbac71fd963720300fa096db0b91d895142cedf1187a6b1c8",
+    "after": "f085dcf9726f566d952d037690d00db179819ca37648faf863c4abd730b7edb4"
+  }
+]

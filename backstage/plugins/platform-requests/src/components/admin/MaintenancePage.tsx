@@ -12,6 +12,7 @@ import {
   CardHeader,
   useIsAdmin,
   useMaintenance,
+  usePlatformDataRevision,
 } from '@internal/plugin-platform-ui';
 import { AdminChrome } from './AdminChrome';
 
@@ -27,15 +28,20 @@ import { AdminChrome } from './AdminChrome';
 export function MaintenancePage() {
   const isAdmin = useIsAdmin();
   const maintenance = useMaintenance();
+  const dataRevision = usePlatformDataRevision();
   const discovery = useApi(discoveryApiRef);
   const fetchApi = useApi(fetchApiRef);
   // Overrides what useMaintenance() last reported once we have a fresher
   // answer from our own PUT's response body.
-  const [override, setOverride] = useState<boolean>();
+  const [override, setOverride] = useState<{
+    enabled: boolean;
+    revision: number;
+  }>();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
 
-  const known = override ?? maintenance;
+  const known =
+    override?.revision === dataRevision ? override.enabled : maintenance;
   let statusLabel = 'Loading…';
   if (known !== undefined) statusLabel = known ? 'On' : 'Off';
 
@@ -51,7 +57,7 @@ export function MaintenancePage() {
       });
       if (!res.ok) throw new Error(`${res.status}`);
       const body = (await res.json()) as { enabled: boolean };
-      setOverride(body.enabled);
+      setOverride({ enabled: body.enabled, revision: dataRevision });
     } catch {
       setError(true);
     } finally {
@@ -94,3 +100,4 @@ export function MaintenancePage() {
     </AdminChrome>
   );
 }
+// platform-ai-v291-live-ui-sync

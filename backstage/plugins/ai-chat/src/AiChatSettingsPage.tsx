@@ -1,3 +1,4 @@
+import { useAiLanguage } from './language';
 import { useCallback, useEffect, useState } from 'react';
 import {
   discoveryApiRef,
@@ -18,6 +19,7 @@ import type { ChatAvailability } from './AiChatShell';
 
 /** The SAME admin-group UI guard as Settings > Maintenance. Server checks too. */
 export function AiChatSettingsPage() {
+  const { copy } = useAiLanguage();
   const discovery = useApi(discoveryApiRef),
     api = useApi(fetchApiRef);
   const isAdmin = useIsAdmin();
@@ -35,7 +37,12 @@ export function AiChatSettingsPage() {
       setStatus((await response.json()) as ChatAvailability);
       setError('');
     } catch {
-      setError('לא ניתן לקרוא את מצב הצ׳אט.');
+      setError(
+        copy(
+          'Could not read chat availability.',
+          'לא ניתן לקרוא את מצב הצ׳אט.',
+        ),
+      );
     } finally {
       setLoading(false);
     }
@@ -58,7 +65,12 @@ export function AiChatSettingsPage() {
       setStatus((await response.json()) as ChatAvailability);
       window.dispatchEvent(new Event('platform-ai-availability-changed'));
     } catch {
-      setError('העדכון נכשל. בדוק הרשאות או חיבור לשרת.');
+      setError(
+        copy(
+          'Update failed. Check permissions or server connectivity.',
+          'העדכון נכשל. בדוק הרשאות או חיבור לשרת.',
+        ),
+      );
     } finally {
       setSaving(false);
     }

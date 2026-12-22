@@ -4,6 +4,10 @@ import { renderInTestApp } from '@backstage/test-utils';
 import { CustomNav } from './CustomNav';
 
 jest.mock('./useIsAdmin', () => ({ useIsAdmin: () => false }));
+jest.mock('./navSettings', () => ({
+  useNavSettings: () => undefined,
+  setNavEntries: jest.fn(),
+}));
 jest.mock('./useUnreadNotifications', () => ({
   useUnreadNotifications: () => 7,
 }));
@@ -21,5 +25,7 @@ it('puts the unread count on Notifications and sign out in the footer', async ()
 
   const notifications = screen.getByRole('link', { name: /Notifications/ });
   expect(within(notifications).getByText('7')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Sign out' }).closest('.sc-nav-footer')).not.toBeNull();
+  expect(
+    screen.getByRole('button', { name: 'Sign out' }).closest('.sc-nav-footer'),
+  ).not.toBeNull();
 });

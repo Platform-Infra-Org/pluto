@@ -1,0 +1,45 @@
+/** UI-only schema; server creates values from strictly sanitized MCP output. */
+export type PlatformCard =
+  | {kind:'diagnosis';requestId:number;state:string;resource:string;category:string;status:string;nextSteps:string[];confidence:'high'|'medium'|'low';evidence:{source:string;kind:string;value:string}[];limits:string[];sources:{pluto:string;argo:string;scaffolder:string}}
+  | {kind:'request';requestId:number;state:string;resource:string;category?:string;source:'Pluto'}
+  | {kind:'request-list';items:{id:number;state:string;resource:string}[];source:'Pluto'}
+  | {kind:'resource-list';items:{ref:string;type:string}[];source:'Catalog'};
+
+const states:Record<string,string>={
+  PENDING_APPROVAL:'ממתינה לאישור',APPROVED:'אושרה',IN_PROGRESS:'בתהליך',AWAITING_INPUT:'ממתינה לקלט',
+  SUCCEEDED:'הצליחה',FAILED:'נכשלה',REJECTED:'נדחתה',EXPIRED:'פג תוקף',UNKNOWN:'לא ידוע',
+};
+const categories:Record<string,string>={TIMEOUT:'חריגה מזמן',PERMISSION:'הרשאות',CONNECTIVITY:'תקשורת',CAPACITY:'מגבלת משאבים',VALIDATION:'אימות נתונים',NOT_FOUND:'משאב חסר',UNKNOWN:'לא סווג'};
+const evidenceLabels:Record<string,string>={request_state:'מצב בקשה',tracked_workflow_phase:'שלב מתועד',sanitized_error_category:'קטגוריית שגיאה',workflow_phase:'שלב Workflow',workflow_state:'מצב Workflow'};
+function State({value}:{value:string}){return <span className={`platform-ai-evidence-status ${value==='FAILED'?'is-failed':value==='SUCCEEDED'?'is-done':''}`}>{states[value]||states.UNKNOWN}</span>;}
+function CatalogRef({value}:{value:string}){
+  const matched=/^resource:([a-z0-9._-]+)\/([a-z0-9._-]+)$/i.exec(value);
+  if(!matched)return <span dir="ltr">{value}</span>;
+  return <a href={`/catalog/${encodeURIComponent(matched[1])}/resource/${encodeURIComponent(matched[2])}`} dir="ltr">{value}</a>;
+}
+/** Read-only presentation: all data stays React-escaped, no raw logs or arbitrary URLs. */
+export function PlatformEvidenceCard({view}:{view:PlatformCard}){
+  if(view.kind==='diagnosis')return <section className="platform-ai-evidence" aria-label={`אבחון בקשה ${view.requestId}`}>
+    <div className="platform-ai-evidence-top"><strong>אבחון בקשה #{view.requestId}</strong><State value={view.state}/></div>
+    <p className="platform-ai-evidence-resource" dir="auto">{view.resource}</p>
+    <div className="platform-ai-evidence-result"><span>{view.status==='NOT_FAILED'?'מצב הבקשה':'קטגוריית כשל'}</span><strong>{view.status==='NOT_FAILED'?'אין כשל פעיל':categories[view.category]||categories.UNKNOWN}</strong></div>
+    <p className="platform-ai-evidence-caution">{view.category==='UNKNOWN'?'לא זוהתה סיבת שורש מתוך הנתונים הזמינים.':'סיווג על בסיס Pluto בלבד; לא הוכחה סיבת שורש.'}</p>
+    {view.nextSteps.length>0&&<div className="platform-ai-evidence-steps"><strong>צעדים מוצעים לבדיקה</strong><ul>{view.nextSteps.map((s,i)=><li key={i}>{s}</li>)}</ul></div>}
+    <details><summary>ראיות ומקורות ({view.evidence.length})</summary><ul>{view.evidence.map((x,i)=><li key={i}><span>{evidenceLabels[x.kind]||x.kind}</span><strong dir="auto">{x.value}</strong><small>{x.source}</small></li>)}</ul>
+      <p className="platform-ai-evidence-caution">Scaffolder: {view.sources.scaffolder==='not_checked'?'לא נבדק':view.sources.scaffolder} · Argo: {view.sources.argo==='not_checked'?'לא נבדק':view.sources.argo==='tracked_via_pluto'?'מעקב דרך Pluto':view.sources.argo}</p>
+    </details>
+    <span className="platform-ai-evidence-footer">מקור: Pluto · ודאות: {view.confidence==='low'?'נמוכה':view.confidence==='medium'?'בינונית':'גבוהה'}</span>
+  </section>;
+  if(view.kind==='request')return <section className="platform-ai-evidence" aria-label={`מצב בקשה ${view.requestId}`}>
+    <div className="platform-ai-evidence-top"><strong>בקשה #{view.requestId}</strong><State value={view.state}/></div>
+    <p dir="auto">{view.resource}</p><span className="platform-ai-evidence-footer">מקור: Pluto</span>
+  </section>;
+  if(view.kind==='request-list')return <section className="platform-ai-evidence" aria-label="רשימת בקשות">
+    <div className="platform-ai-evidence-top"><strong>בקשות ({view.items.length})</strong><span className="platform-ai-evidence-footer">Pluto</span></div>
+    <ul className="platform-ai-evidence-items">{view.items.map(item=><li key={item.id}><span>#{item.id} <small dir="auto">{item.resource}</small></span><State value={item.state}/></li>)}</ul>
+  </section>;
+  return <section className="platform-ai-evidence" aria-label="משאבים גלויים">
+    <div className="platform-ai-evidence-top"><strong>משאבים ({view.items.length})</strong><span className="platform-ai-evidence-footer">Catalog</span></div>
+    <ul className="platform-ai-evidence-items">{view.items.map(item=><li key={item.ref}><CatalogRef value={item.ref}/><small>{item.type}</small></li>)}</ul>
+  </section>;
+}

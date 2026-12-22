@@ -1,0 +1,44 @@
+[
+  {
+    "name": "plugins/ai-chat-backend/src/smart-agent.ts",
+    "existed": true,
+    "before": "6932f302f3967ccaf72f654d38bf6672d08d62d53b5205796003b0dd5874909d",
+    "after": "80893f6494eeb0b1691a8f873cdffdf6da59d77236428eb44e0913cbb466d8f4"
+  },
+  {
+    "name": "plugins/ai-chat-backend/src/plugin.ts",
+    "existed": true,
+    "before": "cfb47b2babf42a08559d27b5b9bb22e94d847312a879249ef1e7fe7113369445",
+    "after": "292a08881c2891cf3c4e7ee0aaf33c1c090176dfc09517c74504e73cf1fc922b"
+  },
+  {
+    "name": "plugins/ai-chat-backend/src/request-intelligence.ts",
+    "existed": false,
+    "before": null,
+    "after": "7c2397f342a054d4020af5a3b65558cb37b3119df7f4aee3d7da56ef4151aea6"
+  },
+  {
+    "name": "plugins/ai-chat/src/AiChatPage.tsx",
+    "existed": true,
+    "before": "282dc00395ab1ded783c0f18f7b4b5c341c3a5e40d3f6cd5f7eea9b31d9027f5",
+    "after": "f2d3a2280e08aace58088a6f329e0ec6365493a85ef2cc925cc06092402da847"
+  },
+  {
+    "name": "plugins/ai-chat/src/chat.css",
+    "existed": true,
+    "before": "2b6ee855fcff452b9a201b07c7082c100b8673dcefd224d521fa5fac1f4e7d41",
+    "after": "41458fe785257fdc3e665e441feba1ebbe5d6db71cc4ab7e7afaca9ea5fe712b"
+  },
+  {
+    "name": "plugins/ai-chat/src/ChatMessageContent.tsx",
+    "existed": false,
+    "before": null,
+    "after": "901526cdac1074935eaa936861530bf91116d10273bc843182124fc44378688c"
+  },
+  {
+    "name": "plugins/ai-chat/src/PlatformEvidenceCardV260.tsx",
+    "existed": false,
+    "before": null,
+    "after": "404cb9ecb26d8b90d2c7c4aaf0864864d39ec0dc83ec000a2a07f7052d33bd67"
+  }
+]

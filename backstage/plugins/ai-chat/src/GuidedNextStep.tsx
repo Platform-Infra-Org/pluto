@@ -1,3 +1,4 @@
+import { useAiLanguage } from './language';
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   discoveryApiRef,
@@ -32,6 +33,7 @@ export function GuidedNextStep({
   onChange: (next: RequestDraft, review: DraftReview | null) => void;
   onOpenDraft: () => void;
 }) {
+  const { copy } = useAiLanguage();
   const discovery = useApi(discoveryApiRef),
     api = useApi(fetchApiRef);
   const progress = getDraftProgress(draft);
@@ -66,12 +68,27 @@ export function GuidedNextStep({
           { cache: 'no-store' },
         );
         if (!response.ok)
-          throw new Error('טעינת האפשרויות נכשלה. נסה שוב דרך הטיוטה.');
+          throw new Error(
+            copy(
+              'Options failed to load. Retry from the draft.',
+              'טעינת האפשרויות נכשלה. נסה שוב דרך הטיוטה.',
+            ),
+          );
         const payload = (await response.json()) as OptionsResult;
         if (payload.needsInput)
-          throw new Error('חסרה בחירה קודמת לפני שאפשר למלא את השדה הזה.');
+          throw new Error(
+            copy(
+              'Complete the previous selection first.',
+              'חסרה בחירה קודמת לפני שאפשר למלא את השדה הזה.',
+            ),
+          );
         if (!Array.isArray(payload.options))
-          throw new Error('השרת לא החזיר אפשרויות תקינות.');
+          throw new Error(
+            copy(
+              'The server returned invalid options.',
+              'השרת לא החזיר אפשרויות תקינות.',
+            ),
+          );
         const safe: Option[] = payload.options
           .filter(
             option =>
@@ -84,7 +101,11 @@ export function GuidedNextStep({
         if (active) setOptions(safe);
       } catch (e) {
         if (active)
-          setError(e instanceof Error ? e.message : 'לא ניתן לטעון אפשרויות');
+          setError(
+            e instanceof Error
+              ? e.message
+              : copy('Could not load options', 'לא ניתן לטעון אפשרויות'),
+          );
       } finally {
         if (active) setLoading(false);
       }
@@ -103,11 +124,17 @@ export function GuidedNextStep({
       let value: DraftValue;
       if (isDynamic) {
         const selected = options.find(option => String(option.value) === raw);
-        if (!selected) throw new Error('צריך לבחור אפשרות זמינה');
+        if (!selected)
+          throw new Error(
+            copy('Choose an available option', 'צריך לבחור אפשרות זמינה'),
+          );
         value = selected.value;
       } else if (field.enum) {
         const selected = field.enum.find(option => String(option) === raw);
-        if (selected === undefined) throw new Error('בחר אפשרות מהרשימה');
+        if (selected === undefined)
+          throw new Error(
+            copy('Choose an option from the list', 'בחר אפשרות מהרשימה'),
+          );
         value = selected;
       } else {
         value = parseGuidedInput(field, raw);
@@ -120,18 +147,30 @@ export function GuidedNextStep({
       });
       if (!response.ok)
         throw new Error(
-          'Backstage דחה את הערך. בדוק שהוא עדיין מותר, או ערוך דרך הטיוטה.',
+          copy(
+            'Backstage rejected this value. Verify it or edit the draft.',
+            'Backstage דחה את הערך. בדוק שהוא עדיין מותר, או ערוך דרך הטיוטה.',
+          ),
         );
       const out = (await response.json()) as {
         draft: RequestDraft;
         review?: DraftReview | null;
       };
       if (!out.draft || !out.draft.templateRef)
-        throw new Error('השרת החזיר טיוטה לא תקינה');
+        throw new Error(
+          copy(
+            'The server returned an invalid draft',
+            'השרת החזיר טיוטה לא תקינה',
+          ),
+        );
       onChange(out.draft, out.review ?? null);
       setRaw('');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'לא ניתן לשמור את הבחירה');
+      setError(
+        e instanceof Error
+          ? e.message
+          : copy('Could not save the selection', 'לא ניתן לשמור את הבחירה'),
+      );
     } finally {
       setSaving(false);
     }
@@ -140,8 +179,7 @@ export function GuidedNextStep({
   return (
     <section
       className="platform-ai-guide"
-      aria-label="השלמת פרטי בקשה"
-      dir="rtl"
+      aria-label={copy('Complete request details', 'השלמת פרטי בקשה')}
     >
       <div className="platform-ai-guide-head">
         <div>
@@ -155,7 +193,7 @@ export function GuidedNextStep({
       <div
         className="platform-ai-guide-track"
         role="progressbar"
-        aria-label="שדות חובה שהושלמו"
+        aria-label={copy('Required fields completed', 'שדות חובה שהושלמו')}
         aria-valuemin={0}
         aria-valuemax={Math.max(1, progress.total)}
         aria-valuenow={progress.completed}
@@ -174,7 +212,7 @@ export function GuidedNextStep({
           className="platform-ai-guide-form"
         >
           <label htmlFor="platform-ai-guide-input">
-            {field.title} <span>· שדה חובה</span>
+            {field.title} <span>{copy('· Required field', '· שדה חובה')}</span>
           </label>
           {isDynamic || field.enum || field.type === 'boolean' ? (
             <select
@@ -189,15 +227,17 @@ export function GuidedNextStep({
               }
             >
               <option value="">
-                {loading ? 'טוען אפשרויות…' : 'בחר אפשרות'}
+                {loading
+                  ? copy('Loading options…', 'טוען אפשרויות…')
+                  : copy('Select an option', 'בחר אפשרות')}
               </option>
               {(isDynamic
                 ? options
                 : field.enum
                 ? field.enum.map(v => ({ value: v, label: String(v) }))
                 : [
-                    { value: 'true', label: 'כן' },
-                    { value: 'false', label: 'לא' },
+                    { value: 'true', label: copy('Yes', 'כן') },
+                    { value: 'false', label: copy('No', 'לא') },
                   ]
               ).map(option => (
                 <option key={String(option.value)} value={String(option.value)}>
@@ -221,7 +261,7 @@ export function GuidedNextStep({
                   : undefined
               }
               maxLength={field.type === 'string' ? 500 : undefined}
-              placeholder={`הזן ${field.title}`}
+              placeholder={copy(`Enter ${field.title}`, `הזנת ${field.title}`)}
               value={raw}
               onChange={event => setRaw(event.target.value)}
               disabled={disabled || saving}
@@ -239,10 +279,12 @@ export function GuidedNextStep({
                 Boolean(isDynamic && error && !options.length)
               }
             >
-              {saving ? 'שומר…' : 'שמור והמשך'}
+              {saving
+                ? copy('Saving…', 'שומר…')
+                : copy('Save and continue', 'שמור והמשך')}
             </button>
             <button type="button" onClick={onOpenDraft}>
-              הצג טיוטה מלאה
+              {copy('Show full draft', 'הצג טיוטה מלאה') + ' '}
             </button>
           </div>
           {error && (
@@ -258,25 +300,41 @@ export function GuidedNextStep({
         <div className="platform-ai-guide-complete">
           {draft.readyForReview ? (
             <>
-              <strong>כל שדות החובה מולאו</strong>
-              <p>עבור לסקירת הטיוטה. לא נשלחה בקשה ולא הופעל שום שירות.</p>
+              <strong>
+                {copy(
+                  'All required fields are complete',
+                  'כל שדות החובה מולאו',
+                )}
+              </strong>
+              <p>
+                {copy(
+                  'Review the draft. No request has been submitted.',
+                  'עבור לסקירת הטיוטה. לא נשלחה בקשה ולא הופעל שום שירות.',
+                )}
+              </p>
             </>
           ) : (
             <>
               <strong>
                 {progress.blocked
-                  ? 'נדרשת השלמת שדות קודמים'
-                  : 'נדרשת בדיקה ידנית'}
+                  ? copy(
+                      'Previous fields are required',
+                      'נדרשת השלמת שדות קודמים',
+                    )
+                  : copy('Manual review required', 'נדרשת בדיקה ידנית')}
               </strong>
               <p>
                 {draft.issues.length
                   ? draft.issues.join(' · ')
-                  : 'לא ניתן להמשיך אוטומטית בשדות הנותרים.'}
+                  : copy(
+                      'Remaining fields require manual completion.',
+                      'לא ניתן להמשיך אוטומטית בשדות הנותרים.',
+                    )}
               </p>
             </>
           )}
           <button type="button" onClick={onOpenDraft}>
-            עבור לטיוטה
+            {copy('Open draft', 'עבור לטיוטה') + ' '}
           </button>
         </div>
       )}

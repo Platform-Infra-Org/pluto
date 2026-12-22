@@ -4,7 +4,7 @@
  * Never expose the token to the LLM, chat state, or response body.
  */
 import type { McpClient, ToolDefinition } from './agent';
-import { DEMO_TEMPLATE_REFS, MCP_READ_TOOLS } from './mcp-capability';
+import { MCP_READ_TOOLS } from './mcp-capability';
 
 type UserOptions = {
   token: string;
@@ -55,32 +55,46 @@ export class McpHttpClient implements McpClient {
       throw new Error('MCP method/tool not approved');
     const args = params.arguments;
     if (!isRecord(args)) throw new Error('Invalid MCP tool arguments');
-    const refs =
-      params.name === 'discover_templates'
-        ? [...DEMO_TEMPLATE_REFS]
-        : [args.templateRef];
     if (
-      refs.some(
-        ref =>
-          typeof ref !== 'string' ||
-          !DEMO_TEMPLATE_REFS.includes(
-            ref as (typeof DEMO_TEMPLATE_REFS)[number],
-          ),
-      )
+      [
+        'list_my_requests',
+        'get_my_request_status',
+        'list_actionable_requests',
+        'list_visible_resources',
+        'list_my_resources',
+        'get_resource_summary',
+        'diagnose_failed_request',
+        'list_visible_requests',
+        'get_visible_request_status',
+        'get_maintenance_status',
+        'get_admin_overview',
+        'list_quota_projects',
+        'get_quota_summary',
+        'list_catalog_identities',
+        'get_my_access',
+        'get_team_overview',
+      ].includes(params.name)
+    )
+      return [];
+    // Discovery uses the signed-in user's token at the MCP; the outer
+    // permissionScopedMcp verifies each returned entity before exposure.
+    if (params.name === 'discover_templates') return [];
+    const ref = args.templateRef;
+    if (
+      typeof ref !== 'string' ||
+      ref.length > 180 ||
+      !/^template:[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*$/i.test(ref) ||
+      ref.includes('..')
     )
       throw new Error('Template unavailable for current user');
-    const visible: string[] = [];
-    for (const ref of refs) {
-      try {
-        if (await this.scope.mayReadTemplate(ref as string))
-          visible.push(ref as string);
-      } catch {
-        /* fail closed */
-      }
+    let visible = false;
+    try {
+      visible = await this.scope.mayReadTemplate(ref);
+    } catch {
+      /* fail closed */
     }
-    if (params.name !== 'discover_templates' && visible.length !== 1)
-      throw new Error('Template unavailable for current user');
-    return visible;
+    if (!visible) throw new Error('Template unavailable for current user');
+    return [ref];
   }
   private async rpc(
     method: 'tools/list' | 'tools/call',

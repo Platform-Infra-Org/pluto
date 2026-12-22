@@ -157,7 +157,10 @@ export interface RouterOptions {
   /** Called after an approve/reject decision resolves (for requester alerts). */
   onDecided?: (request: PlatformRequest) => Promise<void>;
   /** Resolve the request's workflow graph from Argo. */
-  workflowGraphFor?: (name: string, namespace?: string) => Promise<WorkflowInfo>;
+  workflowGraphFor?: (
+    name: string,
+    namespace?: string,
+  ) => Promise<WorkflowInfo>;
   retryWorkflow?: (
     name: string,
     namespace?: string,
@@ -744,18 +747,37 @@ export async function createRouter(
     next();
   });
 
+  // Object-level authorization: apply the same visibility rules as GET /requests.
+  const visibleRequest = async (req: express.Request, id: number) => {
+    if (!Number.isSafeInteger(id) || id < 1)
+      throw new NotFoundError('Request not found');
+    const credentials = await httpAuth.credentials(req, {
+      allow: ['user', 'service'],
+    });
+    const found = await store.get(id);
+    if (!found) throw new NotFoundError('Request not found');
+    if (credentials.principal.type === 'service') return found;
+    const actor = actorId(credentials.principal.userEntityRef);
+    const { isAdmin, groups } = await principalResolver(credentials);
+    if (isAdmin) return found;
+    if (found.cleanupKey && mayAccessCleanup(found, groups, actor, isAdmin))
+      return found;
+    const allowed = await store.list({
+      visibleTo: { requester: actor, ownerGroups: groups },
+    });
+    if (!allowed.some(item => item.id === id))
+      throw new NotFoundError('Request not found');
+    return found;
+  };
+
   router.get('/requests/:id', async (req, res) => {
-    await httpAuth.credentials(req, { allow: ['user', 'service'] });
-    const found = await store.get(Number(req.params.id));
-    if (!found) throw new NotFoundError(`No request ${req.params.id}`);
+    const found = await visibleRequest(req, Number(req.params.id));
     res.json(found);
   });
 
   // The request's workflow DAG (for the status view).
   router.get('/requests/:id/workflow', async (req, res) => {
-    await httpAuth.credentials(req, { allow: ['user', 'service'] });
-    const found = await store.get(Number(req.params.id));
-    if (!found) throw new NotFoundError(`No request ${req.params.id}`);
+    const found = await visibleRequest(req, Number(req.params.id));
     const graph =
       found.workflowName && options.workflowGraphFor
         ? await options.workflowGraphFor(
@@ -1294,9 +1316,7 @@ export async function createRouter(
     // The same gate as GET /requests/:id: whoever may see the request may
     // re-check it. It grants no new power — the outcome is a function of
     // Argo's state, not of the caller.
-    await httpAuth.credentials(req, { allow: ['user', 'service'] });
-    const request = await store.get(Number(req.params.id));
-    if (!request) throw new NotFoundError(`No request ${req.params.id}`);
+    const request = await visibleRequest(req, Number(req.params.id));
 
     // Only from FAILED. This is not a general-purpose "sync everything"
     // button: the poller already owns every non-terminal state.

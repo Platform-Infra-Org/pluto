@@ -1,3 +1,4 @@
+import { useAiLanguage } from './language';
 import { useCallback, useEffect, useState } from 'react';
 import {
   discoveryApiRef,
@@ -16,6 +17,7 @@ export interface ChatAvailability {
 
 /** Mounted once at app-root level, so SPA navigation does not remount the chat. */
 export function AiChatShell() {
+  const { copy } = useAiLanguage();
   const discovery = useApi(discoveryApiRef),
     fetchApi = useApi(fetchApiRef);
   const [enabled, setEnabled] = useState(false);
@@ -67,8 +69,8 @@ export function AiChatShell() {
         <button
           type="button"
           className="platform-ai-launcher"
-          aria-label="פתח עוזר פלטפורמה"
-          title="פתח עוזר פלטפורמה"
+          aria-label={copy('Open platform assistant', 'פתח עוזר פלטפורמה')}
+          title={copy('Open platform assistant', 'פתח עוזר פלטפורמה')}
           onClick={() => {
             void refresh();
             setOpen(true);
@@ -88,28 +90,34 @@ export function AiChatShell() {
             <path d="M5 18.4 3 21v-5.1A8 8 0 0 1 2 12a9 9 0 0 1 9-9h2a9 9 0 0 1 9 9v1a9 9 0 0 1-9 9H9.2A8.4 8.4 0 0 1 5 20.8" />
             <path d="M8 12h8M8 16h5" />
           </svg>
-          <span>Assistant</span>
+          <span>{copy('Assistant', 'עוזר AI')}</span>
           <span className="platform-ai-launcher-indicator" aria-hidden="true" />
         </button>
       )}
       <aside
         className={`platform-ai-drawer${open ? ' is-open' : ''}`}
-        aria-label="עוזר הפלטפורמה"
+        aria-label={copy('Platform assistant', 'עוזר הפלטפורמה')}
         aria-hidden={!open}
       >
-        <header className="platform-ai-drawer-top" dir="rtl">
+        <header className="platform-ai-drawer-top">
           <PlatformBrandTile size="header" />
           <div className="platform-ai-brand-copy">
             <strong>Platform Assistant</strong>
             <span>
-              <i className="platform-ai-status-dot" /> סביבת Demo · זמין לעזרה
+              <i className="platform-ai-status-dot" />
+              {' ' +
+                copy(
+                  'Demo environment · Available',
+                  'סביבת Demo · זמין לעזרה',
+                ) +
+                ' '}
             </span>
           </div>
           <button
             type="button"
             className="platform-ai-icon-button platform-ai-close"
-            aria-label="סגור צ'אט"
-            title="סגור"
+            aria-label={copy('Close chat', "סגור צ'אט")}
+            title={copy('Close', 'סגור')}
             onClick={() => setOpen(false)}
           >
             <svg

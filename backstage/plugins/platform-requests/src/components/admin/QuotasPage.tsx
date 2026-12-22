@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useApi } from '@backstage/core-plugin-api';
-import { Badge, Button, Card, CardBody } from '@internal/plugin-platform-ui';
+import {
+  Badge,
+  Button,
+  Card,
+  CardBody,
+  usePlatformDataRevision,
+} from '@internal/plugin-platform-ui';
 import { platformConfigApiRef, QuotaRow } from '../../platformConfigApi';
 import { AdminSubPage } from './AdminChrome';
 import { blockNonDigits, isWholeNumber } from '../quota/wholeNumber';
@@ -42,11 +48,20 @@ const syncedAgo = (at: string | null) =>
 
 type Note = { text: string; error?: boolean };
 type Draft = Record<string, string>;
+type RowDraft = { values: Draft; base: QuotaRow['limits'] };
+const draftValues = (row: QuotaRow) =>
+  Object.fromEntries(KEYS.map(([k]) => [k, String(row.limits[k])]));
+const sameLimits = (a: QuotaRow['limits'], b: QuotaRow['limits']) =>
+  KEYS.every(([k]) => a[k] === b[k]);
+const matchesDraft = (draft: Draft, row: QuotaRow) =>
+  KEYS.every(([k]) => Number(draft[k] || 0) === row.limits[k]);
 
 function Row({
   row,
   draft,
   note,
+  conflict,
+  onReset,
   onDraft,
   onNote,
   onSaved,
@@ -54,6 +69,8 @@ function Row({
   row: QuotaRow;
   draft: Draft;
   note?: Note;
+  conflict: boolean;
+  onReset: () => void;
   onDraft: (d: Draft) => void;
   onNote: (n?: Note) => void;
   onSaved: (r: QuotaRow) => void;
@@ -71,7 +88,7 @@ function Row({
   );
   const invalid = Object.values(errors).some(Boolean);
   const save = async () => {
-    if (invalid) return;
+    if (invalid || conflict) return;
     // An empty box shows a faint 0 and means 0.
     const nums = KEYS.map(([k]) => [k, Number(draft[k] || 0)] as const);
     const limits = Object.fromEntries(nums) as QuotaRow['limits'];
@@ -139,9 +156,19 @@ function Row({
       })}
       <td>{syncedAgo(row.used.syncedAt)}</td>
       <td>
-        <Button className="sc-quota-save" onClick={save} disabled={invalid}>
+        <Button
+          className="sc-quota-save"
+          onClick={save}
+          disabled={invalid || conflict}
+        >
           {saved ? '✓ Saved' : 'Save'}
         </Button>
+        {conflict && (
+          <div role="status" className="sc-field-error">
+            Quota changed outside this form. Review the latest value before
+            saving. <Button onClick={onReset}>Use current values</Button>
+          </div>
+        )}
         {/* What the server refused (e.g. usage synced since the page
             loaded); the per-input checks above catch the rest first. */}
         {note?.error && (
@@ -191,6 +218,7 @@ function allRows(
 
 function Quotas() {
   const api = useApi(platformConfigApiRef);
+  const dataRevision = usePlatformDataRevision();
   const [rows, setRows] = useState<QuotaRow[]>();
   const [projects, setProjects] = useState<string[]>([]);
   const [locations, setLocations] = useState<
@@ -200,22 +228,39 @@ function Quotas() {
   const [filter, setFilter] = useState('');
   const [pickP, setPickP] = useState('');
   const [pickL, setPickL] = useState('');
-  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const [drafts, setDrafts] = useState<Record<string, RowDraft>>({});
   const [notes, setNotes] = useState<Record<string, Note | undefined>>({});
 
   useEffect(() => {
+    let live = true;
     Promise.all([
       api.getAllQuotas(),
       api.getQuotaProjects(),
       api.getQuotaLocations(),
     ])
       .then(([r, p, l]) => {
-        setRows(allRows(r, p, l));
+        if (!live) return;
+        const refreshed = allRows(r, p, l);
+        setRows(refreshed);
+        setError(undefined);
+        setDrafts(previous =>
+          Object.fromEntries(
+            Object.entries(previous).filter(([key, d]) => {
+              const row = refreshed.find(item => rowKey(item) === key);
+              return !row || !matchesDraft(d.values, row);
+            }),
+          ),
+        );
         setProjects(p);
         setLocations(l);
       })
-      .catch(e => setError(String(e)));
-  }, [api]);
+      .catch(e => {
+        if (live) setError(String(e));
+      });
+    return () => {
+      live = false;
+    };
+  }, [api, dataRevision]);
 
   const q = filter.trim().toLowerCase();
   const shown = rows?.filter(
@@ -306,24 +351,46 @@ function Quotas() {
                     <Row
                       key={rowKey(r)}
                       row={r}
-                      draft={
-                        drafts[rowKey(r)] ??
-                        Object.fromEntries(
-                          KEYS.map(([k]) => [k, String(r.limits[k])]),
-                        )
-                      }
+                      draft={drafts[rowKey(r)]?.values ?? draftValues(r)}
                       note={notes[rowKey(r)]}
-                      onDraft={d => setDrafts({ ...drafts, [rowKey(r)]: d })}
+                      conflict={Boolean(
+                        drafts[rowKey(r)] &&
+                          !sameLimits(drafts[rowKey(r)].base, r.limits),
+                      )}
+                      onReset={() =>
+                        setDrafts(previous => {
+                          const next = { ...previous };
+                          delete next[rowKey(r)];
+                          return next;
+                        })
+                      }
+                      onDraft={d =>
+                        setDrafts(previous => ({
+                          ...previous,
+                          [rowKey(r)]: {
+                            values: d,
+                            base: previous[rowKey(r)]?.base ?? r.limits,
+                          },
+                        }))
+                      }
                       // Functional updates: these run after an await, and a
                       // second row's save must not clobber the first's.
                       onNote={n =>
                         setNotes(prev => ({ ...prev, [rowKey(r)]: n }))
                       }
-                      onSaved={s =>
+                      onSaved={s => {
                         setRows(prev =>
                           prev?.map(x => (rowKey(x) === rowKey(s) ? s : x)),
-                        )
-                      }
+                        );
+                        setDrafts(previous => {
+                          const current = previous[rowKey(s)];
+                          if (!current || !matchesDraft(current.values, s))
+                            return previous;
+                          const next = { ...previous };
+                          delete next[rowKey(s)];
+                          return next;
+                        });
+                      }}
                     />
                   ))}
                 </tbody>
@@ -341,3 +408,4 @@ export function QuotasPage() {
     <AdminSubPage title="Quota management">{() => <Quotas />}</AdminSubPage>
   );
 }
+// platform-ai-v291-live-ui-sync

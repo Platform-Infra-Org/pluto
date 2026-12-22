@@ -1,5 +1,5 @@
 import { CleanupWarning, CleanupRelationships } from './CleanupWarning';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   useApi,
   identityApiRef,
@@ -27,6 +27,7 @@ import {
   GrafanaFrame,
   requestDashboardUrl,
   usePlutoLanguage,
+  usePlatformDataRevision,
 } from '@internal/plugin-platform-ui';
 import {
   Request,
@@ -147,18 +148,30 @@ export function RequestPage() {
   const [confirmCleanupApproval, setConfirmCleanupApproval] = useState(false);
   const [cleanupReviewConfirmed, setCleanupReviewConfirmed] = useState(false);
   const navigate = useNavigate();
+  const dataRevision = usePlatformDataRevision();
 
   // While this request's workflow runs, the tab says so — the page is worth
   // leaving open and coming back to.
   useTabActivity(request?.state === 'IN_PROGRESS');
 
+  const loadSequence = useRef(0);
   const load = useCallback(() => {
+    const current = ++loadSequence.current;
     api
       .get(Number(id))
-      .then(setRequest)
-      .catch(e => setError(String(e)));
+      .then(value => {
+        if (current === loadSequence.current) setRequest(value);
+      })
+      .catch(e => {
+        if (current === loadSequence.current) setError(String(e));
+      });
   }, [api, id]);
-  useEffect(load, [load]);
+  useEffect(() => {
+    load();
+    return () => {
+      loadSequence.current += 1;
+    };
+  }, [load, dataRevision]);
 
   // Poll while the request is still moving. Without this the page is a
   // snapshot from whenever it was opened: a workflow could suspend, be
@@ -338,8 +351,22 @@ export function RequestPage() {
         {t('Back to requests')}
       </Link>
       <PageHeader
-        title={<>{t('Request')} <bdi dir="ltr" translate="no">#{request.id}</bdi></>}
-        subtitle={<>{t(request.kind)} · <bdi dir="auto" translate="no">{request.resourceType}/{titleOf(request.resourceName, titles)}</bdi></>}
+        title={
+          <>
+            {t('Request')}{' '}
+            <bdi dir="ltr" translate="no">
+              #{request.id}
+            </bdi>
+          </>
+        }
+        subtitle={
+          <>
+            {t(request.kind)} ·{' '}
+            <bdi dir="auto" translate="no">
+              {request.resourceType}/{titleOf(request.resourceName, titles)}
+            </bdi>
+          </>
+        }
         actions={
           <div className="sc-request-head-actions">
             {stateBadge(
@@ -386,7 +413,9 @@ export function RequestPage() {
           {/* One ref reads as a sentence; several need the count up front and
               a list, because the count is what the reader is checking. */}
           {resultRefs.length === 1 ? (
-            <>{t('Created resource:')} {refLink(resultRefs[0])}</>
+            <>
+              {t('Created resource:')} {refLink(resultRefs[0])}
+            </>
           ) : (
             <>
               ✓ {t('Created')} {resultRefs.length} {t('resources:')}
@@ -420,7 +449,9 @@ export function RequestPage() {
                 {t('Re-check status')}
               </Button>
               <span className="sc-muted">
-                {t('Re-reads the workflow in Argo. It does not restart anything.')}
+                {t(
+                  'Re-reads the workflow in Argo. It does not restart anything.',
+                )}
               </span>
             </div>
           )}
@@ -449,11 +480,19 @@ export function RequestPage() {
           <CardBody>
             <dl className="sc-kv">
               <dt>{t('State')}</dt>
-              <dd><bdi dir="ltr" translate="no">{request.state}</bdi></dd>
+              <dd>
+                <bdi dir="ltr" translate="no">
+                  {request.state}
+                </bdi>
+              </dd>
               <dt>{t('Kind')}</dt>
               <dd>{t(request.kind)}</dd>
               <dt>{t('Type')}</dt>
-              <dd><bdi dir="ltr" translate="no">{request.resourceType}</bdi></dd>
+              <dd>
+                <bdi dir="ltr" translate="no">
+                  {request.resourceType}
+                </bdi>
+              </dd>
               <dt>{t(request.resourceNames ? 'Resources' : 'Resource')}</dt>
               <dd>
                 {request.resourceNames ? (
@@ -469,32 +508,50 @@ export function RequestPage() {
                   </ul>
                 ) : (
                   <span title={request.resourceName}>
-                    <bdi dir="auto" translate="no">{titleOf(request.resourceName, titles)}</bdi>
+                    <bdi dir="auto" translate="no">
+                      {titleOf(request.resourceName, titles)}
+                    </bdi>
                   </span>
                 )}
               </dd>
               <dt>{t(isCleanupRequest ? 'Request source' : 'Requester')}</dt>
               <dd title={isCleanupRequest ? undefined : request.requester}>
-                {isCleanupRequest
-                  ? <TermWithInfo term="Cleanup registry" />
-                  : <bdi dir="auto" translate="no">{requesterNames.get(request.requester) ?? request.requester}</bdi>}
+                {isCleanupRequest ? (
+                  <TermWithInfo term="Cleanup registry" />
+                ) : (
+                  <bdi dir="auto" translate="no">
+                    {requesterNames.get(request.requester) ?? request.requester}
+                  </bdi>
+                )}
               </dd>
               <dt>{t(isCleanupRequest ? 'Approval team' : 'Owner team')}</dt>
-              <dd><bdi dir="auto">{approvalTeam}</bdi></dd>
+              <dd>
+                <bdi dir="auto">{approvalTeam}</bdi>
+              </dd>
               <dt>{t('Policy')}</dt>
-              <dd><bdi dir="ltr" translate="no">{JSON.stringify(request.policy)}</bdi></dd>
+              <dd>
+                <bdi dir="ltr" translate="no">
+                  {JSON.stringify(request.policy)}
+                </bdi>
+              </dd>
               <dt>{t('Workflow')}</dt>
               <dd>
                 {workflowUrl ? (
                   <Link to={workflowUrl} className="sc-link">
-                    <bdi dir="ltr" translate="no">{request.workflowName}</bdi>
+                    <bdi dir="ltr" translate="no">
+                      {request.workflowName}
+                    </bdi>
                   </Link>
                 ) : (
                   request.workflowName ?? '—'
                 )}
               </dd>
               <dt>{t('Phase')}</dt>
-              <dd><bdi dir="ltr" translate="no">{request.workflowPhase ?? '—'}</bdi></dd>
+              <dd>
+                <bdi dir="ltr" translate="no">
+                  {request.workflowPhase ?? '—'}
+                </bdi>
+              </dd>
               <dt>{t('Created')}</dt>
               <dd>{formatTs(request.createdAt, locale)}</dd>
               <dt>{t('Updated')}</dt>
@@ -588,14 +645,14 @@ export function RequestPage() {
                   these params, not `params` above. */}
               {request.internalAction &&
                 request.internalAction.name !== 'quota:set' && (
-                <>
-                  <dt>{t('Applied on approval')}</dt>
-                  <dd>
-                    <code>{request.internalAction.name}</code>
-                    <JsonTree data={request.internalAction.params} />
-                  </dd>
-                </>
-              )}
+                  <>
+                    <dt>{t('Applied on approval')}</dt>
+                    <dd>
+                      <code>{request.internalAction.name}</code>
+                      <JsonTree data={request.internalAction.params} />
+                    </dd>
+                  </>
+                )}
             </dl>
             {request.internalAction?.name === 'quota:set' && (
               <QuotaChange request={request} />
@@ -607,18 +664,24 @@ export function RequestPage() {
           <Card>
             <CardHeader
               title={t('Cleanup deletions')}
-              description={t('One approval authorizes all root DELETE requests. Each root handles its own children.')}
+              description={t(
+                'One approval authorizes all root DELETE requests. Each root handles its own children.',
+              )}
             />
             <CardBody>
               <div className="sc-table-wrap" id="cleanup-review">
                 <table className="sc-table">
                   <thead>
                     <tr>
-                      <th><TermWithInfo term="Root resource" /></th>
+                      <th>
+                        <TermWithInfo term="Root resource" />
+                      </th>
                       <th>{t('Type')}</th>
                       <th>{t('DELETE request')}</th>
                       <th>{t('State')}</th>
-                      <th><TermWithInfo term="Payload" /></th>
+                      <th>
+                        <TermWithInfo term="Payload" />
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -633,8 +696,16 @@ export function RequestPage() {
                             target.resourceName,
                           )}`}
                         >
-                          <td><bdi dir="auto" translate="no">{titleOf(target.resourceName, titles)}</bdi></td>
-                          <td><bdi dir="auto" translate="no">{target.resourceType}</bdi></td>
+                          <td>
+                            <bdi dir="auto" translate="no">
+                              {titleOf(target.resourceName, titles)}
+                            </bdi>
+                          </td>
+                          <td>
+                            <bdi dir="auto" translate="no">
+                              {target.resourceType}
+                            </bdi>
+                          </td>
                           <td>
                             {child ? (
                               <Link
@@ -649,13 +720,23 @@ export function RequestPage() {
                           </td>
                           <td>
                             {child
-                              ? stateBadge(child.state, child.ownerGroup, undefined, false, true, false, isHebrew)
+                              ? stateBadge(
+                                  child.state,
+                                  child.ownerGroup,
+                                  undefined,
+                                  false,
+                                  true,
+                                  false,
+                                  isHebrew,
+                                )
                               : t('Awaiting cleanup approval')}
                           </td>
                           <td>
                             {target.requestJson !== undefined ? (
                               <details>
-                                <summary>{t('Review captured payload')}</summary>
+                                <summary>
+                                  {t('Review captured payload')}
+                                </summary>
                                 <JsonTree data={target.requestJson} />
                               </details>
                             ) : (
@@ -673,7 +754,7 @@ export function RequestPage() {
         )}
         {isCleanupRequest && request.parentCleanupId && (
           <Card>
-          <CardHeader title={t('Cleanup approval')} />
+            <CardHeader title={t('Cleanup approval')} />
             <CardBody>
               {t('Authorized by')}{' '}
               <Link
@@ -694,7 +775,9 @@ export function RequestPage() {
               <EmptyState
                 sprite={HOURGLASS}
                 title={t('No decisions')}
-                hint={pending ? pendingHint : t('This request was never decided.')}
+                hint={
+                  pending ? pendingHint : t('This request was never decided.')
+                }
               />
             )}
             {request.approvals.map((a, i) => (
@@ -711,37 +794,37 @@ export function RequestPage() {
               mayAccessCleanup(request, myGroups, me, isAdmin) && (
                 <div style={{ marginTop: 14 }}>
                   <p>
-                    {t('Use Request DELETE above to send this cleanup to platform admins for approval.')}
+                    {t(
+                      'Use Request DELETE above to send this cleanup to platform admins for approval.',
+                    )}
                   </p>
                 </div>
               )}
-            {pending &&
-              canApprove &&
-              !request.cleanupKey && (
-                <div style={{ marginTop: 14 }}>
-                  <Input
-                    placeholder={t('Note (optional)')}
-                    value={note}
-                    onChange={e => setNote(e.target.value)}
-                  />
-                  <div className="sc-row" style={{ marginTop: 10 }}>
-                    <Button
-                      variant="primary"
-                      disabled={busy}
-                      onClick={() => decide('approve')}
-                    >
-                      {t('Approve')}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => decide('reject')}
-                    >
-                      {t('Reject')}
-                    </Button>
-                  </div>
+            {pending && canApprove && !request.cleanupKey && (
+              <div style={{ marginTop: 14 }}>
+                <Input
+                  placeholder={t('Note (optional)')}
+                  value={note}
+                  onChange={e => setNote(e.target.value)}
+                />
+                <div className="sc-row" style={{ marginTop: 10 }}>
+                  <Button
+                    variant="primary"
+                    disabled={busy}
+                    onClick={() => decide('approve')}
+                  >
+                    {t('Approve')}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => decide('reject')}
+                  >
+                    {t('Reject')}
+                  </Button>
                 </div>
-              )}
+              </div>
+            )}
             {pending && canApproveCleanup && (
               <div style={{ marginTop: 14 }}>
                 <Input
@@ -750,7 +833,9 @@ export function RequestPage() {
                   onChange={e => setNote(e.target.value)}
                 />
                 <p className="sc-muted">
-                  {t('Review the DELETE roots and captured payloads above, then use Approve DELETE at the top of the page.')}
+                  {t(
+                    'Review the DELETE roots and captured payloads above, then use Approve DELETE at the top of the page.',
+                  )}
                 </p>
                 <Button
                   variant="outline"
@@ -764,8 +849,12 @@ export function RequestPage() {
             {pending && !canApprove && (
               <div className="sc-muted" style={{ marginTop: 10 }}>
                 {isCleanupRequest
-                  ? t('Only platform admins can approve cleanup. The owning project can submit a DELETE request.')
-                  : t('Only the owning service team or an admin can decide this request.')}
+                  ? t(
+                      'Only platform admins can approve cleanup. The owning project can submit a DELETE request.',
+                    )
+                  : t(
+                      'Only the owning service team or an admin can decide this request.',
+                    )}
               </div>
             )}
             {!pending && isTerminal(request.state) && (
@@ -794,9 +883,7 @@ export function RequestPage() {
                 isAdmin={isAdmin}
                 groups={isCleanupRequest && !isAdmin ? [] : myGroups}
                 ownerGroup={
-                  isCleanupRequest && !isAdmin
-                    ? undefined
-                    : request.ownerGroup
+                  isCleanupRequest && !isAdmin ? undefined : request.ownerGroup
                 }
                 onResumed={load}
               />
@@ -812,14 +899,20 @@ export function RequestPage() {
                     {t('Workflow')} ·{' '}
                     {workflowUrl ? (
                       <Link to={workflowUrl} className="sc-link">
-                        <bdi dir="ltr" translate="no">{request.workflowName}</bdi>
+                        <bdi dir="ltr" translate="no">
+                          {request.workflowName}
+                        </bdi>
                       </Link>
                     ) : (
-                      <bdi dir="ltr" translate="no">{request.workflowName}</bdi>
+                      <bdi dir="ltr" translate="no">
+                        {request.workflowName}
+                      </bdi>
                     )}
                   </>
                 }
-                description={request.workflowPhase ? t(request.workflowPhase) : undefined}
+                description={
+                  request.workflowPhase ? t(request.workflowPhase) : undefined
+                }
                 action={
                   // Beside the direction picker, and present for as long as the
                   // run is: stopping used to live in the suspend panel, so it
@@ -839,9 +932,7 @@ export function RequestPage() {
                         <StopWorkflowButton
                           requestId={request.id}
                           isAdmin={isAdmin}
-                          groups={
-                            isCleanupRequest && !isAdmin ? [] : myGroups
-                          }
+                          groups={isCleanupRequest && !isAdmin ? [] : myGroups}
                           actor={me}
                           requester={request.requester}
                           ownerGroup={
@@ -897,7 +988,7 @@ export function RequestPage() {
                   <CardBody>
                     <GrafanaFrame
                       target={target}
-                title={`${t('Metrics for request')} #${request.id}`}
+                      title={`${t('Metrics for request')} #${request.id}`}
                       height={420}
                     />
                   </CardBody>
@@ -915,7 +1006,9 @@ export function RequestPage() {
             <Card>
               <CardHeader
                 title={t('Delete this request')}
-                description={t('Removes the request and its approval history. This cannot be undone.')}
+                description={t(
+                  'Removes the request and its approval history. This cannot be undone.',
+                )}
               />
               <CardBody>
                 {confirmDelete ? (
@@ -973,7 +1066,9 @@ export function RequestPage() {
         }
       >
         <p>
-          {t('By pressing DELETE, you approve deletion of the resources below and start their DELETE workflows. Confirm that you reviewed each resource and its captured payload.')}
+          {t(
+            'By pressing DELETE, you approve deletion of the resources below and start their DELETE workflows. Confirm that you reviewed each resource and its captured payload.',
+          )}
         </p>
         {request.cleanupTargets?.length ? (
           <ul className="sc-cleanup-confirm-list">
@@ -981,7 +1076,11 @@ export function RequestPage() {
               <li key={target.resourceName}>
                 <div>
                   <bdi>{titleOf(target.resourceName, titles)}</bdi>
-                  <span className="sc-muted"><bdi dir="auto" translate="no">{target.resourceType}</bdi></span>
+                  <span className="sc-muted">
+                    <bdi dir="auto" translate="no">
+                      {target.resourceType}
+                    </bdi>
+                  </span>
                 </div>
                 <Link
                   to={`#cleanup-target-${encodeURIComponent(
@@ -996,7 +1095,9 @@ export function RequestPage() {
             ))}
           </ul>
         ) : (
-          <p className="sc-muted">{t('Review the cleanup details before deleting.')}</p>
+          <p className="sc-muted">
+            {t('Review the cleanup details before deleting.')}
+          </p>
         )}
         <label className="sc-cleanup-confirm-check">
           <input
@@ -1004,9 +1105,12 @@ export function RequestPage() {
             checked={cleanupReviewConfirmed}
             onChange={event => setCleanupReviewConfirmed(event.target.checked)}
           />
-          <span>{t('I reviewed the resources and their DELETE payloads.')}</span>
+          <span>
+            {t('I reviewed the resources and their DELETE payloads.')}
+          </span>
         </label>
       </Dialog>
     </Page>
   );
 }
+// platform-ai-v291-live-ui-sync
