@@ -62,3 +62,5 @@ A manual pass over the review matrix's code-level rules (which renders cannot sh
 ## Validation and ownership
 
 `yarn tsc`, `yarn lint:all`, `yarn test` and `yarn build:all` pass. A frontend maintainer owns the chat styles (`backstage/plugins/ai-chat/src/chat.css`, `DraftWorkspaceV302.css`); the designer reviews the type-role and radius mapping.
+
+**Conformance of the remaining items.** None is a deviation from the written rules. Catalog and template-author text keeps its source language under `bilingual-he-en.md` (names, refs and IDs keep their source text; catalog-owned content depends on its own translations). Backstage's "View Source" link is a header action, and `pluto-design-system.md` lets navigation icons and header actions "retain their own roles". The resource page has the "one visible, text-only page title" that rule asks for (32px, Backstage's `Header`); only its element level is Backstage's `h2`, which the product owner accepted.
