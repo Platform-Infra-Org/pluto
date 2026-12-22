@@ -1,0 +1,12 @@
+node_modules
+.git
+.env
+.env.*
+!.env.example
+*.log
+coverage
+.DS_Store
+kubernetes
+README*.md
+test
+scripts

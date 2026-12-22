@@ -1,0 +1,152 @@
+{{- if .Values.mcp.enabled }}
+{{- $mcp := .Values.mcp }}
+{{- $name := include "platform.mcp.fullname" . }}
+{{- $host := include "platform.mcp.hostname" . }}
+{{- if eq (include "platform.name" .) "pluto-universal-mcp" }}
+{{- fail "nameOverride must distinguish the Pluto and MCP pod selectors" }}
+{{- end }}
+{{- if not (regexMatch `^https://[^/?#@[:space:]]+/?$` $mcp.backstageUrl) }}
+{{- fail "mcp.backstageUrl must be an HTTPS origin reachable by MCP" }}
+{{- end }}
+{{- if not $mcp.backstageEgress }}
+{{- fail "mcp.backstageEgress must explicitly allow the HTTPS route to Backstage" }}
+{{- end }}
+{{- if lt (int $mcp.replicaCount) 1 }}
+{{- fail "mcp.replicaCount must be at least 1" }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "platform.mcp.selectorLabels" . | nindent 4 }}
+spec:
+  replicas: {{ $mcp.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "platform.mcp.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "platform.mcp.selectorLabels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $mcp.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    {{- include "platform.mcp.selectorLabels" . | nindent 20 }}
+      containers:
+        - name: mcp
+          image: {{ printf "%s:%s" (required "mcp.image.repository is required" $mcp.image.repository) (required "mcp.image.tag is required" $mcp.image.tag) | quote }}
+          imagePullPolicy: {{ $mcp.image.pullPolicy }}
+          ports:
+            - name: https
+              containerPort: 3443
+          env:
+            - { name: MCP_DEPLOYMENT_MODE, value: production }
+            - { name: NODE_ENV, value: production }
+            - { name: HOST, value: "0.0.0.0" }
+            - { name: PORT, value: "3443" }
+            - name: BACKSTAGE_BASE_URL
+              value: {{ $mcp.backstageUrl | quote }}
+            - name: MCP_ALLOWED_HOSTS
+              value: {{ printf "%s,%s:443" $host $host | quote }}
+            - name: BACKSTAGE_PROXY_ALLOWLIST
+              value: {{ $mcp.proxyAllowlist | quote }}
+            - { name: MCP_ENABLE_METRICS, value: "0" }
+            - { name: MCP_DIAGNOSTICS_DEEP_READ, value: "0" }
+            - { name: TLS_CERT_FILE, value: /run/tls/tls.crt }
+            - { name: TLS_KEY_FILE, value: /run/tls/tls.key }
+            - { name: NODE_EXTRA_CA_CERTS, value: /run/ca/ca.crt }
+          volumeMounts:
+            - { name: tls, mountPath: /run/tls, readOnly: true }
+            - { name: ca, mountPath: /run/ca, readOnly: true }
+          startupProbe:
+            httpGet: { scheme: HTTPS, path: /healthz, port: https }
+            failureThreshold: 15
+            periodSeconds: 2
+          readinessProbe:
+            httpGet: { scheme: HTTPS, path: /readyz, port: https }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { scheme: HTTPS, path: /healthz, port: https }
+            periodSeconds: 15
+          resources:
+            {{- toYaml $mcp.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+      volumes:
+        - name: tls
+          secret:
+            secretName: {{ required "mcp.tlsSecret is required" $mcp.tlsSecret | quote }}
+        - name: ca
+          configMap:
+            name: {{ required "mcp.caConfigMap is required" $mcp.caConfigMap | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "platform.mcp.selectorLabels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "platform.mcp.selectorLabels" . | nindent 4 }}
+  ports:
+    - { name: https, port: 443, targetPort: https }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "platform.mcp.selectorLabels" . | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "platform.selectorLabels" . | nindent 14 }}
+      ports:
+        - { protocol: TCP, port: 3443 }
+  egress:
+    - to:
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels: { k8s-app: kube-dns }
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    {{- toYaml $mcp.backstageEgress | nindent 4 }}
+{{- if and $mcp.podDisruptionBudget.enabled (gt (int $mcp.replicaCount) 1) }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+spec:
+  minAvailable: {{ $mcp.podDisruptionBudget.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "platform.mcp.selectorLabels" . | nindent 6 }}
+{{- end }}
+{{- end }}

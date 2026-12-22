@@ -36,6 +36,14 @@ Check it came up:
 NOTE: platform.secrets.enabled is false, so no Role was created and requests
 that declare a secrets.schema will be refused.
 {{- end }}
+{{- if .Values.mcp.enabled }}
+
+MCP (private HTTPS): https://{{ include "platform.mcp.hostname" . }}/mcp
+  Replicas: {{ .Values.mcp.replicaCount }}
+  kubectl -n {{ .Release.Namespace }} rollout status deploy/{{ include "platform.mcp.fullname" . }}
+  Ensure the TLS Secret and CA ConfigMap exist and Backstage can reach MCP.
+  Complete user-token delegation review before production use.
+{{- end }}
 {{- if eq .Values.image.repository "ghcr.io/owner/repo/backstage" }}
 
 WARNING: image.repository is still the placeholder. Set it to your registry.

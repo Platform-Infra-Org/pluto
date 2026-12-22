@@ -1,0 +1,130 @@
+name: mcp
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ['pluto-universal-mcp/**', '.github/workflows/mcp.yml']
+  push:
+    branches: [main]
+    paths: ['pluto-universal-mcp/**', '.github/workflows/mcp.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: pluto-universal-mcp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: pluto-universal-mcp/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - name: Build MCP image
+        uses: docker/build-push-action@v6
+        with:
+          context: pluto-universal-mcp
+          push: false
+          tags: pluto-universal-mcp:check
+
+  release:
+    if: github.event_name == 'push'
+    needs: checks
+    runs-on: ubuntu-latest
+    concurrency:
+      group: mcp-release-main
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Compute independent MCP version
+        id: version
+        run: |
+          git fetch origin --tags
+          latest="$(git for-each-ref --count=1 --sort=-version:refname --format='%(refname:short)' 'refs/tags/mcp-v*')"
+          if [ -n "$latest" ]; then
+            if ! git merge-base --is-ancestor "$latest" HEAD; then
+              echo 'MCP release already superseded by a newer revision.'
+              exit 0
+            fi
+            if git diff --quiet "$latest" HEAD -- pluto-universal-mcp; then
+              echo 'No MCP source changes since the previous release.'
+              exit 0
+            fi
+            IFS=. read -r major minor patch <<< "${latest#mcp-v}"
+            subjects="$(git log --no-merges --format=%s "$latest..HEAD" -- pluto-universal-mcp)"
+            if grep -qE '^[a-z]+(\([^)]*\))?!:' <<< "$subjects"; then
+              version="$((major + 1)).0.0"
+            elif grep -qE '^feat(\([^)]*\))?:' <<< "$subjects"; then
+              version="$major.$((minor + 1)).0"
+            else
+              version="$major.$minor.$((patch + 1))"
+            fi
+          else
+            version="$(node -p 'require("./pluto-universal-mcp/package.json").version')"
+          fi
+          repo="$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')"
+          echo "image=ghcr.io/${repo}/pluto-universal-mcp" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=mcp-v$version" >> "$GITHUB_OUTPUT"
+      - name: Log in to GHCR
+        if: steps.version.outputs.version != ''
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push the MCP image
+        if: steps.version.outputs.version != ''
+        id: image
+        uses: docker/build-push-action@v6
+        with:
+          context: pluto-universal-mcp
+          push: true
+          tags: ${{ steps.version.outputs.image }}:${{ steps.version.outputs.version }}
+          build-args: MCP_VERSION=${{ steps.version.outputs.version }}
+          labels: |
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+      - name: Attest MCP build provenance
+        if: steps.version.outputs.version != ''
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ steps.version.outputs.image }}
+          subject-digest: ${{ steps.image.outputs.digest }}
+          push-to-registry: true
+      - name: Create MCP tag
+        if: steps.version.outputs.version != ''
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git tag -a "$TAG" -m "Release $TAG"
+          git push origin "$TAG"
+      - name: Create MCP release
+        if: steps.version.outputs.version != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: Pluto Universal MCP ${{ steps.version.outputs.version }}
+          make_latest: false
+          body: |
+            Separate MCP container: `${{ steps.version.outputs.image }}:${{ steps.version.outputs.version }}`
+            See pluto-universal-mcp/SECURITY.md for production deployment gates.

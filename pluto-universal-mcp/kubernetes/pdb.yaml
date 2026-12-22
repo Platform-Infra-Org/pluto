@@ -1,0 +1,7 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: pluto-universal-mcp}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app: pluto-universal-mcp}

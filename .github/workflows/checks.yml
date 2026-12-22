@@ -5,7 +5,9 @@ name: checks
 on:
   push:
     branches: [main]
+    paths-ignore: ['pluto-universal-mcp/**', '.github/workflows/mcp.yml']
   pull_request:
+    paths-ignore: ['pluto-universal-mcp/**', '.github/workflows/mcp.yml']
 
 permissions:
   contents: read

@@ -1,0 +1,22 @@
+{
+  "name": "pluto-universal-mcp",
+  "version": "0.9.5",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/http.mjs",
+    "test": "node --test test/*.test.mjs",
+    "check": "node --check src/template-policy.mjs && node --check src/runtime-config.mjs && node --check src/http-core.mjs && node --check src/schema-revision.mjs && node --check src/schema-safety.mjs && node --check src/traffic-guard.mjs && node --check src/telemetry.mjs && node --check src/auth-context.mjs && node --check src/auth-guard.mjs && node --check src/self-service.mjs && node --check src/request-diagnostics.mjs && node --check src/server.mjs && node --check src/http.mjs && node --check src/backstage-client.mjs && node --check src/form-schema.mjs && node --check src/tree-options.mjs && node --check src/stdio.mjs && node --check scripts/smoke-guard.mjs && node --check scripts/inspect-dynamic.mjs",
+    "diagnose:provider": "node scripts/diagnose-provider.mjs",
+    "smoke:guard": "node scripts/smoke-guard.mjs",
+    "smoke:health": "node scripts/smoke-health.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.4.0",
+    "@modelcontextprotocol/node": "2.1.2",
+    "zod": "4.2.0"
+  }
+}

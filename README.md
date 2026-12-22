@@ -51,6 +51,8 @@ backstage/                     The Backstage app (the product)
   plugins/                     The platform plugins (see below)
   app-config*.yaml             Config (dev + production split)
 
+pluto-universal-mcp/           Independent MCP server, npm tests and Dockerfile
+
 docs/, mkdocs.yml              The documentation site (Diátaxis)
 
 deploy/prod/helm/platform      PRODUCTION: the Helm chart, and the only thing
@@ -102,6 +104,28 @@ yarn start
 
 Frontend on **:3000**, backend on **:7007**. The frontend is what you open; the
 backend serves the API and, in production, the built frontend too.
+
+For AI/MCP development, start the separate MCP process in another terminal
+from the repository root:
+
+```bash
+cd pluto-universal-mcp
+npm ci
+npm start
+```
+
+Set `MCP_URL=http://127.0.0.1:3100/mcp` in the Backstage backend environment.
+The AI provider credentials also belong to Backstage. See the
+[MCP README](pluto-universal-mcp/README.md) and [Helm chart](deploy/prod/helm/platform/README.md#optional-pluto-universal-mcp).
+
+The two components release independently. Changes under `pluto-universal-mcp/`
+run the MCP workflow, publish the `pluto-universal-mcp` image and use Git tags
+`mcp-vX.Y.Z`. Pluto retains its `backstage` image and `vX.Y.Z` Git tags. A change
+to both components runs both release streams. Pin each image version separately
+in Helm. The first MCP release uses its package version; subsequent releases
+bump from the last MCP tag using conventional commits (patch by default).
+If branch protection requires both workflows, configure a path-aware required
+check policy so a skipped workflow does not block an unrelated PR.
 
 To run the **production image** instead of the dev build — same dev stack, one
 container on :7007, minified bundle — use `bash scripts/prod-image-up.sh`. See
