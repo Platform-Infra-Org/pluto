@@ -11,6 +11,7 @@ import type {
   DiscoveryService,
   UserInfoService,
 } from '@backstage/backend-plugin-api';
+import { NotAllowedError } from '@backstage/errors';
 import type { Transport } from './backstageClient';
 
 /** The plugins the tools read. Anything else is refused before a token exists. */
@@ -83,8 +84,10 @@ export function createToolTransport(opts: {
     }
     if (!response.ok) {
       await response.body?.cancel().catch(() => {});
+      // NotAllowedError, so the actions registry answers 403 rather than 500:
+      // an MCP client then sees "not allowed", not a server fault.
       if (response.status === 401 || response.status === 403)
-        throw new Error(
+        throw new NotAllowedError(
           `Backstage returned ${response.status}. Check the authenticated user's token/permissions; do not use an admin bypass.`,
         );
       throw new Error(`Backstage GET ${path} returned HTTP ${response.status}`);

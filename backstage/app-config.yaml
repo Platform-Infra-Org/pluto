@@ -251,10 +251,12 @@ backend:
       password: backstage
   # see https://backstage.io/docs/ai/mcp-actions#actions-configuration for more details
   actions:
+    # What /api/mcp-actions/v1 offers to MCP clients (Claude, IDEs). Only
+    # read-only tools: the catalog and scaffolder sources would hand any
+    # signed-in user's client register/unregister-entity and execute-template,
+    # i.e. writes with no human confirmation. Writes go through Pluto's UI.
     pluginSources:
-      - auth
-      - catalog
-      - scaffolder
+      - auth # who-am-i
       - ai-chat # the AI chat's read-only tools (plugins/ai-chat-backend/src/tools)
   # workingDirectory: /tmp # Use this to configure a working directory for the scaffolder, defaults to the OS temp-dir
 
