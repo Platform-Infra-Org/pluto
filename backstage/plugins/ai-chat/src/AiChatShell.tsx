@@ -1,5 +1,16 @@
+/* eslint-disable jsx-a11y/no-noninteractive-element-interactions,
+                  jsx-a11y/no-noninteractive-tabindex --
+   The resize handle is an ARIA window splitter (role="separator", focusable,
+   arrow keys), the same documented pattern as the sidebar's in CustomNav.tsx;
+   jsx-a11y cannot tell a splitter from a plain separator. */
 import { useAiLanguage } from './language';
-import { useCallback, useEffect, useState } from 'react';
+import {
+  KeyboardEvent as ReactKeyboardEvent,
+  PointerEvent as ReactPointerEvent,
+  useCallback,
+  useEffect,
+  useState,
+} from 'react';
 import {
   discoveryApiRef,
   fetchApiRef,
@@ -9,6 +20,17 @@ import { AiChatPage } from './AiChatPage';
 import { PlatformBrandTile } from './PlatformBrandTile';
 import './chat.css';
 
+/** Drawer width bounds in px; the maximum is also capped at 60% of the viewport. */
+export const DRAWER_MIN = 360;
+export const DRAWER_DEFAULT = 472;
+const DRAWER_MAX = 960;
+const WIDTH_KEY = 'platform-ai-w';
+
+export function clampDrawerWidth(px: number, viewport: number) {
+  const max = Math.max(DRAWER_MIN, Math.min(DRAWER_MAX, viewport * 0.6));
+  return Math.round(Math.min(max, Math.max(DRAWER_MIN, px)));
+}
+
 export interface ChatAvailability {
   enabled: boolean;
   configured: boolean;
@@ -17,11 +39,56 @@ export interface ChatAvailability {
 
 /** Mounted once at app-root level, so SPA navigation does not remount the chat. */
 export function AiChatShell() {
-  const { copy } = useAiLanguage();
+  const { copy, isHebrew } = useAiLanguage();
   const discovery = useApi(discoveryApiRef),
     fetchApi = useApi(fetchApiRef);
   const [enabled, setEnabled] = useState(false);
   const [open, setOpen] = useState(false);
+  const [width, setWidth] = useState(() => {
+    try {
+      const stored = Number(localStorage.getItem(WIDTH_KEY));
+      return stored > 0 ? stored : DRAWER_DEFAULT;
+    } catch {
+      return DRAWER_DEFAULT;
+    }
+  });
+  const [dragging, setDragging] = useState(false);
+  const resize = (px: number) =>
+    setWidth(clampDrawerWidth(px, window.innerWidth));
+  useEffect(() => {
+    try {
+      localStorage.setItem(WIDTH_KEY, String(width));
+    } catch {
+      /* storage disabled: the width just isn't remembered */
+    }
+  }, [width]);
+  // The drawer sits on the inline-end edge, so its handle is on the
+  // inline-start one: dragging toward the page widens it.
+  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDragging(true);
+  };
+  const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (dragging) resize(isHebrew ? e.clientX : window.innerWidth - e.clientX);
+  };
+  const endDrag = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!dragging) return;
+    e.currentTarget.releasePointerCapture(e.pointerId);
+    setDragging(false);
+  };
+  const onResizeKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const step = e.shiftKey ? 32 : 8;
+    // Arrow toward the page widens the drawer: left in English, right in Hebrew.
+    const widen = isHebrew ? 'ArrowRight' : 'ArrowLeft';
+    const narrow = isHebrew ? 'ArrowLeft' : 'ArrowRight';
+    if (e.key === widen) resize(width + step);
+    else if (e.key === narrow) resize(width - step);
+    else if (e.key === 'Home') resize(DRAWER_MIN);
+    else if (e.key === 'End') resize(Number.MAX_SAFE_INTEGER);
+    else return;
+    e.preventDefault();
+  };
   const refresh = useCallback(async () => {
     try {
       const base = await discovery.getBaseUrl('ai-chat');
@@ -95,10 +162,32 @@ export function AiChatShell() {
         </button>
       )}
       <aside
-        className={`platform-ai-drawer${open ? ' is-open' : ''}`}
+        className={`platform-ai-drawer${open ? ' is-open' : ''}${
+          dragging ? ' is-resizing' : ''
+        }`}
         aria-label={copy('Platform assistant', 'עוזר הפלטפורמה')}
         aria-hidden={!open}
+        style={{ ['--ai-drawer-w' as string]: `${width}px` }}
       >
+        <div
+          className="platform-ai-resize"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={copy('Resize assistant', 'שינוי רוחב העוזר')}
+          aria-valuenow={width}
+          aria-valuemin={DRAWER_MIN}
+          tabIndex={open ? 0 : -1}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
+          onKeyDown={onResizeKey}
+          onDoubleClick={() => resize(DRAWER_DEFAULT)}
+          title={copy(
+            'Drag to resize — double-click to reset',
+            'גרירה לשינוי הרוחב, לחיצה כפולה לאיפוס',
+          )}
+        />
         <header className="platform-ai-drawer-top">
           <PlatformBrandTile size="header" />
           <div className="platform-ai-brand-copy">

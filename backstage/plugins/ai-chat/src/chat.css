@@ -95,7 +95,8 @@
   top: 0;
   inset-inline-end: 0;
   bottom: 0;
-  width: min(472px, 100vw);
+  /* Set by the resize handle (AiChatShell.tsx); capped at 60% of the page. */
+  width: min(var(--ai-drawer-w, 472px), max(360px, 60vw), 100vw);
   display: flex;
   flex-direction: column;
   visibility: hidden;
@@ -108,6 +109,32 @@
   overflow: hidden;
   isolation: isolate;
   transition: transform 0.24s steps(4), visibility 0.24s;
+}
+.platform-ai-resize {
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.platform-ai-resize:hover,
+.platform-ai-resize:focus-visible,
+.platform-ai-drawer.is-resizing .platform-ai-resize {
+  background: linear-gradient(
+    90deg,
+    transparent 2px,
+    var(--ai-primary) 2px 4px,
+    transparent 4px
+  );
+}
+.platform-ai-resize:focus-visible {
+  outline: 2px solid hsl(var(--sc-ring));
+  outline-offset: -2px;
+}
+.platform-ai-drawer.is-resizing {
+  user-select: none;
 }
 .platform-ai-drawer.is-open {
   transform: translateX(0);
@@ -931,6 +958,9 @@
 @media (max-width: 520px) {
   .platform-ai-drawer {
     width: 100vw;
+  }
+  .platform-ai-resize {
+    display: none;
   }
   .platform-ai-launcher {
     inset-inline-end: var(--sc-space-4);
