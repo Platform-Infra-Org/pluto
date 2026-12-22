@@ -1,0 +1,3 @@
+interface:
+  display_name: "Pluto UI Implementation"
+  short_description: "Implement Pluto UI from its shared design system"

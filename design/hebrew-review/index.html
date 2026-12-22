@@ -1,0 +1,1329 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pluto — Hebrew &amp; English UI Audit &amp; Decision Examples</title>
+  <style>
+    @font-face {
+      font-family: 'Mona Sans VF';
+      src: url('../../backstage/packages/app/public/fonts/mona-sans-vf.woff2') format('woff2');
+      font-weight: 200 900;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Heebo';
+      src: url('../../backstage/packages/app/public/fonts/heebo.woff2') format('woff2');
+      font-weight: 100 900;
+      font-display: swap;
+    }
+
+    :root {
+      --bg: #f6f8fa;
+      --surface: #ffffff;
+      --surface-subtle: #f3f5f8;
+      --border: #d0d7de;
+      --border-strong: #bcc5cf;
+      --text: #1f2328;
+      --muted: #59636e;
+      --primary: #0969da;
+      --primary-fg: #ffffff;
+      --primary-soft: rgba(9, 105, 218, 0.1);
+      --danger: #cf222e;
+      --danger-text: #a40e26;
+      --danger-soft: rgba(207, 34, 46, 0.1);
+      --warn: #9a6700;
+      --warn-border: #d4a72c;
+      --warn-soft: rgba(212, 167, 44, 0.15);
+      --ok: #1a7f37;
+      --ok-soft: rgba(26, 127, 55, 0.12);
+      --font-ui: 'Mona Sans VF', 'Heebo', system-ui, -apple-system, sans-serif;
+      --font-mono: ui-monospace, 'SF Mono', Consolas, monospace;
+      --radius: 12px;
+      --radius-sm: 8px;
+    }
+
+    :root[data-theme='dark'] {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface-subtle: #1c2128;
+      --border: #30363d;
+      --border-strong: #484f58;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --primary: #2f81f7;
+      --primary-fg: #ffffff;
+      --primary-soft: rgba(47, 129, 247, 0.16);
+      --danger: #f85149;
+      --danger-text: #ff7b72;
+      --danger-soft: rgba(248, 81, 73, 0.15);
+      --warn: #e3b341;
+      --warn-border: #d29922;
+      --warn-soft: rgba(210, 153, 34, 0.16);
+      --ok: #3fb950;
+      --ok-soft: rgba(63, 185, 80, 0.16);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 400 15px/1.55 var(--font-ui);
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .topbar h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .topbar-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .pill-btn {
+      font: 600 13px/1 var(--font-ui);
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .pill-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-fg);
+    }
+
+    .toc {
+      max-width: 1320px;
+      margin: 20px auto 0;
+      padding: 0 24px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .toc a {
+      text-decoration: none;
+      font: 500 13px/1.2 var(--font-ui);
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+    }
+    .toc a:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    main {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 20px 24px 80px;
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+
+    .section-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .section-head {
+      padding: 18px 24px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-subtle);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .section-head h2 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+    }
+    .section-head .file-ref {
+      font: 400 12px/1.4 var(--font-mono);
+      color: var(--muted);
+    }
+    .section-note {
+      padding: 12px 24px;
+      border-bottom: 1px solid var(--border);
+      font-size: 14px;
+      color: var(--muted);
+      background: var(--surface);
+    }
+
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+      gap: 0;
+    }
+    .compare-col {
+      padding: 20px 24px;
+      border-inline-end: 1px solid var(--border);
+    }
+    .compare-col:last-child { border-inline-end: 0; }
+    .col-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font: 700 12px/1 var(--font-ui);
+      padding: 5px 10px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+    .col-tag.bad {
+      background: var(--danger-soft);
+      color: var(--danger-text);
+    }
+    .col-tag.opt-a {
+      background: var(--ok-soft);
+      color: var(--ok);
+    }
+    .col-tag.opt-b {
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    /* Simulated Pluto UI primitives */
+    .pluto-card {
+      border: 2px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .pluto-h3 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 650;
+    }
+    .muted { color: var(--muted); font-size: 13px; }
+    .mono { font-family: var(--font-mono); font-size: 12.5px; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 24px;
+      padding: 0 9px;
+      border-radius: 999px;
+      font: 600 12px/16px var(--font-ui);
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .badge-warn { background: var(--warn-soft); color: var(--warn); border-color: var(--warn-border); }
+    .badge-ok { background: var(--ok-soft); color: var(--ok); }
+    .badge-danger { background: var(--danger-soft); color: var(--danger-text); }
+    .badge-neutral { background: var(--surface-subtle); color: var(--text); border-color: var(--border); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 14px;
+      border-radius: var(--radius-sm);
+      font: 600 13.5px/1 var(--font-ui);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+    }
+    .btn-primary { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
+    .btn-danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    .info-dot {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      font: 700 11px/1 var(--font-ui);
+      color: var(--muted);
+      cursor: help;
+      vertical-align: middle;
+      margin-inline-start: 3px;
+    }
+
+    table.pluto-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+    table.pluto-table th, table.pluto-table td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: start;
+      vertical-align: top;
+    }
+    table.pluto-table th {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--surface-subtle);
+    }
+    table.pluto-table.broken-th th { text-align: left; }
+
+    .callout-issue {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-subtle);
+      border-inline-start: 3px solid var(--danger);
+      font-size: 13px;
+      color: var(--text);
+    }
+    .callout-issue ul { margin: 4px 0 0; padding-inline-start: 18px; }
+    .callout-good {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-subtle);
+      border-inline-start: 3px solid var(--ok);
+      font-size: 13px;
+    }
+
+    /* Form mock */
+    .scaffolder-tabs {
+      display: flex;
+      gap: 14px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+      font-size: 13px;
+      color: var(--muted);
+      overflow-x: auto;
+    }
+    .scaffolder-tabs .tab-active {
+      color: var(--primary);
+      font-weight: 600;
+      border-bottom: 2px solid var(--primary);
+      padding-bottom: 6px;
+      margin-bottom: -9px;
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font: 600 13.5px/1.3 var(--font-ui); }
+    .field input, .field select, .field textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      color: var(--text);
+      font: 400 14px/1.4 var(--font-ui);
+    }
+    .field-error { color: var(--danger-text); font-size: 12.5px; }
+
+    /* Quota ring mock */
+    .ring-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+    }
+    .ring-box {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .ring-circle {
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      border: 9px solid var(--surface-subtle);
+      border-top-color: var(--primary);
+      border-inline-end-color: var(--primary);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 6px;
+    }
+    .ring-val { font-size: 22px; font-weight: 700; line-height: 1.1; }
+    .ring-sub { font-size: 11px; color: var(--muted); line-height: 1.25; }
+    .quota-input-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .quota-current-narrow {
+      width: 96px;
+      flex: none;
+      font-size: 12px;
+      color: var(--muted);
+      border: 1px dashed var(--danger);
+      padding: 2px 4px;
+    }
+    .quota-current-good {
+      min-width: 118px;
+      flex: none;
+      font-size: 12.5px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    /* Suspend & Pod logs mock */
+    .suspend-broken {
+      border-left: 3px solid var(--warn-border);
+      padding-left: 12px;
+    }
+    .suspend-fixed {
+      border-inline-start: 3px solid var(--warn-border);
+      padding-inline-start: 12px;
+    }
+    .pod-log-box {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: #0d1117;
+      color: #e6edf3;
+      font: 400 12px/1.6 var(--font-mono);
+      overflow-x: auto;
+    }
+    .pod-log-lines {
+      display: flex;
+    }
+    .pod-log-gutter-broken {
+      padding: 8px;
+      color: #8b949e;
+      border-right: 1px solid #30363d;
+      user-select: none;
+      margin: 0;
+    }
+    .pod-log-gutter-fixed {
+      padding: 8px;
+      color: #8b949e;
+      border-right: 1px solid #30363d;
+      user-select: none;
+      margin: 0;
+    }
+    .pod-log-code {
+      padding: 8px 10px;
+      margin: 0;
+      white-space: pre;
+    }
+
+    /* Cleanup warning mock */
+    .cleanup-box {
+      border: 1px solid var(--danger);
+      border-inline-start: 4px solid var(--danger);
+      background: var(--danger-soft);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      font-size: 13.5px;
+    }
+
+    /* Admin tree mock */
+    .tree-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 6px;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    .tree-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 4px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      font: 700 11px/1 var(--font-mono);
+    }
+
+    /* Decision matrix */
+    .decision-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    .decision-table th, .decision-table td {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      text-align: start;
+      vertical-align: top;
+    }
+    .decision-table th {
+      background: var(--surface-subtle);
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .hl-bad {
+      background: var(--danger-soft);
+      color: var(--danger-text);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+    .hl-good {
+      background: var(--ok-soft);
+      color: var(--ok);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+
+    .catalog-card-mock {
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .dl-grid {
+      display: grid;
+      grid-template-columns: 165px 1fr;
+      gap: 6px 12px;
+      font-size: 13.5px;
+      margin: 0;
+    }
+    .dl-grid dt { color: var(--muted); font-weight: 500; }
+    .dl-grid dd { margin: 0; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <h1>
+      <span>Pluto — בדיקת שילוב עברית ואנגלית בממשק</span>
+      <span class="badge badge-neutral"><bdi dir="ltr">Mock UI Review</bdi></span>
+    </h1>
+    <div class="topbar-controls">
+      <button type="button" class="pill-btn active" id="btn-light" onclick="setTheme('light')">מצב בהיר (Light)</button>
+      <button type="button" class="pill-btn" id="btn-dark" onclick="setTheme('dark')">מצב כהה (Dark)</button>
+    </div>
+  </header>
+
+  <nav class="toc" aria-label="קפיצה לדוגמאות">
+    <a href="#ex-1">1. טבלת בקשות וסטטוסים</a>
+    <a href="#ex-2">2. פרטי בקשה ומחיקת ניקוי</a>
+    <a href="#ex-3">3. טופסי Scaffolder מעורבבים</a>
+    <a href="#ex-4">4. מכסות וטבעות Quota</a>
+    <a href="#ex-5">5. קטלוג בקשות</a>
+    <a href="#ex-6">6. עמוד הבית ונתיבים הפוכים</a>
+    <a href="#ex-7">7. Workflow ולוגים של Pod</a>
+    <a href="#ex-8">8. עמודי Admin ב-RTL שבור</a>
+    <a href="#ex-9">9. הגדרות וניהול משאב</a>
+    <a href="#ex-10">10. טבלת מונחים להחלטה</a>
+  </nav>
+
+  <main>
+    <!-- EXAMPLE 1: REQUESTS TABLE -->
+    <section class="section-card" id="ex-1">
+      <div class="section-head">
+        <h2>1. טבלת בקשות (<bdi dir="ltr">/requests</bdi>) — סטטוסים, כותרות עמודות ו־<bdi dir="ltr">3 resources</bdi></h2>
+        <span class="file-ref"><bdi dir="ltr">RequestsPage.tsx:54,101-108,478-552</bdi></span>
+      </div>
+      <div class="section-note">
+        שילוב של כותרת אנגלית (<bdi dir="ltr">ID</bdi>), סטטוס <bdi dir="ltr">SCREAMING_SNAKE_CASE</bdi> לצד עברית, מפתח תרגום חסר (<bdi dir="ltr">resources</bdi>), ו־<bdi dir="ltr">Admins</bdi> לא מתורגם.
+      </div>
+      <div class="compare-grid">
+        <div class="compare-col">
+          <span class="col-tag bad">כיום באפליקציה</span>
+          <div class="pluto-card">
+            <div class="btn-row">
+              <select style="padding:6px 10px;border-radius:8px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);font:inherit;">
+                <option>כל המצבים</option>
+                <option>PENDING_APPROVAL</option>
+                <option>IN_PROGRESS</option>
+                <option>SUCCEEDED</option>
+                <option>FAILED</option>
+              </select>
+              <span class="muted">סינון מצבים מציג ערכים גולמיים באנגלית</span>
+            </div>
+            <table class="pluto-table">
+              <thead>
+                <tr>
+                  <th><span class="hl-bad">ID</span></th>
+                  <th>משאב</th>
+                  <th>מצב</th>
+                  <th><span class="hl-bad">קטגוריה</span></th>
+                  <th>מבקש</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="mono">#104</td>
+                  <td>
+                    <strong><bdi dir="ltr">Orders Database (primary)</bdi></strong><br />
+                    <span class="muted hl-bad">3 resources</span>
+                  </td>
+                  <td>
+                    <span class="badge badge-warn"><bdi dir="ltr">PENDING_APPROVAL</bdi></span><br />
+                    <span class="muted">אצל <span class="hl-bad">Admins</span></span>
+                  </td>
+                  <td>יצירה</td>
+                  <td><bdi dir="ltr">dana.cohen</bdi></td>
+                </tr>
+                <tr>
+                  <td class="mono">#103</td>
+                  <td><strong><bdi dir="ltr">client-portal-vm</bdi></strong></td>
+                  <td>
+                    <span class="badge badge-danger"><bdi dir="ltr">FAILED</bdi></span><br />
+                    <span class="muted">ממתינה לבקשת <span class="hl-bad">DELETE</span></span>
+                  </td>
+                  <td>מחיקה</td>
+                  <td><bdi dir="ltr">user:default/ori</bdi></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout-issue">
+            <strong>מה לא נראה טוב:</strong>
+            <ul>
+              <li><code>t('resources')</code> חסר במילון → מציג <strong>3 resources</strong> בתוך טבלה עברית.</li>
+              <li><strong>אצל Admins</strong> — ברירת המחדל באנגלית במקום ״מנהלי פלטפורמה״.</li>
+              <li><strong>קטגוריה</strong> מבלבל כי העמודה מציגה יצירה/מחיקה/עדכון (לא קטגוריית תבנית).</li>
+              <li><strong>PENDING_APPROVAL</strong> באותיות גדולות ליד עברית (למרות שכבר קיימים תרגומים ב־<code>language.tsx</code> ובשלבי ההתקדמות).</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="compare-col">
+          <span class="col-tag opt-a">אפשרות א׳ — סטטוסים בעברית (+ אנגלית ב־tooltip)</span>
+          <div class="pluto-card">
+            <div class="btn-row">
+              <select style="padding:6px 10px;border-radius:8px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);font:inherit;">
+                <option>כל המצבים</option>
+                <option>ממתינה לאישור</option>
+                <option>בתהליך</option>
+                <option>הסתיימה בהצלחה</option>
+                <option>נכשלה</option>
+              </select>
+            </div>
+            <table class="pluto-table">
+              <thead>
+                <tr>
+                  <th>מזהה</th>
+                  <th>משאב</th>
+                  <th>מצב</th>
+                  <th>סוג פעולה</th>
+                  <th>מבקש</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="mono"><bdi dir="ltr">#104</bdi></td>
+                  <td>
+                    <strong><bdi dir="ltr">Orders Database (primary)</bdi></strong><br />
+                    <span class="muted">3 משאבים</span>
+                  </td>
+                  <td>
+                    <span class="badge badge-warn" title="PENDING_APPROVAL">ממתינה לאישור</span><br />
+                    <span class="muted">אצל מנהלי הפלטפורמה</span>
+                  </td>
+                  <td>יצירה</td>
+                  <td><bdi dir="auto">דנה כהן</bdi></td>
+                </tr>
+                <tr>
+                  <td class="mono"><bdi dir="ltr">#103</bdi></td>
+                  <td><strong><bdi dir="ltr">client-portal-vm</bdi></strong></td>
+                  <td>
+                    <span class="badge badge-danger" title="FAILED">נכשלה</span><br />
+                    <span class="muted">ממתינה לבקשת מחיקה</span>
+                  </td>
+                  <td>מחיקה</td>
+                  <td><bdi dir="ltr">ori</bdi></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout-good">
+            <strong>נקודה להחלטה:</strong> האם להשאיר סטטוסים באנגלית גולמית (<code>PENDING_APPROVAL</code>) כמו שנקבע קודם, או לעבור לעברית עם קוד ה־API ב־tooltip/פרטים? וגם: <strong>מזהה</strong> / <strong>#</strong> / <strong>ID</strong>?
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- EXAMPLE 2: REQUEST DETAIL & CLEANUP -->
+    <section class="section-card" id="ex-2">
+      <div class="section-head">
+        <h2>2. עמוד בקשה וניקוי (<bdi dir="ltr">/requests/42</bdi>) — <bdi dir="ltr">CREATE/DELETE</bdi>, <bdi dir="ltr">workflow</bdi> ושגיאות דקדוק</h2>
+        <span class="file-ref"><bdi dir="ltr">RequestPage.tsx, CleanupWarning.tsx, StopWorkflowButton.tsx</bdi></span>
+      </div>
+      <div class="section-note">
+        כאן מופיע השילוב הכי צורם של מילים אנגליות בתוך משפטים עבריים: <code>בקשת מחיקה (DELETE)</code>, <code>מבקש ה־CREATE</code>, <code>עצירת workflow</code>, טקסט לא מתורגם, ושגיאות מין/רבים.
+      </div>
+      <div class="compare-grid">
+        <div class="compare-col">
+          <span class="col-tag bad">כיום באפליקציה</span>
+          <div class="pluto-card">
+            <div class="btn-row">
+              <span class="btn btn-danger">אישור מחיקה (<span class="hl-bad">DELETE</span>)</span>
+              <span class="btn">עצירת <span class="hl-bad">workflow</span></span>
+              <span class="btn">המשך <span class="hl-bad">workflow</span></span>
+            </div>
+
+            <div style="padding:10px 12px;border-radius:8px;background:var(--ok-soft);font-size:13.5px;">
+              ✓ <span class="hl-bad">נוצרה 3 משאבים:</span>
+              <ul style="margin:4px 0 0;padding-left:16px;padding-right:0;">
+                <li><bdi dir="ltr">orders-db-primary</bdi></li>
+              </ul>
+            </div>
+
+            <dl class="dl-grid">
+              <dt>צוות מאשר</dt><dd><span class="hl-bad">Platform admins</span></dd>
+              <dt>מקור נתוני המחיקה (DELETE)</dt><dd>נתוני Git מקושרים (ישן)</dd>
+              <dt>מבקש ה־<span class="hl-bad">CREATE</span> המקורי</dt><dd>לא מקושר לבקשת CREATE מקורית ב־Pluto</dd>
+              <dt><span class="hl-bad">DELETE requested at</span></dt><dd>22 בדצמ׳ 2026, 07:15</dd>
+              <dt><span class="hl-bad">Cleanup registry key</span></dt><dd class="mono">vm-01:cleanup:9a2</dd>
+              <dt>שלב</dt><dd><span class="hl-bad">Running</span> (בכרטיס אחר: <em>הסתיימה בהצלחה</em> בלשון נקבה)</dd>
+            </dl>
+
+            <div class="cleanup-box">
+              אישור אחד מאפשר הפעלה של <span class="hl-bad">1 בקשות מחיקה</span> למשאבים ראשיים.<br />
+              ניתן לפתוח את <span class="hl-bad"><bdi dir="ltr">Review captured payload</bdi></span> בהמשך כדי לבדוק את <span class="hl-bad">נתוני המחיקה המלא</span>.
+            </div>
+
+            <div class="muted" style="border-top:1px solid var(--border);padding-top:8px;">
+              אושר על ידי <span class="hl-bad">cleanup #42</span>. לא נדרש אישור נוסף.<br />
+              <span class="hl-bad">This request is closed.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="compare-col">
+          <span class="col-tag opt-a">אפשרות מוצעת — עברית אחידה ונקייה</span>
+          <div class="pluto-card">
+            <div class="btn-row">
+              <span class="btn btn-danger">אישור מחיקה</span>
+              <span class="btn">עצירת תהליך עבודה</span>
+              <span class="btn">המשך תהליך עבודה</span>
+            </div>
+
+            <div style="padding:10px 12px;border-radius:8px;background:var(--ok-soft);font-size:13.5px;">
+              ✓ <span class="hl-good">נוצרו 3 משאבים:</span>
+              <ul style="margin:4px 0 0;padding-inline-start:20px;">
+                <li><bdi dir="ltr">orders-db-primary</bdi></li>
+              </ul>
+            </div>
+
+            <dl class="dl-grid">
+              <dt>צוות מאשר</dt><dd>מנהלי פלטפורמה</dd>
+              <dt>מקור נתוני המחיקה <span class="info-dot" title="DELETE payload source">i</span></dt><dd>נתוני <bdi dir="ltr">Git</bdi> מקושרים (מדור קודם)</dd>
+              <dt>מבקש היצירה המקורי</dt><dd>לא מקושר לבקשת יצירה מקורית ב־<bdi dir="ltr">Pluto</bdi></dd>
+              <dt>מועד בקשת המחיקה</dt><dd>22 בדצמ׳ 2026, 07:15</dd>
+              <dt>מפתח רישום ניקוי <span class="info-dot" title="Cleanup registry key">i</span></dt><dd class="mono"><bdi dir="ltr">vm-01:cleanup:9a2</bdi></dd>
+              <dt>שלב תהליך העבודה</dt><dd>פועל (או <bdi dir="ltr">Running</bdi> באופן אחיד)</dd>
+            </dl>
+
+            <div class="cleanup-box">
+              אישור אחד מפעיל בקשת מחיקה אחת למשאב ראשי.<br />
+              ניתן לפתוח את <strong>בדיקת נתוני המחיקה שנשמרו</strong> בהמשך כדי לבדוק את נתוני המחיקה המלאים.
+            </div>
+
+            <div class="muted" style="border-top:1px solid var(--border);padding-top:8px;">
+              אושר במסגרת בקשת ניקוי <bdi dir="ltr">#42</bdi>. לא נדרש אישור נוסף.<br />
+              הבקשה סגורה.
+            </div>
+          </div>
+          <div class="callout-good">
+            <strong>להחלטה יחד:</strong> (1) האם להסיר <code>(DELETE)</code> / <code>CREATE</code> מטקסט עברי ולשמור <code>DELETE</code> רק על כפתור האישור הסופי (או גם אותו בעברית)? (2) האם <code>תהליך עבודה</code> בכל מקום או <code>Workflow</code>?
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- EXAMPLE 3: SCAFFOLDER FORM -->
+    <section class="section-card" id="ex-3">
+      <div class="section-head">
+        <h2>3. טופסי Scaffolder (<bdi dir="ltr">/create/templates/...</bdi>) — חצי עברית, חצי אנגלית באותו טופס!</h2>
+        <span class="file-ref"><bdi dir="ltr">scaffolderTranslations.ts, DynamicSelectField.tsx, QuotaLimitsField.tsx, templates/*.yaml</bdi></span>
+      </div>
+      <div class="section-note">
+        נצפה גם בצילום המסך <code>form-he-light.png</code>: שדות מותאמים מתורגמים לעברית, בעוד ששדות רגילים, כותרת הטופס, הטאבים העליונים והודעות השגיאה נשארים באנגלית ביישור RTL הפוך.
+      </div>
+      <div class="compare-grid">
+        <div class="compare-col">
+          <span class="col-tag bad">כיום באפליקציה (כפי שנראה ב־Change quota)</span>
+          <div class="pluto-card">
+            <div class="btn-row" style="justify-content:space-between;">
+              <span class="btn">חזרה לעמוד הקודם →</span>
+            </div>
+            <div class="scaffolder-tabs">
+              <span class="tab-active"><bdi dir="ltr">Templates</bdi></span>
+              <span><bdi dir="ltr">Tasks</bdi></span>
+              <span><bdi dir="ltr">Actions</bdi></span>
+              <span><bdi dir="ltr">Template Editor</bdi></span>
+            </div>
+            <div>
+              <div style="text-align:left;font-weight:700;font-size:17px;">Change quota</div>
+              <div class="muted">.Needs platform admin approval. Applied as soon as it is approved</div>
+            </div>
+            <div style="display:flex;justify-content:space-around;font-size:13px;padding:6px 0;border-bottom:1px solid var(--border);">
+              <span>① <strong class="hl-bad">New limits</strong></span>
+              <span>② סקירה</span>
+            </div>
+            <div class="field">
+              <label>פרויקט</label>
+              <select><option>checkout</option></select>
+            </div>
+            <div class="field">
+              <label>זיכרון (ג׳יגה-בייט) <span class="info-dot" title="Memory (GiB)">i</span></label>
+              <div class="quota-input-row">
+                <span class="quota-current-narrow">מכסה נוכחית 16</span>
+                <input type="number" value="8" />
+              </div>
+              <div class="field-error"><span class="hl-bad">Can't be lower than the current 16 GiB</span></div>
+            </div>
+            <div class="field">
+              <label><span class="hl-bad">Reason</span></label>
+              <textarea rows="2" placeholder=""></textarea>
+            </div>
+          </div>
+          <div class="callout-issue">
+            <strong>ובתבנית Provision Database:</strong> שדות <code>Name</code>, <code>Engine</code>, <code>Size</code>, <code>Space</code>, <code>Network</code> באנגלית, ופתאום באמצע הטופס <strong>אזור</strong> בעברית (ורק כי הוא <code>DynamicSelect</code>) עם תיאור באנגלית מתחתיו!
+          </div>
+        </div>
+
+        <div class="compare-col">
+          <span class="col-tag opt-a">אפשרות א׳ — תרגום עקבי לטפסי Pluto + גבול נקי לתבניות אנגלית</span>
+          <div class="pluto-card">
+            <div class="btn-row" style="justify-content:space-between;">
+              <span class="btn">← חזרה לעמוד הקודם</span>
+            </div>
+            <div>
+              <div class="pluto-h3">שינוי מכסה</div>
+              <div class="muted">דורש אישור מנהל פלטפורמה. המכסה מתעדכנת מיד עם האישור.</div>
+            </div>
+            <div style="display:flex;justify-content:space-around;font-size:13px;padding:6px 0;border-bottom:1px solid var(--border);">
+              <span>① <strong>מכסות חדשות</strong></span>
+              <span>② בדיקה ואישור</span>
+            </div>
+            <div class="field">
+              <label>פרויקט</label>
+              <select dir="ltr" style="text-align:start;"><option>checkout</option></select>
+            </div>
+            <div class="field">
+              <label>זיכרון (<bdi dir="ltr">GiB</bdi>)</label>
+              <div class="quota-input-row">
+                <span class="quota-current-good">נוכחית: <bdi dir="ltr">16 GiB</bdi></span>
+                <input type="number" dir="ltr" value="8" />
+              </div>
+              <div class="field-error">לא ניתן לבקש פחות מהמכסה הנוכחית (<bdi dir="ltr">16 GiB</bdi>).</div>
+            </div>
+            <div class="field">
+              <label>סיבה</label>
+              <textarea rows="2" placeholder="פירוט קצר לצורך בשינוי המכסה…"></textarea>
+            </div>
+          </div>
+          <div class="callout-good">
+            <strong>או אפשרות ב׳ לתבניות קהילה/קטלוג באנגלית:</strong> להשאיר את מעטפת האפליקציה והכפתורים (<code>חזרה / המשך / שליחה</code>) בעברית, ולהציג את גוף הטופס האנגלי בתוך בלוק <code>dir="ltr"</code> נקי בלי לערבב שדה עברי בודד באמצע טופס אנגלי.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- EXAMPLE 4: QUOTA RINGS -->
+    <section class="section-card" id="ex-4">
+      <div class="section-head">
+        <h2>4. עמוד מכסה (<bdi dir="ltr">/quota</bdi>) — סדר מילים שבור, ריבוי <bdi dir="ltr">(i)</bdi> ויחידות מידה</h2>
+        <span class="file-ref"><bdi dir="ltr">QuotaPage.tsx:22-29, QuotaRing.tsx:79-120, QuotaChange.tsx:105-108</bdi></span>
+      </div>
+      <div class="section-note">
+        כשאין נתוני שימוש, הטבעת מדפיסה <code>ליבות מכסה</code> ו־<code>ג׳יגה-בייט מכסה</code> (סדר אנגלי הפוך!). בנוסף: עד 7 כפתורי <code>(i)</code> בטבלה אחת, <code>1 ליבות</code>, ו־<code>סנכרון לפני דקה (1)</code>.
+      </div>
+      <div class="compare-grid">
+        <div class="compare-col">
+          <span class="col-tag bad">כיום באפליקציה</span>
+          <div class="pluto-card">
+            <div class="muted"><span class="hl-bad">סנכרון לפני דקה (1)</span></div>
+            <div class="ring-row">
+              <div class="ring-box">
+                <div><strong>מעבד</strong> <span class="info-dot">i</span></div>
+                <div class="ring-circle">
+                  <div class="ring-val">1</div>
+                  <div class="ring-sub"><span class="hl-bad">ליבות מכסה</span></div>
+                </div>
+                <div class="muted">טרם התקבלו נתוני שימוש</div>
+              </div>
+              <div class="ring-box">
+                <div><strong>זיכרון</strong> <span class="info-dot">i</span></div>
+                <div class="ring-circle">
+                  <div class="ring-val">12</div>
+                  <div class="ring-sub">מתוך 64 ג׳יגה-בייט</div>
+                </div>
+                <div class="muted">
+                  שימוש 12 ג׳יגה-בייט <span class="info-dot">i</span><br />
+                  זמין 52 ג׳יגה-בייט <span class="info-dot">i</span>
+                </div>
+              </div>
+            </div>
+            <div class="muted" style="border-top:1px solid var(--border);padding-top:8px;">
+              שינוי מכסה: <strong>החלה לאחר אישור · <bdi dir="ltr">quota:set</bdi></strong> (ב־QuotaChange)
+            </div>
+          </div>
+        </div>
+
+        <div class="compare-col">
+          <span class="col-tag opt-a">אפשרות א׳ — תוויות בעברית + יחידות באנגלית (<bdi dir="ltr">GiB / vCPU</bdi>)</span>
+          <div class="pluto-card">
+            <div class="muted">סונכרן לפני דקה</div>
+            <div class="ring-row">
+              <div class="ring-box">
+                <div><strong>מעבד (<bdi dir="ltr">CPU</bdi>)</strong></div>
+                <div class="ring-circle">
+                  <div class="ring-val"><bdi dir="ltr">1</bdi></div>
+                  <div class="ring-sub">מכסה: ליבה אחת</div>
+                </div>
+                <div class="muted">טרם התקבלו נתוני שימוש</div>
+              </div>
+              <div class="ring-box">
+                <div><strong>זיכרון (<bdi dir="ltr">GiB</bdi>)</strong></div>
+                <div class="ring-circle">
+                  <div class="ring-val"><bdi dir="ltr">12</bdi></div>
+                  <div class="ring-sub">מתוך <bdi dir="ltr">64 GiB</bdi></div>
+                </div>
+                <div class="muted">
+                  בשימוש: <bdi dir="ltr">12 GiB</bdi><br />
+                  זמין: <bdi dir="ltr">52 GiB</bdi>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="callout-good">
+            <strong>להחלטה:</strong> האם להשאיר <code>GiB</code> באנגלית (קצר, מדויק בינארית, מבטל 4 כפתורי <code>(i)</code> כפולים) או להישאר עם <code>ג׳יגה-בייט</code> (ועם <code>(i)</code> פעם אחת בכותרת בלבד)?
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- EXAMPLE 5: REQUEST CATALOG -->
+    <section class="section-card" id="ex-5">
+      <div class="section-head">
+        <h2>5. קטלוג בקשות (<bdi dir="ltr">/request-catalog</bdi>) — תרגום חלקי מקרי, דקדוק וחצים הפוכים</h2>
+        <span class="file-ref"><bdi dir="ltr">RequestCatalogPage.tsx:172,353-530, language.tsx:86</bdi></span>
+      </div>
+      <div class="compare-grid">
+        <div class="compare-col">
+          <span class="col-tag bad">כיום באפליקציה</span>
+          <div class="pluto-card">
+            <div class="catalog-card-mock">
+              <div>
+                <strong>אחר</strong>
+                <div class="muted">תבניות <span class="hl-bad">שחסרים בהן תגיות</span> או שהתגיות שלהן אינן מזוהות.</div>
+              </div>
+              <span class="muted"><span class="hl-bad">1 בקשה</span> ‹</span>
+            </div>
+            <div class="muted">שלב 2 — כרטיסי משאב באותה קטגוריה:</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div class="catalog-card-mock"><strong>אשכול</strong><span class="muted">1 בקשה</span></div>
+              <div class="catalog-card-mock"><strong><span class="hl-bad">Database</span></strong><span class="muted">1 בקשה</span></div>
+              <div class="catalog-card-mock"><strong><span class="hl-bad">Virtual Machine</span></strong><span class="muted">1 בקשה</span></div>
+              <div class="catalog-card-mock"><strong><span class="hl-bad">Ui Test Bench</span></strong><span class="muted">1 בקשה</span></div>
+            </div>
+            <div class="catalog-card-mock">
+              <div>
+                <strong>Provision Git Resources (bulk)</strong> <span class="badge badge-ok">יצירה</span>
+                <div class="muted">.Create several resources from one request. The workflow returns a JSON array</div>
+              </div>
+              <span class="hl-bad" title="ChevronRightIcon לא מתהפך ב-RTL">›</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="compare-col">
+          <span class="col-tag opt-a">תיקון מוצע</span>
+          <div class="pluto-card">
+            <div class="catalog-card-mock">
+              <div>
+                <strong>אחר</strong>
+                <div class="muted">תבניות <strong>שחסרות בהן תגיות</strong> או שהתגיות שלהן אינן מזוהות.</div>
+              </div>
+              <span class="muted">בקשה אחת ‹</span>
+            </div>
+            <div class="muted">שלב 2 — שמות משאב אחידים (עם <code>&lt;bdi&gt;</code>) או מתורגמים במלואם:</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div class="catalog-card-mock"><strong><bdi dir="ltr">Cluster</bdi></strong><span class="muted">בקשה אחת</span></div>
+              <div class="catalog-card-mock"><strong><bdi dir="ltr">Database</bdi></strong><span class="muted">בקשה אחת</span></div>
+              <div class="catalog-card-mock"><strong><bdi dir="ltr">Virtual Machine</bdi></strong><span class="muted">בקשה אחת</span></div>
+              <div class="catalog-card-mock"><strong><bdi dir="ltr">UI Test Bench</bdi></strong><span class="muted">בקשה אחת</span></div>
+            </div>
+            <div class="catalog-card-mock">
+              <div>
+                <bdi dir="ltr"><strong>Provision Git Resources (bulk)</strong></bdi> <span class="badge badge-ok">יצירה</span>
+                <div class="muted" dir="auto">Create several resources from one request. The workflow returns a JSON array.</div>
+              </div>
+              <span>‹</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- EXAMPLE 6: HOME PAGE & PATHS -->
+    <section class="section-card" id="ex-6">
+      <div class="section-head">
+        <h2>6. עמוד הבית (<bdi dir="ltr">/</bdi>) — טון ״למשתמש״, נתיבי URL הפוכים ומספרי <bdi dir="ltr">#id</bdi></h2>
+        <span class="file-ref"><bdi dir="ltr">HomePage.tsx:295-371, HomeVisits.tsx:34-50</bdi></span>
+      </div>
+      <div class="compare-grid">
+        <div class="compare-col">
+          <span class="col-tag bad">כיום באפליקציה</span>
+          <div class="pluto-card">
+            <div class="pluto-h3">בקשות פתוחות של הצוותים</div>
+            <div class="muted" style="padding:10px;background:var(--surface-subtle);border-radius:8px;">
+              אין בקשות פתוחות <span class="hl-bad">למשתמש או לצוותים</span>.
+            </div>
+            <div style="border-top:1px solid var(--border);padding-top:10px;">
+              <div class="pluto-h3"><span class="hl-bad">ביקרת לאחרונה</span> (גוף שני!)</div>
+              <div style="display:flex;justify-content:space-between;padding:6px 0;font-size:13.5px;">
+                <span>בקשה #42</span>
+                <span class="muted mono hl-bad">/requests/42</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;padding:6px 0;font-size:13.5px;">
+                <span>שרת ייצור <span class="hl-bad">#42</span></span>
+                <span class="muted mono hl-bad">/catalog/default/resource/orders-db</span>
+              </div>
+            </div>
+          </div>
+          <div class="callout-issue">
+            שימו לב: ללא <code>&lt;bdi dir="ltr"&gt;</code>, ה־<code>/</code> הפותח של <code>/requests/42</code> קופץ לימין (<code>requests/42/</code>) וה־<code>#</code> קופץ לצד הלא נכון.
+          </div>
+        </div>
+
+        <div class="compare-col">
+          <span class="col-tag opt-a">תיקון מוצע — טון טבעי + בידוד <bdi dir="ltr">&lt;bdi&gt;</bdi></span>
+          <div class="pluto-card">
+            <div class="pluto-h3">בקשות פתוחות</div>
+            <div class="muted" style="padding:10px;background:var(--surface-subtle);border-radius:8px;">
+              אין כרגע בקשות פתוחות.
+            </div>
+            <div style="border-top:1px solid var(--border);padding-top:10px;">
+              <div class="pluto-h3">עמודים שנפתחו לאחרונה</div>
+              <div style="display:flex;justify-content:space-between;padding:6px 0;font-size:13.5px;">
+                <span>בקשה <bdi dir="ltr">#42</bdi></span>
+                <span class="muted mono"><bdi dir="ltr">/requests/42</bdi></span>
+              </div>
+              <div style="display:flex;justify-content:space-between;padding:6px 0;font-size:13.5px;">
+                <span>שרת ייצור <bdi dir="ltr">#42</bdi></span>
+                <span class="muted mono"><bdi dir="ltr">/catalog/default/resource/orders-db</bdi></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- EXAMPLE 7: SUSPEND PANEL & POD LOGS -->
+    <section class="section-card" id="ex-7">
+      <div class="section-head">
+        <h2>7. <bdi dir="ltr">SuspendPanel</bdi> ולוגים של <bdi dir="ltr">Pod</bdi> — פס אזהרה בצד הפוך ולוגים מבולבלים ב־RTL</h2>
+        <span class="file-ref"><bdi dir="ltr">SuspendPanel.tsx:228-315, WorkflowLogsPanel.tsx:54-133, styles.ts:2405,2594</bdi></span>
+      </div>
+      <div class="compare-grid">
+        <div class="compare-col">
+          <span class="col-tag bad">כיום באפליקציה</span>
+          <div class="pluto-card">
+            <div class="suspend-broken">
+              <div><span class="badge badge-warn">SUSPENDED</span> <strong>approve-budget</strong> <span class="muted">· finance-gate</span></div>
+              <div class="muted" style="margin:6px 0;">למענה: <span class="hl-bad">Admins</span>, הצוות האחראי</div>
+              <div class="btn-row">
+                <span class="btn">המשך <span class="hl-bad">workflow</span></span>
+                <span class="muted hl-bad">.Only group:default/finance or an admin can resume this step</span>
+              </div>
+            </div>
+
+            <div class="muted">Pod logs (בתוך עמוד <code>dir="rtl"</code>):</div>
+            <div class="pod-log-box">
+              <div class="pod-log-lines">
+                <pre class="pod-log-gutter-broken">1
+2
+3</pre>
+                <pre class="pod-log-code">2026-12-22T07:12:04Z INFO starting /opt/pluto/run.sh
+2026-12-22T07:12:05Z ERROR exit code 1: connection refused
+{"step":"provision-db","retry":false}</pre>
+              </div>
+            </div>
+          </div>
+          <div class="callout-issue">
+            מספרי השורות זזים לימין, הקו המפריד בצד החיצוני, וטקסט הלוג (זמנים, נקודתיים, JSON) מתהפך ב־RTL! ופס האזהרה הצהוב של <code>.sc-suspend</code> תקוע בצד שמאל.
+          </div>
+        </div>
+
+        <div class="compare-col">
+          <span class="col-tag opt-a">תיקון מוצע — ממשק עברי + תיבת לוגים <bdi dir="ltr">dir="ltr"</bdi></span>
+          <div class="pluto-card">
+            <div class="suspend-fixed">
+              <div><span class="badge badge-warn">מושהה</span> <bdi dir="ltr"><strong>approve-budget</strong></bdi> <span class="muted">· <bdi dir="ltr">finance-gate</bdi></span></div>
+              <div class="muted" style="margin:6px 0;">למענה: מנהלי הפלטפורמה</div>
+              <div class="btn-row">
+                <span class="btn btn-primary">המשך תהליך עבודה</span>
+                <span class="muted">רק חברי <bdi dir="ltr">finance</bdi> או מנהל פלטפורמה יכולים להמשיך שלב זה.</span>
+              </div>
+            </div>
+
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong>לוגים של <bdi dir="ltr">Pod</bdi></strong>
+              <span class="muted">3 שורות</span>
+            </div>
+            <div class="pod-log-box" dir="ltr">
+              <div class="pod-log-lines">
+                <pre class="pod-log-gutter-fixed">1
+2
+3</pre>
+                <pre class="pod-log-code">2026-12-22T07:12:04Z INFO starting /opt/pluto/run.sh
+2026-12-22T07:12:05Z ERROR exit code 1: connection refused
+{"step":"provision-db","retry":false}</pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- EXAMPLE 8: ADMIN HUB & SUBPAGES -->
+    <section class="section-card" id="ex-8">
+      <div class="section-head">
+        <h2>8. הגדרות מנהל פלטפורמה (<bdi dir="ltr">/admin/*</bdi>) — כרטיס <bdi dir="ltr">Platform</bdi> ועמודי משנה אנגליים ב־RTL שבור</h2>
+        <span class="file-ref"><bdi dir="ltr">AdminPage.tsx:24,30, AdminChrome.tsx:37, CoordinatesPage.tsx:88, SidebarPage.tsx:262</bdi></span>
+      </div>
+      <div class="compare-grid">
+        <div class="compare-col">
+          <span class="col-tag bad">כיום באפליקציה</span>
+          <div class="pluto-card">
+            <div style="border-bottom:1px solid var(--border);padding-bottom:8px;">
+              <strong>תצורת תשתית</strong>
+              <div class="muted">מיקומים, תצורה מדורגת וכללי שמות דרך <span class="hl-bad">/api/config</span></div>
+            </div>
+            <div style="border-bottom:1px solid var(--border);padding-bottom:8px;">
+              <strong><span class="hl-bad">Platform</span></strong> <span class="muted">(מפתח חסר במילון!)</span>
+              <div class="muted">הגדרות כלליות של הפלטפורמה · מצב תחזוקה · תצוגת סרגל הצד</div>
+            </div>
+            <div class="muted">עמוד משנה (<code>CoordinatesPage</code>) בתוך <code>&lt;Page dir="rtl"&gt;</code> ללא <code>ltr</code>:</div>
+            <div style="font-size:13px;">הגדרות מנהל פלטפורמה › מיקומים</div>
+            <div style="border:1px solid var(--border);border-radius:8px;padding:10px;">
+              <div class="tree-row" style="padding-left:0px;">▸ <span class="tree-badge">S</span> core-infrastructure</div>
+              <div class="tree-row" style="padding-left:18px;">▸ <span class="tree-badge">N</span> backbone-net <span class="muted">(הזחה קרסה ב־RTL!)</span></div>
+              <div class="tree-row" style="padding-left:36px;">▸ <span class="tree-badge">R</span> us-east</div>
+              <div class="muted" style="margin-top:8px;">.Nothing set on this path</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="compare-col">
+          <span class="col-tag opt-b">אפשרויות ל־Admin: עברית מלאה או בלוק LTR נקי</span>
+          <div class="pluto-card">
+            <div style="border-bottom:1px solid var(--border);padding-bottom:8px;">
+              <strong>תצורת תשתית</strong>
+              <div class="muted">קואורדינטות, תצורה מדורגת וכללי שמות דרך <bdi dir="ltr" class="mono">/api/config</bdi></div>
+            </div>
+            <div style="border-bottom:1px solid var(--border);padding-bottom:8px;">
+              <strong>הגדרות פלטפורמה</strong>
+              <div class="muted">הגדרות כלליות של הפלטפורמה · מצב תחזוקה · תצוגת סרגל הצד</div>
+            </div>
+            <div class="muted">אם משאירים עמודי Admin טכניים באנגלית — חייבים <code>&lt;Page ltr&gt;</code>:</div>
+            <div dir="ltr" style="border:1px solid var(--border);border-radius:8px;padding:10px;text-align:left;">
+              <div class="tree-row" style="padding-left:0px;">▾ <span class="tree-badge">S</span> core-infrastructure</div>
+              <div class="tree-row" style="padding-left:18px;">▾ <span class="tree-badge">N</span> backbone-net</div>
+              <div class="tree-row" style="padding-left:36px;">▸ <span class="tree-badge">R</span> us-east</div>
+              <div class="muted" style="margin-top:8px;">Nothing set on this path.</div>
+            </div>
+          </div>
+          <div class="callout-good">
+            <strong>להחלטה:</strong> האם לתרגם את 4 עמודי ה־Admin לעברית (תחזוקה, סרגל צד, ניהול מכסות, קואורדינטות), או לשמור עמודים טכניים למפעילי מערכת ב־<code>LTR</code> נקי? ואיך לקרוא ל־<code>Coordinates</code> כדי שלא יתנגש עם <code>Location</code> (שניהם כרגע ״מיקומים״)?
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- EXAMPLE 9: SETTINGS & RESOURCE ACTIONS -->
+    <section class="section-card" id="ex-9">
+      <div class="section-head">
+        <h2>9. הגדרות (<bdi dir="ltr">/settings</bdi>) וכרטיס ניהול משאב (<bdi dir="ltr">ResourceActionsCard</bdi>)</h2>
+        <span class="file-ref"><bdi dir="ltr">settingsTranslations.tsx:56-59, ResourceActionsCard.tsx:167-296</bdi></span>
+      </div>
+      <div class="compare-grid">
+        <div class="compare-col">
+          <span class="col-tag bad">כיום באפליקציה</span>
+          <div class="pluto-card">
+            <div style="border-bottom:1px solid var(--border);padding-bottom:10px;">
+              <strong><span class="hl-bad">זהות ב־Backstage</span></strong>
+              <div class="muted">ישויות בבעלות: <bdi dir="ltr">group:default/checkout</bdi></div>
+            </div>
+            <div>
+              <strong>Manage resource</strong>
+              <div class="muted">.Changes go through approval, then an Argo workflow</div>
+              <div class="btn-row" style="margin-top:8px;">
+                <span class="btn">Edit</span>
+                <span class="btn btn-danger">Delete</span>
+              </div>
+              <div class="muted" style="margin-top:8px;">דיאלוג מחיקה ב־RTL: <strong class="hl-bad">?Delete client-portal-vm</strong></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="compare-col">
+          <span class="col-tag opt-a">תיקון מוצע</span>
+          <div class="pluto-card">
+            <div style="border-bottom:1px solid var(--border);padding-bottom:10px;">
+              <strong>זהות ב־<bdi dir="ltr">Pluto</bdi></strong> (או <strong>זהות משתמש</strong>)
+              <div class="muted">שיוך לקבוצות ובעלות: <bdi dir="ltr">group:default/checkout</bdi></div>
+            </div>
+            <div>
+              <strong>ניהול משאב</strong>
+              <div class="muted">שינויים עוברים אישור ולאחר מכן מבוצעים בתהליך עבודה ב־<bdi dir="ltr">Argo</bdi>.</div>
+              <div class="btn-row" style="margin-top:8px;">
+                <span class="btn">עריכה</span>
+                <span class="btn btn-danger">מחיקה</span>
+              </div>
+              <div class="muted" style="margin-top:8px;">דיאלוג מחיקה: <strong>למחוק את <bdi dir="ltr">client-portal-vm</bdi>?</strong></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- EXAMPLE 10: TERMINOLOGY DECISION MATRIX -->
+    <section class="section-card" id="ex-10">
+      <div class="section-head">
+        <h2>10. טבלת מונחים להחלטה משותפת (אנגלית מול עברית)</h2>
+        <span class="file-ref">השוואה חיה בפונטים של Pluto</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="decision-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>המונח / התחום</th>
+              <th>איך נראה כיום</th>
+              <th>אפשרות א׳ (עברית)</th>
+              <th>אפשרות ב׳ (אנגלית / היברידי)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1</strong></td>
+              <td>סטטוסי בקשה</td>
+              <td><span class="badge badge-warn"><bdi dir="ltr">PENDING_APPROVAL</bdi></span></td>
+              <td><span class="badge badge-warn">ממתינה לאישור</span> (+ קוד ב־tooltip)</td>
+              <td>להשאיר <bdi dir="ltr">PENDING_APPROVAL</bdi> כ־record</td>
+            </tr>
+            <tr>
+              <td><strong>2</strong></td>
+              <td><bdi dir="ltr">CREATE / DELETE</bdi> בניקוי</td>
+              <td>בקשת מחיקה (DELETE) · מבקש ה־CREATE</td>
+              <td>בקשת מחיקה · מבקש היצירה המקורי</td>
+              <td>עברית בטקסט, <bdi dir="ltr">DELETE</bdi> רק על כפתור אישור הרסני</td>
+            </tr>
+            <tr>
+              <td><strong>3</strong></td>
+              <td><bdi dir="ltr">Workflow</bdi></td>
+              <td>כותרת ״תהליך עבודה״ מול כפתור ״עצירת workflow״</td>
+              <td><strong>תהליך עבודה</strong> בכל מקום</td>
+              <td><bdi dir="ltr"><strong>Workflow</strong></bdi> בכל מקום</td>
+            </tr>
+            <tr>
+              <td><strong>4</strong></td>
+              <td>יחידות מכסה (<bdi dir="ltr">CPU, GiB, cores</bdi>)</td>
+              <td>זיכרון (i) · 12 ג׳יגה-בייט (i)</td>
+              <td>זיכרון (<bdi dir="ltr">GiB</bdi>) · מעבד (ליבות) — בלי כפילות (i)</td>
+              <td><bdi dir="ltr">CPU / Memory / Storage / GiB</bdi> באנגלית</td>
+            </tr>
+            <tr>
+              <td><strong>5</strong></td>
+              <td>שלבי Argo (<bdi dir="ltr">Running, Failed…</bdi>)</td>
+              <td>חצי אנגלית (Running) וחצי עברית בלשון נקבה</td>
+              <td>פועל / ממתין / הסתיים בהצלחה / נכשל / מושהה</td>
+              <td>שלבי Argo גולמיים ב־<bdi dir="ltr">&lt;bdi&gt;</bdi> בכל מקום</td>
+            </tr>
+            <tr>
+              <td><strong>6</strong></td>
+              <td>שדות בטופסי Scaffolder</td>
+              <td>פרויקט, מיקום, ופתאום Reason (או Name + אזור)</td>
+              <td>טפסי Pluto מלאים בעברית; תבניות אנגליות ב־LTR נקי</td>
+              <td>לתרגם מפתחות נפוצים (Name, Reason, Replicas, CPU…)</td>
+            </tr>
+            <tr>
+              <td><strong>7</strong></td>
+              <td>פנייה למשתמש</td>
+              <td>״בבעלות המשתמש״ לצד ״ביקרת לאחרונה״ ו״בדקו״</td>
+              <td>סתמי טבעי (בלי ״המשתמש״): ״עמודים שנפתחו לאחרונה״, ״אין בקשות פתוחות״</td>
+              <td>גוף ראשון לרכוש (״המשאבים שלי״) + סתמי להוראות (״יש לבחור״)</td>
+            </tr>
+            <tr>
+              <td><strong>8</strong></td>
+              <td>עמודות טבלה ומיון</td>
+              <td><code>ID</code> · <code>קטגוריה</code> · <code>שם א–ת</code> · <code>לוגים</code></td>
+              <td><code>מזהה</code> (או <code>#</code>) · <code>סוג פעולה</code> · <code>לפי שם</code> · <code>יומנים</code></td>
+              <td>להשאיר <code>ID</code>, <code>שם (A–Z)</code>, <code>לוגים</code></td>
+            </tr>
+            <tr>
+              <td><strong>9</strong></td>
+              <td>שמות מותג (<bdi dir="ltr">Backstage, Platform, AD</bdi>)</td>
+              <td>״זהות ב־Backstage״ · כרטיס ״Platform״</td>
+              <td>״זהות ב־Pluto״ · ״הגדרות פלטפורמה״</td>
+              <td>להשאיר <bdi dir="ltr">Pluto / Platform / Argo / Git / Keycloak / AD</bdi> עם <code>&lt;bdi&gt;</code></td>
+            </tr>
+            <tr>
+              <td><strong>10</strong></td>
+              <td><bdi dir="ltr">Coordinates</bdi> ועמודי Admin</td>
+              <td>״מיקומים״ (מתנגש עם Location) + עמודי אנגלית ב־RTL</td>
+              <td>לתרגם את Admin + ״קואורדינטות״ / ״עץ מיקומים״</td>
+              <td>לשמור עמודי Admin טכניים ב־LTR נקי</td>
+            </tr>
+            <tr>
+              <td><strong>11</strong></td>
+              <td>מסכי Backstage מובנים (Catalog, TechDocs, Search)</td>
+              <td>100% אנגלית בתוך מעטפת עברית</td>
+              <td>להוסיף תרגום עברי ל־Scaffolder + Catalog + Core</td>
+              <td>לתרגם רק את Pluto + Scaffolder ולבודד מסכים מובנים ב־LTR</td>
+            </tr>
+            <tr>
+              <td><strong>12</strong></td>
+              <td>כפתור שפה בסרגל הצד + <bdi dir="ltr">ExperienceBar</bdi></td>
+              <td>מציג ״עברית״ כשכבר בעברית; <code>LOADING… 2/5 STEPS · LEVEL UP</code></td>
+              <td>מציג שפת יעד (או <bdi dir="ltr">HE / EN</bdi>); ״טוען… 2/5 שלבים״</td>
+              <td>להשאיר <code>LEVEL UP / GAME OVER</code> כ־Easter egg ב־LTR</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function setTheme(mode) {
+      document.documentElement.dataset.theme = mode;
+      document.getElementById('btn-light').classList.toggle('active', mode === 'light');
+      document.getElementById('btn-dark').classList.toggle('active', mode === 'dark');
+    }
+  </script>
+</body>
+</html>
