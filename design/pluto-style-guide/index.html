@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#191821">
+  <meta name="description" content="Two design explorations for Pluto, the internal developer portal.">
+  <title>Pluto / Design Directions</title>
+  <link rel="preload" href="../../backstage/packages/app/public/fonts/mona-sans-vf.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script src="guide.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to design directions</a>
+  <header class="masthead">
+    <div class="frame masthead-inner">
+      <div class="wordmark" translate="no"><span class="orbit-logo" aria-hidden="true"></span>Pluto</div>
+      <span class="masthead-caption">Design exploration</span>
+      <a class="section-link" href="#foundations">Style notes <span aria-hidden="true">↓</span></a>
+    </div>
+  </header>
+  <main class="frame" id="main" tabindex="-1">
+    <header class="intro">
+      <h1>Pluto, reimagined<span>.</span></h1>
+      <p>Two visual explorations for the developer portal, inspired by a distant world and the games that make exploring it feel possible.</p>
+    </header>
+
+    <section aria-label="Concept and appearance controls">
+      <div class="directions" role="group" aria-label="Design direction">
+        <button type="button" class="direction" data-concept="survey" aria-pressed="true">
+          <span class="concept-mark survey-mark" aria-hidden="true"><i></i></span>
+          <span><strong>Survey</strong><small>Planetary field atlas</small></span>
+          <span class="direction-arrow" aria-hidden="true">↗</span>
+        </button>
+        <button type="button" class="direction" data-concept="outpost" aria-pressed="false">
+          <span class="concept-mark outpost-mark" aria-hidden="true"><i></i></span>
+          <span><strong>Outpost</strong><small>Modern game interface</small></span>
+          <span class="direction-arrow" aria-hidden="true">↗</span>
+        </button>
+      </div>
+
+      <div class="preview-bar">
+        <h2 id="preview-title">Survey <span>Portal preview</span></h2>
+        <div class="appearance" role="group" aria-label="Preview appearance">
+          <button type="button" data-mode="light" aria-pressed="true"><span data-icon="sun" aria-hidden="true"></span>Light</button>
+          <button type="button" data-mode="dark" aria-pressed="false"><span data-icon="moon" aria-hidden="true"></span>Dark</button>
+          <button type="button" data-mode="compare" aria-pressed="false"><span data-icon="compare" aria-hidden="true"></span>Compare</button>
+        </div>
+      </div>
+      <div class="previews" id="previews" role="region" aria-labelledby="preview-title"></div>
+      <p id="announcement" class="visually-hidden" role="status"></p>
+      <noscript><p>Enable JavaScript to switch concepts and preview modes.</p></noscript>
+    </section>
+
+    <section class="foundations" id="foundations" aria-labelledby="foundations-title">
+      <div class="foundations-head">
+        <h2 id="foundations-title">Style notes</h2>
+        <p id="design-summary"></p>
+      </div>
+      <div class="samples" id="samples"></div>
+    </section>
+  </main>
+  <footer class="frame footer">
+    <span><strong>Pluto</strong> design exploration</span>
+    <span>Planet imagery by NASA / JHUAPL / SwRI · <a href="https://science.nasa.gov/photojournal/pluto-in-true-color/">Image source</a></span>
+  </footer>
+
+  <dialog id="demo-dialog" aria-labelledby="dialog-title">
+    <div class="dialog-content" id="dialog-content"></div>
+  </dialog>
+</body>
+</html>
