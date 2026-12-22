@@ -185,7 +185,6 @@
   font-weight: 700;
   line-height: 1.25;
   letter-spacing: normal;
-  direction: ltr;
   text-align: start;
 }
 .platform-ai-brand-copy > span {
@@ -424,7 +423,6 @@
   font-weight: 700;
   color: var(--ai-muted);
   margin-bottom: 8px;
-  direction: ltr;
   text-align: start;
 }
 .platform-ai-bubble {
@@ -478,7 +476,7 @@
   max-width: 91%;
 }
 .platform-ai-user .platform-ai-message-name {
-  text-align: left;
+  text-align: start;
 }
 .platform-ai-user .platform-ai-bubble {
   background: var(--ai-surface);
@@ -661,7 +659,6 @@
     var(--sc-font-ui);
   letter-spacing: normal;
   color: var(--ai-primary);
-  direction: ltr;
   display: block;
   text-align: start;
   margin-bottom: 8px;
@@ -1016,7 +1013,6 @@
   font: 600 var(--sc-type-support-size) / var(--sc-type-support-line)
     var(--sc-font-ui);
   letter-spacing: normal;
-  direction: ltr;
   text-align: start;
 }
 .platform-ai-guide-head strong {
@@ -1830,7 +1826,8 @@
   display: none;
 }
 .platform-ai-message-rich .platform-ai-table-value {
-  display: block;
+  display: inline-block;
+  max-width: 100%;
   min-width: 0;
   unicode-bidi: isolate;
 }

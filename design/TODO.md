@@ -48,7 +48,7 @@
 - [ ] **2.2** Add `<bdi dir="ltr">` / `<bdi dir="auto" translate="no">` isolation for `#{id}`, paths, URLs (`HomeVisits.tsx`), entity names, usernames, and workflow/param keys across `HomePage`, `RequestsPage`, `RequestPage`, `ResourcesPage`, `RequestCatalogPage`, and `SuspendPanel`, and finalize per-surface alignment rules for English values in RTL.
 - [ ] **2.3** Build the reusable, accessible `TermWithInfo` / `InfoTooltip` component in `backstage/plugins/platform-ui/src/components.tsx` and apply it to all glossary terms marked **English under info icon**.
 - [ ] **2.4** Register Hebrew `TranslationResource` modules via `TranslationBlueprint` in `backstage/packages/app/src/modules/` (starting with `scaffolderTranslationRef` and `coreComponentsTranslationRef`) and enable MUI RTL support in `theme.tsx` (fixing hardcoded `left: 0` / `translate(14px, -7px)` on `MuiInputLabel`).
-- [ ] **2.5** Localize remaining user-facing surfaces (`auth.tsx`, `ResourceActionsCard`, `ResourceDataTab`, `WorkflowGraph`/`WorkflowLogsPanel`/`WorkflowNodeMenu`, `QuotaPage`, `DynamicSelect`, `SecretField`, `FileField`, `CatalogIdentityField`, `SchemeRoot` ARIA labels) and pass explicit `locale` to all date/number formatters.
+- [ ] **2.5** Localize remaining user-facing surfaces (`auth.tsx`, `ResourceActionsCard`, `ResourceDataTab`, `WorkflowGraph`/`WorkflowLogsPanel`/`WorkflowNodeMenu`, `QuotaPage`, the admin `QuotasPage` (including its stale-value conflict notice), `DynamicSelect`, `SecretField`, `FileField`, `CatalogIdentityField`, `SchemeRoot` ARIA labels) and pass explicit `locale` to all date/number formatters.
 
 ---
 
@@ -75,6 +75,8 @@
 - [x] **3.8** Define the Atomic Design review model across the design system, working agreement, and implementation/review skills; map Pluto's shared atoms, molecules, organisms, templates, and page families without imposing a folder migration.
 - [x] **3.9** Align shared page/card spacing to the 8 px scale, standardize field/button/badge geometry, make card headings semantic, and prevent shared Input/Select primitives from losing their base class when consumers add a class.
 - [x] **3.10** Show an accessible loading status in Quota instead of a blank page body while project or quota data is pending.
+- [x] **3.11** Align the floating AI chat with the shared type roles, fonts, radii, 8px spacing, button heights, focus ring, stepped motion, logical direction, and Hebrew copy. Verified rendered at 390px and 1440px in both languages and themes, including a conversation with a verified result table. See [ai-chat-design-alignment.md](decisions/ai-chat-design-alignment.md).
+- [ ] **3.12** Show request states in AI chat result tables with the shared status badge instead of plain text, and verify the chat's draft-review and submission states with a live model.
 
 ---
 
