@@ -105,12 +105,7 @@ export function AiChatShell() {
             <strong>{copy('Platform Assistant', 'עוזר הפלטפורמה')}</strong>
             <span>
               <i className="platform-ai-status-dot" />
-              {' ' +
-                copy(
-                  'Demo environment · Available',
-                  'סביבת הדגמה · זמין לעזרה',
-                ) +
-                ' '}
+              {' ' + copy('Available', 'זמין לעזרה') + ' '}
             </span>
           </div>
           <button

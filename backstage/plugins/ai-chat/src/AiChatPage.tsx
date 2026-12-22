@@ -404,9 +404,6 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
         </button>
       </div>
       <div className="platform-ai-context-strip" role="note">
-        <span className="platform-ai-context-label">DEMO</span>{' '}
-        {copy('Synthetic demo data only', 'מידע ציבורי לדוגמה בלבד')}{' '}
-        <span aria-hidden="true">·</span>{' '}
         {submissionEnabled
           ? copy('Human confirmation required', 'הגשה דרך אישור אנושי')
           : copy('Submission unavailable', 'ללא הגשה')}

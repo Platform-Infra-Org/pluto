@@ -1,7 +1,5 @@
 export interface Config {
   aiChat?: {
-    /** Optional future config. */
-    demoEnabled?: boolean;
     /**
      * The chat's model: any OpenAI-compatible chat-completions endpoint
      * (Cloudflare Workers AI, OpenRouter, vLLM, Ollama...). The chat stays off

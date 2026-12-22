@@ -314,17 +314,6 @@
   font-size: var(--sc-type-support-size);
   line-height: 1.5;
 }
-.platform-ai-context-label {
-  direction: ltr;
-  color: var(--ai-primary);
-  border: 1px solid var(--ai-border);
-  border-radius: 4px;
-  padding: 1px 4px;
-  font-size: var(--sc-type-support-size);
-  font-family: ui-monospace, 'SFMono-Regular', monospace;
-  font-weight: 700;
-  letter-spacing: normal;
-}
 .platform-ai-workspace {
   flex: 1;
   min-height: 0;

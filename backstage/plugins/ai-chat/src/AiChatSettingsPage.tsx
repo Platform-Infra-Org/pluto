@@ -7,7 +7,6 @@ import {
 } from '@backstage/core-plugin-api';
 import {
   Page,
-  PageHeader,
   Card,
   CardHeader,
   CardBody,
@@ -77,26 +76,33 @@ export function AiChatSettingsPage() {
   };
   return (
     <Page>
-      <PageHeader title="AI Chat" />
       <Card>
         <CardHeader
-          title="Platform AI assistant"
-          description="Enable or disable the floating chat for all Backstage users."
+          title={copy('Platform AI assistant', 'עוזר ה־AI של הפלטפורמה')}
+          description={copy(
+            'Turn the floating chat on or off for all users.',
+            'הפעלה או כיבוי של הצ׳אט הצף לכל המשתמשים.',
+          )}
         />
         <CardBody>
           {loading ? (
-            <p className="sc-muted">Loading…</p>
+            <p className="sc-muted">{copy('Loading…', 'בטעינה…')}</p>
           ) : (
             <>
-              <div className="sc-row" style={{ marginBottom: 12 }}>
+              <div
+                className="sc-row"
+                style={{ marginBottom: 'var(--sc-space-4)' }}
+              >
                 <Badge tone={status?.enabled ? 'success' : 'warning'}>
-                  {status?.enabled ? 'On' : 'Off'}
+                  {status?.enabled ? copy('On', 'פעיל') : copy('Off', 'כבוי')}
                 </Badge>
               </div>
               {!isAdmin || !status?.canManage ? (
                 <p className="sc-muted">
-                  Platform admins only — the same permissions as Maintenance
-                  mode.
+                  {copy(
+                    'Platform admins only, with the same permissions as maintenance mode.',
+                    'למנהלי פלטפורמה בלבד, באותן הרשאות כמו מצב תחזוקה.',
+                  )}
                 </p>
               ) : (
                 <>
@@ -104,12 +110,19 @@ export function AiChatSettingsPage() {
                     onClick={() => void toggle()}
                     disabled={saving || !status || !status.configured}
                   >
-                    {status?.enabled ? 'Turn off AI Chat' : 'Turn on AI Chat'}
+                    {status?.enabled
+                      ? copy('Turn off AI Chat', 'כיבוי צ׳אט AI')
+                      : copy('Turn on AI Chat', 'הפעלת צ׳אט AI')}
                   </Button>
                   {status && !status.configured && (
-                    <p className="sc-muted" style={{ marginTop: 12 }}>
-                      AI_CHAT_DEMO_ENABLED is off on the backend; enable it in
-                      the server environment first.
+                    <p
+                      className="sc-muted"
+                      style={{ marginTop: 'var(--sc-space-4)' }}
+                    >
+                      {copy(
+                        'No model is configured on the backend. Set aiChat.model (url and name) first.',
+                        'לא הוגדר מודל בשרת. יש להגדיר קודם את aiChat.model (url ו־name).',
+                      )}
                     </p>
                   )}
                 </>
@@ -117,14 +130,19 @@ export function AiChatSettingsPage() {
             </>
           )}
           {error && (
-            <p role="alert" className="sc-muted" style={{ marginTop: 12 }}>
+            <p
+              role="alert"
+              className="sc-muted"
+              style={{ marginTop: 'var(--sc-space-4)' }}
+            >
               {error}
             </p>
           )}
-          <p className="sc-muted" style={{ marginTop: 12 }}>
-            Off hides the floating button for everyone and blocks AI chat, draft
-            editing, review and submission at the backend. Existing Scaffolder
-            tasks are not canceled.
+          <p className="sc-muted" style={{ marginTop: 'var(--sc-space-4)' }}>
+            {copy(
+              'Off hides the floating button for everyone and blocks chat, draft editing, review and submission on the backend. Requests already submitted are not canceled.',
+              'כיבוי מסתיר את הכפתור הצף לכולם וחוסם בשרת צ׳אט, עריכת טיוטות, סקירה והגשה. בקשות שכבר הוגשו אינן מבוטלות.',
+            )}
           </p>
         </CardBody>
       </Card>
