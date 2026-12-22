@@ -809,14 +809,12 @@ function requestFacts(r: Obj): Obj {
     gates: m.gates
       ? {
           count: m.gates.count,
-          steps: m.gates.steps
-            .slice(0, 4)
-            .map(x => ({
-              index: x.index,
-              scope: x.scope,
-              requiredInputs: x.requiredInputs,
-              groupPresent: !!x.group,
-            })),
+          steps: m.gates.steps.slice(0, 4).map(x => ({
+            index: x.index,
+            scope: x.scope,
+            requiredInputs: x.requiredInputs,
+            groupPresent: !!x.group,
+          })),
         }
       : undefined,
   };
@@ -1311,12 +1309,10 @@ function safeToolData(name: string, data: Obj, mem: V2Memory): Obj {
 }
 function context(mem: V2Memory): string {
   const recent = (keys: string[]) =>
-    keys
-      .slice(0, 25)
-      .map(key => ({
-        alias: key,
-        state: mem.entries[key]?.status ?? 'unknown',
-      }));
+    keys.slice(0, 25).map(key => ({
+      alias: key,
+      state: mem.entries[key]?.status ?? 'unknown',
+    }));
   return JSON.stringify({
     recentRequests: recent(mem.last.requests),
     recentResources: mem.last.resources.slice(0, 25),
@@ -2031,6 +2027,10 @@ export async function runSmartAgentTurn({
     state.turns >= MAX_TURNS
   )
     throw Error('Invalid message or conversation limit');
+  // Fallback text below is written here, not by the model, so it follows the
+  // user's language the same way the system prompt asks the model to.
+  const say = (english: string, hebrew: string) =>
+    /[\u0590-\u05FF]/.test(userMessage) ? hebrew : english;
   const safe = maskQuestion(userMessage),
     mem = memFrom(state as ExtendedState),
     deadline = Date.now() + TURN_MS;
@@ -2793,18 +2793,28 @@ export async function runSmartAgentTurn({
       }
     }
     if (draftChanged && draft)
-      finalText =
-        'הטיוטה עודכנה ונבדקה. המודל לא השלים את ניסוח התשובה. אפשר להמשיך מהטיוטה המוצגת.';
+      finalText = say(
+        'The draft was updated and checked. The model did not finish its reply; you can continue from the draft shown.',
+        'הטיוטה עודכנה ונבדקה. המודל לא השלים את ניסוח התשובה. אפשר להמשיך מהטיוטה המוצגת.',
+      );
     else if (currentResults.length) {
       const summaries = currentResults
         .map(r => {
           const x = r.summary;
           if (x.kind === 'template_form')
-            return `נבדקה תבנית ${x.templateAlias ?? ''}: ${
-              Number(x.numberOfFields) || 0
-            } שדות, ${Number(x.requiredFields) || 0} חובה.`;
+            return say(
+              `Checked template ${x.templateAlias ?? ''}: ${
+                Number(x.numberOfFields) || 0
+              } fields, ${Number(x.requiredFields) || 0} required.`,
+              `נבדקה תבנית ${x.templateAlias ?? ''}: ${
+                Number(x.numberOfFields) || 0
+              } שדות, ${Number(x.requiredFields) || 0} חובה.`,
+            );
           if (x.kind === 'dynamic_options')
-            return `נמצאו ${Number(x.count) || 0} אפשרויות דינמיות.`;
+            return say(
+              `Found ${Number(x.count) || 0} dynamic options.`,
+              `נמצאו ${Number(x.count) || 0} אפשרויות דינמיות.`,
+            );
           if (
             x.kind === 'template_list' ||
             x.kind === 'request_list' ||
@@ -2814,26 +2824,41 @@ export async function runSmartAgentTurn({
               x.source,
             )}.`;
           if (x.kind === 'diagnosis' || x.kind === 'request_status')
-            return `בקשה ${String(x.alias ?? '')}: ${String(
-              x.state ?? 'UNKNOWN',
-            )}.`;
+            return `${say('Request', 'בקשה')} ${String(
+              x.alias ?? '',
+            )}: ${String(x.state ?? 'UNKNOWN')}.`;
           return '';
         })
         .filter(Boolean);
       finalText =
-        'המודל לא השלים את ניסוח התשובה. אלה ממצאים מאומתים מהבדיקה הנוכחית; ייתכן שחלק מהשאלה לא נענה.' +
+        say(
+          'The model did not finish its reply. These are verified findings from this check; part of the question may be unanswered.',
+          'המודל לא השלים את ניסוח התשובה. אלה ממצאים מאומתים מהבדיקה הנוכחית; ייתכן שחלק מהשאלה לא נענה.',
+        ) +
         (summaries.length
           ? '\n' + [...new Set(summaries)].slice(0, 8).join('\n')
           : '');
     } else
       finalText =
         problem === 'provider_429'
-          ? 'ספק המודל מגביל כרגע את קצב הבקשות. לא בוצעה פעולה. אפשר לנסות שוב לאחר שמגבלת הקצב תתאפס.'
+          ? say(
+              'The model provider is rate-limiting requests right now. Nothing was done. Try again once the limit resets.',
+              'ספק המודל מגביל כרגע את קצב הבקשות. לא בוצעה פעולה. אפשר לנסות שוב לאחר שמגבלת הקצב תתאפס.',
+            )
           : problem === 'provider_401' || problem === 'provider_403'
-          ? 'ספק המודל דחה את ההזדהות. יש לבדוק את מפתח ה-API וההרשאות לספק. לא בוצעה פעולה.'
+          ? say(
+              'The model provider rejected the credentials. Check the API key and provider permissions. Nothing was done.',
+              'ספק המודל דחה את ההזדהות. יש לבדוק את מפתח ה-API וההרשאות לספק. לא בוצעה פעולה.',
+            )
           : problem === 'provider_timeout'
-          ? 'ספק המודל לא השיב בזמן. לא בוצעה פעולה. אפשר לנסות שוב.'
-          : 'המודל לא הצליח להשלים תשובה הפעם. לא בוצעה פעולה. אפשר לנסות שוב.';
+          ? say(
+              'The model provider did not respond in time. Nothing was done. Try again.',
+              'ספק המודל לא השיב בזמן. לא בוצעה פעולה. אפשר לנסות שוב.',
+            )
+          : say(
+              'The model could not finish a reply this time. Nothing was done. Try again.',
+              'המודל לא הצליח להשלים תשובה הפעם. לא בוצעה פעולה. אפשר לנסות שוב.',
+            );
     // Partial prose may be incomplete or claim unverified actions, so discard it.
     onTool('agent_degraded_' + problem);
   }

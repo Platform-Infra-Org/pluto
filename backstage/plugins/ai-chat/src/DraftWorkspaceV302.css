@@ -1,9 +1,9 @@
 /* One compact draft surface; scoped so no styles leak into Pluto or chat cards. */
 .platform-ai .pa302-draft {
-  --pa302-border: var(--ai-border, #48515e);
-  --pa302-surface: var(--ai-card, #171c25);
-  --pa302-text: var(--ai-fg, #e8edf5);
-  --pa302-muted: var(--ai-muted, #a7b0bf);
+  --pa302-border: var(--ai-border);
+  --pa302-surface: var(--ai-card);
+  --pa302-text: var(--ai-fg);
+  --pa302-muted: var(--ai-muted);
   color: var(--pa302-text);
   background: var(--pa302-surface);
   border: 1px solid var(--pa302-border);
@@ -57,7 +57,7 @@
 }
 .platform-ai .pa302-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) var(--sc-space-16);
   gap: 8px;
   align-items: center;
   min-height: 48px;
@@ -88,7 +88,7 @@
   font: inherit;
   font-weight: 600;
   text-decoration: none;
-  min-height: 38px;
+  min-height: var(--sc-button-height);
   padding: 8px 12px;
   border: 1px solid transparent;
   border-radius: var(--sc-radius-sm);
@@ -123,7 +123,7 @@
   color: var(--pa302-text);
 }
 .platform-ai .pa302-draft .pa302-secondary:not(:disabled):hover {
-  background: rgba(127, 127, 127, 0.12);
+  background: hsl(var(--sc-muted) / 0.48);
 }
 .platform-ai .pa302-draft .pa302-edit,
 .platform-ai .pa302-draft .pa302-link {
@@ -206,7 +206,7 @@
 }
 @media (max-width: 450px) {
   .platform-ai .pa302-row {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--sc-space-16);
     gap: 8px;
   }
   .platform-ai .pa302-head,

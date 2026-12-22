@@ -1,5 +1,6 @@
 import { useAiLanguage } from './language';
 import { useEffect, useRef, useState } from 'react';
+import { StateBadge } from './StateBadge';
 export type OperationRequest = (
   path: string,
   body?: unknown,
@@ -373,7 +374,7 @@ export function RequestTracker({
       style={{
         marginBlockStart: 12,
         borderTop: '1px solid rgba(127,127,127,.25)',
-        paddingBlockStart: 10,
+        paddingBlockStart: 8,
       }}
     >
       <div
@@ -385,10 +386,8 @@ export function RequestTracker({
           gap: 8,
         }}
       >
-        <strong style={{ fontSize: 13 }}>
-          {copy('Pluto request status', 'מצב הבקשה ב־Pluto')}
-        </strong>
-        <small role="status" style={{ fontSize: 11, opacity: 0.72 }}>
+        <strong>{copy('Pluto request status', 'מצב הבקשה ב־Pluto')}</strong>
+        <small role="status" className="sc-muted">
           {finished
             ? copy('Tracking complete', 'מעקב הסתיים')
             : error
@@ -417,18 +416,7 @@ export function RequestTracker({
                   </small>
                 )}
               </div>
-              <span
-                className={
-                  'platform-ai-evidence-status ' +
-                  (r.state === 'SUCCEEDED'
-                    ? 'is-done'
-                    : r.state === 'FAILED' || r.state === 'REJECTED'
-                    ? 'is-failed'
-                    : 'is-pending')
-                }
-              >
-                {<bdi dir="ltr">{r.state || 'UNKNOWN'}</bdi>}
-              </span>
+              <StateBadge state={r.state || 'UNKNOWN'} />
             </li>
           ))}
         </ul>

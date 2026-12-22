@@ -6,6 +6,7 @@ import {
   Card,
   CardBody,
   usePlatformDataRevision,
+  usePlutoLanguage,
 } from '@internal/plugin-platform-ui';
 import { platformConfigApiRef, QuotaRow } from '../../platformConfigApi';
 import { AdminSubPage } from './AdminChrome';
@@ -76,12 +77,13 @@ function Row({
   onSaved: (r: QuotaRow) => void;
 }) {
   const api = useApi(platformConfigApiRef);
+  const { t } = usePlutoLanguage();
   const saved = note !== undefined && !note.error;
   // The button says "✓ Saved" for a moment, then goes back to "Save".
   useEffect(() => {
     if (!saved) return undefined;
-    const t = setTimeout(() => onNote(undefined), 2000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => onNote(undefined), 2000);
+    return () => clearTimeout(timer);
   }, [saved]); // eslint-disable-line react-hooks/exhaustive-deps
   const errors = Object.fromEntries(
     KEYS.map(([k]) => [k, limitError(draft[k], row.used[k])]),
@@ -165,8 +167,10 @@ function Row({
         </Button>
         {conflict && (
           <div role="status" className="sc-field-error">
-            Quota changed outside this form. Review the latest value before
-            saving. <Button onClick={onReset}>Use current values</Button>
+            {t(
+              'Quota changed outside this form. Review the latest value before saving.',
+            )}{' '}
+            <Button onClick={onReset}>{t('Use current values')}</Button>
           </div>
         )}
         {/* What the server refused (e.g. usage synced since the page

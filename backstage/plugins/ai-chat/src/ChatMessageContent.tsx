@@ -1,6 +1,7 @@
 import { useAiLanguage } from './language';
 import { Fragment, type ReactNode } from 'react';
 import { cleanTemplateRefs, cleanTableHeading } from './templateDisplay';
+import { StateBadge, isRequestState } from './StateBadge';
 
 /** A deliberately small React-only Markdown renderer. Never parses HTML or
  * executes links/code. Every token is rendered as React-escaped text. */
@@ -98,6 +99,10 @@ export function parseMessage(text: string): Block[] {
 // split at hyphens; long tokens may wrap inside their own box.
 const tokens =
   /(`[^`\n]+`|\*\*[^*\n]+\*\*|\*[^*\n]+\*|template:[a-z0-9._-]+\/[a-z0-9_-](?:[a-z0-9._-]*[a-z0-9_-])?|(?:[A-Za-z0-9_]+:)?[A-Za-z0-9_]+(?:[-_/.:][A-Za-z0-9_]+)+|#\d+)/gi;
+function cellValue(cell: string): ReactNode {
+  const state = cell.trim().replace(/^`(.*)`$/, '$1');
+  return isRequestState(state) ? <StateBadge state={state} /> : inline(cell);
+}
 function inline(text: string, depth = 0): ReactNode[] {
   if (depth > 3) return [cleanTemplateRefs(text)];
   const out: ReactNode[] = [];
@@ -218,7 +223,7 @@ export function ChatMessageContent({ text }: { text: string }) {
                               className="platform-ai-table-value"
                               dir={direction(cell)}
                             >
-                              {inline(cell)}
+                              {cellValue(cell)}
                             </span>
                           </td>
                         ),

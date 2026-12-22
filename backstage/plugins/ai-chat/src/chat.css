@@ -104,7 +104,7 @@
   border-inline-start: 1px solid var(--ai-border);
   background: var(--ai-surface);
   color: var(--ai-fg);
-  box-shadow: -16px 0 64px rgba(0, 0, 0, 0.23);
+  box-shadow: 0 0 64px rgba(0, 0, 0, 0.23);
   overflow: hidden;
   isolation: isolate;
   transition: transform 0.24s steps(4), visibility 0.24s;
@@ -147,7 +147,7 @@
     hsl(var(--sc-primary, 40 92% 54%)),
     hsl(var(--sc-primary, 40 92% 54%) / 0.65)
   );
-  box-shadow: var(--sc-shadow, 0 3px 12px rgba(0, 0, 0, 0.12));
+  box-shadow: var(--sc-shadow);
   line-height: 0;
 }
 .platform-ai-brand-tile > img,
@@ -1143,9 +1143,9 @@
   display: grid;
   gap: 8px;
   padding: 16px;
-  border: 1px solid var(--platform-ai-border, #354153);
+  border: 1px solid var(--platform-ai-border);
   border-radius: var(--sc-radius);
-  background: rgba(121, 142, 170, 0.055);
+  background: hsl(var(--sc-muted) / 0.22);
   font-size: var(--sc-type-control-size);
   max-width: 100%;
   overflow-wrap: anywhere;
@@ -1161,16 +1161,16 @@
 .platform-ai-evidence-status {
   border-radius: var(--sc-radius-sm);
   padding: 4px 8px;
-  background: rgba(154, 164, 184, 0.15);
+  background: hsl(var(--sc-muted) / 0.6);
   white-space: nowrap;
   font-size: var(--sc-type-support-size);
 }
 .platform-ai-evidence-status.is-failed {
-  background: rgba(225, 83, 91, 0.15);
+  background: hsl(var(--sc-destructive) / 0.15);
   color: hsl(var(--sc-destructive));
 }
 .platform-ai-evidence-status.is-done {
-  background: rgba(30, 170, 125, 0.18);
+  background: hsl(var(--sc-success) / 0.18);
   color: hsl(var(--sc-success));
 }
 .platform-ai-evidence-resource,
@@ -1180,7 +1180,7 @@
 .platform-ai-evidence-result {
   padding: 8px 8px;
   border-radius: var(--sc-radius-sm);
-  background: rgba(100, 116, 139, 0.09);
+  background: hsl(var(--sc-muted) / 0.36);
 }
 .platform-ai-evidence-caution {
   font-size: var(--sc-type-support-size);
@@ -1192,7 +1192,7 @@
   opacity: 0.75;
 }
 .platform-ai-evidence details {
-  border-top: 1px solid rgba(128, 141, 164, 0.22);
+  border-top: 1px solid hsl(var(--sc-border));
   padding-top: 8px;
 }
 .platform-ai-evidence summary {
@@ -1217,7 +1217,7 @@
   opacity: 0.65;
 }
 .platform-ai-evidence-items li {
-  border-top: 1px solid rgba(128, 141, 164, 0.15);
+  border-top: 1px solid hsl(var(--sc-border));
   padding-top: 8px;
   min-width: 0;
 }
@@ -1237,7 +1237,7 @@
   margin-top: 8px;
 }
 .platform-ai-context-action {
-  border: 1px solid rgba(127, 143, 168, 0.35);
+  border: 1px solid hsl(var(--sc-border));
   background: transparent;
   border-radius: var(--sc-radius);
   color: inherit;
@@ -1339,14 +1339,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgba(137, 158, 192, 0.27);
-  background: rgba(108, 132, 169, 0.11);
+  border: 1px solid hsl(var(--sc-border));
+  background: hsl(var(--sc-muted) / 0.44);
   border-radius: var(--sc-radius-sm);
   font-weight: 700;
 }
 .platform-ai-evidence-source {
   font-size: var(--sc-type-support-size);
-  color: var(--platform-ai-muted, #a4b2c6);
+  color: var(--platform-ai-muted);
   border: 1px solid hsl(var(--sc-border));
   padding: 4px 8px;
   border-radius: var(--sc-radius-sm);
@@ -1358,8 +1358,8 @@
   gap: 8px;
 }
 .platform-ai-evidence-metrics > div {
-  background: rgba(124, 143, 169, 0.1);
-  border: 1px solid rgba(142, 159, 186, 0.15);
+  background: hsl(var(--sc-muted) / 0.4);
+  border: 1px solid hsl(var(--sc-border));
   border-radius: var(--sc-radius);
   padding: 12px 8px;
   display: flex;
@@ -1386,7 +1386,7 @@
 }
 .platform-ai-evidence-items li {
   padding: 12px 0;
-  border-block-start: 1px solid rgba(137, 158, 192, 0.18);
+  border-block-start: 1px solid hsl(var(--sc-border));
   min-width: 0;
 }
 .platform-ai-evidence-item-title {
@@ -1417,15 +1417,15 @@
   flex-shrink: 0;
 }
 .platform-ai-evidence-status.is-failed {
-  background: rgba(225, 83, 91, 0.15);
+  background: hsl(var(--sc-destructive) / 0.15);
   color: hsl(var(--sc-destructive));
 }
 .platform-ai-evidence-status.is-done {
-  background: rgba(30, 170, 125, 0.17);
+  background: hsl(var(--sc-success) / 0.17);
   color: hsl(var(--sc-success));
 }
 .platform-ai-evidence-status.is-pending {
-  background: rgba(236, 177, 83, 0.13);
+  background: hsl(var(--sc-warning) / 0.13);
   color: hsl(var(--sc-warning));
 }
 .platform-ai-evidence-resource,
@@ -1434,9 +1434,9 @@
 }
 .platform-ai-evidence-result {
   padding: 12px;
-  border: 1px solid rgba(137, 158, 192, 0.18);
+  border: 1px solid hsl(var(--sc-border));
   border-radius: var(--sc-radius-sm);
-  background: rgba(142, 159, 186, 0.07);
+  background: hsl(var(--sc-muted) / 0.28);
 }
 .platform-ai-evidence-caution {
   font-size: var(--sc-type-support-size);
@@ -1460,11 +1460,11 @@
   gap: 8px;
   font-size: var(--sc-type-support-size);
   opacity: 0.82;
-  border-block-start: 1px solid rgba(137, 158, 192, 0.14);
+  border-block-start: 1px solid hsl(var(--sc-border));
   padding-block-start: 8px;
 }
 .platform-ai-evidence-details {
-  border-block-start: 1px solid rgba(137, 158, 192, 0.18);
+  border-block-start: 1px solid hsl(var(--sc-border));
   padding-block-start: 8px;
 }
 .platform-ai-evidence-details summary {
@@ -1535,7 +1535,7 @@
 .platform-ai-prose-more {
   margin-block-start: 8px;
   padding-inline: 4px;
-  color: var(--ai-muted, #a4b2c6);
+  color: var(--ai-muted);
   font-size: var(--sc-type-support-size);
 }
 .platform-ai-prose-more summary {
@@ -1615,7 +1615,7 @@
   margin-block: 0.18em;
 }
 .platform-ai-message-rich li::marker {
-  color: var(--ai-accent, #e5a3bc);
+  color: var(--ai-accent);
 }
 .platform-ai-message-rich li > span {
   display: block;
@@ -1725,7 +1725,7 @@
 }
 .platform-ai-choice-row button:enabled:hover,
 .platform-ai-choice-row button:focus-visible {
-  border-color: var(--ai-accent, #e5a3bc);
+  border-color: var(--ai-accent);
   outline: 2px solid hsl(var(--sc-ring));
   outline-offset: 2px;
 }
@@ -1908,4 +1908,10 @@
    line is an internal entity reference, not user-facing content. */
 .platform-ai-template-summary > strong + small[dir='ltr'] {
   display: none;
+}
+
+/* Tracking note beside "Pluto request status": supporting size, not the browser's smaller <small>. */
+.platform-ai-evidence-heading small {
+  font-size: var(--sc-type-support-size);
+  line-height: var(--sc-type-support-line);
 }

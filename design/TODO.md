@@ -48,7 +48,7 @@
 - [ ] **2.2** Add `<bdi dir="ltr">` / `<bdi dir="auto" translate="no">` isolation for `#{id}`, paths, URLs (`HomeVisits.tsx`), entity names, usernames, and workflow/param keys across `HomePage`, `RequestsPage`, `RequestPage`, `ResourcesPage`, `RequestCatalogPage`, and `SuspendPanel`, and finalize per-surface alignment rules for English values in RTL.
 - [ ] **2.3** Build the reusable, accessible `TermWithInfo` / `InfoTooltip` component in `backstage/plugins/platform-ui/src/components.tsx` and apply it to all glossary terms marked **English under info icon**.
 - [ ] **2.4** Register Hebrew `TranslationResource` modules via `TranslationBlueprint` in `backstage/packages/app/src/modules/` (starting with `scaffolderTranslationRef` and `coreComponentsTranslationRef`) and enable MUI RTL support in `theme.tsx` (fixing hardcoded `left: 0` / `translate(14px, -7px)` on `MuiInputLabel`).
-- [ ] **2.5** Localize remaining user-facing surfaces (`auth.tsx`, `ResourceActionsCard`, `ResourceDataTab`, `WorkflowGraph`/`WorkflowLogsPanel`/`WorkflowNodeMenu`, `QuotaPage`, the admin `QuotasPage` (including its stale-value conflict notice), `DynamicSelect`, `SecretField`, `FileField`, `CatalogIdentityField`, `SchemeRoot` ARIA labels) and pass explicit `locale` to all date/number formatters.
+- [ ] **2.5** Localize remaining user-facing surfaces (`auth.tsx`, `ResourceActionsCard`, `ResourceDataTab`, `WorkflowGraph`/`WorkflowLogsPanel`/`WorkflowNodeMenu`, `QuotaPage`, the admin `QuotasPage` (its stale-value conflict notice is done; `Save`/`Saved` and `used` remain), `DynamicSelect`, `SecretField`, `FileField`, `CatalogIdentityField`, `SchemeRoot` ARIA labels) and pass explicit `locale` to all date/number formatters.
 
 ---
 
@@ -76,7 +76,7 @@
 - [x] **3.9** Align shared page/card spacing to the 8 px scale, standardize field/button/badge geometry, make card headings semantic, and prevent shared Input/Select primitives from losing their base class when consumers add a class.
 - [x] **3.10** Show an accessible loading status in Quota instead of a blank page body while project or quota data is pending.
 - [x] **3.11** Align the floating AI chat with the shared type roles, fonts, radii, 8px spacing, button heights, focus ring, stepped motion, logical direction, and Hebrew copy. Verified rendered at 390px and 1440px in both languages and themes, including a conversation with a verified result table. See [ai-chat-design-alignment.md](decisions/ai-chat-design-alignment.md).
-- [ ] **3.12** Show request states in AI chat result tables with the shared status badge instead of plain text, and verify the chat's draft-review and submission states with a live model.
+- [x] **3.12** Show request states in AI chat result tables and request tracking with the shared state badge, move the chat's colours onto theme tokens, and verify the draft review, submit confirmation and post-submit tracking states in both languages. See [ai-chat-design-alignment.md](decisions/ai-chat-design-alignment.md).
 
 ---
 
@@ -94,7 +94,7 @@
 
 - [ ] **4.1** Standardize page anatomy (consistent back/breadcrumb bar → `<PageHeader>` → status/tabs strip → responsive primary content → cards with semantic `CardHeader` `as?: 'h2' | 'h3'`).
 - [x] **4.2** Add `noHeader: true` to `RequestPage` and `DashboardPage` blueprints in `plugin.tsx`.
-- [ ] **4.3** Align remaining `RequestPage` spacing with the design tokens and review cleanup `Approve`/`Reject` action grouping on narrow screens.
+- [ ] **4.3** Review cleanup `Approve`/`Reject` action grouping on narrow screens. (`RequestPage` inline spacing now uses the spacing tokens and logical padding.)
 - [ ] **4.4** Align per-page hierarchy on `HomePage`, `RequestCatalogPage`, `ResourcesPage`, `QuotaPage`, and `Admin` subpages.
 
 ---

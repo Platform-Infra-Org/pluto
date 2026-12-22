@@ -419,7 +419,7 @@ export function RequestPage() {
           ) : (
             <>
               ✓ {t('Created')} {resultRefs.length} {t('resources:')}
-              <ul style={{ margin: '4px 0 0', paddingLeft: 16 }}>
+              <ul style={{ margin: '4px 0 0', paddingInlineStart: 16 }}>
                 {resultRefs.map(ref => (
                   <li key={ref}>{refLink(ref)}</li>
                 ))}
@@ -781,7 +781,7 @@ export function RequestPage() {
               />
             )}
             {request.approvals.map((a, i) => (
-              <div key={i} style={{ marginBottom: 6 }}>
+              <div key={i} style={{ marginBottom: 'var(--sc-space-2)' }}>
                 <b>{a.approver}</b> {a.decision}
                 {a.note ? ` — ${a.note}` : ''}
                 <span className="sc-muted"> · {formatTs(a.at, locale)}</span>
@@ -792,7 +792,7 @@ export function RequestPage() {
               !request.parentCleanupId &&
               !request.cleanupRequestedAt &&
               mayAccessCleanup(request, myGroups, me, isAdmin) && (
-                <div style={{ marginTop: 14 }}>
+                <div style={{ marginTop: 'var(--sc-space-4)' }}>
                   <p>
                     {t(
                       'Use Request DELETE above to send this cleanup to platform admins for approval.',
@@ -801,13 +801,16 @@ export function RequestPage() {
                 </div>
               )}
             {pending && canApprove && !request.cleanupKey && (
-              <div style={{ marginTop: 14 }}>
+              <div style={{ marginTop: 'var(--sc-space-4)' }}>
                 <Input
                   placeholder={t('Note (optional)')}
                   value={note}
                   onChange={e => setNote(e.target.value)}
                 />
-                <div className="sc-row" style={{ marginTop: 10 }}>
+                <div
+                  className="sc-row"
+                  style={{ marginTop: 'var(--sc-space-2)' }}
+                >
                   <Button
                     variant="primary"
                     disabled={busy}
@@ -826,7 +829,7 @@ export function RequestPage() {
               </div>
             )}
             {pending && canApproveCleanup && (
-              <div style={{ marginTop: 14 }}>
+              <div style={{ marginTop: 'var(--sc-space-4)' }}>
                 <Input
                   placeholder={t('Note (optional)')}
                   value={note}
@@ -847,7 +850,10 @@ export function RequestPage() {
               </div>
             )}
             {pending && !canApprove && (
-              <div className="sc-muted" style={{ marginTop: 10 }}>
+              <div
+                className="sc-muted"
+                style={{ marginTop: 'var(--sc-space-2)' }}
+              >
                 {isCleanupRequest
                   ? t(
                       'Only platform admins can approve cleanup. The owning project can submit a DELETE request.',
@@ -858,7 +864,10 @@ export function RequestPage() {
               </div>
             )}
             {!pending && isTerminal(request.state) && (
-              <div className="sc-muted" style={{ marginTop: 10 }}>
+              <div
+                className="sc-muted"
+                style={{ marginTop: 'var(--sc-space-2)' }}
+              >
                 This request is closed.
               </div>
             )}

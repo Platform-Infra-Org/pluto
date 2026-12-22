@@ -213,7 +213,8 @@ const HEBREW: Record<string, string> = {
   'Maintenance mode': 'מצב תחזוקה',
   'Sidebar visibility': 'תצוגת סרגל הצד',
   'Operator tools': 'כלי תפעול',
-  'Catalog and frontend tooling for platform operators': 'כלי קטלוג וממשק למנהלי הפלטפורמה',
+  'Catalog and frontend tooling for platform operators':
+    'כלי קטלוג וממשק למנהלי הפלטפורמה',
   'API explorer': 'עיון בממשקי API',
   'Register existing component': 'רישום רכיב קיים',
   'App visualizer': 'תצוגת מבנה היישום',
@@ -224,7 +225,8 @@ const HEBREW: Record<string, string> = {
   'Platform admin': 'מנהל פלטפורמה',
   'Platform admins': 'מנהלי פלטפורמה',
   'Change quota': 'שינוי מכסה',
-  'Quota limits and current usage by project and location.': 'מכסות ושימוש נוכחי לפי פרויקט ומיקום.',
+  'Quota limits and current usage by project and location.':
+    'מכסות ושימוש נוכחי לפי פרויקט ומיקום.',
   Location: 'מיקום',
   Used: 'שימוש',
   Limit: 'מכסה',
@@ -296,6 +298,9 @@ const HEBREW: Record<string, string> = {
   'Use Request DELETE above to send this cleanup to platform admins for approval.':
     'השתמשו בכפתור בקשת DELETE למעלה כדי לשלוח את בקשת הניקוי לאישור מנהלי הפלטפורמה.',
   'Note (optional)': 'הערה (לא חובה)',
+  'Quota changed outside this form. Review the latest value before saving.':
+    'המכסה שונתה מחוץ לטופס. יש לבדוק את הערך העדכני לפני השמירה.',
+  'Use current values': 'שימוש בערכים העדכניים',
   Approve: 'אישור',
   Reject: 'דחייה',
   'Review the DELETE roots and captured payloads above, then use Approve DELETE at the top of the page.':
@@ -441,10 +446,24 @@ const HEBREW: Record<string, string> = {
 };
 
 export const ENGLISH_INFO_TERMS = new Set([
-  'Payload', 'Cleanup registry', 'Registry key', 'Root resource',
-  'Child resource', 'Orphaned resources', 'Virtual machines', 'Databases',
-  'Directory & access', 'OS', 'Cluster', 'CPU', 'Memory', 'Storage', 'GiB',
-  'Replicas', 'Region', 'Namespace',
+  'Payload',
+  'Cleanup registry',
+  'Registry key',
+  'Root resource',
+  'Child resource',
+  'Orphaned resources',
+  'Virtual machines',
+  'Databases',
+  'Directory & access',
+  'OS',
+  'Cluster',
+  'CPU',
+  'Memory',
+  'Storage',
+  'GiB',
+  'Replicas',
+  'Region',
+  'Namespace',
 ]);
 
 export const scaffolderStepperTranslations = createTranslationResource({
