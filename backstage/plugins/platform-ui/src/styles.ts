@@ -2679,11 +2679,8 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
     0 0 0 2px hsl(var(--sc-card)),
     0 0 0 4px hsl(var(--sc-fg) / .85),
     var(--sc-shadow); }
-/* The 78px is clearance for the picker sitting in the same corner. Once the
-   picker has been moved, the tour box can have the space back. */
 /* The picker docks bottom-LEFT now, so the tour box no longer has to clear it.
    A dragged picker can still be anywhere, which is what needsFlip handles. */
-:root:not([data-picker-moved='true']) .sc-qs-box { bottom: 18px; }
 /* …and when even that is not enough — the picker is draggable, so it can be
    parked exactly here — the box moves to the opposite end rather than sitting
    on top of the element it is describing. Decided in Quickstart.tsx from the

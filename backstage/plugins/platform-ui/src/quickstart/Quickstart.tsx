@@ -76,7 +76,9 @@ export function Quickstart({ onClose }: { onClose: () => void }) {
       // skipped, and said so in development where the selector can be fixed.
       if (process.env.NODE_ENV !== 'production') {
         // eslint-disable-next-line no-console
-        console.warn(`quickstart: no element for "${step.selector}" (${step.id})`);
+        console.warn(
+          `quickstart: no element for "${step.selector}" (${step.id})`,
+        );
       }
       setIndex(i => (i + 1 < steps.length ? i + 1 : i));
     };
@@ -105,16 +107,17 @@ export function Quickstart({ onClose }: { onClose: () => void }) {
     }
     const el = boxRef.current;
     if (!el) return;
-    // The offset the stylesheet is currently using: 78px of picker clearance
-    // until the picker has been dragged, 18px after.
-    const bottomOffset =
-      document.documentElement.dataset.pickerMoved === 'true' ? 18 : 78;
+    // Where the box sits when not flipped: 18px from the bottom (styles.ts,
+    // .sc-qs-box), on whichever side inline-end is. Flipping only moves it
+    // vertically, so the measured left edge holds in both positions.
+    const rect = el.getBoundingClientRect();
     setFlipped(
       needsFlip(
         box,
         { w: window.innerWidth, h: window.innerHeight },
-        el.getBoundingClientRect().height,
-        bottomOffset,
+        rect.height,
+        18,
+        rect.left,
       ),
     );
   }, [box]);
