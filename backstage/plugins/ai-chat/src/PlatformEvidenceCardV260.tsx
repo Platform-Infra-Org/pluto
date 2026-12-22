@@ -1,3 +1,4 @@
+import { StateBadge, isRequestState } from './StateBadge';
 import { useAiLanguage } from './language';
 import { RequestTracker, type OperationRequest } from './OperationsV300';
 import { Fragment, useRef, useState } from 'react';
@@ -165,6 +166,8 @@ const evidenceLabels: Record<string, [string, string]> = {
   workflow_state: ['Workflow status', 'מצב תהליך עבודה'],
 };
 function State({ value }: { value: string }) {
+  // Request states use Pluto's state badge; workflow phases keep the pill.
+  if (isRequestState(value)) return <StateBadge state={value} />;
   const tone =
     value === 'FAILED' || value === 'REJECTED'
       ? 'is-failed'
