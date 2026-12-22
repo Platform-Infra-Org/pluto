@@ -398,15 +398,17 @@ export function egyptianCss(): string {
    the top 64px and .sc-mode-art sits at z-index 1 beneath it, so anything up
    there spends its life behind a toolbar. The bottom rail is empty on every
    route, and a sun low on the right is a designed picture rather than a
-   compromise.
+   compromise. Inline-end, so Hebrew does not bury it under the sidebar, and
+   96px up, so the assistant launcher in that corner (top edge 70px up, 82px
+   on a phone) does not cover it.
 
    The still frame comes FIRST and is deliberate: the Aten fully painted with
    its rays on the axes, which is frame one. Someone who asked for less motion
    gets the sun, not a gap. */
 :root.sc-egyptian .sc-aten {
   display: block;
-  right: 28px;
-  bottom: 20px;
+  inset-inline-end: 28px;
+  bottom: 96px;
   width: 26px;
   height: 26px;
   opacity: 1;
