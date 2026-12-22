@@ -109,6 +109,12 @@ A step whose `selector` matches nothing is **skipped** rather than shown
 framing empty space, with a warning in development. If you restyle something a
 step points at, that is where you will hear about it.
 
+That also makes a step safe to point at something only some people have: the
+assistant step targets `.platform-ai-launcher`, which exists only when
+`aiChat.model` is configured, and everyone else simply does not see it. Give
+each new `title` and `body` a Hebrew entry in
+`plugins/platform-ui/src/language.tsx`, or Hebrew users get the English.
+
 ## Change what the catalog opens on
 
 Not home, but the same kind of change — the catalog defaults to Component and

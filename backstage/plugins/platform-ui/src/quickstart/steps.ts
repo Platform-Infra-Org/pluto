@@ -21,7 +21,7 @@ export interface QuickstartStep {
  * people who have already taken it. Stored per user, so raising this shows it
  * again exactly once.
  */
-export const QUICKSTART_VERSION = 1;
+export const QUICKSTART_VERSION = 2;
 
 export const QUICKSTART_STEPS: QuickstartStep[] = [
   {
@@ -32,7 +32,7 @@ export const QUICKSTART_STEPS: QuickstartStep[] = [
   },
   {
     id: 'create',
-    selector: '.sc-home-request-link',
+    selector: '.sc-home-create-request',
     title: 'Start a request',
     body: 'From Requests, choose Create a request and select the template you need. You can follow its progress in Requests.',
   },
@@ -47,6 +47,32 @@ export const QUICKSTART_STEPS: QuickstartStep[] = [
     selector: '.sc-home-grid',
     title: 'Pick up where you left off',
     body: 'Home shows your open requests and work ready for review. Find starred request templates under My requests.',
+  },
+  {
+    id: 'resources',
+    selector: '.sc-nav-item[href="/resources"]',
+    title: 'See what you own',
+    body: 'Resources lists what you and your teams have provisioned. Open one to see its details, what it connects to, and the changes you can request.',
+  },
+  {
+    id: 'quota',
+    selector: '.sc-nav-item[href="/quota"]',
+    title: 'Check your quota',
+    body: "Quota shows each project's limits per location and how much is in use. If you need more, request a change from there.",
+  },
+  {
+    // From the ai-chat plugin, and only there when a model is configured: a
+    // missing launcher skips the step rather than framing empty space.
+    id: 'assistant',
+    selector: '.platform-ai-launcher',
+    title: 'Ask the assistant',
+    body: 'Ask in plain words: find the right template, check why a request is waiting, or fill in a request together. It sees only what you can see, and nothing is submitted or changed until you confirm it yourself.',
+  },
+  {
+    id: 'language',
+    selector: '.sc-nav-language',
+    title: 'Switch language',
+    body: 'Switch between Hebrew and English here. Names, references and catalog content stay in the language they were written in.',
   },
   {
     id: 'picker',

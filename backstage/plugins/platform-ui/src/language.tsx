@@ -570,6 +570,17 @@ const HEBREW: Record<string, string> = {
   'Pick up where you left off': 'המשך עבודה',
   'Home shows your open requests and work ready for review. Find starred request templates under My requests.':
     'עמוד הבית מציג בקשות פתוחות ופריטים שממתינים לבדיקה. תבניות מועדפות מופיעות תחת הבקשות שלי.',
+  'See what you own': 'המשאבים שלך',
+  'Resources lists what you and your teams have provisioned. Open one to see its details, what it connects to, and the changes you can request.':
+    'בעמוד המשאבים מופיע כל מה שהוקצה לך ולצוותים שלך. פתיחת משאב מציגה את הפרטים שלו, את המשאבים שקשורים אליו ואת השינויים שאפשר לבקש.',
+  'Check your quota': 'בדיקת מכסה',
+  "Quota shows each project's limits per location and how much is in use. If you need more, request a change from there.":
+    'בעמוד המכסה מוצגות המגבלות של כל פרויקט בכל מיקום, וכמה מהן כבר בשימוש. אם צריך יותר, אפשר לבקש שינוי מאותו עמוד.',
+  'Ask the assistant': 'עוזר AI',
+  'Ask in plain words: find the right template, check why a request is waiting, or fill in a request together. It sees only what you can see, and nothing is submitted or changed until you confirm it yourself.':
+    'אפשר לשאול במילים פשוטות: למצוא את התבנית המתאימה, לבדוק למה בקשה ממתינה או למלא בקשה ביחד. העוזר רואה רק מה שמותר לך לראות, ושום דבר לא נשלח או משתנה בלי אישור שלך.',
+  'Switch between Hebrew and English here. Names, references and catalog content stay in the language they were written in.':
+    'כאן אפשר לעבור בין עברית לאנגלית. שמות, מזהים ותוכן מהקטלוג נשארים בשפה שבה נכתבו.',
   'Pick your potion': 'בחירת ערכת צבעים',
   'Each potion is a colour scheme. Drag the shelf if it ever covers something — your colour and where you put it are remembered in this browser.':
     'כל אפשרות משנה את ערכת הצבעים. אפשר לגרור את המדף אם הוא מסתיר תוכן — הבחירה והמיקום נשמרים בדפדפן.',
