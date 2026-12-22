@@ -17,3 +17,7 @@ dist-dynamic/
 specs/
 
 .claude/
+# Local backups written by the ai-chat upgrade kits (copies of files before
+# they were overwritten, plus a hash manifest). Machine-local, never read.
+backstage/.ai-chat-upgrade-backups/
+*.bak
