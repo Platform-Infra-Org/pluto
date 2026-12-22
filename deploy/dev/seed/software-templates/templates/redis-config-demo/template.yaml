@@ -1,0 +1,280 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: redis-config-demo
+  title: Redis config overrides (demo)
+  description: >
+    70 optional Redis Helm chart settings without 70 form fields. Pick the
+    settings you want to change; a field appears for each one. The workflow
+    turns them into a values.yaml and prints it. Installs nothing.
+  tags:
+    - demo
+    - redis
+    - helm
+  # No platform.io/resource-type: must not shadow the real git-resource template.
+spec:
+  owner: group:default/checkout
+  type: demo
+  parameters:
+    - title: Redis
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          title: Release name
+          default: redis-demo
+        # Everything optional lives under this one field: `options` says which
+        # settings to change, and each picked setting adds its own typed field
+        # (the allOf below). PlatformDropHidden removes a setting's value as
+        # soon as it is unpicked, so the request only carries what is picked.
+        config:
+          type: object
+          title: Config overrides
+          description: Leave empty to install with the chart defaults.
+          ui:field: PlatformDropHidden
+          properties:
+            options:
+              type: array
+              title: Settings to change
+              uniqueItems: true
+              default: []
+              # The 70 scalar settings documented in bitnamicharts/redis
+              # 28.3.20 (`helm show values`). The password is left out on
+              # purpose: a secret belongs in a PlatformSecret field, not params.
+              items:
+                type: string
+                oneOf:
+                - { const: architecture, title: "architecture  (default: replication)" }
+                - { const: auth.enabled, title: "auth.enabled  (default: true)" }
+                - { const: auth.sentinel, title: "auth.sentinel  (default: true)" }
+                - { const: auth.existingSecret, title: "auth.existingSecret  (default: \"\")" }
+                - { const: auth.existingSecretPasswordKey, title: "auth.existingSecretPasswordKey  (default: \"\")" }
+                - { const: auth.usePasswordFiles, title: "auth.usePasswordFiles  (default: true)" }
+                - { const: auth.acl.enabled, title: "auth.acl.enabled  (default: false)" }
+                - { const: auth.acl.sentinel, title: "auth.acl.sentinel  (default: false)" }
+                - { const: auth.acl.userSecret, title: "auth.acl.userSecret  (default: \"\")" }
+                - { const: master.count, title: "master.count  (default: 1)" }
+                - { const: master.startupProbe.enabled, title: "master.startupProbe.enabled  (default: false)" }
+                - { const: master.livenessProbe.enabled, title: "master.livenessProbe.enabled  (default: true)" }
+                - { const: master.readinessProbe.enabled, title: "master.readinessProbe.enabled  (default: true)" }
+                - { const: master.podAffinityPreset, title: "master.podAffinityPreset  (default: \"\")" }
+                - { const: master.persistence.enabled, title: "master.persistence.enabled  (default: true)" }
+                - { const: master.persistence.path, title: "master.persistence.path  (default: /data)" }
+                - { const: master.persistence.storageClass, title: "master.persistence.storageClass  (default: \"\")" }
+                - { const: master.persistence.size, title: "master.persistence.size  (default: 8Gi)" }
+                - { const: master.service.type, title: "master.service.type  (default: ClusterIP)" }
+                - { const: master.service.ports.redis, title: "master.service.ports.redis  (default: 6379)" }
+                - { const: master.pdb.create, title: "master.pdb.create  (default: true)" }
+                - { const: master.pdb.minAvailable, title: "master.pdb.minAvailable  (default: \"\")" }
+                - { const: replica.replicaCount, title: "replica.replicaCount  (default: 3)" }
+                - { const: replica.startupProbe.enabled, title: "replica.startupProbe.enabled  (default: true)" }
+                - { const: replica.livenessProbe.enabled, title: "replica.livenessProbe.enabled  (default: true)" }
+                - { const: replica.readinessProbe.enabled, title: "replica.readinessProbe.enabled  (default: true)" }
+                - { const: replica.podManagementPolicy, title: "replica.podManagementPolicy  (default: \"\")" }
+                - { const: replica.podAffinityPreset, title: "replica.podAffinityPreset  (default: \"\")" }
+                - { const: replica.persistence.enabled, title: "replica.persistence.enabled  (default: true)" }
+                - { const: replica.persistence.storageClass, title: "replica.persistence.storageClass  (default: \"\")" }
+                - { const: replica.persistence.size, title: "replica.persistence.size  (default: 8Gi)" }
+                - { const: replica.service.type, title: "replica.service.type  (default: ClusterIP)" }
+                - { const: replica.service.ports.redis, title: "replica.service.ports.redis  (default: 6379)" }
+                - { const: replica.autoscaling.enabled, title: "replica.autoscaling.enabled  (default: false)" }
+                - { const: replica.autoscaling.minReplicas, title: "replica.autoscaling.minReplicas  (default: 1)" }
+                - { const: replica.autoscaling.maxReplicas, title: "replica.autoscaling.maxReplicas  (default: 11)" }
+                - { const: replica.autoscaling.targetCPU, title: "replica.autoscaling.targetCPU  (default: \"\")" }
+                - { const: replica.autoscaling.targetMemory, title: "replica.autoscaling.targetMemory  (default: \"\")" }
+                - { const: replica.pdb.create, title: "replica.pdb.create  (default: true)" }
+                - { const: replica.pdb.minAvailable, title: "replica.pdb.minAvailable  (default: \"\")" }
+                - { const: sentinel.enabled, title: "sentinel.enabled  (default: false)" }
+                - { const: sentinel.masterSet, title: "sentinel.masterSet  (default: mymaster)" }
+                - { const: sentinel.quorum, title: "sentinel.quorum  (default: 2)" }
+                - { const: sentinel.downAfterMilliseconds, title: "sentinel.downAfterMilliseconds  (default: 60000)" }
+                - { const: sentinel.failoverTimeout, title: "sentinel.failoverTimeout  (default: 180000)" }
+                - { const: sentinel.parallelSyncs, title: "sentinel.parallelSyncs  (default: 1)" }
+                - { const: sentinel.replicaSyncCheck, title: "sentinel.replicaSyncCheck  (default: false)" }
+                - { const: sentinel.startupProbe.enabled, title: "sentinel.startupProbe.enabled  (default: true)" }
+                - { const: sentinel.livenessProbe.enabled, title: "sentinel.livenessProbe.enabled  (default: true)" }
+                - { const: sentinel.readinessProbe.enabled, title: "sentinel.readinessProbe.enabled  (default: true)" }
+                - { const: sentinel.persistence.enabled, title: "sentinel.persistence.enabled  (default: false)" }
+                - { const: sentinel.persistence.storageClass, title: "sentinel.persistence.storageClass  (default: \"\")" }
+                - { const: sentinel.persistence.size, title: "sentinel.persistence.size  (default: 100Mi)" }
+                - { const: sentinel.externalAccess.enabled, title: "sentinel.externalAccess.enabled  (default: false)" }
+                - { const: sentinel.externalAccess.service.type, title: "sentinel.externalAccess.service.type  (default: LoadBalancer)" }
+                - { const: sentinel.externalAccess.service.redisPort, title: "sentinel.externalAccess.service.redisPort  (default: 6379)" }
+                - { const: sentinel.externalAccess.service.sentinelPort, title: "sentinel.externalAccess.service.sentinelPort  (default: 26379)" }
+                - { const: networkPolicy.enabled, title: "networkPolicy.enabled  (default: true)" }
+                - { const: networkPolicy.allowExternal, title: "networkPolicy.allowExternal  (default: true)" }
+                - { const: networkPolicy.allowExternalEgress, title: "networkPolicy.allowExternalEgress  (default: true)" }
+                - { const: tls.enabled, title: "tls.enabled  (default: false)" }
+                - { const: tls.authClients, title: "tls.authClients  (default: true)" }
+                - { const: tls.autoGenerated, title: "tls.autoGenerated  (default: false)" }
+                - { const: tls.existingSecret, title: "tls.existingSecret  (default: \"\")" }
+                - { const: tls.certFilename, title: "tls.certFilename  (default: \"\")" }
+                - { const: tls.certKeyFilename, title: "tls.certKeyFilename  (default: \"\")" }
+                - { const: tls.certCAFilename, title: "tls.certCAFilename  (default: \"\")" }
+                - { const: metrics.enabled, title: "metrics.enabled  (default: false)" }
+                - { const: metrics.serviceMonitor.enabled, title: "metrics.serviceMonitor.enabled  (default: false)" }
+                - { const: useExternalDNS.enabled, title: "useExternalDNS.enabled  (default: false)" }
+          # One entry per setting: its field exists only while it is picked.
+          # Type, choices, default and description come from the chart.
+          allOf:
+          - if: { required: [options], properties: { options: { contains: { const: architecture } } } }
+            then: { properties: { architecture: {"type": "string", "title": "architecture", "description": "Redis(R) architecture. Allowed values: `standalone` or `replication`", "enum": ["standalone", "replication"], "default": "replication"} } }
+          - if: { required: [options], properties: { options: { contains: { const: auth.enabled } } } }
+            then: { properties: { auth.enabled: {"type": "boolean", "title": "auth.enabled", "description": "Enable password authentication", "default": true} } }
+          - if: { required: [options], properties: { options: { contains: { const: auth.sentinel } } } }
+            then: { properties: { auth.sentinel: {"type": "boolean", "title": "auth.sentinel", "description": "Enable authentication on sentinels too", "default": true} } }
+          - if: { required: [options], properties: { options: { contains: { const: auth.existingSecret } } } }
+            then: { properties: { auth.existingSecret: {"type": "string", "title": "auth.existingSecret", "description": "The name of an existing secret with Redis(R) credentials"} } }
+          - if: { required: [options], properties: { options: { contains: { const: auth.existingSecretPasswordKey } } } }
+            then: { properties: { auth.existingSecretPasswordKey: {"type": "string", "title": "auth.existingSecretPasswordKey", "description": "Password key to be retrieved from existing secret"} } }
+          - if: { required: [options], properties: { options: { contains: { const: auth.usePasswordFiles } } } }
+            then: { properties: { auth.usePasswordFiles: {"type": "boolean", "title": "auth.usePasswordFiles", "description": "Mount credentials as files instead of using an environment variable", "default": true} } }
+          - if: { required: [options], properties: { options: { contains: { const: auth.acl.enabled } } } }
+            then: { properties: { auth.acl.enabled: {"type": "boolean", "title": "auth.acl.enabled", "description": "Enables the support of the Redis ACL system", "default": false} } }
+          - if: { required: [options], properties: { options: { contains: { const: auth.acl.sentinel } } } }
+            then: { properties: { auth.acl.sentinel: {"type": "boolean", "title": "auth.acl.sentinel", "description": "Enables the support of the Redis ACL system for Sentinel Nodes", "default": false} } }
+          - if: { required: [options], properties: { options: { contains: { const: auth.acl.userSecret } } } }
+            then: { properties: { auth.acl.userSecret: {"type": "string", "title": "auth.acl.userSecret", "description": "Name of the Secret, containing user credentials for ACL users. Keys must match usernames."} } }
+          - if: { required: [options], properties: { options: { contains: { const: master.count } } } }
+            then: { properties: { master.count: {"type": "integer", "title": "master.count", "description": "Number of Redis(R) master instances to deploy (experimental, requires additional configuration)", "default": 1} } }
+          - if: { required: [options], properties: { options: { contains: { const: master.startupProbe.enabled } } } }
+            then: { properties: { master.startupProbe.enabled: {"type": "boolean", "title": "master.startupProbe.enabled", "description": "Enable startupProbe on Redis(R) master nodes", "default": false} } }
+          - if: { required: [options], properties: { options: { contains: { const: master.livenessProbe.enabled } } } }
+            then: { properties: { master.livenessProbe.enabled: {"type": "boolean", "title": "master.livenessProbe.enabled", "description": "Enable livenessProbe on Redis(R) master nodes", "default": true} } }
+          - if: { required: [options], properties: { options: { contains: { const: master.readinessProbe.enabled } } } }
+            then: { properties: { master.readinessProbe.enabled: {"type": "boolean", "title": "master.readinessProbe.enabled", "description": "Enable readinessProbe on Redis(R) master nodes", "default": true} } }
+          - if: { required: [options], properties: { options: { contains: { const: master.podAffinityPreset } } } }
+            then: { properties: { master.podAffinityPreset: {"type": "string", "title": "master.podAffinityPreset", "description": "Pod affinity preset. Ignored if `master.affinity` is set. Allowed values: `soft` or `hard`", "enum": ["soft", "hard"]} } }
+          - if: { required: [options], properties: { options: { contains: { const: master.persistence.enabled } } } }
+            then: { properties: { master.persistence.enabled: {"type": "boolean", "title": "master.persistence.enabled", "description": "Enable persistence on Redis(R) master nodes using Persistent Volume Claims", "default": true} } }
+          - if: { required: [options], properties: { options: { contains: { const: master.persistence.path } } } }
+            then: { properties: { master.persistence.path: {"type": "string", "title": "master.persistence.path", "description": "The path the volume will be mounted at on Redis(R) master containers", "default": "/data"} } }
+          - if: { required: [options], properties: { options: { contains: { const: master.persistence.storageClass } } } }
+            then: { properties: { master.persistence.storageClass: {"type": "string", "title": "master.persistence.storageClass", "description": "Persistent Volume storage class"} } }
+          - if: { required: [options], properties: { options: { contains: { const: master.persistence.size } } } }
+            then: { properties: { master.persistence.size: {"type": "string", "title": "master.persistence.size", "description": "Persistent Volume size", "default": "8Gi"} } }
+          - if: { required: [options], properties: { options: { contains: { const: master.service.type } } } }
+            then: { properties: { master.service.type: {"type": "string", "title": "master.service.type", "description": "Redis(R) master service type", "enum": ["ClusterIP", "NodePort", "LoadBalancer"], "default": "ClusterIP"} } }
+          - if: { required: [options], properties: { options: { contains: { const: master.service.ports.redis } } } }
+            then: { properties: { master.service.ports.redis: {"type": "integer", "title": "master.service.ports.redis", "description": "Redis(R) master service port", "default": 6379} } }
+          - if: { required: [options], properties: { options: { contains: { const: master.pdb.create } } } }
+            then: { properties: { master.pdb.create: {"type": "boolean", "title": "master.pdb.create", "description": "Enable/disable a Pod Disruption Budget creation", "default": true} } }
+          - if: { required: [options], properties: { options: { contains: { const: master.pdb.minAvailable } } } }
+            then: { properties: { master.pdb.minAvailable: {"title": "master.pdb.minAvailable", "description": "Minimum number or percentage of pods that should remain scheduled", "oneOf": [{"title": "Number of pods", "type": "integer", "minimum": 0}, {"title": "Percentage of pods", "type": "string", "pattern": "^[0-9]+%$"}]} } }
+          - if: { required: [options], properties: { options: { contains: { const: replica.replicaCount } } } }
+            then: { properties: { replica.replicaCount: {"type": "integer", "title": "replica.replicaCount", "description": "Number of Redis(R) replicas to deploy", "default": 3} } }
+          - if: { required: [options], properties: { options: { contains: { const: replica.startupProbe.enabled } } } }
+            then: { properties: { replica.startupProbe.enabled: {"type": "boolean", "title": "replica.startupProbe.enabled", "description": "Enable startupProbe on Redis(R) replicas nodes", "default": true} } }
+          - if: { required: [options], properties: { options: { contains: { const: replica.livenessProbe.enabled } } } }
+            then: { properties: { replica.livenessProbe.enabled: {"type": "boolean", "title": "replica.livenessProbe.enabled", "description": "Enable livenessProbe on Redis(R) replicas nodes", "default": true} } }
+          - if: { required: [options], properties: { options: { contains: { const: replica.readinessProbe.enabled } } } }
+            then: { properties: { replica.readinessProbe.enabled: {"type": "boolean", "title": "replica.readinessProbe.enabled", "description": "Enable readinessProbe on Redis(R) replicas nodes", "default": true} } }
+          - if: { required: [options], properties: { options: { contains: { const: replica.podManagementPolicy } } } }
+            then: { properties: { replica.podManagementPolicy: {"type": "string", "title": "replica.podManagementPolicy", "description": "podManagementPolicy to manage scaling operation of Redis(R) replica pods", "enum": ["OrderedReady", "Parallel"]} } }
+          - if: { required: [options], properties: { options: { contains: { const: replica.podAffinityPreset } } } }
+            then: { properties: { replica.podAffinityPreset: {"type": "string", "title": "replica.podAffinityPreset", "description": "Pod affinity preset. Ignored if `replica.affinity` is set. Allowed values: `soft` or `hard`", "enum": ["soft", "hard"]} } }
+          - if: { required: [options], properties: { options: { contains: { const: replica.persistence.enabled } } } }
+            then: { properties: { replica.persistence.enabled: {"type": "boolean", "title": "replica.persistence.enabled", "description": "Enable persistence on Redis(R) replicas nodes using Persistent Volume Claims", "default": true} } }
+          - if: { required: [options], properties: { options: { contains: { const: replica.persistence.storageClass } } } }
+            then: { properties: { replica.persistence.storageClass: {"type": "string", "title": "replica.persistence.storageClass", "description": "Persistent Volume storage class"} } }
+          - if: { required: [options], properties: { options: { contains: { const: replica.persistence.size } } } }
+            then: { properties: { replica.persistence.size: {"type": "string", "title": "replica.persistence.size", "description": "Persistent Volume size", "default": "8Gi"} } }
+          - if: { required: [options], properties: { options: { contains: { const: replica.service.type } } } }
+            then: { properties: { replica.service.type: {"type": "string", "title": "replica.service.type", "description": "Redis(R) replicas service type", "enum": ["ClusterIP", "NodePort", "LoadBalancer"], "default": "ClusterIP"} } }
+          - if: { required: [options], properties: { options: { contains: { const: replica.service.ports.redis } } } }
+            then: { properties: { replica.service.ports.redis: {"type": "integer", "title": "replica.service.ports.redis", "description": "Redis(R) replicas service port", "default": 6379} } }
+          - if: { required: [options], properties: { options: { contains: { const: replica.autoscaling.enabled } } } }
+            then: { properties: { replica.autoscaling.enabled: {"type": "boolean", "title": "replica.autoscaling.enabled", "description": "Enable replica autoscaling settings", "default": false} } }
+          - if: { required: [options], properties: { options: { contains: { const: replica.autoscaling.minReplicas } } } }
+            then: { properties: { replica.autoscaling.minReplicas: {"type": "integer", "title": "replica.autoscaling.minReplicas", "description": "Minimum replicas for the pod autoscaling", "default": 1} } }
+          - if: { required: [options], properties: { options: { contains: { const: replica.autoscaling.maxReplicas } } } }
+            then: { properties: { replica.autoscaling.maxReplicas: {"type": "integer", "title": "replica.autoscaling.maxReplicas", "description": "Maximum replicas for the pod autoscaling", "default": 11} } }
+          - if: { required: [options], properties: { options: { contains: { const: replica.autoscaling.targetCPU } } } }
+            then: { properties: { replica.autoscaling.targetCPU: {"type": "string", "title": "replica.autoscaling.targetCPU", "description": "Percentage of CPU to consider when autoscaling"} } }
+          - if: { required: [options], properties: { options: { contains: { const: replica.autoscaling.targetMemory } } } }
+            then: { properties: { replica.autoscaling.targetMemory: {"type": "string", "title": "replica.autoscaling.targetMemory", "description": "Percentage of Memory to consider when autoscaling"} } }
+          - if: { required: [options], properties: { options: { contains: { const: replica.pdb.create } } } }
+            then: { properties: { replica.pdb.create: {"type": "boolean", "title": "replica.pdb.create", "description": "Enable/disable a Pod Disruption Budget creation", "default": true} } }
+          - if: { required: [options], properties: { options: { contains: { const: replica.pdb.minAvailable } } } }
+            then: { properties: { replica.pdb.minAvailable: {"title": "replica.pdb.minAvailable", "description": "Minimum number or percentage of pods that should remain scheduled", "oneOf": [{"title": "Number of pods", "type": "integer", "minimum": 0}, {"title": "Percentage of pods", "type": "string", "pattern": "^[0-9]+%$"}]} } }
+          - if: { required: [options], properties: { options: { contains: { const: sentinel.enabled } } } }
+            then: { properties: { sentinel.enabled: {"type": "boolean", "title": "sentinel.enabled", "description": "Use Redis(R) Sentinel on Redis(R) pods.", "default": false} } }
+          - if: { required: [options], properties: { options: { contains: { const: sentinel.masterSet } } } }
+            then: { properties: { sentinel.masterSet: {"type": "string", "title": "sentinel.masterSet", "description": "Master set name", "default": "mymaster"} } }
+          - if: { required: [options], properties: { options: { contains: { const: sentinel.quorum } } } }
+            then: { properties: { sentinel.quorum: {"type": "integer", "title": "sentinel.quorum", "description": "Sentinel Quorum", "default": 2} } }
+          - if: { required: [options], properties: { options: { contains: { const: sentinel.downAfterMilliseconds } } } }
+            then: { properties: { sentinel.downAfterMilliseconds: {"type": "integer", "title": "sentinel.downAfterMilliseconds", "description": "Timeout for detecting a Redis(R) node is down", "default": 60000} } }
+          - if: { required: [options], properties: { options: { contains: { const: sentinel.failoverTimeout } } } }
+            then: { properties: { sentinel.failoverTimeout: {"type": "integer", "title": "sentinel.failoverTimeout", "description": "Timeout for performing a election failover", "default": 180000} } }
+          - if: { required: [options], properties: { options: { contains: { const: sentinel.parallelSyncs } } } }
+            then: { properties: { sentinel.parallelSyncs: {"type": "integer", "title": "sentinel.parallelSyncs", "description": "Number of replicas that can be reconfigured in parallel to use the new master after a failover", "default": 1} } }
+          - if: { required: [options], properties: { options: { contains: { const: sentinel.replicaSyncCheck } } } }
+            then: { properties: { sentinel.replicaSyncCheck: {"type": "boolean", "title": "sentinel.replicaSyncCheck", "description": "Wait for data full sync on replicas before marking them as ready (experimental)", "default": false} } }
+          - if: { required: [options], properties: { options: { contains: { const: sentinel.startupProbe.enabled } } } }
+            then: { properties: { sentinel.startupProbe.enabled: {"type": "boolean", "title": "sentinel.startupProbe.enabled", "description": "Enable startupProbe on Redis(R) Sentinel nodes", "default": true} } }
+          - if: { required: [options], properties: { options: { contains: { const: sentinel.livenessProbe.enabled } } } }
+            then: { properties: { sentinel.livenessProbe.enabled: {"type": "boolean", "title": "sentinel.livenessProbe.enabled", "description": "Enable livenessProbe on Redis(R) Sentinel nodes", "default": true} } }
+          - if: { required: [options], properties: { options: { contains: { const: sentinel.readinessProbe.enabled } } } }
+            then: { properties: { sentinel.readinessProbe.enabled: {"type": "boolean", "title": "sentinel.readinessProbe.enabled", "description": "Enable readinessProbe on Redis(R) Sentinel nodes", "default": true} } }
+          - if: { required: [options], properties: { options: { contains: { const: sentinel.persistence.enabled } } } }
+            then: { properties: { sentinel.persistence.enabled: {"type": "boolean", "title": "sentinel.persistence.enabled", "description": "Enable persistence on Redis(R) sentinel nodes using Persistent Volume Claims (Experimental)", "default": false} } }
+          - if: { required: [options], properties: { options: { contains: { const: sentinel.persistence.storageClass } } } }
+            then: { properties: { sentinel.persistence.storageClass: {"type": "string", "title": "sentinel.persistence.storageClass", "description": "Persistent Volume storage class"} } }
+          - if: { required: [options], properties: { options: { contains: { const: sentinel.persistence.size } } } }
+            then: { properties: { sentinel.persistence.size: {"type": "string", "title": "sentinel.persistence.size", "description": "Persistent Volume size", "default": "100Mi"} } }
+          - if: { required: [options], properties: { options: { contains: { const: sentinel.externalAccess.enabled } } } }
+            then: { properties: { sentinel.externalAccess.enabled: {"type": "boolean", "title": "sentinel.externalAccess.enabled", "description": "Enable external access to the Redis", "default": false} } }
+          - if: { required: [options], properties: { options: { contains: { const: sentinel.externalAccess.service.type } } } }
+            then: { properties: { sentinel.externalAccess.service.type: {"type": "string", "title": "sentinel.externalAccess.service.type", "description": "Type for the services used to expose every Pod", "enum": ["ClusterIP", "NodePort", "LoadBalancer"], "default": "LoadBalancer"} } }
+          - if: { required: [options], properties: { options: { contains: { const: sentinel.externalAccess.service.redisPort } } } }
+            then: { properties: { sentinel.externalAccess.service.redisPort: {"type": "integer", "title": "sentinel.externalAccess.service.redisPort", "description": "Port for the services used to expose redis-server", "default": 6379} } }
+          - if: { required: [options], properties: { options: { contains: { const: sentinel.externalAccess.service.sentinelPort } } } }
+            then: { properties: { sentinel.externalAccess.service.sentinelPort: {"type": "integer", "title": "sentinel.externalAccess.service.sentinelPort", "description": "Port for the services used to expose redis-sentinel", "default": 26379} } }
+          - if: { required: [options], properties: { options: { contains: { const: networkPolicy.enabled } } } }
+            then: { properties: { networkPolicy.enabled: {"type": "boolean", "title": "networkPolicy.enabled", "description": "Enable creation of NetworkPolicy resources", "default": true} } }
+          - if: { required: [options], properties: { options: { contains: { const: networkPolicy.allowExternal } } } }
+            then: { properties: { networkPolicy.allowExternal: {"type": "boolean", "title": "networkPolicy.allowExternal", "description": "Don't require client label for connections", "default": true} } }
+          - if: { required: [options], properties: { options: { contains: { const: networkPolicy.allowExternalEgress } } } }
+            then: { properties: { networkPolicy.allowExternalEgress: {"type": "boolean", "title": "networkPolicy.allowExternalEgress", "description": "Allow the pod to access any range of port and all destinations.", "default": true} } }
+          - if: { required: [options], properties: { options: { contains: { const: tls.enabled } } } }
+            then: { properties: { tls.enabled: {"type": "boolean", "title": "tls.enabled", "description": "Enable TLS traffic", "default": false} } }
+          - if: { required: [options], properties: { options: { contains: { const: tls.authClients } } } }
+            then: { properties: { tls.authClients: {"type": "boolean", "title": "tls.authClients", "description": "Require clients to authenticate", "default": true} } }
+          - if: { required: [options], properties: { options: { contains: { const: tls.autoGenerated } } } }
+            then: { properties: { tls.autoGenerated: {"type": "boolean", "title": "tls.autoGenerated", "description": "Enable autogenerated certificates", "default": false} } }
+          - if: { required: [options], properties: { options: { contains: { const: tls.existingSecret } } } }
+            then: { properties: { tls.existingSecret: {"type": "string", "title": "tls.existingSecret", "description": "The name of the existing secret that contains the TLS certificates"} } }
+          - if: { required: [options], properties: { options: { contains: { const: tls.certFilename } } } }
+            then: { properties: { tls.certFilename: {"type": "string", "title": "tls.certFilename", "description": "Certificate filename"} } }
+          - if: { required: [options], properties: { options: { contains: { const: tls.certKeyFilename } } } }
+            then: { properties: { tls.certKeyFilename: {"type": "string", "title": "tls.certKeyFilename", "description": "Certificate Key filename"} } }
+          - if: { required: [options], properties: { options: { contains: { const: tls.certCAFilename } } } }
+            then: { properties: { tls.certCAFilename: {"type": "string", "title": "tls.certCAFilename", "description": "CA Certificate filename"} } }
+          - if: { required: [options], properties: { options: { contains: { const: metrics.enabled } } } }
+            then: { properties: { metrics.enabled: {"type": "boolean", "title": "metrics.enabled", "description": "Start a sidecar prometheus exporter to expose Redis(R) metrics", "default": false} } }
+          - if: { required: [options], properties: { options: { contains: { const: metrics.serviceMonitor.enabled } } } }
+            then: { properties: { metrics.serviceMonitor.enabled: {"type": "boolean", "title": "metrics.serviceMonitor.enabled", "description": "Create ServiceMonitor resource(s) for scraping metrics using PrometheusOperator", "default": false} } }
+          - if: { required: [options], properties: { options: { contains: { const: useExternalDNS.enabled } } } }
+            then: { properties: { useExternalDNS.enabled: {"type": "boolean", "title": "useExternalDNS.enabled", "description": "Enable various syntax that would enable external-dns to work.  Note this requires a working installation of `external-dns` to be usable.", "default": false} } }
+  steps:
+    - id: submit
+      name: Submit request
+      action: platform:request:submit
+      input:
+        resourceType: git-resource
+        resourceName: ${{ parameters.name }}
+        kind: CREATE
+        params:
+          name: ${{ parameters.name }}
+          config: ${{ parameters.config }} # forwarded to Argo as compact JSON
+        argoSubmit:
+          namespace: argo
+          workflowTemplate: redis-config-demo
+          entrypoint: main
+        resultOutput: resource-ref
+  output:
+    links:
+      - title: Open request
+        url: /requests/${{ steps.submit.output.requestId }}

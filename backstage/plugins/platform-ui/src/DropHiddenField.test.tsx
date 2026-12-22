@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import Form from '@rjsf/core';
 import validator from '@rjsf/validator-ajv8';
-import { DropHiddenFieldComponent } from './DropHiddenField';
+import { createSchemaUtils } from '@rjsf/utils';
+import { DropHiddenFieldComponent, dropHidden } from './DropHiddenField';
 
 const S = { type: 'string' } as const;
 /** `flag` false shows `off` fields, true shows `on` fields — the template pattern. */
@@ -95,5 +96,33 @@ describe('PlatformDropHidden', () => {
     expect(last().items).toEqual([
       { version: '16', is_ip_static: false, is_ha: false },
     ]);
+  });
+
+  // The redis-config-demo pattern: a multi-select of option names, and each
+  // option's own field appearing (if/then on `contains`) only while it is picked.
+  describe('object with a multi-select that reveals fields', () => {
+    const pick = (key: string, field: object) => ({
+      if: { required: ['options'], properties: { options: { contains: { const: key } } } },
+      then: { properties: { [key]: field } },
+    });
+    const schema = {
+      type: 'object',
+      properties: {
+        options: { type: 'array', uniqueItems: true, items: { enum: ['a.size', 'b.enabled'] } },
+      },
+      allOf: [pick('a.size', { type: 'string' }), pick('b.enabled', { type: 'boolean' })],
+    };
+    const su = createSchemaUtils(validator, schema as any);
+
+    it('keeps the value of every picked option', () => {
+      const v = { options: ['a.size', 'b.enabled'], 'a.size': '20Gi', 'b.enabled': false };
+      expect(dropHidden(su as any, schema, v)).toEqual(v);
+    });
+
+    it('drops an option\'s value once it is unpicked', () => {
+      expect(
+        dropHidden(su as any, schema, { options: ['b.enabled'], 'a.size': '20Gi', 'b.enabled': true }),
+      ).toEqual({ options: ['b.enabled'], 'b.enabled': true });
+    });
   });
 });
