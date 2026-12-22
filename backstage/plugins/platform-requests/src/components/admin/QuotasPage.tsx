@@ -25,13 +25,20 @@ const MAX_LIMIT = 2147483647;
  * but not below what is in use (usage rounds up: limits are whole). The
  * server checks the same rule against the usage it has at save time.
  */
-function limitError(raw: string, used: number | null): string | undefined {
+function limitError(
+  raw: string,
+  used: number | null,
+  isHebrew = false,
+): string | undefined {
   const n = Number(raw || 0);
   if (!Number.isInteger(n) || n < 0 || n > MAX_LIMIT) {
-    return 'whole number, 0 or more';
+    return isHebrew ? 'מספר שלם, 0 ומעלה' : 'whole number, 0 or more';
   }
   if (used !== null && n < Math.ceil(used)) {
-    return `min ${Math.ceil(used)} · ${Math.ceil(used)} in use`;
+    const min = Math.ceil(used);
+    return isHebrew
+      ? `מינימום ${min} · ${min} בשימוש`
+      : `min ${min} · ${min} in use`;
   }
   return undefined;
 }
@@ -39,13 +46,11 @@ function limitError(raw: string, used: number | null): string | undefined {
 const rowKey = (r: { project: string; location: string }) =>
   `${r.project}|${r.location}`;
 
-const syncedAgo = (at: string | null) =>
-  at
-    ? `${Math.max(
-        0,
-        Math.round((Date.now() - Date.parse(at)) / 60000),
-      )} min ago`
-    : '—';
+const syncedAgo = (at: string | null, isHebrew = false) => {
+  if (!at) return '—';
+  const min = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 60000));
+  return isHebrew ? `לפני ${min} דק׳` : `${min} min ago`;
+};
 
 type Note = { text: string; error?: boolean };
 type Draft = Record<string, string>;
@@ -77,7 +82,7 @@ function Row({
   onSaved: (r: QuotaRow) => void;
 }) {
   const api = useApi(platformConfigApiRef);
-  const { t } = usePlutoLanguage();
+  const { t, isHebrew } = usePlutoLanguage();
   const saved = note !== undefined && !note.error;
   // The button says "✓ Saved" for a moment, then goes back to "Save".
   useEffect(() => {
@@ -86,7 +91,7 @@ function Row({
     return () => clearTimeout(timer);
   }, [saved]); // eslint-disable-line react-hooks/exhaustive-deps
   const errors = Object.fromEntries(
-    KEYS.map(([k]) => [k, limitError(draft[k], row.used[k])]),
+    KEYS.map(([k]) => [k, limitError(draft[k], row.used[k], isHebrew)]),
   );
   const invalid = Object.values(errors).some(Boolean);
   const save = async () => {
@@ -101,7 +106,7 @@ function Row({
         ...limits,
       });
       onSaved({ ...row, ...res, limits: res.limits ?? limits });
-      onNote({ text: 'Saved' });
+      onNote({ text: t('Saved') });
     } catch (e) {
       onNote({ text: String((e as Error).message ?? e), error: true });
     }
@@ -114,7 +119,7 @@ function Row({
         {row.stale && (
           <>
             {' '}
-            <Badge tone="warning">location removed</Badge>
+            <Badge tone="warning">{t('location removed')}</Badge>
           </>
         )}
       </td>
@@ -150,20 +155,20 @@ function Row({
               </div>
             ) : (
               <div className="sc-muted sc-quota-caption">
-                used {row.used[k] ?? '—'}
+                {t('used')} {row.used[k] ?? '—'}
               </div>
             )}
           </td>
         );
       })}
-      <td>{syncedAgo(row.used.syncedAt)}</td>
+      <td>{syncedAgo(row.used.syncedAt, isHebrew)}</td>
       <td>
         <Button
           className="sc-quota-save"
           onClick={save}
           disabled={invalid || conflict}
         >
-          {saved ? '✓ Saved' : 'Save'}
+          {saved ? `✓ ${t('Saved')}` : t('Save')}
         </Button>
         {conflict && (
           <div role="status" className="sc-field-error">
@@ -222,6 +227,7 @@ function allRows(
 
 function Quotas() {
   const api = useApi(platformConfigApiRef);
+  const { t } = usePlutoLanguage();
   const dataRevision = usePlatformDataRevision();
   const [rows, setRows] = useState<QuotaRow[]>();
   const [projects, setProjects] = useState<string[]>([]);
@@ -281,7 +287,7 @@ function Quotas() {
       {error && (
         <Card>
           <CardBody>
-            <Badge tone="destructive">Could not load quotas</Badge>{' '}
+            <Badge tone="destructive">{t('Could not load quotas')}</Badge>{' '}
             <span className="sc-muted">{error}</span>
           </CardBody>
         </Card>
@@ -292,19 +298,19 @@ function Quotas() {
             <div className="sc-quota-pickers">
               <div className="sc-field">
                 <label className="sc-label" htmlFor="quota-filter">
-                  Filter
+                  {t('Filter')}
                 </label>
                 <input
                   id="quota-filter"
                   className="sc-input"
-                  placeholder="Project or location…"
+                  placeholder={t('Project or location…')}
                   value={filter}
                   onChange={e => setFilter(e.target.value)}
                 />
               </div>
               <div className="sc-field">
                 <label className="sc-label" htmlFor="quota-project">
-                  Project
+                  {t('Project')}
                 </label>
                 <select
                   id="quota-project"
@@ -312,7 +318,7 @@ function Quotas() {
                   value={pickP}
                   onChange={e => setPickP(e.target.value)}
                 >
-                  <option value="">All projects</option>
+                  <option value="">{t('All projects')}</option>
                   {projects.map(p => (
                     <option key={p}>{p}</option>
                   ))}
@@ -320,7 +326,7 @@ function Quotas() {
               </div>
               <div className="sc-field">
                 <label className="sc-label" htmlFor="quota-location">
-                  Location
+                  {t('Location')}
                 </label>
                 <select
                   id="quota-location"
@@ -328,7 +334,7 @@ function Quotas() {
                   value={pickL}
                   onChange={e => setPickL(e.target.value)}
                 >
-                  <option value="">All locations</option>
+                  <option value="">{t('All locations')}</option>
                   {locations.map(l => (
                     <option key={l.path} value={l.path}>
                       {l.label}
@@ -341,12 +347,12 @@ function Quotas() {
               <table className="sc-table">
                 <thead>
                   <tr>
-                    <th>Project</th>
-                    <th>Location</th>
+                    <th>{t('Project')}</th>
+                    <th>{t('Location')}</th>
                     <th>CPU (cores)</th>
                     <th>Memory (GiB)</th>
                     <th>Storage (GiB)</th>
-                    <th>Usage synced</th>
+                    <th>{t('Usage synced')}</th>
                     <th />
                   </tr>
                 </thead>

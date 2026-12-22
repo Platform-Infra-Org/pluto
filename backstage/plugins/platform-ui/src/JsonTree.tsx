@@ -1,3 +1,4 @@
+import { usePlutoLanguage } from './language';
 import { useMemo, useState } from 'react';
 import { containsEmbeddedJson, parseEmbeddedJson } from './embeddedJson';
 
@@ -131,6 +132,7 @@ function JsonNode({
  * readable. Expand-all / collapse-all remount the tree with a forced state.
  */
 export function JsonTree({ data }: { data: Json }) {
+  const { t } = usePlutoLanguage();
   const [gen, setGen] = useState(0);
   const [forceOpen, setForceOpen] = useState<boolean | undefined>(undefined);
   // Default on: a param carrying a dumped payload is the case this viewer
@@ -154,14 +156,14 @@ export function JsonTree({ data }: { data: Json }) {
           className="sc-btn sc-btn-outline sc-btn-sm"
           onClick={() => set(true)}
         >
-          Expand all
+          {t('Expand all')}
         </button>
         <button
           type="button"
           className="sc-btn sc-btn-outline sc-btn-sm"
           onClick={() => set(false)}
         >
-          Collapse all
+          {t('Collapse all')}
         </button>
         {canParse && (
           <button
@@ -173,7 +175,7 @@ export function JsonTree({ data }: { data: Json }) {
               setGen(g => g + 1); // remount, so nested defaults re-apply
             }}
           >
-            {parseEmbedded ? 'Show raw' : 'Parse JSON'}
+            {parseEmbedded ? t('Show raw') : t('Parse JSON')}
           </button>
         )}
       </div>

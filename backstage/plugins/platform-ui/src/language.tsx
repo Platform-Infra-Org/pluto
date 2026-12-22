@@ -298,6 +298,32 @@ const HEBREW: Record<string, string> = {
   'Use Request DELETE above to send this cleanup to platform admins for approval.':
     'השתמשו בכפתור בקשת DELETE למעלה כדי לשלוח את בקשת הניקוי לאישור מנהלי הפלטפורמה.',
   'Note (optional)': 'הערה (לא חובה)',
+  'Expand all': 'פתיחת הכול',
+  'Collapse all': 'כיווץ הכול',
+  'Show raw': 'הצגת המקור',
+  'Parse JSON': 'פענוח JSON',
+  'No workflow nodes yet.': 'אין עדיין שלבים בתהליך העבודה.',
+  'Could not load the workflow graph from Argo.':
+    'לא ניתן לטעון את גרף תהליך העבודה מ-Argo.',
+  'This request is closed.': 'הבקשה סגורה.',
+  On: 'פעיל',
+  Off: 'כבוי',
+  'Pauses new requests for everyone but admins.':
+    'עוצר בקשות חדשות לכולם מלבד מנהלי פלטפורמה.',
+  'Platform admins only.': 'למנהלי פלטפורמה בלבד.',
+  'Turn on maintenance': 'הפעלת מצב תחזוקה',
+  'Turn off maintenance': 'כיבוי מצב תחזוקה',
+  'Could not update maintenance mode. Try again.':
+    'לא ניתן לעדכן את מצב התחזוקה. יש לנסות שוב.',
+  Saved: 'נשמר',
+  Save: 'שמירה',
+  'location removed': 'המיקום הוסר',
+  used: 'בשימוש',
+  Filter: 'סינון',
+  'Project or location…': 'פרויקט או מיקום…',
+  'All projects': 'כל הפרויקטים',
+  'All locations': 'כל המיקומים',
+  'Usage synced': 'סנכרון שימוש',
   'Quota changed outside this form. Review the latest value before saving.':
     'המכסה שונתה מחוץ לטופס. יש לבדוק את הערך העדכני לפני השמירה.',
   'Use current values': 'שימוש בערכים העדכניים',

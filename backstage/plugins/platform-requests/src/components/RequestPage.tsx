@@ -444,7 +444,7 @@ export function RequestPage() {
           {/* An internal action never ran a workflow; Argo has nothing to
               re-read, and the backend refuses to look. */}
           {request.state === 'FAILED' && !request.internalAction && (
-            <div className="sc-row">
+            <div className="sc-row sc-row-wrap">
               <Button variant="outline" disabled={busy} onClick={recheck}>
                 {t('Re-check status')}
               </Button>
@@ -868,7 +868,7 @@ export function RequestPage() {
                 className="sc-muted"
                 style={{ marginTop: 'var(--sc-space-2)' }}
               >
-                This request is closed.
+                {t('This request is closed.')}
               </div>
             )}
             {error && (

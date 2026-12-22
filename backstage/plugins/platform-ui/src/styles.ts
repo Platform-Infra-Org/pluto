@@ -1710,8 +1710,8 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .sc-home-grid > * { min-width: 0; }
 .sc-home-owned { grid-column: 1 / -1; }
 .sc .sc-request-create {
-  min-height: 44px;
-  padding-inline: 18px;
+  min-height: var(--sc-button-height);
+  padding-inline: var(--sc-space-4);
   font-weight: var(--sc-font-weight-strong);
 }
 .sc .sc-request-create { gap: 8px; }
@@ -2088,7 +2088,7 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .sc-request-cleanup-row .sc-table-action { width: 112px; }
 .sc-cleanup-review-shortcut { white-space: nowrap; }
 .sc-icon-link { display: inline-flex; align-items: center; justify-content: center;
-  width: 36px; height: 36px; border: 1px solid hsl(var(--sc-border));
+  width: var(--sc-button-height); height: var(--sc-button-height); border: 1px solid hsl(var(--sc-border));
   border-radius: var(--sc-radius-sm); color: hsl(var(--sc-fg)); padding: 0;
   background: hsl(var(--sc-card)); box-shadow: 0 1px 2px hsl(var(--sc-fg) / .06);
   cursor: pointer; font: inherit; }
@@ -2918,6 +2918,10 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .sc-link:hover { text-decoration: underline; }
 .sc-muted { color: hsl(var(--sc-muted-fg)); }
 .sc-row { display: flex; align-items: center; gap: 8px; }
+/* A row whose button sits beside prose: on narrow screens the prose wraps
+   below instead of squeezing the button onto several lines. */
+.sc-row-wrap { flex-wrap: wrap; }
+.sc-row-wrap > .sc-btn { flex: 0 0 auto; }
 .sc-catalog-picker-mode { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sc-space-2) 12px; margin: 0 0 var(--sc-space-2); font-size: var(--sc-type-control-size); }
 .sc-catalog-picker-mode__switch { display: inline-flex; align-items: center; gap: var(--sc-button-gap); min-height: var(--sc-button-height); padding: 4px 12px; border: var(--sc-border-w) solid transparent; border-radius: var(--sc-radius-sm); background: transparent; color: hsl(var(--sc-fg)); font-size: var(--sc-type-control-size); line-height: var(--sc-type-control-line); font-weight: var(--sc-font-weight-semibold); cursor: pointer; }
 .sc-catalog-picker-mode__switch:hover { border-color: hsl(var(--sc-border)); background: hsl(var(--sc-accent)); }
