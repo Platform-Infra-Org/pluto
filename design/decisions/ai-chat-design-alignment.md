@@ -40,6 +40,8 @@ The same three turns then ran on Cloudflare Workers AI (`@cf/qwen/qwen3.8-27b`, 
 
 The rest of the branch's UI (home, requests, request details, quota, admin quotas and maintenance, settings) was rendered at 1440px English/light and 390px Hebrew/dark on this branch and on `ui/bilingual-design-system`, measured, and pixel-compared: the pages match the target apart from the spacing-token change on the request page, and the design-rule findings that the target shares (off-scale buttons, untranslated admin and request-detail strings) were then fixed here, so all 16 page and mode combinations, chat open, measure clean: no text under 12px, every control 24/32/40/48px, no English left on Hebrew pages, no horizontal overflow.
 
+A final review followed the `pluto-ui-review` matrix: nine routes in English/light and Hebrew/dark at 1440px, and English/dark and Hebrew/light at 390px, checking font family, title role, text size, control size, accessible names, contrast, keyboard focus, untranslated text and overflow. It fixed light-mode JSON value colours (3.3–3.9:1 → 4.6–4.8:1), the home step numbers (4.17:1 → text colour), and missing focus rings on MUI Select and Switch. Findings in surfaces this branch does not change (admin subpage titles, the catalog graph page) are recorded under `design/TODO.md` 2.5 and 4.4. Tab heights (44px requests tabs, 36px Backstage settings tabs) are tabs, not standard actions, and are left as the target has them.
+
 ## Validation and ownership
 
 `yarn tsc`, `yarn lint:all`, `yarn test` and `yarn build:all` pass. A frontend maintainer owns the chat styles (`backstage/plugins/ai-chat/src/chat.css`, `DraftWorkspaceV302.css`); the designer reviews the type-role and radius mapping.

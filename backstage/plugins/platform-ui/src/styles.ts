@@ -965,6 +965,10 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .MuiToggleButton-root.Mui-selected:hover,
 .MuiToggleButton-root.MuiToggleButton-selected:hover { background-color: hsl(var(--sc-primary) / .9) !important; }
 .MuiSwitch-colorPrimary.Mui-checked { color: hsl(var(--sc-primary)) !important; }
+/* Keyboard focus on MUI Select and Switch: the select is a focusable div and
+   the switch's real input is invisible, so neither shows a ring by default. */
+.MuiSelect-select:focus-visible,
+.MuiSwitch-switchBase.Mui-focusVisible { outline: 2px solid hsl(var(--sc-ring)) !important; outline-offset: 2px; }
 .MuiCheckbox-colorPrimary.Mui-checked, .MuiRadio-colorPrimary.Mui-checked { color: hsl(var(--sc-primary)) !important; }
 .MuiChip-root { border-radius: var(--sc-radius) !important; }
 /* ===== Graphs =====
@@ -1630,7 +1634,9 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
   border: 1px solid hsl(var(--sc-primary) / .3);
   border-radius: 50%;
   background: hsl(var(--sc-primary) / .09);
-  color: hsl(var(--sc-primary));
+  /* Text colour, not the accent: accent digits on an accent tint fell below
+     4.5:1 and would vary with the picked palette. The circle keeps the accent. */
+  color: hsl(var(--sc-fg));
   font-size: var(--sc-type-control-size);
   font-weight: var(--sc-font-weight-bold);
   font-variant-numeric: tabular-nums;
@@ -2527,9 +2533,10 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .sc-json-chevron { display: inline-block; width: 14px; color: hsl(var(--sc-muted-fg)); }
 .sc-json-key { color: hsl(var(--sc-fg)); font-weight: var(--sc-font-weight-semibold); }
 .sc-json-punc, .sc-json-collapsed { color: hsl(var(--sc-muted-fg)); }
-.sc-json-string { color: hsl(152 42% 42%); }
-.sc-json-number { color: hsl(217 60% 55%); }
-.sc-json-boolean { color: hsl(280 50% 58%); }
+.sc-json-string { color: hsl(152 42% 34%); }
+.sc-json-number { color: hsl(217 60% 50%); }
+/* Light-mode value colours are darkened to 4.5:1 on the tree's surface. */
+.sc-json-boolean { color: hsl(280 50% 53%); }
 .sc-json-null { color: hsl(var(--sc-muted-fg)); font-style: italic; }
 .sc-dark .sc-json-string { color: hsl(152 45% 60%); }
 .sc-dark .sc-json-number { color: hsl(217 70% 70%); }
@@ -2539,7 +2546,7 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
    rather than as a real nested object. The difference decides what the workflow
    receives: a string param arrives escaped where an object arrives clean. */
 .sc-json-embedded > .sc-json-row > .sc-json-punc,
-.sc-json-embedded > .sc-json-row > .sc-json-collapsed { color: hsl(152 42% 42%); }
+.sc-json-embedded > .sc-json-row > .sc-json-collapsed { color: hsl(152 42% 34%); }
 :root.sc-dark .sc-json-embedded > .sc-json-row > .sc-json-punc,
 :root.sc-dark .sc-json-embedded > .sc-json-row > .sc-json-collapsed { color: hsl(152 45% 60%); }
 

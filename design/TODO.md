@@ -94,8 +94,8 @@
 
 - [ ] **4.1** Standardize page anatomy (consistent back/breadcrumb bar → `<PageHeader>` → status/tabs strip → responsive primary content → cards with semantic `CardHeader` `as?: 'h2' | 'h3'`).
 - [x] **4.2** Add `noHeader: true` to `RequestPage` and `DashboardPage` blueprints in `plugin.tsx`.
-- [ ] **4.3** Review cleanup `Approve`/`Reject` action grouping on narrow screens. (`RequestPage` inline spacing now uses the spacing tokens and logical padding.)
-- [ ] **4.4** Align per-page hierarchy on `HomePage`, `RequestCatalogPage`, `ResourcesPage`, `QuotaPage`, and `Admin` subpages.
+- [ ] **4.3** Review cleanup `Approve`/`Reject` action grouping on narrow screens (cleanup is off by default since `platform.cleanup.enabled` became `false`; this applies only where it is turned on). (`RequestPage` inline spacing now uses the spacing tokens and logical padding.)
+- [ ] **4.4** Align per-page hierarchy on `HomePage`, `RequestCatalogPage`, `ResourcesPage`, `QuotaPage`, and `Admin` subpages. (Rendered review: admin subpages show only a breadcrumb, with a hidden 64px/48px `h1`; `/catalog-graph` has two `h1`s at 32/24px and English filter labels in Hebrew, `GraphFilters`.)
 
 ---
 
