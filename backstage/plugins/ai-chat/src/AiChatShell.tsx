@@ -102,13 +102,13 @@ export function AiChatShell() {
         <header className="platform-ai-drawer-top">
           <PlatformBrandTile size="header" />
           <div className="platform-ai-brand-copy">
-            <strong>Platform Assistant</strong>
+            <strong>{copy('Platform Assistant', 'עוזר הפלטפורמה')}</strong>
             <span>
               <i className="platform-ai-status-dot" />
               {' ' +
                 copy(
                   'Demo environment · Available',
-                  'סביבת Demo · זמין לעזרה',
+                  'סביבת הדגמה · זמין לעזרה',
                 ) +
                 ' '}
             </span>

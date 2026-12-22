@@ -436,7 +436,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
             <div className="platform-ai-empty">
               <PlatformBrandTile size="empty" />
               <div className="platform-ai-empty-overline">
-                PLATFORM WORKSPACE
+                {copy('Platform workspace', 'מרחב העבודה')}
               </div>
               <h2>{copy('What can I help with?', 'מה בונים היום?')}</h2>
               <p>
@@ -483,7 +483,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
               <div className="platform-ai-message-body">
                 <div className="platform-ai-message-name">
                   {item.role === 'assistant'
-                    ? 'Platform Assistant'
+                    ? copy('Platform Assistant', 'עוזר הפלטפורמה')
                     : copy('You', 'אתה')}
                 </div>
                 {/* platform-ai-v22-rich-view: model prose and selected verified card are independent */}
