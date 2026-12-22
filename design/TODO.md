@@ -48,7 +48,7 @@
 - [ ] **2.2** Add `<bdi dir="ltr">` / `<bdi dir="auto" translate="no">` isolation for `#{id}`, paths, URLs (`HomeVisits.tsx`), entity names, usernames, and workflow/param keys across `HomePage`, `RequestsPage`, `RequestPage`, `ResourcesPage`, `RequestCatalogPage`, and `SuspendPanel`, and finalize per-surface alignment rules for English values in RTL.
 - [ ] **2.3** Build the reusable, accessible `TermWithInfo` / `InfoTooltip` component in `backstage/plugins/platform-ui/src/components.tsx` and apply it to all glossary terms marked **English under info icon**.
 - [ ] **2.4** Register Hebrew `TranslationResource` modules via `TranslationBlueprint` in `backstage/packages/app/src/modules/` (starting with `scaffolderTranslationRef` and `coreComponentsTranslationRef`) and enable MUI RTL support in `theme.tsx` (fixing hardcoded `left: 0` / `translate(14px, -7px)` on `MuiInputLabel`).
-- [ ] **2.5** Localize remaining user-facing surfaces (`auth.tsx`, `ResourceDataTab`, `WorkflowLogsPanel`/`WorkflowNodeMenu` (done: `WorkflowGraph`, `ResourceActionsCard`, the relations card and the catalog graph page), `QuotaPage`, `DynamicSelect`, `SecretField`, `FileField`, `CatalogIdentityField`, `SchemeRoot` ARIA labels) and pass explicit `locale` to all date/number formatters.
+- [x] **2.5** Localize remaining user-facing surfaces: `ResourceActionsCard`, `ResourceDataTab`, `WorkflowLogsPanel`, `WorkflowNodeMenu`, `DynamicSelect`, `SecretField`, `FileField`, `CatalogIdentityField`, the relations card and catalog graph page are translated (`auth.tsx`, `QuotaPage` and the `SchemeRoot` labels already were), and every number/date formatter passes the language's locale. Verified rendered in Hebrew on a resource page, its data tab, a request and two template forms. Template-author text (field titles, descriptions) and catalog data stay in their source language and set their own direction (`dir="auto"` / `unicode-bidi: plaintext`); the browser's native file-picker text follows the browser's language.
 
 ---
 
@@ -96,7 +96,7 @@
 - [x] **4.2** Add `noHeader: true` to `RequestPage` and `DashboardPage` blueprints in `plugin.tsx`.
 - [x] **4.3** Group cleanup `Approve DELETE`/`Reject cleanup` in the approvals card, as on any request (verified rendered at 390px and 1440px, English and Hebrew; cleanup is off by default, `platform.cleanup.enabled`).
 - [x] **4.4** Align per-page hierarchy: verified rendered on Home, Request catalog, Resources, Quota, Admin subpages and the catalog graph (one visible page title on the type scale). The resource page keeps Backstage's visible `h2` header under the layout's hidden `h1`.
-- [ ] **4.5** Give the Scaffolder template form a visible page title. Today the template's name is a 16px card title and the page has only the layout's hidden `h1`; fixing it changes Backstage's scaffolder layout, so it needs a product decision.
+- [x] **4.5** Give the Scaffolder template form a visible page title: the template's title is the page's one h1 (32/40px, 24/32px on phones) above the tabs, its card title is hidden, and the page layout drops its hidden h1 and duplicate `‹ Templates` link there so "Back to previous page" is the one way back.
 
 ---
 

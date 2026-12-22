@@ -6,6 +6,7 @@ import {
   createFormField,
   FormFieldBlueprint,
 } from '@backstage/plugin-scaffolder-react/alpha';
+import { usePlutoLanguage } from './language';
 
 type IdentityKind = 'User' | 'Group';
 type IdentityDisplayField =
@@ -71,6 +72,8 @@ export function identityOption(
 export function CatalogIdentityField(props: any & { kind: IdentityKind }) {
   const { formData, onChange, uiSchema, schema, idSchema, kind } = props;
   const catalog = useApi(catalogApiRef);
+  const { t } = usePlutoLanguage();
+  const isUser = kind === 'User';
   const options = (uiSchema?.['ui:options'] ?? {}) as UiOptions;
   const displayField = options.displayField;
   const namespace = 'default';
@@ -105,11 +108,7 @@ export function CatalogIdentityField(props: any & { kind: IdentityKind }) {
       })
       .catch((e: unknown) => {
         if (active) {
-          setError(
-            `Could not load catalog ${kind.toLowerCase()}s: ${
-              e instanceof Error ? e.message : String(e)
-            }`,
-          );
+          setError(e instanceof Error ? e.message : String(e));
         }
       })
       .finally(() => {
@@ -134,19 +133,19 @@ export function CatalogIdentityField(props: any & { kind: IdentityKind }) {
             type="button"
             role="switch"
             aria-checked={catalogOnly}
-            aria-label="Catalog-only selection"
+            aria-label={t('Catalog-only selection')}
             className="sc-catalog-picker-mode__switch"
             onClick={toggleCatalogOnly}
           >
             <span className="sc-catalog-picker-mode__track" aria-hidden="true">
               <span className="sc-catalog-picker-mode__thumb" />
             </span>
-            <span>Catalog only</span>
+            <span>{t('Catalog only')}</span>
           </button>
           <span className="sc-muted">
             {catalogOnly
-              ? 'Free text is disabled; choose a catalog entry.'
-              : 'Free-text entry is enabled.'}
+              ? t('Free text is disabled; choose a catalog entry.')
+              : t('Free-text entry is enabled.')}
           </span>
         </div>
       )}
@@ -163,9 +162,10 @@ export function CatalogIdentityField(props: any & { kind: IdentityKind }) {
           }
         >
           <option value="">
-            {loading
-              ? `Loading ${kind.toLowerCase()}s…`
-              : options.placeholder ?? `Select a ${kind.toLowerCase()}…`}
+            {loading && (isUser ? t('Loading users…') : t('Loading groups…'))}
+            {!loading &&
+              (options.placeholder ??
+                (isUser ? t('Select a user…') : t('Select a group…')))}
           </option>
           {choices.map(choice => (
             <option key={choice.value} value={choice.value}>
@@ -180,7 +180,7 @@ export function CatalogIdentityField(props: any & { kind: IdentityKind }) {
           type="text"
           value={typeof formData === 'string' ? formData : ''}
           onChange={event => onChange(event.target.value || undefined)}
-          placeholder={`Enter ${kind.toLowerCase()} name…`}
+          placeholder={isUser ? t('Enter user name…') : t('Enter group name…')}
           required={Boolean(props.required)}
           aria-describedby={
             schema?.description ? `${id}-description` : undefined
@@ -189,19 +189,30 @@ export function CatalogIdentityField(props: any & { kind: IdentityKind }) {
       )}
       {error && catalogOnly && (
         <div role="alert" style={{ color: 'hsl(var(--sc-destructive))' }}>
-          {error}
+          {isUser
+            ? t('Could not load catalog users')
+            : t('Could not load catalog groups')}
+          : {error}
         </div>
       )}
       {catalogOnly && !loading && !error && choices.length === 0 && (
         <div className="sc-muted" role="status">
-          No {kind.toLowerCase()}s found in the “{namespace}” namespace.
+          {isUser
+            ? t('No users found in the namespace')
+            : t('No groups found in the namespace')}{' '}
+          <bdi dir="ltr">“{namespace}”</bdi>.
         </div>
       )}
       {schema?.description && (
         <div
+          dir="auto"
           id={`${id}-description`}
           className="sc-muted"
-          style={{ fontSize: 'var(--sc-type-support-size)', lineHeight: 'var(--sc-type-support-line)', marginTop: 'var(--sc-space-1)' }}
+          style={{
+            fontSize: 'var(--sc-type-support-size)',
+            lineHeight: 'var(--sc-type-support-line)',
+            marginTop: 'var(--sc-space-1)',
+          }}
         >
           {schema.description}
         </div>

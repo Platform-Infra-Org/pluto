@@ -4,6 +4,7 @@ import {
   FormFieldBlueprint,
 } from '@backstage/plugin-scaffolder-react/alpha';
 import { useTemplateSecrets } from '@backstage/plugin-scaffolder-react';
+import { usePlutoLanguage } from './language';
 
 // Inline SVGs (feather eye / eye-off) with explicit width/height so they render
 // regardless of MUI's JSS — a MUI SvgIcon collapses to 0×0 here because the
@@ -54,6 +55,7 @@ const EyeOffIcon = () => (
 function SecretFieldComponent(props: any) {
   const { name, schema, uiSchema, onChange, required } = props;
   const { setSecrets, secrets } = useTemplateSecrets();
+  const { t } = usePlutoLanguage();
   // Secret key = the property name (matches `${{ secrets.<name> }}`); overridable.
   const key = (uiSchema?.['ui:options']?.secretKey as string) || name;
   const [value, setValue] = useState<string>((secrets?.[key] as string) ?? '');
@@ -81,21 +83,29 @@ function SecretFieldComponent(props: any) {
           type={shown ? 'text' : 'password'}
           value={value}
           autoComplete="off"
-          placeholder={schema?.title ?? 'Secret'}
+          placeholder={schema?.title ?? t('Secret')}
           onChange={e => handle(e.target.value)}
         />
         <button
           type="button"
           className="sc-secret-toggle"
-          aria-label={shown ? 'Hide secret' : 'Show secret'}
-          title={shown ? 'Hide' : 'Show'}
+          aria-label={shown ? t('Hide secret') : t('Show secret')}
+          title={shown ? t('Hide') : t('Show')}
           onClick={() => setShown(s => !s)}
         >
           {shown ? <EyeOffIcon /> : <EyeIcon />}
         </button>
       </div>
       {schema?.description && (
-        <div className="sc-muted" style={{ fontSize: 'var(--sc-type-support-size)', lineHeight: 'var(--sc-type-support-line)', marginTop: 'var(--sc-space-1)' }}>
+        <div
+          dir="auto"
+          className="sc-muted"
+          style={{
+            fontSize: 'var(--sc-type-support-size)',
+            lineHeight: 'var(--sc-type-support-line)',
+            marginTop: 'var(--sc-space-1)',
+          }}
+        >
           {schema.description}
         </div>
       )}

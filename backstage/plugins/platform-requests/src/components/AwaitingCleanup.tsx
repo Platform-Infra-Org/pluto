@@ -16,7 +16,7 @@ import { usePlutoLanguage } from '@internal/plugin-platform-ui';
 
 /** Pending cleanup in the caller's backend-filtered personal/team scope. */
 export function AwaitingCleanup() {
-  const { isHebrew, t } = usePlutoLanguage();
+  const { isHebrew, locale, t } = usePlutoLanguage();
   const api = useApi(requestsApiRef);
   const identity = useApi(identityApiRef);
   const config = useApi(configApiRef);
@@ -81,9 +81,9 @@ export function AwaitingCleanup() {
     title =
       count === 1
         ? 'בקשת ניקוי אחת ממתינה לאישור'
-        : `${count.toLocaleString()} בקשות ניקוי ממתינות לאישור`;
+        : `${count.toLocaleString(locale)} בקשות ניקוי ממתינות לאישור`;
   } else {
-    title = `${count.toLocaleString()} cleanup ${
+    title = `${count.toLocaleString(locale)} cleanup ${
       count === 1 ? 'request' : 'requests'
     } pending approval`;
   }

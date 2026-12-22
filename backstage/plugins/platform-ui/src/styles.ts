@@ -1897,9 +1897,12 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .sc-route-create label[data-shrink="false"] + [class*="MuiInputBase-formControl"] [class*="MuiInputBase-input"]::placeholder {
   opacity: 0.5 !important;
 }
+/* The same 2px ring as .sc-input, not a faint glow. */
 .sc-route-create [class*="MuiInput-root"].Mui-focused {
   border-color: hsl(var(--sc-ring));
-  box-shadow: 0 0 0 3px hsl(var(--sc-ring) / .25);
+  box-shadow: none;
+  outline: 2px solid hsl(var(--sc-ring));
+  outline-offset: 2px;
 }
 
 /* Request form: keep Backstage's Scaffolder step flow, while giving its
@@ -3705,7 +3708,12 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 
 /* Template form: the back button replaces the scaffolder's own header
    (Create › Templates breadcrumbs and its tabs), lined up with the form card. */
-.sc-template-return-wrap { display: flex; padding: 24px 24px 0; }
+.sc-template-return-wrap { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sc-space-4); padding: var(--sc-space-6) var(--sc-space-6) 0; }
+/* The page h1 now carries the template's name; its card title would repeat it. */
+#platform-page-content:has(.sc-template-title) [class*="MuiCardHeader-title"] { display: none; }
+/* Template names and descriptions are catalog data in their own language. */
+#platform-page-content:has(.sc-template-title) :is([class*="MuiCardHeader-subheader"] p, [class*="MuiFormHelperText-root"], form p) { unicode-bidi: plaintext; }
+html[dir="rtl"] #platform-page-content:has(.sc-template-title) :is([class*="MuiCardHeader-subheader"] p, [class*="MuiFormHelperText-root"], form p, form [dir="auto"]) { text-align: right; }
 .sc .sc-template-return { display: inline-flex; align-items: center; gap: 8px; min-height: var(--sc-button-height); padding-inline: var(--sc-space-2) var(--sc-space-4); font-size: var(--sc-type-control-size); font-weight: var(--sc-font-weight-semibold); text-decoration: none; }
 .sc-template-return svg { flex: 0 0 auto; }
 .sc-template-return:dir(rtl) svg { transform: scaleX(-1); }

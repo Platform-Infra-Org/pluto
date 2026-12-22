@@ -7,6 +7,7 @@ import {
   useBreadcrumbEntries,
 } from '@backstage/frontend-plugin-api';
 import { SwappableComponentBlueprint } from '@backstage/plugin-app-react';
+import { isTemplateForm } from './AppLayoutContent';
 
 /** The tab whose href is the longest prefix of the path; tabs match by prefix. */
 export function activeTab(pathname: string, hrefs: string[]) {
@@ -64,7 +65,10 @@ export function PlatformPageLayout({
 
   const tabHrefs = resolvedTabs?.map(t => t.href) ?? [];
   const current = activeTab(pathname, tabHrefs);
-  const back = backCrumb(crumbs, tabHrefs);
+  // A template form titles itself and has its own way back
+  // (AppLayoutContent), so the hidden h1 and the back crumb would repeat them.
+  const templateForm = isTemplateForm(pathname);
+  const back = templateForm ? undefined : backCrumb(crumbs, tabHrefs);
   const actions = headerActions?.filter(Boolean) ?? [];
   const bar = Boolean(back || resolvedTabs?.length || actions.length);
 
@@ -72,7 +76,7 @@ export function PlatformPageLayout({
     <>
       {/* The sidebar names the page for sighted users; this names it for
           everyone else, as PluginHeader's hidden h1 did. */}
-      {title && <h1 className="sc-sr-only">{title}</h1>}
+      {title && !templateForm && <h1 className="sc-sr-only">{title}</h1>}
       {bar && (
         <div className="sc sc-page-bar">
           {back && (
@@ -81,7 +85,10 @@ export function PlatformPageLayout({
             </Link>
           )}
           {resolvedTabs?.length ? (
-            <nav className="sc-tabs" aria-label={title ? `${title} sections` : 'Sections'}>
+            <nav
+              className="sc-tabs"
+              aria-label={title ? `${title} sections` : 'Sections'}
+            >
               {resolvedTabs.map(tab => (
                 <Link
                   key={tab.id}
@@ -94,7 +101,9 @@ export function PlatformPageLayout({
               ))}
             </nav>
           ) : null}
-          {actions.length > 0 && <div className="sc-page-actions">{actions}</div>}
+          {actions.length > 0 && (
+            <div className="sc-page-actions">{actions}</div>
+          )}
         </div>
       )}
       {children}
