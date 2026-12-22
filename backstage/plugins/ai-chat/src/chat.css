@@ -204,8 +204,8 @@
 }
 .platform-ai-icon-button {
   flex: 0 0 auto;
-  width: 34px;
-  height: 34px;
+  width: var(--sc-button-compact-height);
+  height: var(--sc-button-compact-height);
   display: grid;
   place-content: center;
   border: 1px solid transparent;
@@ -291,7 +291,8 @@
   border-radius: var(--sc-radius-sm);
   background: transparent;
   color: var(--ai-muted);
-  padding: 8px 8px;
+  min-height: var(--sc-button-compact-height);
+  padding: 4px 8px;
   font-size: var(--sc-type-support-size);
   font-weight: 600;
 }
@@ -389,7 +390,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 47px;
+  min-height: 48px;
   padding: 8px 16px;
   border: 1px solid var(--ai-border);
   border-radius: var(--sc-radius);
@@ -615,8 +616,8 @@
 }
 .platform-ai-submit {
   flex: 0 0 auto;
-  width: 37px;
-  height: 37px;
+  width: var(--sc-button-height);
+  height: var(--sc-button-height);
   display: grid;
   place-content: center;
   border: 0;

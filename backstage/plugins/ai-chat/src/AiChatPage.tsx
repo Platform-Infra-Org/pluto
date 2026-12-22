@@ -654,7 +654,9 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
         >
           <div className="platform-ai-draft-head">
             <div>
-              <span className="platform-ai-draft-eyebrow">REQUEST DETAILS</span>
+              <span className="platform-ai-draft-eyebrow">
+                {copy('Request details', 'פרטי הבקשה')}
+              </span>
               <h2>{copy('Request draft', 'טיוטת הבקשה')}</h2>
             </div>
             <span
