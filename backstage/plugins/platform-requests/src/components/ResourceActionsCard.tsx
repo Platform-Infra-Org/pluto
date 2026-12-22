@@ -10,6 +10,7 @@ import {
   Dialog,
   JsonTree,
   JsonEditTree,
+  usePlutoLanguage,
   leavesOf,
   mergeDeepEdits,
   pathKey,
@@ -34,6 +35,7 @@ function isMaintenance503(e: unknown): boolean {
  * on approval an Argo workflow applies the change to the catalog repo.
  */
 export function ResourceActionsCard() {
+  const { t } = usePlutoLanguage();
   const { entity } = useEntity();
   const requests = useApi(requestsApiRef);
   const [edit, setEdit] = useState(false);
@@ -74,7 +76,7 @@ export function ResourceActionsCard() {
       data = await requests.getResourceData(name);
     } catch {
       setActionError(
-        'Could not load resource data. Check your connection and try again.',
+        t('Could not load resource data. Check your connection and try again.'),
       );
       return;
     }
@@ -94,7 +96,7 @@ export function ResourceActionsCard() {
       setDel(true);
     } catch {
       setActionError(
-        'Could not load resource data. Check your connection and try again.',
+        t('Could not load resource data. Check your connection and try again.'),
       );
     }
   };
@@ -128,7 +130,7 @@ export function ResourceActionsCard() {
         setMaint(true);
       } else {
         setActionError(
-          'Request could not be sent. Check your connection and try again.',
+          t('Request could not be sent. Check your connection and try again.'),
         );
       }
     } finally {
@@ -160,7 +162,7 @@ export function ResourceActionsCard() {
         setMaint(true);
       } else {
         setActionError(
-          'Request could not be sent. Check your connection and try again.',
+          t('Request could not be sent. Check your connection and try again.'),
         );
       }
     } finally {
@@ -171,34 +173,34 @@ export function ResourceActionsCard() {
   return (
     <Card className="sc">
       <CardHeader
-        title="Manage resource"
-        description="Changes go through approval, then an Argo workflow."
+        title={t('Manage resource')}
+        description={t('Changes go through approval, then an Argo workflow.')}
       />
       <CardBody>
         {actionError && !edit && !del && (
           <div
             className="sc-notice sc-notice-fail"
             role="alert"
-            style={{ marginBottom: 12 }}
+            style={{ marginBottom: 'var(--sc-space-4)' }}
           >
             {actionError}
           </div>
         )}
         {notice && (
-          <div style={{ marginBottom: 12 }}>
-            Request created —{' '}
+          <div style={{ marginBottom: 'var(--sc-space-4)' }}>
+            {t('Request created')} —{' '}
             <Link to={`/requests/${notice}`} className="sc-link">
-              #{notice}
+              <bdi dir="ltr">#{notice}</bdi>
             </Link>{' '}
-            (pending approval).
+            ({t('pending approval')}).
           </div>
         )}
         <div className="sc-row">
           <Button size="sm" variant="outline" onClick={openEdit}>
-            Edit
+            {t('Edit')}
           </Button>
           <Button size="sm" variant="destructive" onClick={openDelete}>
-            Delete
+            {t('Delete')}
           </Button>
         </div>
       </CardBody>
@@ -206,7 +208,7 @@ export function ResourceActionsCard() {
       <Dialog
         open={edit}
         onClose={() => setEdit(false)}
-        title={`Edit ${name}`}
+        title={`${t('Edit')} ${name}`}
         footer={
           <>
             <Button
@@ -214,10 +216,10 @@ export function ResourceActionsCard() {
               disabled={busy}
               onClick={() => setEdit(false)}
             >
-              Cancel
+              {t('Cancel')}
             </Button>
             <Button disabled={busy} onClick={submitEdit}>
-              {busy ? 'Submitting…' : 'Request update'}
+              {busy ? t('Submitting…') : t('Request update')}
             </Button>
           </>
         }
@@ -226,7 +228,7 @@ export function ResourceActionsCard() {
           <div
             className="sc-notice sc-notice-fail"
             role="alert"
-            style={{ marginBottom: 12 }}
+            style={{ marginBottom: 'var(--sc-space-4)' }}
           >
             {actionError}
           </div>
@@ -239,14 +241,16 @@ export function ResourceActionsCard() {
           onChange={(k, v) => setFields(f => ({ ...f, [k]: v }))}
         />
         {leaves.length === 0 && (
-          <div className="sc-muted">This resource has no data to edit.</div>
+          <div className="sc-muted">
+            {t('This resource has no data to edit.')}
+          </div>
         )}
       </Dialog>
 
       <Dialog
         open={del}
         onClose={() => setDel(false)}
-        title={`Delete ${name}?`}
+        title={`${t('Delete')} ${name}?`}
         footer={
           <>
             <Button
@@ -254,14 +258,14 @@ export function ResourceActionsCard() {
               disabled={busy}
               onClick={() => setDel(false)}
             >
-              Cancel
+              {t('Cancel')}
             </Button>
             <Button
               variant="destructive"
               disabled={busy}
               onClick={submitDelete}
             >
-              {busy ? 'Submitting…' : 'Request delete'}
+              {busy ? t('Submitting…') : t('Request delete')}
             </Button>
           </>
         }
@@ -270,35 +274,40 @@ export function ResourceActionsCard() {
           <div
             className="sc-notice sc-notice-fail"
             role="alert"
-            style={{ marginBottom: 12 }}
+            style={{ marginBottom: 'var(--sc-space-4)' }}
           >
             {actionError}
           </div>
         )}
         {Object.keys(original).length > 0 && (
           <>
-            <div className="sc-muted" style={{ marginBottom: 8 }}>
-              This resource's data:
+            <div
+              className="sc-muted"
+              style={{ marginBottom: 'var(--sc-space-2)' }}
+            >
+              {t("This resource's data:")}
             </div>
             <JsonTree data={original} />
           </>
         )}
         <div className="sc-muted">
-          This raises a delete request for approval. On approval the workflow
-          runs and the resource is removed from the catalog.
+          {t(
+            'This raises a delete request for approval. On approval the workflow runs and the resource is removed from the catalog.',
+          )}
         </div>
       </Dialog>
 
       <Dialog
         open={maint}
         onClose={() => setMaint(false)}
-        title="Maintenance"
-        footer={<Button onClick={() => setMaint(false)}>Close</Button>}
+        title={t('Maintenance')}
+        footer={<Button onClick={() => setMaint(false)}>{t('Close')}</Button>}
       >
         {/* Same copy as MaintenancePage — the two surfaces must agree. */}
         <p className="sc-muted">
-          New requests are paused while the platform is being worked on.
-          Anything already filed is unaffected.
+          {t(
+            'New requests are paused while the platform is being worked on. Anything already filed is unaffected.',
+          )}
         </p>
       </Dialog>
     </Card>

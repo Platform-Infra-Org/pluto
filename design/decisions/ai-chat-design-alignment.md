@@ -49,7 +49,9 @@ A final review followed the `pluto-ui-review` matrix: nine routes in English/lig
 - Focus: a zero-specificity default 2px ring for anything focusable without its own rule, including Chrome's focusable scroll containers and the sidebar resize handle.
 - Details lists stack label over value at 639px and below, so values such as `PENDING_APPROVAL` no longer break mid-word.
 
-The final run, 10 routes (including a cleanup request) in all four modes, found nothing. The script's earlier false positives (a translucent card tint and a `color(srgb …)` value it misparsed) were fixed in the script, not hidden.
+The final run, 10 routes (including a cleanup request) in all four modes, found nothing.
+
+A last pass added the request catalog and its steps, a template form, the resources page and a resource page, and corrected the harness: it now sets the real theme ids (`platform-light`/`platform-dark`; a bare `dark` left MUI on its light palette under the dark Pluto layer), checks `#platform-page-content` rather than `<main>`, blends translucent text over its background, and ignores hidden `h1`s. Fixed there: the catalog back button, scaffolder stepper buttons, page-bar back link and tabs (one scrolling row, no page overflow on phones), React Flow zoom controls, entity header tabs, the About card's 10px labels (12px supporting role), a wrapping "Explore graph", non-actionable graph edges taking focus, and the untranslated resource actions and relations cards. Remaining by design: card links and Backstage's icon-over-label links are navigation rather than buttons, catalog descriptions stay in their source language, and the template form's missing visible title is TODO 4.5. The script's earlier false positives (a translucent card tint and a `color(srgb …)` value it misparsed) were fixed in the script, not hidden.
 
 ## Validation and ownership
 

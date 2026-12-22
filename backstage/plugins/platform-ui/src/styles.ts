@@ -968,7 +968,7 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 /* The default keyboard ring for anything focusable that has no rule of its own:
    the design system's 2px ring with 2px offset instead of the browser's.
    :where() keeps it at zero specificity, so every component rule still wins. */
-:where(a, button, summary, input, select, textarea, [tabindex], [role="button"], [role="tab"], .sc-table-wrap):focus-visible {
+:where(a, button, summary, input, select, textarea, [tabindex], [role="button"], [role="tab"], .sc-table-wrap, .MuiStepper-root):focus-visible {
   outline: 2px solid hsl(var(--sc-ring)); outline-offset: 2px; }
 /* Keyboard focus on MUI Select and Switch: the select is a focusable div and
    the switch's real input is invisible, so neither shows a ring by default. */
@@ -1095,6 +1095,8 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
   overflow-wrap: anywhere;
 }
 .react-flow__controls { box-shadow: none !important; }
+/* Graph controls on the compact button height (48px on coarse pointers). */
+.react-flow__controls-button { width: var(--sc-button-compact-height) !important; height: var(--sc-button-compact-height) !important; }
 .react-flow__controls button { background: #17171f !important; border-color: #32303e !important; }
 .react-flow__controls button svg, .react-flow__controls-button svg { fill: #e7e7ef !important; }
 .react-flow__attribution { display: none !important; }
@@ -1940,18 +1942,18 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .sc-route-create [class*="MuiStepper-root"] + div form > div:last-child {
   align-items: center;
   justify-content: flex-end;
-  gap: 10px;
-  margin-top: 26px;
-  padding-top: 18px;
+  gap: var(--sc-space-2);
+  margin-top: var(--sc-space-6);
+  padding-top: var(--sc-space-4);
   border-top: 1px solid hsl(var(--sc-border) / .75);
 }
 .sc-route-create [class*="MuiStepper-root"] + div form > div:last-child button {
-  min-height: 44px;
+  min-height: var(--sc-button-height);
   border-radius: var(--sc-radius-sm);
 }
 .sc-route-create [class*="MuiStepper-root"] + div form > div:last-child button:focus-visible {
   outline: 2px solid hsl(var(--sc-ring));
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 
 @media (max-width: 640px) {
@@ -2479,6 +2481,10 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
   font-size: var(--sc-type-control-size); line-height: var(--sc-type-control-line);
   border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .bui-Tab { min-height: var(--sc-button-height); box-sizing: border-box; }
+.bui-HeaderNavItem { display: inline-flex; align-items: center; min-height: var(--sc-button-height); box-sizing: border-box; }
+/* Backstage's About card labels are 10px h2s from an anonymous makeStyles
+   class; the supporting role is the smallest the scale allows. */
+#platform-page-content :is([class*="MuiCardContent-root"], .bui-CardBody) [class*="MuiTypography-h2"] { font-size: var(--sc-type-support-size) !important; line-height: var(--sc-type-support-line) !important; }
 .sc-tab:hover { color: hsl(var(--sc-fg)); }
 .sc-tab.active { color: hsl(var(--sc-primary)); border-bottom-color: hsl(var(--sc-primary)); }
 /* Request queues are URL-backed navigation. */
@@ -3700,7 +3706,7 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 /* Template form: the back button replaces the scaffolder's own header
    (Create › Templates breadcrumbs and its tabs), lined up with the form card. */
 .sc-template-return-wrap { display: flex; padding: 24px 24px 0; }
-.sc .sc-template-return { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding-inline: 12px 16px; font-size: var(--sc-type-control-size); font-weight: var(--sc-font-weight-semibold); text-decoration: none; }
+.sc .sc-template-return { display: inline-flex; align-items: center; gap: 8px; min-height: var(--sc-button-height); padding-inline: var(--sc-space-2) var(--sc-space-4); font-size: var(--sc-type-control-size); font-weight: var(--sc-font-weight-semibold); text-decoration: none; }
 .sc-template-return svg { flex: 0 0 auto; }
 .sc-template-return:dir(rtl) svg { transform: scaleX(-1); }
 .sc .sc-request-catalog > .sc-template-return { margin-block-end: 16px; }
@@ -3713,9 +3719,12 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
    content gutter below it. */
 .sc-page-bar { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap;
   padding: 16px 24px 0; border-bottom: 1px solid hsl(var(--sc-border)); }
-.sc-page-bar .sc-tabs { margin-bottom: -1px; border-bottom: none; flex: 1 1 auto; }
-.sc-page-bar .sc-tab { text-decoration: none; display: inline-block; }
-.sc-page-back { align-self: center; padding: 9px 0; color: hsl(var(--sc-muted-fg));
+.sc-page-bar .sc-tabs { margin-bottom: -1px; border-bottom: none; flex: 1 1 auto;
+  /* One scrolling row on narrow screens rather than wrapped labels and a page
+     wider than the phone. */
+  min-width: 0; flex-wrap: nowrap; overflow-x: auto; }
+.sc-page-bar .sc-tab { text-decoration: none; white-space: nowrap; flex: 0 0 auto; }
+.sc-page-back { align-self: center; display: inline-flex; align-items: center; min-height: var(--sc-button-height); color: hsl(var(--sc-muted-fg));
   text-decoration: none; font-weight: var(--sc-font-weight-semibold); white-space: nowrap; }
 .sc-page-back:hover { color: hsl(var(--sc-primary)); }
 .sc-page-actions { margin-inline-start: auto; align-self: center; display: flex; gap: 8px; padding-bottom: 6px; }

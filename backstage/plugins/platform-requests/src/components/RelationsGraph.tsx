@@ -147,7 +147,7 @@ export function RelationsGraph() {
   return (
     <Card>
       <CardHeader
-        title="Relations"
+        title={t('Relations')}
         action={
           <div className="sc-row">
             <GraphDirectionPicker
@@ -162,6 +162,7 @@ export function RelationsGraph() {
                 stringifyEntityRef(entity),
               )}&maxDepth=2`}
               className="sc-btn sc-btn-outline sc-btn-sm sc-btn-accent"
+              style={{ whiteSpace: 'nowrap' }}
               title={t('Open the full relations graph, rooted on this entity')}
             >
               {t('Explore graph')}
@@ -178,6 +179,8 @@ export function RelationsGraph() {
               nodes={nodes}
               edges={edges}
               fitView
+              // Edges carry no action, so they are not keyboard stops.
+              edgesFocusable={false}
               fitViewOptions={{ maxZoom: 1, padding: 0.25 }}
               minZoom={0.4}
               maxZoom={1.25}

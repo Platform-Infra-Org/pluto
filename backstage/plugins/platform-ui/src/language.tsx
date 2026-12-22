@@ -298,6 +298,24 @@ const HEBREW: Record<string, string> = {
   'Use Request DELETE above to send this cleanup to platform admins for approval.':
     'השתמשו בכפתור בקשת DELETE למעלה כדי לשלוח את בקשת הניקוי לאישור מנהלי הפלטפורמה.',
   'Note (optional)': 'הערה (לא חובה)',
+  'Could not load resource data. Check your connection and try again.':
+    'לא ניתן לטעון את נתוני המשאב. יש לבדוק את החיבור ולנסות שוב.',
+  'Request could not be sent. Check your connection and try again.':
+    'לא ניתן לשלוח את הבקשה. יש לבדוק את החיבור ולנסות שוב.',
+  'Manage resource': 'ניהול המשאב',
+  'Changes go through approval, then an Argo workflow.':
+    'שינויים עוברים אישור ואז תהליך עבודה ב-Argo.',
+  'Request created': 'הבקשה נוצרה',
+  'pending approval': 'ממתינה לאישור',
+  Edit: 'עריכה',
+  Close: 'סגירה',
+  'Submitting…': 'בשליחה…',
+  'Request update': 'בקשת עדכון',
+  'Request delete': 'בקשת מחיקה',
+  'This resource has no data to edit.': 'אין למשאב נתונים לעריכה.',
+  "This resource's data:": 'נתוני המשאב:',
+  'This raises a delete request for approval. On approval the workflow runs and the resource is removed from the catalog.':
+    'הפעולה יוצרת בקשת מחיקה לאישור. לאחר האישור תהליך העבודה רץ והמשאב מוסר מהקטלוג.',
   'Explore graph': 'פתיחת הגרף',
   'Open the full relations graph, rooted on this entity':
     'פתיחת גרף הקשרים המלא, החל מהישות הזו',
