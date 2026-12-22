@@ -108,7 +108,13 @@ The AI chat is off until the backend has a model: set `QWEN_API_URL`,
 tools are Backstage actions (`plugins/ai-chat-backend/src/tools`) and run with
 the signed-in user's own permissions; outside MCP clients reach the same tools
 at `/api/mcp-actions/v1`. Tool settings live under `aiChat.tools` in
-`app-config.yaml`.
+`app-config.yaml`. Any OpenAI-compatible endpoint that supports tool calls
+works; for Cloudflare Workers AI, for example:
+
+```bash
+QWEN_API_URL=https://api.cloudflare.com/client/v4/accounts/<account-id>/ai/v1/chat/completions \
+QWEN_MODEL=@cf/qwen/qwen3.8-27b QWEN_API_KEY=<api-token> yarn start
+```
 
 To run the **production image** instead of the dev build — same dev stack, one
 container on :7007, minified bundle — use `bash scripts/prod-image-up.sh`. See

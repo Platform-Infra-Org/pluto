@@ -298,6 +298,11 @@ const HEBREW: Record<string, string> = {
   'Use Request DELETE above to send this cleanup to platform admins for approval.':
     'השתמשו בכפתור בקשת DELETE למעלה כדי לשלוח את בקשת הניקוי לאישור מנהלי הפלטפורמה.',
   'Note (optional)': 'הערה (לא חובה)',
+  'Graph direction': 'כיוון הגרף',
+  'Left to right': 'משמאל לימין',
+  'Right to left': 'מימין לשמאל',
+  'Top to bottom': 'מלמעלה למטה',
+  'Bottom to top': 'מלמטה למעלה',
   'Expand all': 'פתיחת הכול',
   'Collapse all': 'כיווץ הכול',
   'Show raw': 'הצגת המקור',

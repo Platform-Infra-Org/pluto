@@ -36,7 +36,9 @@ The rendered drawer was also measured at 390px and 1440px in English and Hebrew:
 
 Finally the chat ran against a real model (`nvidia/nemotron-3.5-super-vl:free` via OpenRouter, behind a capped local proxy). It used the tools, answered from live request data and saved a draft. It also exposed two problems the stand-in could not: the system prompt's "usually Hebrew" made the model answer English questions in Hebrew, and the model translated state names, which then could not render as badges. The prompt now requires the language of the latest message and exact English state names; a re-run confirmed English answers with `FAILED`/`PENDING_APPROVAL` badges, and Hebrew answers with the state names unchanged.
 
-The rest of the branch's UI (home, requests, request details, quota, admin quotas and maintenance, settings) was rendered at 1440px English/light and 390px Hebrew/dark on this branch and on `ui/bilingual-design-system`, measured, and pixel-compared: the pages match the target apart from the spacing-token change on the request page, and every design-rule finding (off-scale buttons, untranslated admin and request-detail strings) exists identically in the target and is tracked in `design/TODO.md` (2.5, 3.3).
+The same three turns then ran on Cloudflare Workers AI (`@cf/qwen/qwen3.8-27b`, through its OpenAI-compatible endpoint, no code change): it listed the requests with state badges, answered the Hebrew question in Hebrew, and saved the draft.
+
+The rest of the branch's UI (home, requests, request details, quota, admin quotas and maintenance, settings) was rendered at 1440px English/light and 390px Hebrew/dark on this branch and on `ui/bilingual-design-system`, measured, and pixel-compared: the pages match the target apart from the spacing-token change on the request page, and the design-rule findings that the target shares (off-scale buttons, untranslated admin and request-detail strings) were then fixed here, so all 16 page and mode combinations, chat open, measure clean: no text under 12px, every control 24/32/40/48px, no English left on Hebrew pages, no horizontal overflow.
 
 ## Validation and ownership
 

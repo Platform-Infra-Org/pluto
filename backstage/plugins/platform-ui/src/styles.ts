@@ -802,6 +802,9 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
   box-sizing: border-box;
 }
 .MuiSelect-select { padding-block: 8px !important; padding-inline: 10px 36px !important; }
+/* Backstage's own select draws its border on this box: without border-box it
+   comes to 24 + 16 + 2 = 42px instead of the 40px control height. */
+.MuiSelect-select.MuiInputBase-input:not(.MuiOutlinedInput-input) { box-sizing: border-box !important; height: var(--sc-button-height); padding-block: 7px !important; }
 .MuiSelect-icon,
 .MuiInputBase-root:has(> .MuiSelect-select) > svg {
   inset-inline-start: auto !important;
@@ -931,7 +934,8 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
    does. */
 .MuiToggleButton-root {
   min-height: var(--sc-button-compact-height);
-  padding: 2px 12px;
+  /* !important: MUI's own 11px padding otherwise wins, making it 42px. */
+  padding: 2px 12px !important;
   border: var(--sc-border-w) solid hsl(var(--sc-border)) !important;
   border-radius: var(--sc-radius-sm) !important;
   background: hsl(var(--sc-card)) !important;
@@ -942,6 +946,8 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
   text-transform: none !important;
   box-shadow: var(--sc-button-secondary-shadow) !important;
 }
+/* The theme choices carry a 31px icon, so they take the default height. */
+.sc-user-settings .MuiToggleButton-root { min-height: var(--sc-button-height); }
 .MuiToggleButtonGroup-root { display: inline-flex; flex-wrap: wrap; gap: 8px; border: 0; margin: 0 !important; }
 .MuiToggleButton-root:hover { background: hsl(var(--sc-accent)) !important; }
 .MuiToggleButton-root:focus-visible {
@@ -2513,7 +2519,10 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
    horizontal scrolling makes readable. */
 .sc-json-row { white-space: nowrap; min-width: 0; }
 .sc-json-string, .sc-json-number { white-space: pre-wrap; overflow-wrap: anywhere; }
-.sc-json-toggle { cursor: pointer; border-radius: var(--sc-radius); }
+.sc-json-toggle { cursor: pointer; border-radius: var(--sc-radius);
+  /* A 24px target without spacing the tree out: the padding grows the hit
+     area and the negative margin gives the space back. */
+  padding-block: 4px; margin-block: -4px; }
 .sc-json-toggle:hover { background: hsl(var(--sc-primary) / .08); }
 .sc-json-chevron { display: inline-block; width: 14px; color: hsl(var(--sc-muted-fg)); }
 .sc-json-key { color: hsl(var(--sc-fg)); font-weight: var(--sc-font-weight-semibold); }
@@ -3180,7 +3189,7 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 
 /* Each bottle sits in its own slot on the shelf. Positioned, so the sparkles
    on the equipped one have something to anchor to. */
-.sc-potion { position: relative; width: 26px; height: 26px; padding: 0; cursor: pointer;
+.sc-potion { position: relative; width: var(--sc-button-compact-height); height: var(--sc-button-compact-height); padding: 3px; cursor: pointer;
   background: none; border: none; line-height: 0;
   color: hsl(var(--sc-fg) / .85); }
 /* The sprite is decoration inside the button, and an svg child will otherwise

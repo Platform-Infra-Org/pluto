@@ -62,7 +62,7 @@
   justify-content: center;
   align-items: center;
   gap: 12px;
-  height: 50px;
+  height: 48px;
   padding: 0 16px;
   border: 1px solid var(--ai-border);
   border-radius: var(--sc-radius);
@@ -235,7 +235,8 @@
 }
 .platform-ai-view-tabs {
   flex: 0 0 auto;
-  min-height: 52px;
+  /* 48px tabs plus the 1px rule under them. */
+  min-height: calc(var(--sc-space-12) + 1px);
   display: flex;
   align-items: stretch;
   justify-content: space-between;
@@ -1237,14 +1238,18 @@
   margin-top: 8px;
 }
 .platform-ai-context-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--sc-button-compact-height);
   border: 1px solid hsl(var(--sc-border));
   background: transparent;
-  border-radius: var(--sc-radius);
+  border-radius: var(--sc-radius-sm);
   color: inherit;
-  padding: 4px 8px;
+  padding: 0 var(--sc-space-2);
   cursor: pointer;
   font: inherit;
-  font-size: var(--sc-type-support-size);
+  font-size: var(--sc-type-control-size);
+  font-weight: var(--sc-font-weight-semibold);
 }
 .platform-ai-context-action:focus-visible,
 .platform-ai-evidence a:focus-visible {
