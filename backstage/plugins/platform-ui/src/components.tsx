@@ -291,16 +291,19 @@ export function CardHeader({
   title,
   description,
   action,
+  as: Heading = 'h2',
 }: {
   title: ReactNode;
   description?: ReactNode;
   /** Right-aligned affordance on the title row — a link or a small button. */
   action?: ReactNode;
+  /** Use h3 only when the card is nested below another section heading. */
+  as?: 'h2' | 'h3';
 }) {
   return (
     <div className="sc-card-h">
       <div className="sc-card-hrow">
-        <div className="sc-card-title">{title}</div>
+        <Heading className="sc-card-title">{title}</Heading>
         {action && <div className="sc-card-action">{action}</div>}
       </div>
       {description && <div className="sc-card-desc">{description}</div>}
@@ -320,9 +323,13 @@ export function InfoTooltip({ term }: { term: string }) {
     <span
       className="sc-term-info"
       onMouseEnter={() => setOpen(true)}
-      onMouseLeave={event => setOpen(
-        event.currentTarget.querySelector('button')?.matches(':focus-visible') ?? false,
-      )}
+      onMouseLeave={event =>
+        setOpen(
+          event.currentTarget
+            .querySelector('button')
+            ?.matches(':focus-visible') ?? false,
+        )
+      }
     >
       <button
         type="button"
@@ -341,7 +348,9 @@ export function InfoTooltip({ term }: { term: string }) {
         <InfoOutlinedIcon aria-hidden="true" fontSize="small" />
       </button>
       <span id={id} role="tooltip" className="sc-term-tooltip" hidden={!open}>
-        <bdi dir="ltr" translate="no">{term}</bdi>
+        <bdi dir="ltr" translate="no">
+          {term}
+        </bdi>
       </span>
     </span>
   );
@@ -402,7 +411,8 @@ export function Badge({
 }
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className="sc-input" {...props} />;
+  const { className = '', ...rest } = props;
+  return <input {...rest} className={`sc-input ${className}`.trim()} />;
 }
 
 export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
@@ -418,19 +428,24 @@ export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
 }
 
 export function Select(props: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select className="sc-select" {...props} />;
+  const { className = '', ...rest } = props;
+  return <select {...rest} className={`sc-select ${className}`.trim()} />;
 }
 
 export function Field({
   label,
   children,
+  htmlFor,
 }: {
   label: ReactNode;
   children: ReactNode;
+  htmlFor?: string;
 }) {
   return (
     <div className="sc-field">
-      <label className="sc-label">{label}</label>
+      <label className="sc-label" htmlFor={htmlFor}>
+        {label}
+      </label>
       {children}
     </div>
   );

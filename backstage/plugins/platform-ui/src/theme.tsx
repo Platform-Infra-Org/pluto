@@ -21,6 +21,7 @@ import { SchemeRoot } from './SchemeRoot';
 import { navContent } from './CustomNav';
 import { pageLayout } from './PageLayout';
 import { AppLayoutContent } from './AppLayoutContent';
+import { Z_INDEX } from './zIndex';
 
 // MUI theme = the Backstage chrome + native pages. The injected shadcn CSS
 // (styles.ts) reskins those MUI surfaces to follow the color picker; this theme
@@ -172,9 +173,9 @@ function makeTheme(mode: 'light' | 'dark', t: Tone) {
           color: 'hsl(var(--sc-fg))',
           fontFamily: 'var(--sc-font-title) !important',
           textTransform: 'none',
-          fontWeight: 700,
-          fontSize: 'var(--sc-page-title-size) !important',
-          lineHeight: 'var(--sc-page-title-line) !important',
+          fontWeight: 'var(--sc-font-weight-bold)',
+          fontSize: 'var(--sc-type-page-size) !important',
+          lineHeight: 'var(--sc-type-page-line) !important',
           // The block caret (see .sc-h1::after in styles.ts for the sibling
           // selectors this can't share, since a hashed class fragment
           // doesn't survive a production build).
@@ -206,8 +207,10 @@ function makeTheme(mode: 'light' | 'dark', t: Tone) {
         title: {
           fontFamily: 'var(--sc-font-ui) !important',
           textTransform: 'none !important',
-          letterSpacing: '0 !important',
-          fontWeight: '400 !important',
+          letterSpacing: 'normal !important',
+          fontSize: 'var(--sc-type-page-size) !important',
+          lineHeight: 'var(--sc-type-page-line) !important',
+          fontWeight: 'var(--sc-font-weight-bold) !important',
         },
       },
     },
@@ -217,7 +220,11 @@ function makeTheme(mode: 'light' | 'dark', t: Tone) {
           backgroundColor: 'hsl(var(--sc-card))',
           color: 'hsl(var(--sc-fg))',
           borderBottom: '1px solid hsl(var(--sc-border))',
-          '& *': { fontSize: '19px !important' },
+          '& *': {
+            fontSize: 'var(--sc-type-component-size) !important',
+            lineHeight: 'var(--sc-type-component-line) !important',
+            fontWeight: 'var(--sc-font-weight-strong) !important',
+          },
         },
       },
     },
@@ -230,8 +237,10 @@ function makeTheme(mode: 'light' | 'dark', t: Tone) {
         root: {
           fontFamily: 'var(--sc-font-ui) !important',
           textTransform: 'none !important',
-          letterSpacing: '0 !important',
-          fontWeight: '400 !important',
+          letterSpacing: 'normal !important',
+          fontSize: 'var(--sc-type-component-size) !important',
+          lineHeight: 'var(--sc-type-component-line) !important',
+          fontWeight: 'var(--sc-font-weight-strong) !important',
         },
       },
     },
@@ -243,8 +252,10 @@ function makeTheme(mode: 'light' | 'dark', t: Tone) {
         label: {
           fontFamily: 'var(--sc-font-ui) !important',
           textTransform: 'none !important',
-          letterSpacing: '0 !important',
-          fontWeight: '400 !important',
+          letterSpacing: 'normal !important',
+          fontSize: 'var(--sc-type-control-size) !important',
+          lineHeight: 'var(--sc-type-control-line) !important',
+          fontWeight: 'var(--sc-font-weight-semibold) !important',
         },
       },
     },
@@ -345,8 +356,8 @@ function makeTheme(mode: 'light' | 'dark', t: Tone) {
     MuiOutlinedInput: {
       styleOverrides: {
         notchedOutline: {
-          // The label is uppercased (styles.ts) but the <legend> MUI generates
-          // from the raw title is not, so the notch was cut too narrow for the
+          // The <legend> MUI generates from the raw title must keep the same
+          // type metrics as the visible label, or the notch can be cut too narrow for the
           // text sitting in it.
           // MUI already sizes the notch to the label: legendLabelled is
           // width:auto at fontSize .75em, matching the label's scale(.75)
@@ -358,7 +369,7 @@ function makeTheme(mode: 'light' | 'dark', t: Tone) {
             textTransform: 'none',
             fontFamily: 'var(--sc-font-ui)',
             letterSpacing: 'normal',
-            fontWeight: 600,
+            fontWeight: 'var(--sc-font-weight-semibold)',
           },
           // On the create route the label is pinned above the box
           // (MuiInputLabel formControl), so there is nothing to cut a notch
@@ -384,7 +395,7 @@ function makeTheme(mode: 'light' | 'dark', t: Tone) {
       },
     },
   };
-  return createUnifiedTheme({
+  const theme = createUnifiedTheme({
     fontFamily: FONT,
     palette: {
       ...base,
@@ -404,15 +415,69 @@ function makeTheme(mode: 'light' | 'dark', t: Tone) {
     components: componentOverrides,
     typography: {
       fontFamily: FONT,
-      fontSize: 17,
-      h1: { fontWeight: 700, letterSpacing: '-0.02em' },
-      h2: { fontWeight: 700, letterSpacing: '-0.02em' },
-      h3: { fontWeight: 700 },
-      h4: { fontWeight: 700 },
-      button: { textTransform: 'none' },
+      fontSize: 16,
+      h1: {
+        fontSize: 'var(--sc-type-page-size, 32px)',
+        lineHeight: 'var(--sc-type-page-line, 40px)',
+        fontWeight: 'var(--sc-font-weight-bold)',
+        letterSpacing: 'normal',
+      },
+      h2: {
+        fontSize: 'var(--sc-type-section-size, 24px)',
+        lineHeight: 'var(--sc-type-section-line, 32px)',
+        fontWeight: 'var(--sc-font-weight-strong)',
+        letterSpacing: 'normal',
+      },
+      h3: {
+        fontSize: 'var(--sc-type-component-size, 16px)',
+        lineHeight: 'var(--sc-type-component-line, 24px)',
+        fontWeight: 'var(--sc-font-weight-strong)',
+      },
+      h4: {
+        fontSize: 'var(--sc-type-control-size, 14px)',
+        lineHeight: 'var(--sc-type-control-line, 24px)',
+        fontWeight: 'var(--sc-font-weight-semibold)',
+      },
+      body1: {
+        fontSize: 'var(--sc-type-body-size, 16px)',
+        lineHeight: 'var(--sc-type-body-line, 24px)',
+        fontWeight: 'var(--sc-font-weight-regular)',
+      },
+      body2: {
+        fontSize: 'var(--sc-type-control-size, 14px)',
+        lineHeight: 'var(--sc-type-control-line, 24px)',
+        fontWeight: 'var(--sc-font-weight-regular)',
+      },
+      caption: {
+        fontSize: 'var(--sc-type-support-size, 12px)',
+        lineHeight: 'var(--sc-type-support-line, 16px)',
+        fontWeight: 'var(--sc-font-weight-medium)',
+      },
+      button: {
+        fontSize: 'var(--sc-type-control-size, 14px)',
+        lineHeight: 'var(--sc-type-control-line, 24px)',
+        fontWeight: 'var(--sc-font-weight-semibold)',
+        textTransform: 'none',
+      },
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } as any,
   });
+  // UnifiedThemeOptions does not expose MUI's zIndex option.
+  const layers = {
+    mobileStepper: Z_INDEX.stepper,
+    fab: Z_INDEX.fab,
+    speedDial: Z_INDEX.fab,
+    appBar: Z_INDEX.header,
+    drawer: Z_INDEX.sidebar,
+    modal: Z_INDEX.modal,
+    snackbar: Z_INDEX.toast,
+    tooltip: Z_INDEX.tooltip,
+  };
+  for (const version of ['v4', 'v5'] as const) {
+    const muiTheme = theme.getTheme(version);
+    if (muiTheme) Object.assign(muiTheme.zIndex, layers);
+  }
+  return theme;
 }
 
 /**

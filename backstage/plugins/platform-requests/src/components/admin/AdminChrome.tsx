@@ -1,7 +1,6 @@
 import { ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { PluginHeader } from '@backstage/ui';
-import VerifiedUserIcon from '@material-ui/icons/VerifiedUser';
 import {
   Badge,
   Card,
@@ -27,7 +26,6 @@ export function AdminChrome({
     <>
       {/* Backstage's own page bar, as on Settings: "Admin settings › Page". */}
       <PluginHeader
-        icon={<VerifiedUserIcon />}
         title={t('Admin settings')}
         breadcrumbs={[
           { label: t('Admin settings'), href: '/admin' },

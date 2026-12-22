@@ -1,4 +1,14 @@
 import { platformLight } from './theme';
+import { Z_INDEX } from './zIndex';
+
+it.each(['v4', 'v5'] as const)('applies the shared layer scale to MUI %s', version => {
+  expect(platformLight.getTheme(version)?.zIndex).toMatchObject({
+    drawer: Z_INDEX.sidebar,
+    fab: Z_INDEX.fab,
+    modal: Z_INDEX.modal,
+    tooltip: Z_INDEX.tooltip,
+  });
+});
 
 /**
  * The scaffolder form's fields are MUI v4 components, and their label geometry
@@ -71,7 +81,7 @@ describe('input label geometry', () => {
       textTransform: 'none',
       fontFamily: 'var(--sc-font-ui)',
       letterSpacing: 'normal',
-      fontWeight: 600,
+      fontWeight: 'var(--sc-font-weight-semibold)',
     });
   });
 });

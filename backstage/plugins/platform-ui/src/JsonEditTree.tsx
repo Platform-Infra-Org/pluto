@@ -71,7 +71,8 @@ function EditNode({
               role="alert"
               style={{
                 color: 'hsl(var(--sc-destructive))',
-                fontSize: 13,
+                fontSize: 'var(--sc-type-control-size)',
+                lineHeight: 'var(--sc-type-control-line)',
                 marginTop: 4,
               }}
             >

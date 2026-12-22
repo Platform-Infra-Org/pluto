@@ -11,6 +11,7 @@ import {
 } from '@internal/plugin-platform-ui';
 import { BRANDING_IMAGES } from './branding';
 import { authModule } from './modules/auth';
+import { catalogTranslationsModule } from './modules/catalogTranslations';
 import { scaffolderTranslationsModule } from './modules/scaffolderTranslations';
 import {
   settingsPageModule,
@@ -24,6 +25,7 @@ setBrandingImages(BRANDING_IMAGES);
 export default createApp({
   features: [
     catalogPlugin,
+    catalogTranslationsModule,
     // Docs-like-code: renders each entity's Markdown docs (Docs tab + /docs).
     techdocsPlugin,
     platformRequestsPlugin,

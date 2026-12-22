@@ -106,6 +106,7 @@ const requestPage = PageBlueprint.make({
   name: 'request',
   params: {
     path: '/requests/:id',
+    noHeader: true,
     routeRef: requestRouteRef,
     loader: () =>
       import('./components/RequestPage').then(m => <m.RequestPage />),
@@ -117,6 +118,7 @@ const dashboardPage = PageBlueprint.make({
   params: {
     path: '/dashboard',
     title: 'Dashboard',
+    noHeader: true,
     icon: <DashboardIcon />,
     routeRef: dashboardRouteRef,
     loader: () =>

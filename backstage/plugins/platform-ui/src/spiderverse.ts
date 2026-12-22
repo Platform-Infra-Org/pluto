@@ -132,9 +132,9 @@ export function spiderverseCss(): string {
   border-radius: var(--sc-radius-sm) !important;
   border: 3px solid hsl(var(--sc-fg)) !important;
   box-shadow: 3px 3px 0 hsl(var(--sc-fg)) !important;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
+  font-weight: var(--sc-font-weight-semibold);
+  text-transform: none;
+  letter-spacing: normal;
 }
 /* A badge is a caption box. */
 :root.sc-spiderverse .sc-badge,
@@ -143,7 +143,7 @@ export function spiderverseCss(): string {
   border: 2px solid hsl(var(--sc-fg)) !important;
   background: hsl(var(--sc-caption)) !important;
   color: hsl(0 0% 6%) !important;
-  font-weight: 700;
+  font-weight: var(--sc-font-weight-semibold);
 }
 :root.sc-spiderverse .sc-nav-mark,
 :root.sc-spiderverse .sc-login-mark {
@@ -160,16 +160,16 @@ export function spiderverseCss(): string {
    it never widens to .sc body text. */
 :root.sc-spiderverse .sc-h1,
 :root.sc-spiderverse .sc-card-title {
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: -0.01em;
+  font-weight: var(--sc-font-weight-strong);
+  text-transform: none;
+  letter-spacing: normal;
   text-shadow:
     -2px 0 hsl(var(--sc-plate-r) / .85),
     2px 0 hsl(var(--sc-plate-c) / .85);
 }
 :root.sc-spiderverse .sc-h1 {
-  font-size: 34px;
-  line-height: 1.05;
+  font-size: var(--sc-type-page-size);
+  line-height: var(--sc-type-page-line);
 }
 
 :root.sc-spiderverse [class*="MuiDivider-root"],

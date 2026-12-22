@@ -127,14 +127,14 @@ describe('the patterns that make it Foudre', () => {
     expect(primary).toBe('331 69% 36%');
   });
 
-  it('sets the headline at the site line-height ratio', () => {
-    // Beni is set 94px over 65.8px there — 0.70. Anything at or above 1 loses
-    // the block entirely.
+  it('keeps the headline on Pluto’s shared page-title scale', () => {
     const css = stripComments(foudreCss());
     const h1 = css.slice(css.indexOf('.sc-h1'));
-    const lh = /line-height:\s*\.?([\d.]+)/.exec(h1.slice(0, h1.indexOf('}')));
-    expect(lh).not.toBeNull();
-    expect(parseFloat(`0.${lh![1].replace('0.', '')}`)).toBeLessThan(1);
+    const block = h1.slice(0, h1.indexOf('}'));
+    expect(block).toMatch(/font-size:\s*var\(--sc-type-page-size\)/);
+    expect(block).toMatch(/line-height:\s*var\(--sc-type-page-line\)/);
+    expect(block).toMatch(/font-weight:\s*var\(--sc-font-weight-bold\)/);
+    expect(block).toMatch(/text-transform:\s*none/);
   });
 
   it('uses the app typeface rather than a second family', () => {

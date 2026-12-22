@@ -139,7 +139,7 @@ export function DynamicSelect({
       {error && (
         <div
           className="sc-muted"
-          style={{ fontSize: 12, marginTop: 4, color: 'hsl(var(--sc-destructive))' }}
+          style={{ fontSize: 'var(--sc-type-support-size)', lineHeight: 'var(--sc-type-support-line)', marginTop: 'var(--sc-space-1)', color: 'hsl(var(--sc-destructive))' }}
         >
           {showError ? `Could not load options: ${error}` : `Refresh failed (showing last values)`}
         </div>

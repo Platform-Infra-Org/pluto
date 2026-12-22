@@ -126,7 +126,6 @@ function LocalizedSettingsLayout({
     <div className="sc-user-settings">
       <PluginHeader
         title={isHebrew ? t('settingsLayout.title') : title}
-        icon={settingsIcon}
         titleLink={settingsPath?.()}
         customActions={headerActions.getPluginHeaderActions('user-settings')}
         tabs={localizedTabs.map(tab => ({

@@ -95,7 +95,7 @@ function SecretFieldComponent(props: any) {
         </button>
       </div>
       {schema?.description && (
-        <div className="sc-muted" style={{ fontSize: 12, marginTop: 4 }}>
+        <div className="sc-muted" style={{ fontSize: 'var(--sc-type-support-size)', lineHeight: 'var(--sc-type-support-line)', marginTop: 'var(--sc-space-1)' }}>
           {schema.description}
         </div>
       )}

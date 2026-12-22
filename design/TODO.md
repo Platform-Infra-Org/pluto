@@ -11,12 +11,14 @@
 - **Glossary & English-under-info-icon:** Locked in [design/decisions/bilingual-he-en.md](decisions/bilingual-he-en.md).
 - **Design system & 8px base unit:** Follows [design/pluto-design-system.md](pluto-design-system.md) (`4, 8, 16, 24, 32, 48, 64px` spacing, defined typography scale, and `40 / 32 / 48px` buttons with `8px` radius).
 - **Template tags & starred templates:** Deferred for a future decision.
+- **AI-assisted UI work:** Use the repository skills in `.agents/skills/pluto-ui-implementation/` and `.agents/skills/pluto-ui-review/`; keep `design/pluto-design-system.md` as the visual source of truth.
 
 ---
 
 ## 1. Fix Hebrew Text (Terminology, Grammar & RTL Fixes)
 
 ### Confirmed issues
+
 - **Hebrew leaks into English mode:** `CleanupWarning.tsx:82-84` hardcodes `זהירות: משאבים יתומים — יש לבדוק לפני מחיקה`, and line `105` hardcodes `'משאב משנה'` (also wrapped in `<bdi dir="ltr">`).
 - **Missing or bypassed translation keys:**
   - `RequestsPage.tsx:650` calls `t('resources')` (lowercase, missing in `language.tsx`).
@@ -28,6 +30,7 @@
 - **RTL CSS & portal bugs:** `document.documentElement.dir`/`.lang` never set (`Dialog`, `Quickstart`, `TemplateFormReturnLink` render LTR); `.sc-table th { text-align: left }`; `.sc-table` hover `▶` on physical left; unflipped `<ChevronRightIcon>` in `RequestCatalogPage.tsx`; physical `left`/`right` in `.sc-suspend`, `.sc-cleanup-approval-notice`, `.sc-page-actions`, switch thumb `translateX(14px)`, and `RequestPage.tsx:395`; missing `<Page ltr>` on untranslated `DashboardPage` and `CatalogGraphPage`.
 
 ### Sub-tasks
+
 - [ ] **1.1** Apply the locked glossary and impersonal/infinitive voice from [bilingual-he-en.md](decisions/bilingual-he-en.md) across `backstage/plugins/platform-ui/src/language.tsx`.
 - [ ] **1.2** Upgrade `usePlutoLanguage()` with parameter interpolation, Hebrew plural/count helpers, and explicit `locale` (`'he-IL' | 'en-US'`); keep raw state labels exact in English.
 - [ ] **1.3** Fix grammar/gender/key bugs and remove hardcoded Hebrew leaking into English in `CleanupWarning.tsx:82-105`.
@@ -40,6 +43,7 @@
 ## 2. Define the English–Hebrew Design Across the Entire App
 
 ### Sub-tasks
+
 - [x] **2.1** Document bilingual rules, full RTL shell spec, and locked glossary in [design/decisions/bilingual-he-en.md](decisions/bilingual-he-en.md) and [design/pluto-design-system.md](pluto-design-system.md).
 - [ ] **2.2** Add `<bdi dir="ltr">` / `<bdi dir="auto" translate="no">` isolation for `#{id}`, paths, URLs (`HomeVisits.tsx`), entity names, usernames, and workflow/param keys across `HomePage`, `RequestsPage`, `RequestPage`, `ResourcesPage`, `RequestCatalogPage`, and `SuspendPanel`, and finalize per-surface alignment rules for English values in RTL.
 - [ ] **2.3** Build the reusable, accessible `TermWithInfo` / `InfoTooltip` component in `backstage/plugins/platform-ui/src/components.tsx` and apply it to all glossary terms marked **English under info icon**.
@@ -51,33 +55,44 @@
 ## 3. Design System Implementation (Titles, Text, Fonts, Sizes, Margins, Layout, Buttons)
 
 ### Confirmed issues
-- `styles.ts:551-554` forces `!important` on bare `h1`–`h6`, silently breaking `.sc-home-greeting`, `.sc-h1`, `h2.sc-card-title`, `h2.sc-qs-title` (inflated `14px` → `22px`), and section headings.
-- `--sc-font-mono` is referenced (`styles.ts:2833,3915`) but never declared; no typography/spacing/layout/z-index/focus-ring token sheet on `:root`; `.sc-card-title` and `.sc-badge` are each defined 4 times; duplicate CSS blocks exist (`.sc-cleanup-review-shortcut`, `.sc-catalog-picker-mode`).
-- `styles.ts:415-422` and `theme.tsx:174-251` still force `uppercase !important` on MUI/BUI buttons, chips, and Backstage headers despite sentence-case guidelines.
-- Late `.sc-btn` rule (`styles.ts:3578-3581`) breaks `ghost` and `destructive` borders; `Button` lacks `ButtonLink`, `.sc-btn svg` icon sizing, and agreed `40 / 32 / 48px` heights; `QuotaPage` mixes BUI `<ButtonLink>`.
+
+- Button API cleanup remains: consistent destructive states, shared link-button primitive, and replacement of raw `<button className="sc-btn">` and BUI `<ButtonLink>` outliers.
 
 ### Sub-tasks
-- [ ] **3.1** Complete the shared foundation tokens in `styles.ts` and `theme.tsx` per [design/pluto-design-system.md](pluto-design-system.md).
+
+- [x] **3.1** Complete the shared foundation tokens in `styles.ts` and `theme.tsx` per [design/pluto-design-system.md](pluto-design-system.md), including the [shared layer scale](decisions/shared-layering-scale.md).
   - [x] Add the 8px unit, spacing values used by page insets and layout gutters, the 640px form cap, and 2px keyboard focus ring with 2px offset.
-  - [ ] Define reusable title, body, label, caption, and monospace tokens, including `--sc-font-mono`, and apply the documented 48/56, 32/40, 24/32, 16/24, 14/24, and 12/16px typography scale.
-  - [ ] Define the documented `--sc-z-*` layering tokens and use them for shared overlays and fixed controls.
-- [ ] **3.2** Remove the broad `!important` bare `h1`–`h6` rules, consolidate repeated `.sc-card-title` / `.sc-badge` declarations, and align headings and body text with the documented type scale. Sentence case and normal Hebrew tracking are applied to shared controls and the RTL page typography rule.
+  - [x] Define reusable title, body, label, caption, and monospace tokens, including `--sc-font-mono`, and apply the documented 48/56, 32/40, 24/32, 16/24, 14/24, and 12/16px typography scale.
+  - [x] Define the shared `--sc-z-*` layering tokens and use them for shared overlays and fixed controls; keep Backstage/MUI portal layers on the same scale.
+- [x] **3.2** Remove broad global bare `h1`–`h6` styling, consolidate repeated `.sc-card-title` / `.sc-badge` and switch/shortcut declarations, and align headings and body text with the documented type scale. Sentence case and normal Hebrew tracking are applied to shared controls and the RTL page typography rule.
 - [ ] **3.3** Complete the shared Button API and its call sites. Shared styles now define the 8px radius, 16px padding, 8px icon gap, 16px icons, 40/32px desktop heights, 48px coarse-pointer height, light and dark shadows, and shared focus/press states. Remaining work includes consistent destructive states, a shared link-button primitive, and replacing raw `<button className="sc-btn">` and BUI `<ButtonLink>` outliers.
 - [x] **3.4** Record the shared typography, spacing, layout, and button decisions in [design/decisions/shared-ui-foundations.md](decisions/shared-ui-foundations.md), with before-and-after evidence linked from the record.
+- [x] **3.5** Align authored UI typography declarations across Pluto plugins, shared theme styles, graph labels, and the standalone style guide to the design-system roles; keep decorative palette effects and remove mode-specific font and hierarchy drift.
+- [x] **3.6** Add implementation and review skills for future AI-assisted UI work, document their source-of-truth and review workflows, and point `AGENTS.md` to them.
+- [x] **3.7** Implement shared styles for headers, selects, theme controls, navigation, and Home actions. See [cross-page-ui-consistency.md](decisions/cross-page-ui-consistency.md).
+- [x] Verify shared titles and responsive layouts on the available signed-in Pluto and Backstage routes, across both languages and themes. See [UI audit](decisions/ui-verification-audit.md).
+- [ ] Extend signed-in verification to populated request details, graphs, and remaining data or permission states.
+- [x] **3.8** Define the Atomic Design review model across the design system, working agreement, and implementation/review skills; map Pluto's shared atoms, molecules, organisms, templates, and page families without imposing a folder migration.
+- [x] **3.9** Align shared page/card spacing to the 8 px scale, standardize field/button/badge geometry, make card headings semantic, and prevent shared Input/Select primitives from losing their base class when consumers add a class.
+- [x] **3.10** Show an accessible loading status in Quota instead of a blank page body while project or quota data is pending.
 
 ---
 
 ## 4. Define Hierarchy Inside Each Page
 
+- [x] Apply the same page-title metrics to Home, Requests, Resources, Catalog, Quota, Settings, and Admin, including nested title text.
+
 ### Confirmed issues
-- `CardHeader` (`components.tsx:301`) renders `<div>` instead of `<h2>`/`<h3>`, removing heading landmarks from `RequestPage` and `Admin` pages.
-- `RequestPage` and `DashboardPage` omit `noHeader: true` in `plugin.tsx`, creating duplicate `<h1>`s; `RequestPage` uses inline `gridTemplateColumns: '1.4fr 1fr'` that never collapses on narrow viewports and splits cleanup `Approve`/`Reject` top-to-bottom.
-- `ResourcesPage` renders a double heading; `QuotaPage` & `AdminChrome` switch abruptly to BUI `<PluginHeader>` outside `<Page>`; `QuotasPage` card has no header; `HomePage` puts `<h2>` inside `<header>` and leaves lone cards at 50% width.
+
+- `RequestPage` and `DashboardPage` used to omit `noHeader: true` in `plugin.tsx`, creating duplicate page headings. Both are now fixed.
+- `RequestPage` already has a shared responsive grid that collapses to one column. Review the remaining inline spacing and the placement of cleanup approval actions.
+- `QuotaPage` and `AdminChrome` use native BUI `PluginHeader` organisms while Pluto pages use `PageHeader`; shared type roles are aligned, but their page anatomy and spacing still need route-level review. `QuotasPage` card has no header; `HomePage` has remaining section hierarchy/layout questions.
 
 ### Sub-tasks
+
 - [ ] **4.1** Standardize page anatomy (consistent back/breadcrumb bar → `<PageHeader>` → status/tabs strip → responsive primary content → cards with semantic `CardHeader` `as?: 'h2' | 'h3'`).
-- [ ] **4.2** Add `noHeader: true` to `RequestPage` and `DashboardPage` blueprints in `plugin.tsx`.
-- [ ] **4.3** Replace `RequestPage` inline grid/margins with responsive CSS layout classes and group cleanup `Approve`/`Reject` actions together.
+- [x] **4.2** Add `noHeader: true` to `RequestPage` and `DashboardPage` blueprints in `plugin.tsx`.
+- [ ] **4.3** Align remaining `RequestPage` spacing with the design tokens and review cleanup `Approve`/`Reject` action grouping on narrow screens.
 - [ ] **4.4** Align per-page hierarchy on `HomePage`, `RequestCatalogPage`, `ResourcesPage`, `QuotaPage`, and `Admin` subpages.
 
 ---
@@ -85,22 +100,25 @@
 ## 5. Fixes for Bugs and Broken Links
 
 ### Sub-tasks
+
 - [ ] **5.1** Fix infinite redirect loop on **"Back to previous page"** from template forms (`AppLayoutContent.tsx:42-52` + `RequestCatalogPage.tsx:395-396`).
 - [ ] **5.2** Fix `replayTemplate`/`replayForRequest` in `RequestsPage.tsx:277-323` (`kind`, `resourceNamesPath`, `internalAction.params` for `change-quota`) so **Start over** opens the right template (e.g. `bulk-delete-resources`), and add **Start over** to `RequestPage.tsx`.
 - [ ] **5.3** Add a `location.hash` scroll-into-view effect on `RequestPage.tsx` for `#cleanup-review` and `#cleanup-target-...`, parse `resultRef` with `parseEntityRef` (`RequestPage.tsx:266-280`, `useResourceTitles.ts:45`), and replace hardcoded `default` namespace in `QuotaPage.tsx:13` with `useCatalogNamespace()`.
 - [ ] **5.4** Scope `SuspendPanel` `answers` and `note` per `node.id` and sync on node changes; add `AWAITING_INPUT` & `EXPIRED` to `RequestsPage` `STATES` filter; guard `AwaitingCleanup` 15s polling when `platform.cleanup.enabled` is false; deduplicate concurrent workflow polling on `RequestPage`.
-- [ ] **5.5** Clean up dead `quickActions`/`favouriteTemplates` config branches (`HomePage.tsx`, `app-config.yaml`, `values.yaml`), fix boilerplate `mcpActions.name` in `app-config.yaml:501`, and update `docs/how-to/customise-the-home-page.md`. *(Starred templates decision deferred.)*
+- [ ] **5.5** Clean up dead `quickActions`/`favouriteTemplates` config branches (`HomePage.tsx`, `app-config.yaml`, `values.yaml`), fix boilerplate `mcpActions.name` in `app-config.yaml:501`, and update `docs/how-to/customise-the-home-page.md`. _(Starred templates decision deferred.)_
 
 ---
 
 ## 6. Definition of Visualization for Field Validation
 
 ### Confirmed issues
+
 - Scaffolder standard inputs have no `.Mui-error` border; outlined pickers actively suppress `.Mui-error` via `!important`; focused invalid labels turn primary color instead of error color.
 - `MuiFormHelperText`, `MuiFormLabel-asterisk`, `MuiSvgIcon-colorError`, and form-level `ErrorListTemplate` are unstyled (leaking `#f44336`); `.sc-field-error` uses `--sc-destructive` (~4.35:1, fails AA) instead of `--sc-on-destructive`; `.sc-req` uses `--sc-warning` (~2.9:1); focus treatment mixes outline and glow; `.Mui-disabled` and `[readonly]` inputs are unstyled.
 - All 5 custom Scaffolder fields (`DynamicSelectField`, `SecretField`, `FileField`, `CatalogIdentityField`, `QuotaLimitsField`) ignore `rawErrors`; `JsonEditTree` omits `aria-invalid`; `SuspendPanel` & `MaintenancePage` render errors in `.sc-muted` gray without `role="alert"`.
 
 ### Sub-tasks
+
 - [ ] **6.1** Define the field state matrix (Default, Hover, Focus, Valid, Warning, Error, Focused+Error, Disabled, Read-only, Required `*`) using `--sc-destructive` borders/icons + `--sc-on-destructive` text + non-color error icon cue + `role="alert"`.
 - [ ] **6.2** Implement Scaffolder/MUI & `.sc-*` validation, disabled, read-only, focus, and `ErrorListTemplate` alert-banner styles in `styles.ts` & `theme.tsx`, and pin them in `styles.test.ts`.
 - [ ] **6.3** Wire `rawErrors`, `required`, `disabled`, `readonly`, `id`/`htmlFor`, `aria-invalid`, `aria-describedby`, and `role="alert"` across all 5 custom Scaffolder fields plus `JsonEditTree`, `SuspendPanel`, `RequestPage`, and `MaintenancePage`.
@@ -110,7 +128,8 @@
 ## 7. Fixes for Flows and Tags
 
 ### Sub-tasks
-- [ ] **7.1** *(Deferred — decide later)* Revisit template tag classification strategy (positional `tags[0..2]` vs. order-independent tags/annotations), seed template tag fixes (`change-quota`, `child-workflow-demo`, `os-cluster-demo`, `git-resource` collisions), and starred templates in `RequestCatalogPage`.
+
+- [ ] **7.1** _(Deferred — decide later)_ Revisit template tag classification strategy (positional `tags[0..2]` vs. order-independent tags/annotations), seed template tag fixes (`change-quota`, `child-workflow-demo`, `os-cluster-demo`, `git-resource` collisions), and starred templates in `RequestCatalogPage`.
 - [ ] **7.2** Streamline `RequestCatalogPage` navigation flows: avoid redundant dead clicks on `Other` templates, avoid redirect loops on single-template flows, and handle invalid query parameters cleanly.
 - [ ] **7.3** Close failure-recovery dead ends on `RequestPage`: expose **Start over** for terminal requests and surface admin **Retry workflow** cleanly alongside **Re-check status**.
 
@@ -119,6 +138,7 @@
 ## 8. Definition of Fixed Values for Fields (Min, Max, Patterns, Defaults)
 
 ### Sub-tasks
+
 - [ ] **8.1** Define a standard field-constraints catalog (DNS/resource names `minLength`/`maxLength`/`pattern`, numeric bounds for replicas/count/retention/VM specs/quotas, IPv4/CIDR/path patterns, array `minItems`/`uniqueItems`, shared `MAX_LIMIT = 2147483647`).
 - [ ] **8.2** Apply constraints, `ui:placeholder`, and human-readable `ajv-errors` `errorMessage` across all seed templates in `deploy/dev/seed/software-templates/templates/` (including documenting/validating `provision-postgres` `apiKey` pattern).
 - [ ] **8.3** Fix `QuotaLimitsField`, `admin/QuotasPage` (`max={MAX_LIMIT}` + accurate error message), `wholeNumber.ts` (Firefox/Safari input hardening), `SecretField` (client-side plaintext validation before masking), and `FileField` (client-side size/empty check + file input ref reset).
@@ -129,6 +149,7 @@
 ## 9. Improvement of the Forms
 
 ### Sub-tasks
+
 - [ ] **9.1** Upgrade shared `Field`, `Input`, `Select`, and `Textarea` in `components.tsx` (`htmlFor`, `required`, `hint`, `error`, safe `className` merging).
 - [ ] **9.2** Polish custom Scaffolder fields: styled dropzone/button + clear-ref reset for `FileField`; `ui:placeholder` for `SecretField`; live current+delta display, cleared-field error visibility, and no-op guard for `QuotaLimitsField`; label-preserving loading/error UX for `DynamicSelectField`.
 - [ ] **9.3** Improve custom page forms: boolean selector + clear-on-edit + Space-key `preventDefault()` in `JsonEditTree`/`ResourceActionsCard`; accessible Note labels in `SuspendPanel`/`RequestPage`.
@@ -139,6 +160,7 @@
 ## 10. Improvement of the Guide in the Home Page
 
 ### Sub-tasks
+
 - [ ] **10.1** Redesign the Home page inline guide in `HomePage.tsx`: clearer, interactive/scannable steps aligned with `/request-catalog`, collapsible/dismissible for returning users, fixed Hebrew hero subtitle, and working zero-project onboarding links.
 - [ ] **10.2** Fix and modernize the Quickstart tour (`steps.ts`, `Quickstart.tsx`, `placement.ts`, `steps.test.ts`):
   - Fix broken Step 2 selector (`.sc-home-request-link` → `.sc-home-create-request`) and rewrite outdated steps (remove false "drag the shelf" and stale `"My requests"` claims).
@@ -149,10 +171,10 @@
 
 ## Suggested PR Sequence
 
-| Phase | Focus | Covers Items |
-|---|---|---|
-| **Phase 1** | High-impact bug & copy wins (redirect loop, Quickstart selector/Back trap, Start Over `kind`, hash scroll, `resultRef`, `SuspendPanel`, `CleanupWarning` EN leak, filter states) | #5, #1 (critical) |
-| **Phase 2** | Full RTL shell (right-side sidebar), Hebrew glossary + impersonal voice, `TermWithInfo` info-icon component, `<bdi>` isolation, Scaffolder Hebrew translations | #1, #2 |
-| **Phase 3** | Design system tokens (`8px` grid, typography scale, buttons per `pluto-design-system.md`), remove `h1..h6 !important`, `CardHeader` semantics, responsive `RequestPage`, unified page headers | #3, #4 |
-| **Phase 4** | Field validation visuals, custom field `rawErrors` parity, shared form primitives, fixed min/max/pattern constraints + `errorMessage` across templates | #6, #8, #9 |
-| **Phase 5** | Catalog/RequestPage flow polish, RequestPage Start Over/Retry, redesigned Home page guide & Quickstart v2 *(+ deferred template tags/starring once decided)* | #7, #10 |
+| Phase       | Focus                                                                                                                                                                                         | Covers Items      |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| **Phase 1** | High-impact bug & copy wins (redirect loop, Quickstart selector/Back trap, Start Over `kind`, hash scroll, `resultRef`, `SuspendPanel`, `CleanupWarning` EN leak, filter states)              | #5, #1 (critical) |
+| **Phase 2** | Full RTL shell (right-side sidebar), Hebrew glossary + impersonal voice, `TermWithInfo` info-icon component, `<bdi>` isolation, Scaffolder Hebrew translations                                | #1, #2            |
+| **Phase 3** | Design system tokens (`8px` grid, typography scale, buttons per `pluto-design-system.md`), remove `h1..h6 !important`, `CardHeader` semantics, responsive `RequestPage`, unified page headers | #3, #4            |
+| **Phase 4** | Field validation visuals, custom field `rawErrors` parity, shared form primitives, fixed min/max/pattern constraints + `errorMessage` across templates                                        | #6, #8, #9        |
+| **Phase 5** | Catalog/RequestPage flow polish, RequestPage Start Over/Retry, redesigned Home page guide & Quickstart v2 _(+ deferred template tags/starring once decided)_                                  | #7, #10           |

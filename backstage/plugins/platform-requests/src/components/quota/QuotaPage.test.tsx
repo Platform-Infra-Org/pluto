@@ -52,6 +52,22 @@ function renderPage() {
 }
 
 describe('QuotaPage', () => {
+  it('announces the initial data-loading state instead of rendering a blank page body', () => {
+    const api = {
+      getQuotaProjects: () => new Promise<string[]>(() => {}),
+      getQuotaLocations: () => new Promise<never[]>(() => {}),
+      getQuotas: jest.fn(),
+    };
+    render(
+      <TestApiProvider apis={[[platformConfigApiRef, api]] as never}>
+        <MemoryRouter>
+          <QuotaPage />
+        </MemoryRouter>
+      </TestApiProvider>,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('Loading…');
+  });
+
   it("offers the caller's projects, first project and location selected", async () => {
     const api = renderPage();
     const project = await screen.findByLabelText('Project');

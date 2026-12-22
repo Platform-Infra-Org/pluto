@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useApi } from '@backstage/core-plugin-api';
 import { ButtonLink, PluginHeader } from '@backstage/ui';
-import DataUsageIcon from '@material-ui/icons/DataUsage';
-import { Badge, Card, CardBody, Page, usePlutoLanguage } from '@internal/plugin-platform-ui';
+import {
+  Badge,
+  Card,
+  CardBody,
+  Page,
+  usePlutoLanguage,
+} from '@internal/plugin-platform-ui';
 import { platformConfigApiRef, QuotaView } from '../../platformConfigApi';
 import { QuotaRing } from './QuotaRing';
 
@@ -65,7 +70,6 @@ export function QuotaPage() {
   return (
     <>
       <PluginHeader
-        icon={<DataUsageIcon />}
         title={t('Quota')}
         customActions={
           project &&
@@ -81,12 +85,25 @@ export function QuotaPage() {
           <Card>
             <CardBody>
               <Badge tone="destructive">{t('Could not load quotas')}</Badge>{' '}
-              <span className="sc-muted"><bdi dir="auto">{error}</bdi></span>
+              <span className="sc-muted">
+                <bdi dir="auto">{error}</bdi>
+              </span>
+            </CardBody>
+          </Card>
+        )}
+        {!projects && !error && (
+          <Card>
+            <CardBody>
+              <div className="sc-muted" role="status" aria-live="polite">
+                {t('Loading…')}
+              </div>
             </CardBody>
           </Card>
         )}
         {projects && !projects.length && (
-          <div className="sc-muted">{t('You are not a member of any project.')}</div>
+          <div className="sc-muted">
+            {t('You are not a member of any project.')}
+          </div>
         )}
         {!!projects?.length && (
           <div className="sc-quota-pickers">
@@ -126,6 +143,15 @@ export function QuotaPage() {
             </div>
           </div>
         )}
+        {!!projects?.length && !quotas && !error && (
+          <Card>
+            <CardBody>
+              <div className="sc-muted" role="status" aria-live="polite">
+                {t('Loading…')}
+              </div>
+            </CardBody>
+          </Card>
+        )}
         {quotas && !quota && (
           <div className="sc-muted">{t('No locations configured.')}</div>
         )}
@@ -134,8 +160,11 @@ export function QuotaPage() {
             <CardBody>
               {(quota.used.syncedAt || quota.usageStale) && (
                 <div className="sc-muted">
-                  {quota.used.syncedAt && syncedAgo(quota.used.syncedAt, Date.now(), locale)}{' '}
-                  {quota.usageStale && <Badge tone="warning">{t('Stale')}</Badge>}
+                  {quota.used.syncedAt &&
+                    syncedAgo(quota.used.syncedAt, Date.now(), locale)}{' '}
+                  {quota.usageStale && (
+                    <Badge tone="warning">{t('Stale')}</Badge>
+                  )}
                 </div>
               )}
               {/* Keyed by what it shows, so the fill animation replays on
