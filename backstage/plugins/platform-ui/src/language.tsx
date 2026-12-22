@@ -298,6 +298,30 @@ const HEBREW: Record<string, string> = {
   'Use Request DELETE above to send this cleanup to platform admins for approval.':
     'השתמשו בכפתור בקשת DELETE למעלה כדי לשלוח את בקשת הניקוי לאישור מנהלי הפלטפורמה.',
   'Note (optional)': 'הערה (לא חובה)',
+  'Explore graph': 'פתיחת הגרף',
+  'Open the full relations graph, rooted on this entity':
+    'פתיחת גרף הקשרים המלא, החל מהישות הזו',
+  'Pick an entity to root the graph on — open one from the catalog and use Explore graph.':
+    'יש לבחור ישות שממנה הגרף יתחיל: לפתוח ישות מהקטלוג ולבחור „פתיחת הגרף”.',
+  'Could not load the graph': 'לא ניתן לטעון את הגרף',
+  'Nothing is related to this entity.': 'אין קשרים לישות הזו.',
+  'Not requested': 'לא התבקשה',
+  'Back to admin settings': 'חזרה להגדרות מנהל פלטפורמה',
+  'Catalog graph': 'גרף קשרים',
+  Filters: 'מסננים',
+  'None available': 'אין אפשרויות',
+  'Max depth': 'עומק מרבי',
+  Infinite: 'ללא הגבלה',
+  Kinds: 'סוגים',
+  Relations: 'קשרים',
+  Direction: 'כיוון',
+  'Edge style': 'סגנון קווים',
+  Curved: 'מעוגל',
+  'Smooth step': 'מדרגות מעוגלות',
+  Step: 'מדרגות',
+  Straight: 'ישר',
+  Simplified: 'מפושט',
+  'Merge relations': 'מיזוג קשרים',
   'Graph direction': 'כיוון הגרף',
   'Left to right': 'משמאל לימין',
   'Right to left': 'מימין לשמאל',
@@ -334,8 +358,8 @@ const HEBREW: Record<string, string> = {
   'Use current values': 'שימוש בערכים העדכניים',
   Approve: 'אישור',
   Reject: 'דחייה',
-  'Review the DELETE roots and captured payloads above, then use Approve DELETE at the top of the page.':
-    'יש לבדוק את המשאבים הראשיים ואת נתוני המחיקה שנשמרו. אפשר לאשר את בקשת המחיקה בראש העמוד.',
+  'Review the DELETE roots and captured payloads above before approving.':
+    'יש לבדוק את המשאבים הראשיים ואת נתוני המחיקה שנשמרו לפני האישור.',
   'Reject cleanup': 'דחיית בקשת ניקוי',
   'Only platform admins can approve cleanup. The owning project can submit a DELETE request.':
     'רק מנהלי פלטפורמה יכולים לאשר ניקוי. הפרויקט האחראי יכול לשלוח בקשת DELETE.',

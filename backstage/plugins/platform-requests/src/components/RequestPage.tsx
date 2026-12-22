@@ -308,7 +308,7 @@ export function RequestPage() {
   const pending = request.state === 'PENDING_APPROVAL';
   const isCleanupRequest = cleanupEnabled && !!request.cleanupKey;
   const approvalTeam = isCleanupRequest
-    ? 'Platform admins'
+    ? t('Platform admins')
     : request.ownerGroup?.split('/').pop() ?? '— (admin only)';
   const pendingHint = isCleanupRequest
     ? t('Cleanup requires platform admin approval.')
@@ -385,18 +385,6 @@ export function RequestPage() {
                 onClick={requestCleanup}
               >
                 {t('Request DELETE')}
-              </Button>
-            )}
-            {canApproveCleanup && (
-              <Button
-                variant="destructive"
-                disabled={busy}
-                onClick={() => {
-                  setCleanupReviewConfirmed(false);
-                  setConfirmCleanupApproval(true);
-                }}
-              >
-                {t('Approve DELETE')}
               </Button>
             )}
           </div>
@@ -621,14 +609,14 @@ export function RequestPage() {
                     {request.resourceOwnerRefs?.join(', ') || t('Not recorded')}
                   </dd>
                   <dt>{t('DELETE requested by')}</dt>
-                  <dd>{request.cleanupRequestedBy ?? 'Not requested'}</dd>
+                  <dd>{request.cleanupRequestedBy ?? t('Not requested')}</dd>
                   {request.cleanupRequestedAt && (
                     <>
-                      <dt>DELETE requested at</dt>
+                      <dt>{t('DELETE requested at')}</dt>
                       <dd>{formatTs(request.cleanupRequestedAt, locale)}</dd>
                     </>
                   )}
-                  <dt>Cleanup registry key</dt>
+                  <dt>{t('Cleanup registry key')}</dt>
                   <dd>{request.cleanupKey}</dd>
                 </>
               )}
@@ -837,16 +825,30 @@ export function RequestPage() {
                 />
                 <p className="sc-muted">
                   {t(
-                    'Review the DELETE roots and captured payloads above, then use Approve DELETE at the top of the page.',
+                    'Review the DELETE roots and captured payloads above before approving.',
                   )}
                 </p>
-                <Button
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => decide('reject')}
-                >
-                  {t('Reject cleanup')}
-                </Button>
+                {/* Approve and reject sit together, as on any request; the
+                    approval still opens its confirmation dialog. */}
+                <div className="sc-row sc-row-wrap">
+                  <Button
+                    variant="destructive"
+                    disabled={busy}
+                    onClick={() => {
+                      setCleanupReviewConfirmed(false);
+                      setConfirmCleanupApproval(true);
+                    }}
+                  >
+                    {t('Approve DELETE')}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => decide('reject')}
+                  >
+                    {t('Reject cleanup')}
+                  </Button>
+                </div>
               </div>
             )}
             {pending && !canApprove && (

@@ -94,8 +94,8 @@
 
 - [ ] **4.1** Standardize page anatomy (consistent back/breadcrumb bar → `<PageHeader>` → status/tabs strip → responsive primary content → cards with semantic `CardHeader` `as?: 'h2' | 'h3'`).
 - [x] **4.2** Add `noHeader: true` to `RequestPage` and `DashboardPage` blueprints in `plugin.tsx`.
-- [ ] **4.3** Review cleanup `Approve`/`Reject` action grouping on narrow screens (cleanup is off by default since `platform.cleanup.enabled` became `false`; this applies only where it is turned on). (`RequestPage` inline spacing now uses the spacing tokens and logical padding.)
-- [ ] **4.4** Align per-page hierarchy on `HomePage`, `RequestCatalogPage`, `ResourcesPage`, `QuotaPage`, and `Admin` subpages. (Rendered review: admin subpages show only a breadcrumb, with a hidden 64px/48px `h1`; `/catalog-graph` has two `h1`s at 32/24px and English filter labels in Hebrew, `GraphFilters`.)
+- [x] **4.3** Group cleanup `Approve DELETE`/`Reject cleanup` in the approvals card, as on any request (verified rendered at 390px and 1440px, English and Hebrew; cleanup is off by default, `platform.cleanup.enabled`).
+- [ ] **4.4** Align per-page hierarchy on `RequestCatalogPage` and `ResourcesPage` (not yet reviewed rendered). Done: Admin subpages (back link plus one visible title), `/catalog-graph` (one title, translated filters, no card in a card), and `HomePage`/`QuotaPage` pass the rendered review.
 
 ---
 

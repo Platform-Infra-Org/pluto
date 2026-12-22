@@ -965,6 +965,11 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .MuiToggleButton-root.Mui-selected:hover,
 .MuiToggleButton-root.MuiToggleButton-selected:hover { background-color: hsl(var(--sc-primary) / .9) !important; }
 .MuiSwitch-colorPrimary.Mui-checked { color: hsl(var(--sc-primary)) !important; }
+/* The default keyboard ring for anything focusable that has no rule of its own:
+   the design system's 2px ring with 2px offset instead of the browser's.
+   :where() keeps it at zero specificity, so every component rule still wins. */
+:where(a, button, summary, input, select, textarea, [tabindex], [role="button"], [role="tab"], .sc-table-wrap):focus-visible {
+  outline: 2px solid hsl(var(--sc-ring)); outline-offset: 2px; }
 /* Keyboard focus on MUI Select and Switch: the select is a focusable div and
    the switch's real input is invisible, so neither shows a ring by default. */
 .MuiSelect-select:focus-visible,
@@ -2038,7 +2043,9 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .sc-btn-outline:hover:not(:disabled) { background: hsl(var(--sc-accent)); }
 .sc-btn-ghost { background: transparent; color: hsl(var(--sc-fg)); }
 .sc-btn-ghost:hover:not(:disabled) { background: hsl(var(--sc-accent)); }
-.sc-btn-destructive { background: transparent; color: hsl(var(--sc-destructive)); border-color: transparent; }
+/* Outline shape in the danger colour: a text-only destructive action had no
+   visible control boundary next to the outlined buttons beside it. */
+.sc-btn-destructive { background: transparent; color: hsl(var(--sc-destructive)); border-color: hsl(var(--sc-destructive)); }
 .sc-btn-destructive:hover:not(:disabled) { background: hsl(var(--sc-destructive) / .1); }
 /* Neutral at rest, red under the pointer. A control that ends a running
    workflow sits in a toolbar beside ordinary ones, and a permanently red button
@@ -2141,7 +2148,7 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .sc-home-cleanup-copy h2 { margin: 0; font-size: var(--sc-type-section-size); line-height: var(--sc-type-section-line); font-weight: var(--sc-font-weight-strong); text-wrap: balance; }
 .sc-home-cleanup-copy p { margin: 5px 0 0; font-size: var(--sc-type-body-size); line-height: var(--sc-type-body-line); max-inline-size: 68ch; }
 .sc .sc-home-cleanup-link {
-  min-height: 44px;
+  min-height: var(--sc-button-height);
   background: hsl(var(--sc-card));
   border-color: hsl(var(--sc-warning) / .6);
   font-weight: var(--sc-font-weight-strong);
@@ -2149,7 +2156,7 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .sc .sc-home-cleanup-link:hover { background: hsl(var(--sc-accent)); }
 @container platform-home (max-width: 700px) {
   .sc-home-cleanup-area { grid-template-columns: auto minmax(0, 1fr); align-items: start; padding: 14px; }
-  .sc-home-cleanup-link { grid-column: 2; justify-self: start; white-space: normal; height: auto; padding-block: 8px; }
+  .sc-home-cleanup-link { grid-column: 2; justify-self: start; white-space: normal; height: auto; }
 }
 .sc-home-request-empty {
   display: flex;
@@ -2463,15 +2470,20 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 }
 
 /* tabs */
-.sc-tabs { display: flex; gap: 4px; margin-bottom: 14px; border-bottom: 1px solid hsl(var(--sc-border)); }
+.sc-tabs { display: flex; gap: 4px; margin-bottom: var(--sc-space-4); border-bottom: 1px solid hsl(var(--sc-border)); }
+/* Tabs take the control role and the standard action height (48px on coarse
+   pointers through the token), like Backstage's own tabs below. */
 .sc-tab { appearance: none; background: none; border: none; cursor: pointer; font: inherit;
-  padding: 9px 14px; color: hsl(var(--sc-muted-fg)); font-weight: var(--sc-font-weight-semibold); font-size: var(--sc-type-body-size);
+  display: inline-flex; align-items: center; min-height: var(--sc-button-height); box-sizing: border-box;
+  padding: 0 var(--sc-space-4); color: hsl(var(--sc-muted-fg)); font-weight: var(--sc-font-weight-semibold);
+  font-size: var(--sc-type-control-size); line-height: var(--sc-type-control-line);
   border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.bui-Tab { min-height: var(--sc-button-height); box-sizing: border-box; }
 .sc-tab:hover { color: hsl(var(--sc-fg)); }
 .sc-tab.active { color: hsl(var(--sc-primary)); border-bottom-color: hsl(var(--sc-primary)); }
 /* Request queues are URL-backed navigation. */
 .sc-request-queues { flex-wrap: wrap; }
-.sc-request-queues .sc-tab { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+.sc-request-queues .sc-tab { text-decoration: none; }
 .sc-request-queues .sc-tab:hover { background: hsl(var(--sc-accent)); }
 .sc-request-queues .sc-tab.active:not(.sc-tab-cleanup) { color: hsl(var(--sc-fg)); }
 .sc-request-back { display: inline-block; margin-bottom: 16px; }
@@ -2509,6 +2521,8 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 /* collapsible JSON viewer */
 .sc-json { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .sc-json-bar { display: flex; gap: 8px; flex-wrap: wrap; }
+/* In a narrow column the bar wraps whole buttons, never their labels. */
+.sc-json-bar .sc-btn { white-space: nowrap; }
 /* min-width:0 is what makes overflow-x actually engage. A flex or grid item
    defaults to min-width:auto, so one long unbreakable line grows the item
    instead of scrolling inside it, and an ancestor clips it at the window edge —
@@ -2958,7 +2972,13 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
    ponytail: the sibling <select> needs nothing — GraphDirection already gives
    it .sc-select, which is the token ground/border/radius this would add. */
 .sc-row input[type="checkbox"] { accent-color: hsl(var(--sc-primary)); }
-.sc-kv { display: grid; grid-template-columns: 140px 1fr; gap: 6px 16px; font-size: var(--sc-type-body-size); }
+.sc-kv { display: grid; grid-template-columns: 140px 1fr; gap: var(--sc-space-2) var(--sc-space-4); font-size: var(--sc-type-body-size); }
+/* On phones the 140px label column left values ~120px, breaking even a state
+   name mid-word; stack label over value instead. */
+@media (max-width: 639px) {
+  .sc-kv { grid-template-columns: minmax(0, 1fr); row-gap: 0; }
+  .sc-kv dd { margin-block-end: var(--sc-space-2); }
+}
 .sc-kv dt { color: hsl(var(--sc-muted-fg)); }
 /* min-width:0 so a long value scrolls inside its own cell. A grid item defaults
    to min-width:auto, so one unbreakable line widens the whole column and the
@@ -2988,7 +3008,7 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
    added on top of it. Before this the mark sat at 18px and the icons at 24px. */
 .sc-nav-top { display: flex; align-items: center; justify-content: space-between; padding: 4px 0 14px; }
 .sc-nav-brand { padding-inline-start: 8px; }
-.sc-nav-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; min-width: 0; }
+.sc-nav-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; min-width: 0; min-height: var(--sc-button-compact-height); }
 .sc-nav-mark { width: 26px; height: 26px; border-radius: var(--sc-radius); flex: 0 0 auto;
   display: flex; align-items: center; justify-content: center;
   background: linear-gradient(135deg, hsl(var(--sc-primary)), hsl(var(--sc-primary) / .65));
@@ -3717,8 +3737,9 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
   position: absolute; inset-block-start: 0; inset-inline-end: 0; width: 6px; height: 100%;
   cursor: col-resize; background: transparent; z-index: var(--sc-z-elevated); }
 .sc-nav-resize:hover, .sc-nav-resize:focus-visible {
-  background: linear-gradient(90deg, transparent 2px, hsl(var(--sc-primary)) 2px 4px, transparent 4px);
-  outline: none; }
+  background: linear-gradient(90deg, transparent 2px, hsl(var(--sc-primary)) 2px 4px, transparent 4px); }
+/* Keyboard focus also gets the system ring, inset so it stays on the 6px strip. */
+.sc-nav-resize:focus-visible { outline: 2px solid hsl(var(--sc-ring)); outline-offset: -2px; }
 .sc-nav.dragging { user-select: none; }
 .sc-nav.dragging .sc-nav-resize {
   background: linear-gradient(90deg, transparent 2px, hsl(var(--sc-primary)) 2px 4px, transparent 4px); }
@@ -3808,14 +3829,17 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .sc .sc-tab.sc-tab-cleanup { color: hsl(var(--sc-destructive)); display: inline-flex; align-items: center; gap: 6px; }
 .sc .sc-tab.sc-tab-cleanup.active { border-bottom-color: hsl(var(--sc-destructive)); background: hsl(var(--sc-destructive) / .07); }
 .sc .sc-cleanup-warning { margin: 14px 0 18px; padding: 16px 18px; border: 1px solid hsl(var(--sc-destructive) / .6); border-left: 4px solid hsl(var(--sc-destructive)); border-radius: var(--sc-radius); background: hsl(var(--sc-destructive) / .07); color: hsl(var(--sc-fg)); }
-.sc .sc-cleanup-warning-title, .sc .sc-cleanup-relations h3 { display: flex; align-items: center; gap: 8px; color: hsl(var(--sc-destructive)); font-weight: var(--sc-font-weight-bold); }
+/* Text in ink: red text on the red tint measured 3.78:1. The border, tint and
+   icons stay destructive, so the warning still reads as one. */
+.sc .sc-cleanup-warning-title, .sc .sc-cleanup-relations h3 { display: flex; align-items: center; gap: 8px; color: hsl(var(--sc-fg)); font-weight: var(--sc-font-weight-bold); }
+.sc .sc-cleanup-warning-title svg, .sc .sc-cleanup-relations h3 svg { color: hsl(var(--sc-destructive)); }
 .sc .sc-cleanup-warning p { margin: 8px 0 0; font-size: var(--sc-type-body-size); line-height: var(--sc-type-body-line); max-width: 95ch; }
 .sc .sc-cleanup-warning-compact { margin: 0 20px 14px; padding: 12px; }
-.sc .sc-cleanup-warning-toggle { cursor: pointer; color: hsl(var(--sc-destructive)); font-size: var(--sc-type-body-size); }
+.sc .sc-cleanup-warning-toggle { cursor: pointer; color: hsl(var(--sc-fg)); font-size: var(--sc-type-body-size); }
 .sc .sc-cleanup-warning-toggle .sc-cleanup-warning-title { display: inline-flex; vertical-align: middle; }
 .sc .sc-cleanup-warning-toggle:focus-visible { outline: 2px solid hsl(var(--sc-destructive)); outline-offset: 4px; border-radius: var(--sc-radius); }
 .sc .sc-cleanup-warning-explanation p { font-size: var(--sc-type-body-size); line-height: var(--sc-type-body-line); }
-.sc .sc-cleanup-approval-notice { color: hsl(var(--sc-destructive)); font-weight: var(--sc-font-weight-semibold); text-align: right; }
+.sc .sc-cleanup-approval-notice { color: hsl(var(--sc-fg)); font-weight: var(--sc-font-weight-semibold); text-align: end; }
 .sc .sc-home-cleanup { border-color: hsl(var(--sc-destructive) / .6); }
 .sc .sc-home-cleanup > .sc-card-h .sc-card-title { min-width: 0; display: flex; align-items: center; gap: 8px; color: hsl(var(--sc-destructive)); }
 .sc .sc-home-cleanup > .sc-card-h .sc-link { white-space: nowrap; color: hsl(var(--sc-destructive)); }

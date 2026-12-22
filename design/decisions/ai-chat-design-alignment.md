@@ -40,7 +40,16 @@ The same three turns then ran on Cloudflare Workers AI (`@cf/qwen/qwen3.8-27b`, 
 
 The rest of the branch's UI (home, requests, request details, quota, admin quotas and maintenance, settings) was rendered at 1440px English/light and 390px Hebrew/dark on this branch and on `ui/bilingual-design-system`, measured, and pixel-compared: the pages match the target apart from the spacing-token change on the request page, and the design-rule findings that the target shares (off-scale buttons, untranslated admin and request-detail strings) were then fixed here, so all 16 page and mode combinations, chat open, measure clean: no text under 12px, every control 24/32/40/48px, no English left on Hebrew pages, no horizontal overflow.
 
-A final review followed the `pluto-ui-review` matrix: nine routes in English/light and Hebrew/dark at 1440px, and English/dark and Hebrew/light at 390px, checking font family, title role, text size, control size, accessible names, contrast, keyboard focus, untranslated text and overflow. It fixed light-mode JSON value colours (3.3–3.9:1 → 4.6–4.8:1), the home step numbers (4.17:1 → text colour), and missing focus rings on MUI Select and Switch. Findings in surfaces this branch does not change (admin subpage titles, the catalog graph page) are recorded under `design/TODO.md` 2.5 and 4.4. Tab heights (44px requests tabs, 36px Backstage settings tabs) are tabs, not standard actions, and are left as the target has them.
+A final review followed the `pluto-ui-review` matrix: nine routes in English/light and Hebrew/dark at 1440px, and English/dark and Hebrew/light at 390px, checking font family, title role, text size, control size, accessible names, contrast, keyboard focus, untranslated text and overflow. It fixed light-mode JSON value colours (3.3–3.9:1 → 4.6–4.8:1), the home step numbers (4.17:1 → text colour), and missing focus rings on MUI Select and Switch. At the product owner's request the review then also fixed the gaps it found outside the branch's own surfaces, all shared with the target branch:
+
+- Admin subpages: Backstage's PluginHeader hid its h1 whenever it showed breadcrumbs, so they had no visible title. They now use the request page's pattern: a back link, then one visible `PageHeader` title.
+- `/catalog-graph`: one h1 (the layout's hidden one is dropped with `noHeader`), translated title, filters, messages and the entity page's "Explore graph" link, and the filters are no longer a card inside a card.
+- Tabs: `.sc-tab` and Backstage's `.bui-Tab` take the control type role and the standard 40px height (48px on coarse pointers).
+- Cleanup: `Approve DELETE` moved from the page header into the approvals card beside `Reject cleanup`; red-on-red warning text now uses ink with the red kept in border, tint and icons; the destructive button variant gained a visible boundary.
+- Focus: a zero-specificity default 2px ring for anything focusable without its own rule, including Chrome's focusable scroll containers and the sidebar resize handle.
+- Details lists stack label over value at 639px and below, so values such as `PENDING_APPROVAL` no longer break mid-word.
+
+The final run, 10 routes (including a cleanup request) in all four modes, found nothing. The script's earlier false positives (a translucent card tint and a `color(srgb …)` value it misparsed) were fixed in the script, not hidden.
 
 ## Validation and ownership
 

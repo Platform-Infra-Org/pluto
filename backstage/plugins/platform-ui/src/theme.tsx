@@ -582,6 +582,8 @@ const catalogGraphPage = PageBlueprint.make({
   name: 'catalog-graph',
   params: {
     path: '/catalog-graph',
+    // The page renders its own visible h1; the layout's hidden one would be a second.
+    noHeader: true,
     loader: () =>
       import('./CatalogGraphPage').then(m => <m.CatalogGraphPage />),
   },

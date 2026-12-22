@@ -10,10 +10,7 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { parseEntityRef, stringifyEntityRef } from '@backstage/catalog-model';
-import {
-  entityRouteRef,
-  useEntity,
-} from '@backstage/plugin-catalog-react';
+import { entityRouteRef, useEntity } from '@backstage/plugin-catalog-react';
 import { useRouteRef } from '@backstage/core-plugin-api';
 import {
   Card,
@@ -25,6 +22,7 @@ import {
   useGraphDirection,
   layout,
   handlePositions,
+  usePlutoLanguage,
 } from '@internal/plugin-platform-ui';
 import { useEntityTitles } from '../useResourceTitles';
 
@@ -55,12 +53,15 @@ const centerNode = {
  * zoom, follows the color picker.
  */
 export function RelationsGraph() {
+  const { t } = usePlutoLanguage();
   const { entity } = useEntity();
   // Related entities arrive as refs only, so their titles need a lookup — the
   // same batched one the request pages use. The centre needs none: its entity
   // is already in hand.
   const relatedRefs = useMemo(
-    () => [...new Set((entity.relations ?? []).map(r => r.targetRef.toLowerCase()))],
+    () => [
+      ...new Set((entity.relations ?? []).map(r => r.targetRef.toLowerCase())),
+    ],
     [entity.relations],
   );
   const titles = useEntityTitles(relatedRefs);
@@ -161,9 +162,9 @@ export function RelationsGraph() {
                 stringifyEntityRef(entity),
               )}&maxDepth=2`}
               className="sc-btn sc-btn-outline sc-btn-sm sc-btn-accent"
-              title="Open the full relations graph, rooted on this entity"
+              title={t('Open the full relations graph, rooted on this entity')}
             >
-              Explore graph
+              {t('Explore graph')}
             </Link>
           </div>
         }
