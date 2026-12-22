@@ -84,6 +84,7 @@ export function StopWorkflowButton({
           reads as an error state rather than as an action. */}
       <Button
         variant="outline"
+        size="sm"
         className="sc-btn-danger"
         disabled={busy}
         onClick={() => setOpen(true)}

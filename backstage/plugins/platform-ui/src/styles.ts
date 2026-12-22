@@ -2030,8 +2030,14 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .sc-card-h { padding: var(--sc-space-4) var(--sc-space-6) 0; }
 /* Title and its optional action share a row; the action keeps to the right and
    never squeezes the title, which wraps first. */
-.sc-card-hrow { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sc-space-4); }
+.sc-card-hrow { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sc-space-2) var(--sc-space-4);
+  /* Header actions keep their size, so on a narrow card they move under the
+     title instead of squeezing it. */
+  flex-wrap: wrap; }
 .sc-card-action { flex: 0 0 auto; font-size: var(--sc-type-body-size); }
+/* A header action is a short label beside the title: one line, never squeezed
+   into a column (.sc-btn otherwise breaks anywhere when a flex row shrinks it). */
+.sc-card-action .sc-btn { white-space: nowrap; overflow-wrap: normal; flex-shrink: 0; }
 .sc-card-title { margin: 0; font-size: var(--sc-type-component-size); line-height: var(--sc-type-component-line); font-weight: var(--sc-font-weight-strong); }
 .sc-card-desc { color: hsl(var(--sc-muted-fg)); font-size: var(--sc-type-body-size); line-height: var(--sc-type-body-line); margin-top: var(--sc-space-2); }
 .sc-card-b { padding: var(--sc-space-4) var(--sc-space-6); }

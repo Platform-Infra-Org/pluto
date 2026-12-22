@@ -162,7 +162,6 @@ export function RelationsGraph() {
                 stringifyEntityRef(entity),
               )}&maxDepth=2`}
               className="sc-btn sc-btn-outline sc-btn-sm sc-btn-accent"
-              style={{ whiteSpace: 'nowrap' }}
               title={t('Open the full relations graph, rooted on this entity')}
             >
               {t('Explore graph')}

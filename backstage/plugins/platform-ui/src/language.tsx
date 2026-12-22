@@ -290,7 +290,7 @@ const HEBREW: Record<string, string> = {
   'Refuse and stop': 'דחייה ועצירה',
   'This step requires:': 'השלב הזה דורש:',
   'Working…': 'מבצע…',
-  'Stop workflow': 'עצירת workflow',
+  'Stop workflow': 'עצירת תהליך העבודה',
   'Stop this workflow?': 'לעצור את תהליך העבודה הזה?',
   'This ends the run rather than any one step. The workflow’s own exit handlers still run, so what it already created is cleaned up, and the request lands in FAILED.':
     'הפעולה מסיימת את כל ההרצה, ולא רק שלב מסוים. פעולות היציאה של תהליך העבודה עדיין ירוצו, המשאבים שכבר נוצרו ינוקו והבקשה תסומן כנכשלה.',
