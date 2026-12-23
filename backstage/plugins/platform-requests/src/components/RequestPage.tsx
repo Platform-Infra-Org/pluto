@@ -42,6 +42,7 @@ import { RefreshResult, requestsApiRef } from '../api';
 import { requestRouteRef } from '../routes';
 import { useCatalogNamespace } from '../useCatalogNamespace';
 import {
+  requestTitle,
   titleOf,
   useResourceTitles,
   useUserDisplayNames,
@@ -363,7 +364,7 @@ export function RequestPage() {
           <>
             {t(request.kind)} ·{' '}
             <bdi dir="auto" translate="no">
-              {request.resourceType}/{titleOf(request.resourceName, titles)}
+              {request.resourceType}/{requestTitle(request, titles)}
             </bdi>
           </>
         }
@@ -497,7 +498,7 @@ export function RequestPage() {
                 ) : (
                   <span title={request.resourceName}>
                     <bdi dir="auto" translate="no">
-                      {titleOf(request.resourceName, titles)}
+                      {requestTitle(request, titles)}
                     </bdi>
                   </span>
                 )}

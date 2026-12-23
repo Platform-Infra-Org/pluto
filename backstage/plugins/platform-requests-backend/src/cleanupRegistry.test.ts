@@ -1,3 +1,4 @@
+import { createCleanupBatchController } from './cleanupBatch';
 import { mockServices, TestDatabases } from '@backstage/backend-test-utils';
 import { CatalogService } from '@backstage/plugin-catalog-node';
 import { Entity } from '@backstage/catalog-model';
@@ -564,4 +565,96 @@ it('distinguishes Backstage credential failures', async () => {
     .mockRejectedValueOnce(new Error('sensitive'));
   await sync.sync();
   expect(sync.status().error).toContain('Backstage service credentials');
+});
+
+describe('state-json DELETE workflows', () => {
+  it('dispatches a single snapshot for an unregistered entry without Git or a CREATE', async () => {
+    const state = {
+      $: 'delete-stack',
+      partial: [{ disk: 'disk-01' }, { vm: null }],
+    };
+    const data = {
+      'failed-stack': JSON.stringify({
+        'state-json': state,
+        owner: 'untrusted',
+        'request-json': { ignored: true },
+      }),
+    };
+    const { sync, store, originResolver, verbConfigResolver } = await setup(
+      data,
+    );
+    await sync.sync();
+    await sync.sync();
+    const rows = await store.list();
+    expect(rows).toHaveLength(1);
+    const [parent] = rows;
+    expect(parent.resourceName).toBe('failed-stack');
+    expect(parent.resourceOwnerRefs).toEqual([]);
+    expect(parent.cleanupRequestGroup).toBeUndefined();
+    expect(parent.cleanupTargets).toHaveLength(1);
+    expect(originResolver).not.toHaveBeenCalled();
+    expect(verbConfigResolver).not.toHaveBeenCalled();
+    data['failed-stack'] = JSON.stringify({
+      'state-json': JSON.stringify(state),
+    });
+    await sync.verify(parent);
+    await store.requestCleanup(parent.id, 'admin');
+    await store.addApproval(parent.id, {
+      approver: 'admin',
+      decision: 'approve',
+      at: new Date().toISOString(),
+    });
+    await store.setState(parent.id, 'APPROVED');
+    const submitWorkflow = jest.fn();
+    const resolveResource = jest.fn();
+    const controller = createCleanupBatchController({
+      store,
+      submitWorkflow,
+      resolveResource,
+      reconcileChild: jest.fn(),
+    });
+    await controller.start((await store.get(parent.id))!);
+    expect(resolveResource).not.toHaveBeenCalled();
+    expect(submitWorkflow).toHaveBeenCalledTimes(1);
+    expect(submitWorkflow).toHaveBeenCalledWith(
+      expect.objectContaining({
+        resourceName: 'failed-stack',
+        params: state,
+        argoSubmit: {
+          workflowTemplate: 'delete-stack',
+          forwardParams: false,
+          parameters: { 'request-json': '<< requestJson >>' },
+        },
+      }),
+    );
+  });
+
+  it('uses optional catalog ownership while keeping the entry name and workflow', async () => {
+    const state = { $: 'delete-custom', resource_id: 'parent-vm' };
+    const data = { attempt: JSON.stringify({ 'state-json': state }) };
+    const { sync, store } = await setup(data);
+    await sync.sync();
+    const [request] = await store.list();
+    expect(request.resourceName).toBe('attempt');
+    expect(request.cleanupTargets?.[0]).toMatchObject({
+      resourceName: 'parent-vm',
+      resourceOwnerRefs: ['group:default/cloudcore'],
+      argoSubmit: { workflowTemplate: 'delete-custom' },
+    });
+    data.attempt = JSON.stringify({
+      'state-json': { ...state, $: 'delete-other' },
+    });
+    await expect(sync.verify(request)).rejects.toThrow('changed');
+    await sync.sync();
+    expect(sync.status().entries[0].status).toBe('blocked');
+  });
+
+  it('rejects invalid template names before dispatch', async () => {
+    const { sync, store } = await setup({
+      bad: JSON.stringify({ 'state-json': { $: '../bad' } }),
+    });
+    await sync.sync();
+    expect(sync.status().entries[0].reason).toContain('WorkflowTemplate');
+    expect(await store.list()).toHaveLength(0);
+  });
 });

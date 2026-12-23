@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApi } from '@backstage/core-plugin-api';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
-import { resourceRef } from '@internal/plugin-platform-common';
+import { resourceRef, type Request } from '@internal/plugin-platform-common';
 import { useCatalogNamespace } from './useCatalogNamespace';
 
 /**
@@ -24,6 +24,20 @@ export function titleOf(name: string, titles: ReadonlyMap<string, string>) {
   return titles.get(name) ?? name;
 }
 
+/** Cleanup entry keys identify attempts even when a catalog title exists. */
+export function requestTitle(
+  request: Pick<
+    Request,
+    'resourceName' | 'cleanupRegistryEntry' | 'parentCleanupId'
+  >,
+  titles: ReadonlyMap<string, string>,
+) {
+  return !request.parentCleanupId &&
+    request.cleanupRegistryEntry === request.resourceName
+    ? request.resourceName
+    : titleOf(request.resourceName, titles);
+}
+
 /**
  * Catalog titles for a batch of resource names, keyed by name.
  *
@@ -42,7 +56,10 @@ export function useResourceTitles(
   // Resource names are turned into refs here and the map is keyed back on the
   // name, so callers keep passing the names they already hold.
   const refs = useMemo(
-    () => names.filter(n => n && !n.includes('://')).map(n => resourceRef(namespace, n)),
+    () =>
+      names
+        .filter(n => n && !n.includes('://'))
+        .map(n => resourceRef(namespace, n)),
     [names, namespace],
   );
   const byRef = useEntityTitles(refs);

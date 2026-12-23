@@ -58,6 +58,38 @@ const root = (payload: unknown, type?: string, index = 0): RegistryRoot => {
   };
 };
 
+/** A failed provision can leave state without a CREATE workflow or catalog entity. */
+export function parseCleanupState(raw: string) {
+  let entry: unknown;
+  try {
+    entry = JSON.parse(raw);
+  } catch {
+    throw new Error('Invalid JSON in registry entry');
+  }
+  if (!isObject(entry) || !('state-json' in entry)) return undefined;
+  const field = entry['state-json'];
+  const state: unknown = typeof field === 'string' ? JSON.parse(field) : field;
+  if (!isObject(state) || !('$' in state)) return undefined;
+  const workflowTemplate = state.$;
+  if (
+    typeof workflowTemplate !== 'string' ||
+    workflowTemplate.length > 253 ||
+    !workflowTemplate
+      .split('.')
+      .every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))
+  )
+    throw new Error(
+      'state-json.$ must name a valid Argo DELETE WorkflowTemplate',
+    );
+  return {
+    workflowTemplate,
+    state,
+    payloadHash: createHash('sha256')
+      .update(JSON.stringify(stable({ 'state-json': state })))
+      .digest('hex'),
+  };
+}
+
 /** Parse the ownership envelope; child trees are preserved, never flattened. */
 export function parseCleanupEnvelope(raw: string): CleanupEnvelope | undefined {
   let value: unknown;

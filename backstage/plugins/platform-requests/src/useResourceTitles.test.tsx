@@ -3,7 +3,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { configApiRef } from '@backstage/core-plugin-api';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
 import { TestApiProvider, mockApis } from '@backstage/test-utils';
-import { titleOf, useResourceTitles } from './useResourceTitles';
+import { requestTitle, titleOf, useResourceTitles } from './useResourceTitles';
 
 /** Entities in catalog order; `undefined` is how a miss comes back. */
 const entities = (...titles: (string | undefined)[]) => ({
@@ -118,4 +118,13 @@ describe('useResourceTitles', () => {
     rerender({ n: ['b', 'a'] });
     expect(get).toHaveBeenCalledTimes(1);
   });
+});
+
+it('keeps cleanup entry names distinct from catalog titles', () => {
+  const titles = new Map([['vm-1', 'Database VM']]);
+  const request = { resourceName: 'vm-1', cleanupRegistryEntry: 'vm-1' };
+  expect(requestTitle(request, titles)).toBe('vm-1');
+  expect(requestTitle({ ...request, parentCleanupId: 1 }, titles)).toBe(
+    'Database VM',
+  );
 });
