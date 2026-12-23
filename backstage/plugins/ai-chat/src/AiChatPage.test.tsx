@@ -14,8 +14,24 @@ jest.mock('@internal/plugin-platform-ui', () => ({
 }));
 // The real form is DraftFullForm's own test; here only who it locks out.
 jest.mock('./DraftFullForm', () => ({
-  DraftFullForm: ({ mode }: { mode: string }) => (
-    <p data-testid="full-form">{mode}</p>
+  DraftFullForm: ({
+    mode,
+    onBusy,
+  }: {
+    mode: string;
+    onBusy: (busy: boolean) => void;
+  }) => {
+    // Submitting: the form says it is busy from the start.
+    require('react').useEffect(() => onBusy(mode === 'submit'), [mode, onBusy]);
+    return <p data-testid="full-form">{mode}</p>;
+  },
+}));
+// Any way back to the form from the chat, whether or not it honours disabled.
+jest.mock('./GuidedNextStep', () => ({
+  GuidedNextStep: ({ onOpenForm }: { onOpenForm: (path: string) => void }) => (
+    <button type="button" onClick={() => onOpenForm('name')}>
+      open the form
+    </button>
   ),
 }));
 
@@ -85,6 +101,21 @@ describe('AiChatPage with the real form', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Chat/ }));
     const composer = screen.getByRole('textbox', { name: 'Write a message' });
     expect((composer as HTMLTextAreaElement).disabled).toBe(true);
+  });
+
+  it('never swaps the form out while it submits', async () => {
+    setup();
+    fireEvent.click(await screen.findByRole('tab', { name: /Draft/ }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Review and submit in the form',
+      }),
+    );
+    await screen.findByTestId('full-form');
+    fireEvent.click(screen.getByRole('tab', { name: /Chat/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'open the form' }));
+    fireEvent.click(screen.getByRole('tab', { name: /Draft/ }));
+    expect(screen.getByTestId('full-form').textContent).toBe('submit');
   });
 
   it('keeps an unrecorded form submission across a reload', async () => {

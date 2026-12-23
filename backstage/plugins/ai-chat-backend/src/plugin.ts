@@ -13,7 +13,10 @@ import {
   createPermission,
   AuthorizeResult,
 } from '@backstage/plugin-permission-common';
-import { PLATFORM_PERMISSIONS } from '@internal/plugin-platform-common';
+import {
+  formCanSubmit,
+  PLATFORM_PERMISSIONS,
+} from '@internal/plugin-platform-common';
 import { catalogServiceRef } from '@backstage/plugin-catalog-node';
 import { Router, json, type Request, type Response } from 'express';
 import { createActionsToolClientFactory } from './actionsClient';
@@ -1015,7 +1018,7 @@ export const aiChatPlugin = createBackendPlugin({
             if (session) await sessions.finish(session);
             logger.warn(
               `AI chat failure: ${
-                e instanceof Error ? `${e.name}: ${e.message}` : 'UnknownError'
+                e instanceof Error ? e.name : 'UnknownError'
               }`,
             );
             res
@@ -1529,13 +1532,7 @@ export const aiChatPlugin = createBackendPlugin({
             // tree) need another look; the form checks secrets and files.
             const ready =
               fingerprint(draft) === fingerprint(current) &&
-              draft.fields.every(
-                f =>
-                  f.state === 'filled' ||
-                  f.state === 'optional' ||
-                  f.kind === 'secret' ||
-                  f.kind === 'file',
-              );
+              formCanSubmit(draft.fields);
             session.state = {
               ...session.state,
               draft,

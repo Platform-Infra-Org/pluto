@@ -13,6 +13,7 @@ export {
   sensitiveField,
   fileField,
   hiddenKind,
+  formCanSubmit,
 } from './hiddenFields';
 
 export { mayAccessCleanup, cleanupOwnerGroups } from './cleanup';

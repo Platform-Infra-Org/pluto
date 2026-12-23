@@ -199,8 +199,10 @@ export function toolDefinitions(opts: {
       description:
         'READ ONLY. Convert a live Scaffolder JSON Schema into a compact questionnaire with nested field paths, required status, defaults, allowed values, and DynamicSelect dependencies. Never executes a template.',
       input: templateRef,
-      run: (c, i) =>
-        c.describeTemplateForm(canonicalTemplateRef(i.templateRef)),
+      run: async (c, i) => {
+        await draftAccess(c, 'en', opts.quotaEnabled);
+        return c.describeTemplateForm(canonicalTemplateRef(i.templateRef));
+      },
     },
     {
       name: 'resolve_dynamic_options',
@@ -218,11 +220,15 @@ export function toolDefinitions(opts: {
             )
             .default({}),
         }),
-      run: (c, i) =>
-        c.resolveDynamicOptions({
+      run: async (c, i) => {
+        // Reads run as a signed-in user, never as ai-chat on a service's behalf.
+        const access = await draftAccess(c, 'en', opts.quotaEnabled);
+        return c.resolveDynamicOptions({
           ...i,
           templateRef: canonicalTemplateRef(i.templateRef),
-        }),
+          userEntityRef: access.ctx.userEntityRef,
+        });
+      },
     },
     {
       name: 'describe_template_requirements',

@@ -426,13 +426,9 @@ function sweepHidden(
   let changed = false;
   for (const [path, value] of Object.entries(next)) {
     const spec = specs.get(path);
-    const every = spec && {
-      ...spec,
-      declarations: spec.everyDeclaration ?? spec.declarations,
-    };
     const kind =
-      every && hiddenHandler.matches(every) && hiddenHandler.kind(every);
-    if (!every || kind) {
+      spec && hiddenHandler.matches(spec) && hiddenHandler.kind(spec);
+    if (!spec || kind) {
       if (value === SECRET_ENTERED) continue;
       changed = true;
       if (

@@ -48,3 +48,19 @@ export function hiddenKind(
     return 'secret';
   return undefined;
 }
+
+/**
+ * A draft the embedded form can submit: every field is done, or is a secret
+ * or file the form itself takes. Shared by the assistant's button and the
+ * server check behind it.
+ */
+export const formCanSubmit = (
+  fields: readonly { state: string; kind: string }[],
+): boolean =>
+  fields.every(
+    f =>
+      f.state === 'filled' ||
+      f.state === 'optional' ||
+      f.kind === 'secret' ||
+      f.kind === 'file',
+  );

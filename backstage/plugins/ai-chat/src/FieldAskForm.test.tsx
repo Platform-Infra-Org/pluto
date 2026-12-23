@@ -61,6 +61,7 @@ function setup(
     saved = draft(),
     current = undefined as RequestDraft | undefined,
     choices = {} as Record<string, unknown>,
+    disabled = false,
   } = {},
 ) {
   const fetch = jest.fn(async (input: string, _init?: RequestInit) => {
@@ -92,6 +93,7 @@ function setup(
         ask={ask}
         sessionId="s-1"
         draft={d}
+        disabled={disabled}
         onDraft={onDraft}
         onOpenForm={onOpenForm}
       />
@@ -239,6 +241,16 @@ it('sends a secret to the full form, with no input for it', () => {
     screen.getByRole('button', { name: 'Fill this in the full form' }),
   );
   expect(onOpenForm).toHaveBeenCalled();
+});
+
+it('does not open the full form while the page is busy', () => {
+  setup([field('adminPassword', { kind: 'secret', state: 'needs-form' })], {
+    disabled: true,
+  });
+  const open = screen.getByRole('button', {
+    name: 'Fill this in the full form',
+  }) as HTMLButtonElement;
+  expect(open.disabled).toBe(true);
 });
 
 it('speaks Hebrew and leaves option labels as written', () => {

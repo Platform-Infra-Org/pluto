@@ -294,10 +294,13 @@ export class BackstageClient implements JsonClient {
     templateRef,
     fieldName,
     selectedValues = {},
+    userEntityRef = '',
   }: {
     templateRef: string;
     fieldName: string;
     selectedValues?: Json;
+    /** Who the cache entry belongs to; with no user nothing is cached. */
+    userEntityRef?: string;
   }) {
     const schema = await this.getTemplateSchema(templateRef);
     assertPath(fieldName);
@@ -335,13 +338,8 @@ export class BackstageClient implements JsonClient {
     // "unavailable".
     sourceUrl(spec, this.allowedProxyPrefixes);
 
-    // Who the cache entry belongs to; with no user nothing is cached.
-    const user = await this.json('/api/auth/v1/userinfo').then(
-      info => info?.userEntityRef as string | undefined,
-      () => undefined,
-    );
     const result = await allChoices(spec, {
-      userEntityRef: user ?? '',
+      userEntityRef,
       ownershipRefs: [],
       values,
       language: 'en',

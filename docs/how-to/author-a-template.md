@@ -270,7 +270,7 @@ Argo before and after. Each child deliberately fails on every attempt.
 
 ### Worked examples you can run
 
-Three templates in `deploy/dev/` exist only to demonstrate a mechanism, and all
+Four templates in `deploy/dev/` exist only to demonstrate a mechanism, and all
 are runnable against the dev stack:
 
 | Template | Shows |
@@ -278,6 +278,7 @@ are runnable against the dev stack:
 | **Param Forwarding (demo)** — `templates/param-forwarding-demo` with `argo/param-echo.yaml` | Five form fields mapped **once** under `params`, four of them reaching Argo with no second mapping. It names only `note` in `argoSubmit.parameters`, which collides with the form field on purpose, so one run proves both forwarding and precedence. The workflow writes nothing; it prints what it received, so the run log is the evidence — a number arriving as a string, an array as compact JSON, and a blank field absent rather than empty. |
 | **Provision Git Resources (bulk)** — `templates/bulk-provision` with `argo/bulk-provision.yaml` | One request creating several resources, returning their names as a JSON array so the request page links to each. |
 | **Coordinates (demo)** — `templates/coordinate-demo` | Five dependent `DynamicSelect` fields walking one tree: changing a parent clears the children it invalidates, a level with a single option fills itself, and all five share one request. Needs `platform.demoOptions: true`. See **How-to → Add a live (DynamicSelect) field**. |
+| **Linux machine (demo)** — `templates/linux-machine-demo` with `argo/param-echo.yaml` | The assistant's complex request: two pages it drafts from chat — a group from `MyGroupsPicker`, dependent `DynamicSelect` fields walking one tree, and a required `PlatformSecret` admin password the chat never sees, so the draft is submitted from the embedded form. Creates nothing. Needs `platform.demoOptions: true`. See **[Set up the AI assistant](set-up-the-ai-assistant.md)**. |
 
 The mapping lives in **one** place, the request's `params`:
 

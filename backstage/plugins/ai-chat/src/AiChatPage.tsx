@@ -463,7 +463,8 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
   // ponytail: the real form always opens on its first page (the alpha
   // Stepper takes no start page), so `path` is not used yet.
   const openForm = (_path?: string, review?: boolean) => {
-    if (!requestDraft || !session.current || submission) return;
+    // A submit in flight must not be unmounted by a switch of form.
+    if (!requestDraft || !session.current || submission || formBusy) return;
     setFormMode(review && requestDraft.needsBrowserSubmit ? 'submit' : 'edit');
     setActivePanel('draft');
   };

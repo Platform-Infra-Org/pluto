@@ -97,6 +97,15 @@ it('lists the live choices under the given parent values', async () => {
   expect(out.choices.map((c: any) => c.value)).toEqual(['n1', 'n2']);
 });
 
+it('resolves dynamic options for a signed-in user', async () => {
+  const out = await run('resolve_dynamic_options', {
+    templateRef: LINUX,
+    fieldName: 'network',
+    selectedValues: { space: 's1' },
+  });
+  expect(out.options.map((c: any) => c.value)).toEqual(['n1', 'n2']);
+});
+
 it('refuses a field without choices and a caller who is not a user', async () => {
   await expect(
     run('list_field_choices', { templateRef: LINUX, field: 'adminPassword' }),
@@ -116,9 +125,18 @@ it('refuses a caller who is not a signed-in user before reading anything', async
       return linuxBackend()(url);
     }),
   });
-  for (const name of NAMES) {
+  for (const name of [
+    ...NAMES,
+    'describe_template_form',
+    'resolve_dynamic_options',
+  ]) {
     const tool = tools.find(t => t.name === name)!;
-    const input = { templateRef: LINUX, field: 'network', values: {} };
+    const input = {
+      templateRef: LINUX,
+      field: 'network',
+      fieldName: 'network',
+      values: {},
+    };
     await expect(
       tool.run(client, tool.input(zod).parse(input)),
     ).rejects.toThrow('signed-in user');

@@ -148,6 +148,57 @@ describe('updateDraft', () => {
     expect(field(marked, 'sshKey').state).toBe('filled');
   });
 
+  it('treats a field secret under any branch as secret, from chat and from the form', async () => {
+    const schema = linuxSchema();
+    const page = schema.steps[1].schema as any;
+    page.properties.mode = { type: 'string', enum: ['plain', 'secret'] };
+    page.required = [...page.required, 'mode', 'key'];
+    page.dependencies = {
+      mode: {
+        oneOf: [
+          {
+            properties: {
+              mode: { const: 'plain' },
+              key: { type: 'string', title: 'Key' },
+            },
+          },
+          {
+            properties: {
+              mode: { const: 'secret' },
+              key: { type: 'string', 'ui:field': 'PlatformSecret' },
+            },
+          },
+        ],
+      },
+    };
+    const { edit } = setup({ schema });
+    const chat = await edit({
+      values: { ...filled, mode: 'plain', key: 'abc' },
+    });
+    expect(field(chat, 'key').kind).toBe('secret');
+    expect(chat.needsBrowserSubmit).toBe(true);
+    expect(JSON.stringify(chat)).not.toContain('abc');
+    const form = { ...filled, adminPassword: '*******', console: 'c-1' };
+    const typed = await edit({
+      current: chat,
+      values: { ...form, mode: 'plain', key: 'abc' },
+      fromForm: true,
+    });
+    expect(field(typed, 'key').kind).toBe('secret');
+    expect(typed.needsBrowserSubmit).toBe(true);
+    expect(JSON.stringify(typed)).not.toContain('abc');
+    const marked = await edit({
+      current: typed,
+      values: { ...form, mode: 'plain', key: SECRET_ENTERED },
+      fromForm: true,
+    });
+    expect(field(marked, 'key')).toMatchObject({
+      kind: 'secret',
+      state: 'filled',
+    });
+    expect(marked.readyForReview).toBe(true);
+  });
+
   it('drops what the form no longer holds and keys it does not declare', async () => {
     const { edit } = setup();
     const first = await edit({ values: { ...filled, notes: 'hi' } });

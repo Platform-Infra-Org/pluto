@@ -54,7 +54,8 @@ function repoUrl(spec: FieldSpec, value: string, ctx: FieldContext) {
       spec,
       'allowedOwners',
       'ownerAllowed',
-      q!.get('workspace') ?? q!.get('owner'),
+      // With owners listed, a project alone does not name one.
+      q!.get('workspace') ?? q!.get('owner') ?? '',
       ctx,
     ) ??
     notAllowed(

@@ -70,8 +70,14 @@ function nodes(name: string, value: unknown, depth = 0): [string, Json][] {
   return [[name, raw], ...(raw.$ref === undefined ? [] : [opaque]), ...out];
 }
 
+/**
+ * Hidden under any branch is hidden under every branch: one rule for the
+ * field's kind and for the sweep that drops its value.
+ */
 function hidden(spec: FieldSpec): 'file' | 'secret' | undefined {
-  const all = spec.declarations.flatMap(raw => nodes(spec.path, raw));
+  const all = (spec.everyDeclaration ?? spec.declarations).flatMap(raw =>
+    nodes(spec.path, raw),
+  );
   if (spec.uiField === 'PlatformFile' || all.some(([, r]) => fileField(r)))
     return 'file';
   if (

@@ -1,4 +1,4 @@
-import { hiddenKind, sensitiveField } from './hiddenFields';
+import { formCanSubmit, hiddenKind, sensitiveField } from './hiddenFields';
 
 describe('hiddenKind', () => {
   it.each([
@@ -18,5 +18,18 @@ describe('hiddenKind', () => {
   it('keeps the name rule on the whole dotted path', () => {
     expect(sensitiveField('api_key', {})).toBe(true);
     expect(sensitiveField('vm.size', {})).toBe(false);
+  });
+});
+
+describe('formCanSubmit', () => {
+  it('lets the form take secrets and files in any state, nothing else', () => {
+    const f = (kind: string, state: string) => ({ kind, state });
+    expect(
+      formCanSubmit([f('text', 'filled'), f('secret', 'needs-form')]),
+    ).toBe(true);
+    expect(formCanSubmit([f('file', 'missing'), f('text', 'optional')])).toBe(
+      true,
+    );
+    expect(formCanSubmit([f('choice', 'waiting')])).toBe(false);
   });
 });

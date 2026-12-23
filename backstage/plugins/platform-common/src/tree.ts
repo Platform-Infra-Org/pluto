@@ -1,5 +1,5 @@
 /**
- * Walking the infra coordinate tree, client-side.
+ * Walking the infra coordinate tree: shared by the form and the assistant's backend.
  *
  * The config API hands back the whole tree in one call — nested objects keyed
  * by name (space -> network -> region -> island) with a sorted array of

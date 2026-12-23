@@ -65,6 +65,13 @@ describe('text pickers', () => {
     );
   });
 
+  it('needs an owner when the template allows only some owners', async () => {
+    const s = spec('RepoUrlPicker', { allowedOwners: ['acme'] });
+    await expect(
+      check(s, 'bitbucket.local?project=PLT&repo=api'),
+    ).resolves.toBe('owner must be one of: acme');
+  });
+
   it('checks repository owners and branches', async () => {
     const owner = spec('RepoOwnerPicker', {
       allowedOwners: ['acme'],

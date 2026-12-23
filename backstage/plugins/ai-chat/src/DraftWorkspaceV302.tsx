@@ -1,5 +1,6 @@
 import { useAiLanguage } from './language';
 import { useEffect, useRef, useState } from 'react';
+import { formCanSubmit } from '@internal/plugin-platform-common';
 import { RequestTracker, type OperationRequest } from './OperationsV300';
 import { asSaved, FieldControl, formOnly } from './FieldAskForm';
 import type {
@@ -744,7 +745,7 @@ export function DraftWorkspaceV302({
                 <button
                   type="button"
                   className="pa302-button pa302-primary pa302-wide"
-                  disabled={locked || !draft.readyForReview || !!editing}
+                  disabled={locked || !formCanSubmit(draft.fields) || !!editing}
                   onClick={() => onOpenForm(undefined, true)}
                 >
                   {copy('Review and submit in the form', 'סקירה והגשה בטופס')}

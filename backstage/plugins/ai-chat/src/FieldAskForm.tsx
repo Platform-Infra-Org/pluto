@@ -448,6 +448,7 @@ export function FieldAskForm({
                   type="button"
                   variant="outline"
                   size="sm"
+                  disabled={disabled || busy}
                   onClick={() => onOpenForm(f.path)}
                 >
                   {copy('Fill this in the full form', 'מילוי בטופס המלא')}

@@ -218,7 +218,11 @@ it('disables submit until the draft is ready', () => {
 
 it('submits a secret draft in the form', () => {
   const { onOpenForm, request } = setup(
-    draft({ needsBrowserSubmit: true, readyForReview: true }),
+    draft({
+      needsBrowserSubmit: true,
+      readyForReview: true,
+      fields: draft().fields.slice(0, 2),
+    }),
   );
   expect(
     screen.queryByRole('button', { name: 'Confirm details and continue' }),
@@ -228,9 +232,20 @@ it('submits a secret draft in the form', () => {
   expect(request).not.toHaveBeenCalled();
 });
 
-it('disables the form submit while the draft is not ready', () => {
+it('disables the form submit while a field the form does not take is missing', () => {
   setup(draft({ needsBrowserSubmit: true }));
   expect(button('Review and submit in the form').disabled).toBe(true);
+});
+
+it('enables the form submit when only a required secret is left', () => {
+  const [name, secret] = draft().fields;
+  setup(
+    draft({
+      needsBrowserSubmit: true,
+      fields: [name, { ...secret, state: 'needs-form', value: undefined }],
+    }),
+  );
+  expect(button('Review and submit in the form').disabled).toBe(false);
 });
 
 it('adopts the draft the server says changed, and shows its notes', async () => {
