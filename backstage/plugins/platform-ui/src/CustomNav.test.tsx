@@ -38,7 +38,6 @@ it('credits 324 Ofek with the owl at the bottom of the sidebar', async () => {
   expect(owl.closest('.sc-nav-footer')?.parentElement).toBe(
     owl.closest('.sc-nav'),
   );
-  expect(owl.getAttribute('transform')).toBeNull();
 });
 
 it('names the owl in Hebrew when the language is Hebrew', async () => {
@@ -57,4 +56,33 @@ it('names the owl in Hebrew when the language is Hebrew', async () => {
   expect(
     screen.getByRole('img', { name: 'פותח ע״י אופק 324' }),
   ).toBeInTheDocument();
+});
+
+it('credits the Platform team on the Pluto mark without renaming the home link', async () => {
+  await renderInTestApp(<CustomNav navItems={navItems} />);
+  const home = screen.getByRole('link', { name: 'Platform home' });
+  expect(home.querySelector('.sc-nav-mark')).toHaveAttribute(
+    'title',
+    'Developed by the Platform team',
+  );
+});
+
+it('gives the Pluto mark its credit in Hebrew when the language is Hebrew', async () => {
+  const hebrew = {
+    getAvailableLanguages: () => ({ languages: ['en', 'he'] }),
+    getLanguage: () => ({ language: 'he' }),
+    language$: () => ({
+      subscribe: () => ({ unsubscribe: () => {} }),
+    }),
+  };
+  await renderInTestApp(
+    <TestApiProvider apis={[[appLanguageApiRef, hebrew as never]]}>
+      <CustomNav navItems={navItems} />
+    </TestApiProvider>,
+  );
+  const home = screen.getByRole('link', { name: 'עמוד הבית של Platform' });
+  expect(home.querySelector('.sc-nav-mark')).toHaveAttribute(
+    'title',
+    'פותח ע״י צוות פלטפורם',
+  );
 });

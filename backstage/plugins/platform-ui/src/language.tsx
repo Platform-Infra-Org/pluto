@@ -37,6 +37,7 @@ const HEBREW: Record<string, string> = {
   Resources: 'משאבים',
   'Sign out': 'התנתקות',
   'Developed by Ofek 324': 'פותח ע״י אופק 324',
+  'Developed by the Platform team': 'פותח ע״י צוות פלטפורם',
   unread: 'לא נקראו',
   'Switch language': 'החלפת שפה',
   'Switch language to English': 'מעבר לממשק באנגלית',

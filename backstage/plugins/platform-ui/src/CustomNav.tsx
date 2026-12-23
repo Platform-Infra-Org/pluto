@@ -254,7 +254,7 @@ export function CustomNav({ navItems }: { navItems: any }) {
     >
       <div className="sc-nav-top">
         <Link to="/" className="sc-nav-brand" aria-label={t('Platform home')}>
-          <span className="sc-nav-mark">
+          <span className="sc-nav-mark" title={t('Developed by the Platform team')}>
             <PlatformMark />
           </span>
           <bdi className="sc-nav-word" dir="ltr" translate="no">Platform</bdi>
