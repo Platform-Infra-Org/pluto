@@ -1,5 +1,6 @@
 import { useAiLanguage } from './language';
-import { DraftWorkspaceV302, formLink } from './DraftWorkspaceV302';
+import { DraftWorkspaceV302 } from './DraftWorkspaceV302';
+import { DraftFullForm } from './DraftFullForm';
 import './DraftWorkspaceV302.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -169,6 +170,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
   const [review, setReview] = useState<DraftReview | null>(null);
   const [submissionEnabled, setSubmissionEnabled] = useState(false);
   const [submission, setSubmission] = useState<SubmissionReceipt | null>(null);
+  const [formMode, setFormMode] = useState<'edit' | 'submit' | null>(null);
   const [draft, setDraft] = useState(''),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
@@ -223,6 +225,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
     setRequestDraft(null);
     setReview(null);
     setSubmission(null);
+    setFormMode(null);
     setClosed(false);
     composer.current?.focus();
   }, [busy]);
@@ -263,6 +266,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
         setRequestDraft(data.draft ?? null);
         setReview(data.review ?? null);
         setSubmission(data.submission ?? null);
+        setFormMode(null);
         setClosed(data.submitted === true);
         setError('');
         setActivePanel('chat');
@@ -408,11 +412,12 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
     setDraft(value);
     window.requestAnimationFrame(() => composer.current?.focus());
   };
-  // ponytail: leaves for the template's own page; Task 13 mounts the real form
-  // here, at the field or the review step.
-  const openForm = () => {
-    if (requestDraft)
-      window.location.assign(formLink(requestDraft.templateRef));
+  // ponytail: the real form always opens on its first page (the alpha
+  // Stepper takes no start page), so `path` is not used yet.
+  const openForm = (_path?: string, review?: boolean) => {
+    if (!requestDraft || !session.current || submission) return;
+    setFormMode(review && requestDraft.needsBrowserSubmit ? 'submit' : 'edit');
+    setActivePanel('draft');
   };
   const lastAsk = messages[messages.length - 1]?.ask;
   const activeAsk =
@@ -779,6 +784,22 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
                 {copy('Back to chat', 'חזור לשיחה') + ' '}
               </button>
             </div>
+          ) : formMode && session.current && !submission ? (
+            <DraftFullForm
+              key={session.current + ':' + formMode}
+              draft={requestDraft}
+              sessionId={session.current}
+              mode={formMode}
+              onDraft={next => {
+                setRequestDraft(next);
+                setReview(null);
+              }}
+              onClose={() => setFormMode(null)}
+              onSubmitted={receipt => {
+                setSubmission(receipt);
+                setFormMode(null);
+              }}
+            />
           ) : (
             <>
               <DraftWorkspaceV302
