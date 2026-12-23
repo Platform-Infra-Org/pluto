@@ -2,7 +2,7 @@ import { PlatformMark } from '@internal/plugin-platform-ui';
 
 /**
  * Share Pluto's *actual* configured brand mark with the nav and generated favicon.
- * PlatformMark reads app.branding.mark and falls back to the temple glyph.
+ * PlatformMark reads app.branding.mark and falls back to the Pluto icon.
  * The surrounding tile uses the very same live --sc-primary palette tokens
  * as the nav / favicon, so switching the color scheme requires no React state.
  */

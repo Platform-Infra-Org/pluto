@@ -9,6 +9,7 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { PlutoIcon } from './PlutoMark';
 import { configApiRef, useApi } from '@backstage/core-plugin-api';
 import InfoOutlinedIcon from '@material-ui/icons/InfoOutlined';
 import { ENGLISH_INFO_TERMS, usePlutoLanguage } from './language';
@@ -16,7 +17,6 @@ import {
   Sprite,
   SPRITE_SIZE,
   spriteRects,
-  TEMPLE,
   POTION,
   RUPEE,
   CREEP_A,
@@ -212,14 +212,13 @@ export function EmptyState({
 }
 
 /**
- * The Platform logo glyph. `app.branding.mark` replaces it with an image drawn
- * over the same tile: the image keeps its own colors where it is opaque, and
- * its transparent areas show the tile, which follows the color picker.
+ * The app icon, in every mark tile: sidebar, sign-in and the assistant.
+ * `app.branding.mark` replaces it with an image drawn over the same tile: the
+ * image keeps its own colors where it is opaque, and its transparent areas
+ * show the tile, which follows the color picker.
  *
- * Without that config it falls back to the built-in glyph — an ancient Greek
- * temple facade (pediment, columns, stylobate), the temple resting on its
- * raised platform — which uses `currentColor`, so it inherits whatever color
- * the surrounding mark tile sets.
+ * Without that config it is Pluto with Hades' bident (`PlutoIcon`), the same
+ * mark as the home page's Pluto tile; the bident follows the picked colour.
  *
  * See TechDocs → How-to → *Change the logo, favicon and title*.
  */
@@ -230,7 +229,7 @@ export function PlatformMark({ className }: { className?: string }) {
     // that already names the product.
     return <img className={className} src={mark} alt="" aria-hidden="true" />;
   }
-  return <PixelSprite sprite={TEMPLE} className={className} />;
+  return <PlutoIcon className={className} />;
 }
 
 /**

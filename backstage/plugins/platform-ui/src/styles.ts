@@ -2645,6 +2645,12 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
      is what actually separates the mark from the photograph behind it. */
   stroke: hsl(var(--sc-bg)); stroke-width: 1.2; stroke-linejoin: round;
   filter: drop-shadow(0 0 3px hsl(var(--sc-bg) / .85)); }
+/* The app icon (PlutoIcon): the same planet and bident at mark-tile size.
+   The halo is a keyline only; a drop-shadow would smear at 17px. */
+.sc-pluto-icon image { image-rendering: pixelated; }
+.sc-pluto-icon path { fill: hsl(var(--sc-primary));
+  stroke: hsl(var(--sc-bg)); stroke-width: 6; stroke-linejoin: round;
+  paint-order: stroke; }
 /* The home page's decorative cell: no card, no edge, no ground. The planet
    floats in the grid the way the scanline layer floats over the page —
    ornament that the layout flows around rather than a panel holding content.

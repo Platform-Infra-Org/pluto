@@ -6,7 +6,9 @@ app:
   # and the generated tab icon alike. See TechDocs → How-to → Change the logo,
   # favicon and title.
   branding:
-    mark: /branding/hades.png # drawn in the accent tile; transparency shows the picked color
+    # The app icon (sidebar, tab, sign-in, assistant) defaults to Pluto with
+    # Hades' bident. Set `mark` to use your own image in the accent tile instead.
+    # mark: /branding/mark.svg
     # favicon: /branding/tab.png # optional: pins the tab icon instead of generating it from `mark`
     # Software-template card headers. Drop images into
     # packages/app/src/branding/<dir>/ and they are used in filename order,

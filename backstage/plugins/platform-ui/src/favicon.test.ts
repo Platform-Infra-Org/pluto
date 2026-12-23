@@ -17,6 +17,7 @@ const INDEX_HTML_ICONS = `
 `;
 
 const GENERATED = 'data:image/png;base64,GENERATED';
+const RealImage = global.Image;
 
 const hrefsOf = (selector: string) =>
   Array.from(document.querySelectorAll<HTMLLinkElement>(selector)).map(l =>
@@ -41,6 +42,8 @@ describe('generated tab icon', () => {
       restore: () => {},
       translate: () => {},
       scale: () => {},
+      drawImage: () => {},
+      stroke: () => {},
       createLinearGradient: () => ({
         addColorStop: (_: number, colour: string) => stops.push(colour),
       }),
@@ -49,9 +52,23 @@ describe('generated tab icon', () => {
     jest
       .spyOn(HTMLCanvasElement.prototype, 'toDataURL')
       .mockReturnValue(GENERATED);
+    // The default icon draws the Pluto photo, so it waits for the image to
+    // load. jsdom never loads images: load them at once, and give it the
+    // Path2D the bident is drawn with.
+    (global as any).Image = class {
+      onload?: () => void;
+      set src(_: string) {
+        this.onload?.();
+      }
+    };
+    (global as any).Path2D = class {};
   });
 
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => {
+    jest.restoreAllMocks();
+    delete (global as any).Path2D;
+    global.Image = RealImage;
+  });
 
   it('updates every icon link, not just the first', () => {
     applyScheme('greek');
@@ -107,11 +124,9 @@ describe('generated tab icon', () => {
       '--sc-primary-fg': '240 10% 8%',
       '--sc-card': '265 26% 10%',
     };
-    const spy = jest
-      .spyOn(window, 'getComputedStyle')
-      .mockReturnValue({
-        getPropertyValue: (p: string) => COMPUTED[p] ?? '',
-      } as unknown as CSSStyleDeclaration);
+    const spy = jest.spyOn(window, 'getComputedStyle').mockReturnValue({
+      getPropertyValue: (p: string) => COMPUTED[p] ?? '',
+    } as unknown as CSSStyleDeclaration);
     try {
       applyScheme('greek');
       expect(stops[0]).toBe('hsl(14 88% 55%)');
