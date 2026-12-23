@@ -4,7 +4,9 @@ metadata:
   name: drop-hidden-demo
   title: Drop hidden values (demo)
   description: >
-    Try automatic and manual IP assignment. The demo only logs the request.
+    Two identical VM lists. Only the first uses `ui:field: PlatformDropHidden`.
+    Tick "Static IP", type an IP, untick it, then compare the Review page and
+    the task log. Creates nothing and calls nothing — it only logs the payload.
   tags:
     - create
     - vm
@@ -21,20 +23,10 @@ spec:
           ui:field: PlatformDropHidden # ← the only line a template adds
           items: &vm
             type: object
-            title: VM
             required: [cpu, netmask]
-            ui:order:
-              - cpu
-              - netmask
-              - is_ip_static
-              - network_address
-              - ip_address
-              - default_gateway
-              - disks
-              - '*'
             properties:
-              cpu: { type: number, title: CPU, minimum: 1, default: 2 }
-              netmask: { type: number, title: Netmask, minimum: 1, maximum: 32, default: 24 }
+              cpu: { type: number, title: CPU, default: 2 }
+              netmask: { type: number, title: Netmask, default: 24 }
               is_ip_static:
                 type: boolean
                 title: Static IP
@@ -44,28 +36,18 @@ spec:
                 title: Disks
                 items:
                   type: object
-                  title: Disk
                   properties:
-                    size_gb: { type: number, title: Size (GB), minimum: 1, default: 80 }
+                    size_gb: { type: number, title: Size (GB), default: 80 }
             dependencies:
               is_ip_static:
                 oneOf:
                   - properties:
                       is_ip_static: { const: false }
-                      network_address:
-                        type: string
-                        title: Network address
-                        ui:placeholder: e.g. 10.0.0.0
+                      network_address: { type: string, title: Network address }
                   - properties:
                       is_ip_static: { const: true }
-                      ip_address:
-                        type: string
-                        title: IP address
-                        ui:placeholder: e.g. 10.0.0.10
-                      default_gateway:
-                        type: string
-                        title: Default gateway
-                        ui:placeholder: e.g. 10.0.0.1
+                      ip_address: { type: string, title: IP address }
+                      default_gateway: { type: string, title: Default gateway }
         items_plain:
           title: Without it (today's behaviour)
           type: array
