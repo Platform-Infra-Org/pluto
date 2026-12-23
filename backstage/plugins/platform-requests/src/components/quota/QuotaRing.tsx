@@ -1,12 +1,10 @@
 import { useEffect, useState } from 'react';
+import { TermWithInfo, usePlutoLanguage } from '@internal/plugin-platform-ui';
 
 const SIZE = 170;
 const STROKE = 16;
 const R = (SIZE - STROKE) / 2;
 const C = 2 * Math.PI * R;
-
-/** At most one decimal, no trailing zero: 14, 2.5. */
-const fmt = (n: number) => String(Math.round(n * 10) / 10);
 
 const FILL_MS = 600;
 const FILL_STEPS = 18;
@@ -60,18 +58,29 @@ export function QuotaRing({
   used: number | null;
   limit: number;
 }) {
+  const { isHebrew, locale, t } = usePlutoLanguage();
+  const { format: fmt } = new Intl.NumberFormat(locale, {
+    maximumFractionDigits: 1,
+    useGrouping: false,
+  });
   const known = used !== null;
   const share = known && limit > 0 ? Math.min(used / limit, 1) : 0;
   const p = useFillProgress();
   // The number counts up with the arc; whole numbers until it lands.
   let shown = fmt(limit);
-  if (known) shown = p < 1 ? String(Math.round(used * p)) : fmt(used);
-  const aria = known
-    ? `${fmt(used)} of ${fmt(limit)} ${unit} used`
+  if (known) shown = p < 1 ? fmt(Math.round(used * p)) : fmt(used);
+  const unitLabel = t(unit);
+  let aria = isHebrew
+    ? `מכסה של ${fmt(limit)} ${unitLabel}, אין נתוני שימוש`
     : `limit ${fmt(limit)} ${unit}, usage unknown`;
+  if (known) {
+    aria = isHebrew
+      ? `שימוש של ${fmt(used)} מתוך ${fmt(limit)} ${unitLabel}`
+      : `${fmt(used)} of ${fmt(limit)} ${unit} used`;
+  }
   return (
     <figure className="sc-quota-ring">
-      <figcaption className="sc-quota-ring-label">{label}</figcaption>
+      <figcaption className="sc-quota-ring-label"><TermWithInfo term={label} /></figcaption>
       <div className="sc-quota-ring-dial">
         <svg
           role="img"
@@ -101,22 +110,22 @@ export function QuotaRing({
         </svg>
         <div className="sc-quota-ring-centre" aria-hidden="true">
           <b>{shown}</b>
-          <span>{known ? `of ${fmt(limit)} ${unit}` : `${unit} limit`}</span>
+          <span>{known ? `${t('of')} ${fmt(limit)} ${unitLabel}` : `${unitLabel} ${t('Limit').toLowerCase()}`}</span>
         </div>
       </div>
       {known ? (
         <ul className="sc-quota-legend">
           <li>
             <span className="sc-quota-key sc-quota-key-used" />
-            Used {fmt(used)} {unit}
+            {t('Used')} {fmt(used)} <TermWithInfo term={unit} />
           </li>
           <li>
             <span className="sc-quota-key" />
-            Available {fmt(Math.max(limit - used, 0))} {unit}
+            {t('Available')} {fmt(Math.max(limit - used, 0))} <TermWithInfo term={unit} />
           </li>
         </ul>
       ) : (
-        <div className="sc-quota-legend sc-muted">usage not synced yet</div>
+        <div className="sc-quota-legend sc-muted">{isHebrew ? t('Usage not synced yet') : 'usage not synced yet'}</div>
       )}
     </figure>
   );

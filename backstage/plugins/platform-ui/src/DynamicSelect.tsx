@@ -42,6 +42,7 @@ export interface DynamicSelectProps {
   /** Custom fetch (e.g. Backstage fetchApi for auth/proxy). Defaults to `fetch`. */
   fetcher?: Fetcher;
   placeholder?: string;
+  inputId?: string;
   disabled?: boolean;
   className?: string;
   /** Called whenever fresh options arrive (e.g. to keep a form's default valid). */
@@ -61,6 +62,7 @@ export function DynamicSelect({
   onChange,
   fetcher = defaultFetcher,
   placeholder = 'Select…',
+  inputId,
   disabled,
   className = '',
   onOptions,
@@ -120,6 +122,7 @@ export function DynamicSelect({
     <div className={`sc ${className}`}>
       <select
         className="sc-select"
+        id={inputId}
         value={value ?? ''}
         disabled={disabled || (loading && options.length === 0)}
         onChange={e => onChange?.(e.target.value)}
@@ -136,7 +139,7 @@ export function DynamicSelect({
       {error && (
         <div
           className="sc-muted"
-          style={{ fontSize: 12, marginTop: 4, color: 'hsl(var(--sc-destructive))' }}
+          style={{ fontSize: 'var(--sc-type-support-size)', lineHeight: 'var(--sc-type-support-line)', marginTop: 'var(--sc-space-1)', color: 'hsl(var(--sc-destructive))' }}
         >
           {showError ? `Could not load options: ${error}` : `Refresh failed (showing last values)`}
         </div>

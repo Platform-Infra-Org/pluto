@@ -11,7 +11,12 @@ import {
 } from '@internal/plugin-platform-ui';
 import { BRANDING_IMAGES } from './branding';
 import { authModule } from './modules/auth';
+import { catalogTranslationsModule } from './modules/catalogTranslations';
 import { scaffolderTranslationsModule } from './modules/scaffolderTranslations';
+import {
+  settingsPageModule,
+  settingsTranslationsModule,
+} from './modules/settingsTranslations';
 
 // Images bundled from src/branding, handed to the UI plugin; config decides
 // which subfolder becomes the template card headers.
@@ -20,6 +25,7 @@ setBrandingImages(BRANDING_IMAGES);
 export default createApp({
   features: [
     catalogPlugin,
+    catalogTranslationsModule,
     // Docs-like-code: renders each entity's Markdown docs (Docs tab + /docs).
     techdocsPlugin,
     platformRequestsPlugin,
@@ -31,6 +37,8 @@ export default createApp({
     platformRelationsCardModule,
     // Override scaffolder page heading to "New Request".
     scaffolderTranslationsModule,
+    settingsTranslationsModule,
+    settingsPageModule,
     authModule,
   ],
 });

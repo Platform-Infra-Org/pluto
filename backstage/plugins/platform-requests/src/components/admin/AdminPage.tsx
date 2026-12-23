@@ -1,6 +1,6 @@
 import { Route, Routes } from 'react-router-dom';
 import { Link } from 'react-router-dom';
-import { CardHeader, Page, PageHeader } from '@internal/plugin-platform-ui';
+import { CardHeader, Page, PageHeader, usePlutoLanguage } from '@internal/plugin-platform-ui';
 import { CoordinatesPage } from './CoordinatesPage';
 import { QuotasPage } from './QuotasPage';
 import { MaintenancePage } from './MaintenancePage';
@@ -48,29 +48,30 @@ const SECTIONS: Section[] = [
 ];
 
 function AdminHub() {
+  const { t } = usePlutoLanguage();
   return (
-    <Page ltr>
+    <Page>
       <PageHeader
-        title="Admin settings"
-        subtitle="Platform settings and operator tools"
+        title={t('Admin settings')}
+        subtitle={t('Platform settings and operator tools')}
       />
       <div className="sc-settings-grid">
         {SECTIONS.map(s => {
           const id = `admin-${s.title.toLowerCase().replace(/\W+/g, '-')}`;
           return (
             <section
-              key={s.title}
+              key={t(s.title)}
               className="sc-card sc-settings-card"
               aria-labelledby={id}
             >
               <CardHeader
-                title={<span id={id}>{s.title}</span>}
-                description={s.description}
+                title={<span id={id}>{t(s.title)}</span>}
+                description={t(s.description)}
               />
               <ul className="sc-settings-links">
                 {s.links.map(l => (
                   <li key={l.to}>
-                    <Link to={l.to}>{l.label}</Link>
+                    <Link to={l.to}>{t(l.label)}</Link>
                   </li>
                 ))}
               </ul>

@@ -1,6 +1,6 @@
 export { SHADCN_CSS } from './styles';
 export { SCHEMES, SchemePicker, setBrandingImages } from './SchemeRoot';
-export { usePlutoLanguage } from './language';
+export { ENGLISH_INFO_TERMS, scaffolderStepperTranslations, usePlutoLanguage } from './language';
 export type { PlutoLanguage } from './language';
 export { platformUiModule } from './theme';
 export {
@@ -12,6 +12,8 @@ export {
   CardHeader,
   CardBody,
   Button,
+  InfoTooltip,
+  TermWithInfo,
   Badge,
   Input,
   Textarea,

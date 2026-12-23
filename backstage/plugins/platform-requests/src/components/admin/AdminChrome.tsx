@@ -1,7 +1,6 @@
 import { ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { PluginHeader } from '@backstage/ui';
-import VerifiedUserIcon from '@material-ui/icons/VerifiedUser';
 import {
   Badge,
   Card,
@@ -9,6 +8,7 @@ import {
   EmptyState,
   Page,
   TEMPLE,
+  usePlutoLanguage,
 } from '@internal/plugin-platform-ui';
 import { ConfigData, useConfigData } from './useConfigData';
 
@@ -21,18 +21,18 @@ export function AdminChrome({
   children: ReactNode;
 }) {
   const { pathname } = useLocation();
+  const { t } = usePlutoLanguage();
   return (
     <>
       {/* Backstage's own page bar, as on Settings: "Admin settings › Page". */}
       <PluginHeader
-        icon={<VerifiedUserIcon />}
-        title="Admin settings"
+        title={t('Admin settings')}
         breadcrumbs={[
-          { label: 'Admin settings', href: '/admin' },
-          { label: title, href: pathname },
+          { label: t('Admin settings'), href: '/admin' },
+          { label: t(title), href: pathname },
         ]}
       />
-      <Page ltr>{children}</Page>
+      <Page>{children}</Page>
     </>
   );
 }
@@ -52,13 +52,14 @@ export function AdminSubPage({
   children: (data: ConfigData) => ReactNode;
 }) {
   const { data, error } = useConfigData();
+  const { t } = usePlutoLanguage();
   return (
     <AdminChrome title={title}>
       {error && (
         <Card>
           <CardBody>
-            <Badge tone="destructive">Could not load the config API</Badge>{' '}
-            <span className="sc-muted">{error}</span>
+            <Badge tone="destructive">{t('Could not load the config API')}</Badge>{' '}
+            <span className="sc-muted"><bdi dir="auto">{error}</bdi></span>
           </CardBody>
         </Card>
       )}
@@ -67,7 +68,7 @@ export function AdminSubPage({
           <CardBody>
             <EmptyState
               sprite={TEMPLE}
-              title="No coordinates loaded yet"
+              title={t('No coordinates loaded yet')}
               hint='Pluto imports them once from config-api — see "Migrate from config-api" in the docs.'
             />
           </CardBody>

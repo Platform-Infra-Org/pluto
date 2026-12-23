@@ -25,6 +25,7 @@ import {
   Button,
   SchemePicker,
   PlatformMark,
+  usePlutoLanguage,
 } from '@internal/plugin-platform-ui';
 import { useEffect, useState } from 'react';
 
@@ -74,6 +75,7 @@ const oidcAuthApi = ApiBlueprint.make({
 export function PlatformSignInPage(props: SignInPageProps) {
   const oidc = useApi(oidcAuthApiRef);
   const errorApi = useApi(errorApiRef);
+  const { t } = usePlutoLanguage();
   const [busy, setBusy] = useState(false);
   // On load, silently restore an existing session (refresh token) instead of
   // forcing a fresh login on every page refresh. `optional: true` never pops up.
@@ -135,7 +137,7 @@ export function PlatformSignInPage(props: SignInPageProps) {
           <div className="sc-login-mark">
             <PlatformMark />
           </div>
-          <p className="sc-login-sub">Signing you in…</p>
+          <p className="sc-login-sub">{t('Signing you in…')}</p>
         </div>
       </div>
     );
@@ -151,12 +153,12 @@ export function PlatformSignInPage(props: SignInPageProps) {
         {/* The one screen where game copy costs nothing: no task is in flight
             and no state is being reported. The button keeps its literal label,
             so the actionable text stays honest — only the decoration plays. */}
-        <p className="sc-login-sub sc-press-start">Press start</p>
+        <p className="sc-login-sub sc-press-start">{t('Press start')}</p>
         <Button onClick={signIn} disabled={busy}>
-          {busy ? 'Signing in…' : 'Sign in with Keycloak'}
+          {t(busy ? 'Signing in…' : 'Sign in with Keycloak')}
         </Button>
         <div className="sc-login-pick">
-          <SchemePicker compact />
+          <SchemePicker compact translateLabel={t} />
         </div>
       </div>
     </div>

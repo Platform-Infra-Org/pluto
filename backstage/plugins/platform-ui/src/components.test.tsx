@@ -5,7 +5,7 @@ import { TestApiRegistry } from '@backstage/test-utils';
 import { configApiRef } from '@backstage/core-plugin-api';
 import { ConfigReader } from '@backstage/config';
 import { appLanguageApiRef } from '@backstage/frontend-plugin-api';
-import { Page, PixelSprite, PlatformMark } from './components';
+import { CardHeader, Page, PixelSprite, PlatformMark } from './components';
 import { spriteRects, TEMPLE } from './sprites';
 
 const renderMark = (config: object) =>
@@ -59,6 +59,19 @@ describe('PixelSprite', () => {
     expect(
       container.querySelector('svg')!.getAttribute('shape-rendering'),
     ).toBe('crispEdges');
+  });
+});
+
+describe('CardHeader', () => {
+  it('uses a section heading and permits a nested subsection heading', () => {
+    const { container, rerender } = render(<CardHeader title="Summary" />);
+    expect(container.querySelector('.sc-card-title')).toBeInstanceOf(
+      HTMLHeadingElement,
+    );
+    expect(container.querySelector('h2')).toHaveTextContent('Summary');
+
+    rerender(<CardHeader as="h3" title="Nested summary" />);
+    expect(container.querySelector('h3')).toHaveTextContent('Nested summary');
   });
 });
 

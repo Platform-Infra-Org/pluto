@@ -38,11 +38,10 @@
  *    `--sc-hairline` keeps the original for dividers, which is its job on the
  *    site too.
  *
- * The display voice is Mona Sans at 700, not a second family. The site sets
+ * The display voice is Mona Sans, not a second family. The site sets
  * its headlines in Beni Black, which has no free licence, and the app has since
- * consolidated onto one typeface — so the display job is done by weight, size,
- * case and a 0.70 line-height instead. That ratio is the part of the reference's
- * setting that actually carries, and it survives the substitution.
+ * consolidated onto one typeface — so the display character comes from the
+ * palette and surface treatment while the shared title scale stays consistent.
  */
 
 export function foudreCss(): string {
@@ -168,33 +167,23 @@ export function foudreCss(): string {
   color: hsl(153 100% 16%) !important;
 }
 
-/* ===== Type =====
-   The app face at 700, set to the ratio the site gives Beni — 94px over 65.8px,
-   or 0.70 — which is what makes a headline read as a block rather than a line.
-   Display sizes only: at body size that leading clips descenders. */
+/* ===== Type ===== */
 :root.sc-foudre .sc-h1 {
-  /* !important on the metrics, not just the face: the base sheet sets .sc-h1's
-     size three times and the last one lands late in the cascade. Verified in
-     the browser — without this the heading rendered at 29px/1.35 while the
-     sheet said 38px/0.70, and the 0.70 IS the reference's display setting. */
   font-family: var(--sc-font-ui) !important;
-  font-weight: 700 !important;
-  /* 30px, down from 38px: the reference sets its headline against a near-empty
-     page, and at 38px the same block sat on top of a dense app screen and read
-     as a banner rather than a title. The 0.70 ratio is untouched, so the
-     headline keeps the stacked-block proportion that is the point of it. */
-  font-size: 30px !important;
-  line-height: .70 !important;
-  letter-spacing: -0.03em;
-  text-transform: uppercase;
+  font-weight: var(--sc-font-weight-bold) !important;
+  font-size: var(--sc-type-page-size) !important;
+  line-height: var(--sc-type-page-line) !important;
+  letter-spacing: normal;
+  text-transform: none;
   color: hsl(var(--sc-display));
 }
 :root.sc-foudre .sc-card-title {
   font-family: var(--sc-font-ui) !important;
-  font-weight: 700 !important;
-  letter-spacing: -0.02em;
-  text-transform: uppercase;
-  font-size: 18px !important;
+  font-weight: var(--sc-font-weight-strong) !important;
+  letter-spacing: normal;
+  text-transform: none;
+  font-size: var(--sc-type-component-size) !important;
+  line-height: var(--sc-type-component-line) !important;
 }
 :root.sc-foudre .sc-btn,
 :root.sc-foudre .sc-badge,

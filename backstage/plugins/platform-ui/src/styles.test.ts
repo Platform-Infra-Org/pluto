@@ -213,21 +213,17 @@ describe('SHADCN_CSS', () => {
     expect(SHADCN_CSS).not.toMatch(/Clash Grotesk|Pixelify Sans|Anton/);
   });
 
-  it('leaves uppercase to the micro-label alone', () => {
-    // The arcade treatment uppercased every piece of chrome, which is right for
-    // a bitmap-derived face and shouting in an outline grotesque. The label
-    // keeps it, with the positive tracking uppercase always needs.
+  it('uses sentence case for form and table labels', () => {
     expect(SHADCN_CSS).toMatch(
-      /\.sc-label\s*\{[^}]*text-transform:\s*uppercase[^}]*letter-spacing:\s*0\.04em/,
+      /\.sc-label,\s*\.MuiTableCell-head,\s*\.sc-table th\s*\{[^}]*text-transform:\s*none[^}]*letter-spacing:\s*normal/,
     );
   });
 
   it("sets a plain template field's label as the micro-label", () => {
-    // Same size, weight and tracking as .sc-label over DynamicSelect and the
-    // other custom fields, so one form does not carry two label styles. The
-    // !important answers the global chrome rule (weight 400, tracking 0).
+    // Same semantic control role as .sc-label over DynamicSelect and the other
+    // custom fields, so one form does not carry two label styles.
     expect(SHADCN_CSS).toMatch(
-      /\.sc-route-create \[class\*="MuiInputLabel-formControl"\]:not\(\[class\*="MuiInputLabel-filled"\]\) \{[^}]*font-size: 14px;[^}]*line-height: 21px;[^}]*font-weight: 600 !important;[^}]*letter-spacing: 0\.04em !important;/,
+      /\.sc-route-create \[class\*="MuiInputLabel-formControl"\]:not\(\[class\*="MuiInputLabel-filled"\]\) \{[^}]*font-size: var\(--sc-type-control-size\);[^}]*line-height: var\(--sc-type-control-line\);[^}]*font-weight: var\(--sc-font-weight-semibold\) !important;[^}]*letter-spacing: normal !important;/,
     );
   });
 
@@ -240,11 +236,11 @@ describe('SHADCN_CSS', () => {
 
   it("keeps a stepper's number out of the icon font", () => {
     // MuiStepIcon is an SvgIcon, so the icon-font rule reached its digit and
-    // the browser drew it in a fallback serif. The exemption must come after
-    // that rule, at the 12px MUI centres the digit for.
+    // the browser drew it in a fallback serif. Keep it in the supporting-text
+    // role after that rule.
     const iconRule = SHADCN_CSS.indexOf('[class*="MuiSvgIcon-root"] * {');
     const stepRule = SHADCN_CSS.search(
-      /\[class\*="MuiStepIcon-text"\] \{\s*font-family: var\(--sc-font-ui\) !important;\s*font-size: 12px !important;/,
+      /\[class\*="MuiStepIcon-text"\] \{\s*font-family: var\(--sc-font-ui\) !important;\s*font-size: var\(--sc-type-support-size\) !important;/,
     );
     expect(iconRule).toBeGreaterThan(-1);
     expect(stepRule).toBeGreaterThan(iconRule);
@@ -272,10 +268,28 @@ describe('SHADCN_CSS', () => {
     expect(block).toBeTruthy();
     expect(block![1]).toMatch(/text-transform:\s*none/);
     expect(block![1]).toMatch(/font-family:\s*var\(--sc-font-title\)/);
-    // The micro-label keeps its uppercase: it is a wayfinding convention
-    // rather than a texture, and it is the one place the sheet still shouts.
     expect(rules).toMatch(
-      /\.MuiTableCell-head,[\s\S]{0,300}text-transform:\s*uppercase/,
+      /\.MuiTableCell-head,\s*\.sc-table th\s*\{[^}]*text-transform:\s*none/,
+    );
+  });
+
+  it('applies page-title typography to headings and nested title text', () => {
+    const titleRule = SHADCN_CSS.match(
+      /#platform-page-content :is\(\.sc-h1, \.bui-HeaderTitle, \.bui-PluginHeaderToolbarName\),\s*#platform-page-content ([^{]+)\{([^}]+)\}/,
+    );
+    expect(titleRule?.[1]).toContain('.sc-h1 > bdi');
+    expect(titleRule?.[1]).toContain('.bui-PluginHeaderToolbarName > :is(.bui-Text, .bui-Link)');
+    expect(titleRule?.[2]).toContain('font-size: var(--sc-type-page-size)');
+    expect(titleRule?.[2]).toContain('font-weight: var(--sc-font-weight-bold)');
+  });
+
+  it('keeps shared page and card insets on the spacing tokens', () => {
+    expect(SHADCN_CSS).toContain('.sc-page { padding: var(--sc-space-8);');
+    expect(SHADCN_CSS).toContain(
+      '.sc-card-h { padding: var(--sc-space-4) var(--sc-space-6) 0; }',
+    );
+    expect(SHADCN_CSS).toContain(
+      '.sc-card-b { padding: var(--sc-space-4) var(--sc-space-6); }',
     );
   });
 
@@ -548,9 +562,9 @@ describe('SHADCN_CSS', () => {
 
     const toggle = rules.match(/\.MuiToggleButton-root\s*\{([^}]*)\}/);
     expect(toggle).toBeTruthy();
-    expect(toggle![1]).toMatch(/color:\s*hsl\(var\(--sc-muted-fg\)\)/);
+    expect(toggle![1]).toMatch(/color:\s*hsl\(var\(--sc-fg\)\)/);
     expect(rules).toMatch(
-      /\.MuiToggleButton-root\.Mui-selected[\s\S]{0,160}--sc-accent-fg/,
+      /\.MuiToggleButton-root\.Mui-selected,[\s\S]*?color:\s*hsl\(var\(--sc-primary-fg\)\)/,
     );
     expect(rules).toMatch(
       /\.MuiListItem-root\.Mui-selected[\s\S]{0,200}--sc-accent-fg/,
@@ -649,7 +663,7 @@ describe('SHADCN_CSS', () => {
     // which read as a caption on a card whose whole job is to be picked out of
     // a grid.
     expect(SHADCN_CSS).toMatch(
-      /\.sc-route-create[^{]*> h4 \{[^}]*font-size:\s*22px/,
+      /\.sc-route-create[^{]*> h4 \{[^}]*font-size:\s*var\(--sc-type-component-size\)/,
     );
     // Comments are stripped first — the rule's own comment quotes old values.
     const rules = SHADCN_CSS.replace(/\/\*[\s\S]*?\*\//g, '');

@@ -41,6 +41,7 @@ import {
 import { CARD_LIGHT } from './statusTokens';
 import { ALL_ROUTE_CLASSES, routeClassFor } from './routeClass';
 import { resolveHeaderImages } from './headerImages';
+import { usePlutoLanguage } from './language';
 
 /**
  * Pointer travel before a press becomes a drag.
@@ -514,18 +515,25 @@ export function SchemePicker({
   floating,
   compact,
   docked,
-}: { floating?: boolean; compact?: boolean; docked?: boolean } = {}) {
+  translateLabel = label => label,
+}: {
+  floating?: boolean;
+  compact?: boolean;
+  docked?: boolean;
+  translateLabel?: (label: string) => string;
+} = {}) {
   // The sidebar picker is fixed above its footer and never draggable. The
   // sign-in card has the same one-bottle tray in normal document flow.
   const movable = Boolean(floating && !docked);
   const fixed = Boolean(floating || docked);
   const collapsed = fixed || compact;
-  const [scheme, setScheme] = useState(
-    () =>
-      (typeof localStorage !== 'undefined' &&
-        localStorage.getItem('platform-scheme')) ||
-      defaultScheme().id,
-  );
+  const [scheme, setScheme] = useState(() => {
+    const saved =
+      typeof localStorage !== 'undefined'
+        ? localStorage.getItem('platform-scheme')
+        : null;
+    return SCHEMES.find(option => option.id === saved)?.id ?? defaultScheme().id;
+  });
   // Closed, the shelf shows only the bottle that is actually equipped. Same
   // shape as the sidebar's collapse (CustomNav.tsx): lazy read on mount, and a
   // write-back effect. Unlike the nav there is no root-level data attribute —
@@ -817,7 +825,7 @@ export function SchemePicker({
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
       role="group"
-      aria-label="Color scheme"
+      aria-label={translateLabel('Color scheme')}
     >
       {shelf.map((s, i) => (
         <button
@@ -836,9 +844,9 @@ export function SchemePicker({
             : {})}
           // The sprite is decorative, so the button carries the name itself.
           aria-label={
-            collapsed ? `${s.label} — open potion inventory` : s.label
+            collapsed ? `${s.label} — ${translateLabel('open potion inventory')}` : s.label
           }
-          title={collapsed ? `${s.label} — open potion inventory` : s.label}
+          title={collapsed ? `${s.label} — ${translateLabel('open potion inventory')}` : s.label}
           onClick={() => (collapsed ? setInv(v => !v) : setScheme(s.id))}
         >
           <PixelPotion
@@ -866,8 +874,11 @@ export function SchemePicker({
           id="sc-picker-inv"
           className="sc-picker-inv"
           role="group"
-          aria-label="Potion inventory"
+          aria-label={translateLabel('Potion inventory')}
         >
+          <p className="sc-picker-current">
+            {translateLabel('Active theme')} <bdi dir="auto" translate="no">{equipped.label}</bdi>
+          </p>
           <ul className="sc-inv-list">
             {SCHEMES.map(s => (
               <li key={s.id} className="sc-inv-row">
@@ -915,6 +926,12 @@ export function SchemePicker({
 export function SchemeRoot() {
   const appTheme = useApi(appThemeApiRef);
   const config = useApi(configApiRef);
+  const { language, isHebrew, t } = usePlutoLanguage();
+
+  useLayoutEffect(() => {
+    document.documentElement.lang = language;
+    document.documentElement.dir = isHebrew ? 'rtl' : 'ltr';
+  }, [language, isHebrew]);
 
   // Set synchronously, during render rather than only in the effect below:
   // SchemePicker is a child rendered within this same pass, and its own
@@ -1009,7 +1026,7 @@ export function SchemeRoot() {
 
   return (
     <>
-      <SchemePicker floating docked />
+      <SchemePicker floating docked translateLabel={t} />
       <ModeArt />
       <QuickstartHost />
     </>

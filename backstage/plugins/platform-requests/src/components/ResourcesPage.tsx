@@ -28,12 +28,12 @@ interface OwnedResource {
 const displayEntityRef = (ref: string): string =>
   ref.replace(/^group:default\//, '').replace(/^user:default\//, '');
 
-const formatResourceDate = (value?: string): string => {
+const formatResourceDate = (value?: string, locale?: string): string => {
   if (!value) return '—';
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? '—'
-    : new Intl.DateTimeFormat(undefined, {
+    : new Intl.DateTimeFormat(locale, {
         year: 'numeric',
         month: 'short',
         day: 'numeric',
@@ -96,7 +96,7 @@ export function OwnedResources({
   max?: number;
   standalone?: boolean;
 }) {
-  const { t } = usePlutoLanguage();
+  const { locale, t } = usePlutoLanguage();
   const catalog = useApi(catalogApiRef);
   const identity = useApi(identityApiRef);
   const namespace = useCatalogNamespace();
@@ -295,17 +295,17 @@ export function OwnedResources({
               <li key={path}>
                 <h3>
                   <Link to={path} className="sc-link" title={r.name}>
-                    {r.title ?? r.name}
+                    <bdi dir="auto" translate="no">{r.title ?? r.name}</bdi>
                   </Link>
-                  <span className="sc-badge sc-badge-muted">{r.type}</span>
+                  <span className="sc-badge sc-badge-muted"><bdi dir="ltr" translate="no">{r.type}</bdi></span>
                 </h3>
                 {r.description && <p>{r.description}</p>}
                 <div className="sc-resource-foot">
                   <dl>
                     <dt>{t('Owner')}</dt>
-                    <dd>{displayEntityRef(r.owner)}</dd>
+                    <dd><bdi dir="auto" translate="no">{displayEntityRef(r.owner)}</bdi></dd>
                     <dt>{t('Created')}</dt>
-                    <dd>{formatResourceDate(r.createdAt)}</dd>
+                    <dd>{formatResourceDate(r.createdAt, locale)}</dd>
                   </dl>
                   {standalone && (
                     <Link

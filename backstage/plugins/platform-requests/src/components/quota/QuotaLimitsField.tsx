@@ -5,6 +5,7 @@ import {
   FormFieldBlueprint,
 } from '@backstage/plugin-scaffolder-react/alpha';
 import type { CustomFieldValidator } from '@backstage/plugin-scaffolder-react';
+import { InfoTooltip, usePlutoLanguage } from '@internal/plugin-platform-ui';
 import { blockNonDigits, isWholeNumber } from './wholeNumber';
 import {
   Limits,
@@ -88,6 +89,7 @@ export const validateQuotaLimits: CustomFieldValidator<
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function QuotaLimitsFieldComponent(props: any) {
+  const { isHebrew, t } = usePlutoLanguage();
   const { formData, onChange, registry, idSchema } = props;
   // Same as DynamicSelectField: under Backstage's Stepper the formContext (and
   // its whole-step formData) is on `registry`, not the top-level prop.
@@ -153,11 +155,11 @@ export function QuotaLimitsFieldComponent(props: any) {
     <div className="sc sc-field">
       {!where && (
         <div className="sc-muted">
-          Pick a project and location to see the current quota.
+          {t('Pick a project and location to see the current quota.')}
         </div>
       )}
       {where && error && <div className="sc-muted">{error}</div>}
-      {where && !error && !current && <div className="sc-muted">Loading…</div>}
+      {where && !error && !current && <div className="sc-muted">{t('Loading…')}</div>}
       {/* After a failed fetch the inputs stay usable without a minimum: the
           quota:set handler still refuses a decrease at approval. */}
       {/* Once shown, the box stays while another project or location loads:
@@ -173,12 +175,15 @@ export function QuotaLimitsFieldComponent(props: any) {
               v === undefined ? undefined : limitError(v, cur, r.unit);
             return (
               <div key={r.key} className="sc-field">
-                <label className="sc-label" htmlFor={`${id}_${r.key}`}>
-                  {r.label}
-                </label>
+                <div className="sc-term">
+                  <label className="sc-label" htmlFor={`${id}_${r.key}`}>
+                    {isHebrew ? `${t(r.name)} (${t(r.unit)})` : r.label}
+                  </label>
+                  {isHebrew && <InfoTooltip term={r.label} />}
+                </div>
                 <div className="sc-quota-limit-row">
                   <span className="sc-muted sc-quota-limit-current">
-                    {shown === undefined || error ? '' : `current ${shown}`}
+                    {shown === undefined || error ? '' : `${t('current')} ${shown}`}
                   </span>
                   <input
                     id={`${id}_${r.key}`}

@@ -132,7 +132,7 @@ export function slushCss(): string {
   border-radius: 9999px !important;
   border: 2px solid hsl(var(--sc-border)) !important;
   box-shadow: none !important;
-  font-weight: 600;
+  font-weight: var(--sc-font-weight-semibold);
 }
 :root.sc-slush .sc-badge,
 :root.sc-slush [class*="MuiChip-root"] {
@@ -140,7 +140,7 @@ export function slushCss(): string {
   border: 2px solid hsl(var(--sc-border)) !important;
   background: hsl(var(--sc-sticker)) !important;
   color: hsl(0 0% 0%) !important;
-  font-weight: 600;
+  font-weight: var(--sc-font-weight-semibold);
 }
 /* The mark is a sticker: a hard-edged disc in the hot accent. */
 :root.sc-slush .sc-nav-mark,
@@ -162,12 +162,12 @@ export function slushCss(): string {
 /* Headlines are set tight and heavy — the reference's display voice is a
    compressed face, and weight plus tracking is how one family gets there. */
 :root.sc-slush .sc-h1 {
-  font-weight: 700 !important;
-  letter-spacing: -0.035em;
+  font-weight: var(--sc-font-weight-bold) !important;
+  letter-spacing: normal;
 }
 :root.sc-slush .sc-card-title {
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-weight: var(--sc-font-weight-strong);
+  letter-spacing: normal;
 }
 
 /* Dividers keep the rule rather than fading it — this system has no hairlines. */

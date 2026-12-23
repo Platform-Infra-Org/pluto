@@ -167,7 +167,7 @@ function PlatformProjects({
                   <bdi dir="ltr" translate="no">
                     Pluto
                   </bdi>{' '}
-                  מוצגים הפרויקטים שאתם חברים בקבוצת ה־
+                  מוצגים הפרויקטים שבהם קיימת חברות בקבוצת ה־
                   <bdi dir="ltr" translate="no">
                     Active Directory
                   </bdi>{' '}
@@ -175,7 +175,7 @@ function PlatformProjects({
                 </p>
                 <p>
                   <strong>מה החברות מאפשרת?</strong> החברות בקבוצות עוזרת לקבוע
-                  לאילו משאבים ובקשות בפרויקט יש לך גישה.
+                  לאילו משאבים ובקשות בפרויקט ניתן לגשת.
                 </p>
               </>
             ) : (
