@@ -112,6 +112,11 @@ tool calls works. Its read-only tools are Backstage actions
 permissions; outside MCP clients reach the same tools at `/api/mcp-actions/v1`.
 Tool settings live under `aiChat.tools`.
 
+Once a model is configured, admins turn the chat on or off for everyone in
+**Admin settings › AI assistant**, next to Maintenance mode. Every user's
+**Settings › AI Chat** tab shows the MCP address for connecting their own AI
+client.
+
 Conversations are saved in the database, per user: the chat's History tab
 lists your own, and nobody else's are reachable, admins included. That also
 lets any backend replica continue any conversation. They are deleted

@@ -211,6 +211,17 @@ const HEBREW: Record<string, string> = {
   'Quota management': 'ניהול מכסות',
   'Platform-wide switches': 'הגדרות כלליות של הפלטפורמה',
   'Maintenance mode': 'מצב תחזוקה',
+  'AI assistant': 'עוזר AI',
+  'Turns the floating chat on or off for everyone.':
+    'הפעלה או כיבוי של הצ׳אט הצף לכל המשתמשים.',
+  'Turn on the assistant': 'הפעלת העוזר',
+  'Turn off the assistant': 'כיבוי העוזר',
+  'Could not read the assistant status.': 'לא ניתן לקרוא את מצב העוזר.',
+  'Could not update the assistant. Try again.': 'עדכון העוזר נכשל. נסו שוב.',
+  'No model is configured on the backend. Set aiChat.model (url and name) first.':
+    'לא הוגדר מודל בשרת. יש להגדיר קודם את aiChat.model (url ו־name).',
+  'Off hides the chat for everyone and blocks chatting, draft editing and submitting on the backend. Saved conversations and requests already submitted are kept.':
+    'כיבוי מסתיר את הצ׳אט לכולם וחוסם בשרת שיחה, עריכת טיוטות והגשה. שיחות שמורות ובקשות שכבר הוגשו נשמרות.',
   'Sidebar visibility': 'תצוגת סרגל הצד',
   'Operator tools': 'כלי תפעול',
   'Catalog and frontend tooling for platform operators':
