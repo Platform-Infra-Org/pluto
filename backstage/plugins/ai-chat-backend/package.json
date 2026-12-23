@@ -27,6 +27,8 @@
     "@types/express": "^4.17.6"
   },
   "files": [
-    "dist"
-  ]
+    "dist",
+    "config.d.ts"
+  ],
+  "configSchema": "config.d.ts"
 }
