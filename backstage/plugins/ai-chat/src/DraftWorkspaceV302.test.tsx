@@ -146,6 +146,29 @@ it('opens the choices of a missing row and saves the pick', async () => {
   });
 });
 
+it('drops an unsaved child pick once its parent is saved anew', async () => {
+  const fields = (space: string) => [
+    field('space', { title: 'Space', kind: 'choice', value: space }),
+    field('zone', {
+      title: 'Zone',
+      kind: 'choice',
+      state: 'missing',
+      dependsOn: ['space'],
+    }),
+  ];
+  const { update } = setup(
+    draft({ values: { space: 's0' }, fields: fields('s0') }),
+  );
+  const zone = () =>
+    screen.getByRole('combobox', { name: 'Zone' }) as HTMLSelectElement;
+  await waitFor(() => expect(zone().options).toHaveLength(2));
+  fireEvent.change(zone(), { target: { value: zone().options[1].value } });
+  expect(button('Save Zone').disabled).toBe(false);
+  update(draft({ values: { space: 's2' }, fields: fields('s2') }));
+  await waitFor(() => expect(button('Save Zone').disabled).toBe(true));
+  expect(zone().value).toBe('');
+});
+
 it('waits for the parent of a waiting row', () => {
   setup();
   expect(
@@ -167,10 +190,17 @@ it('shows an invalid reason, and sends needs-form rows to the form', () => {
       fields: [
         field('name', { state: 'invalid', reason: 'is taken', value: 'db-1' }),
         field('keyFile', { kind: 'file', state: 'needs-form' }),
+        field('limits', {
+          kind: 'object',
+          state: 'invalid',
+          reason: 'is over the quota',
+          value: { cpu: 99 },
+        }),
       ],
     }),
   );
   expect(screen.getByText('is taken')).toBeTruthy();
+  expect(screen.getByText('is over the quota')).toBeTruthy();
   fireEvent.click(button('Fill in the form keyFile'));
   expect(onOpenForm).toHaveBeenCalledWith('keyFile');
 });

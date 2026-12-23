@@ -50,6 +50,8 @@ export type DraftFieldView = {
   state: FieldState;
   value?: unknown;
   reason?: string;
+  /** Absent only in a submitted draft saved before this shape. */
+  dependsOn?: string[];
   waitingFor?: string[];
 };
 export type RequestDraft = {

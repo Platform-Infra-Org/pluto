@@ -32,6 +32,7 @@ export type DraftFieldView = {
   state: FieldState;
   value?: DraftValue;
   reason?: string;
+  dependsOn: string[];
   waitingFor?: string[];
 };
 export type RequestDraft = {
@@ -175,6 +176,7 @@ async function view(
     page: spec.page,
     title: shownTitle(spec),
     kind,
+    dependsOn: spec.dependsOn,
     ...(present ? { value: values[spec.path] } : {}),
   };
   const as = (state: FieldState, extra: Partial<DraftFieldView> = {}) => ({

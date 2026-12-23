@@ -221,6 +221,30 @@ export function DraftWorkspaceV302({
       active.current = false;
     };
   }, []);
+  // A parent saved anew, from here or from chat, voids what was picked under
+  // the old one and not saved yet.
+  const seen = useRef(draft.values);
+  useEffect(() => {
+    const before = seen.current;
+    seen.current = draft.values;
+    const moved = Object.keys({ ...before, ...draft.values }).filter(
+      path =>
+        JSON.stringify(before[path]) !== JSON.stringify(draft.values[path]),
+    );
+    const voided = new Set<string>();
+    for (const parent of moved)
+      for (const f of draft.fields ?? [])
+        if (f.dependsOn?.includes(parent) && !voided.has(f.path)) {
+          voided.add(f.path);
+          moved.push(f.path);
+        }
+    if (voided.size)
+      setLocal(old =>
+        Object.fromEntries(
+          Object.entries(old).filter(([path]) => !voided.has(path)),
+        ),
+      );
+  }, [draft.values, draft.fields]);
   useEffect(() => {
     setPreview(null);
     setNative(false);
@@ -488,7 +512,7 @@ export function DraftWorkspaceV302({
           )}
         </div>
         {/* "Waiting" is said by the control itself. */}
-        {f.reason && !inForm && f.state !== 'waiting' && (
+        {f.reason && f.state !== 'needs-form' && f.state !== 'waiting' && (
           <p
             className={
               'pa302-reason' + (f.state === 'invalid' ? ' pa302-bad' : '')
