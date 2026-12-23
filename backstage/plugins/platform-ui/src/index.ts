@@ -32,7 +32,12 @@ export {
 export { STATE_SPRITES, TEMPLE, SCROLL, HOURGLASS, LAUREL } from './sprites';
 export type { Sprite } from './sprites';
 export { MaintenancePage } from './MaintenancePage';
-export { PlutoMark, PlutoIcon, PlutoHomeIllustration, PLUTO_ICON_SRC } from './PlutoMark';
+export {
+  PlutoMark,
+  PlutoIcon,
+  PlutoHomeIllustration,
+  PLUTO_ICON_SRC,
+} from './PlutoMark';
 export { MaintenanceGate } from './MaintenanceGate';
 export { useMaintenance, usePlatformDataRevision } from './useMaintenance';
 export { useIsAdmin } from './useIsAdmin';
@@ -71,10 +76,12 @@ export {
   requestDashboardUrl,
 } from './grafana';
 export type { DashboardTarget, GrafanaRequestContext } from './grafana';
+export { isQuotaEnabled } from './quota';
 export { fileFormField } from './FileField';
 export {
   NAV_AUDIENCES,
   LOCKED_NAV_HREFS,
+  QUOTA_NAV_HREFS,
   defaultNavAudience,
   navItemVisible,
   orderNavItems,

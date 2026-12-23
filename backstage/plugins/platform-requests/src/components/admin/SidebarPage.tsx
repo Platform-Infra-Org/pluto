@@ -13,6 +13,7 @@ import {
   CardHeader,
   defaultNavAudience,
   isGrafanaConfigured,
+  isQuotaEnabled,
   LOCKED_NAV_HREFS,
   NAV_AUDIENCES,
   NavAudience,
@@ -78,7 +79,10 @@ export function SidebarPage() {
   const discovery = useApi(discoveryApiRef);
   const fetchApi = useApi(fetchApiRef);
   const config = useApi(configApiRef);
-  const grafana = isGrafanaConfigured(config);
+  const features = {
+    grafana: isGrafanaConfigured(config),
+    quota: isQuotaEnabled(config),
+  };
   const entries = useNavEntries();
   const [draft, setDraft] = useState<NavSettings>();
   // The admin-set default, if any ("Set as new default"); else the built-in.
@@ -126,10 +130,11 @@ export function SidebarPage() {
     return () => window.removeEventListener('keydown', onKey);
   }, [preview]);
 
-  // Pages that cannot show whatever is picked (Dashboard without Grafana)
+  // Pages that cannot show whatever is picked (Dashboard without Grafana,
+  // Quota with quotas off)
   // are left out: a row for them would only confuse reordering.
   const offered = entries.filter(e =>
-    navItemVisible(e.href, true, grafana, { [e.href]: 'all' }),
+    navItemVisible(e.href, true, features, { [e.href]: 'all' }),
   );
   const ordered = draft ? orderNavItems(offered, draft.order) : [];
   const audienceOf = (href: string): NavAudience =>
@@ -302,7 +307,7 @@ export function SidebarPage() {
       <ul className="sc-navset-pv-list" aria-label={`${title} sidebar`}>
         {ordered
           .filter(e =>
-            navItemVisible(e.href, isAdmin, grafana, draft?.overrides),
+            navItemVisible(e.href, isAdmin, features, draft?.overrides),
           )
           .map(e => (
             <li key={e.href}>

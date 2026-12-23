@@ -5731,6 +5731,7 @@ __metadata:
     "@backstage/cli": "npm:^0.36.4"
     "@backstage/core-plugin-api": "npm:*"
     "@backstage/frontend-plugin-api": "npm:*"
+    "@backstage/test-utils": "npm:*"
     "@internal/plugin-platform-ui": "workspace:^"
     "@material-ui/icons": "npm:^4.9.1"
     react: "npm:^18.0.2"

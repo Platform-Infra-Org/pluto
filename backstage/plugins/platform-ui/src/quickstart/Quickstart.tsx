@@ -13,6 +13,7 @@ import {
 } from '@backstage/core-plugin-api';
 import { navItemVisible, NavOverrides } from '../navVisibility';
 import { isGrafanaConfigured } from '../grafana';
+import { isQuotaEnabled } from '../quota';
 import { useIsAdmin } from '../useIsAdmin';
 import { appTreeApiRef } from '@backstage/frontend-plugin-api';
 import { enabledSteps, QUICKSTART_STEPS, QuickstartStep } from './steps';
@@ -81,10 +82,13 @@ export function Quickstart({ onClose }: { onClose: () => void }) {
       } catch {
         /* defaults */
       }
-      const grafana = isGrafanaConfigured(config);
+      const features = {
+        grafana: isGrafanaConfigured(config),
+        quota: isQuotaEnabled(config),
+      };
       const route = (path: string) =>
         appTree.getNodesByRoutePath(path).nodes.length > 0 &&
-        navItemVisible(path, isAdmin, grafana, overrides);
+        navItemVisible(path, isAdmin, features, overrides);
       let assistant = false;
       try {
         const base = await discovery.getBaseUrl('ai-chat');

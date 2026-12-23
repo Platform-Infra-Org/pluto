@@ -1,11 +1,15 @@
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { ConfigReader } from '@backstage/config';
+import { configApiRef } from '@backstage/core-plugin-api';
 import { TestApiProvider } from '@backstage/test-utils';
 import { platformConfigApiRef } from '../../platformConfigApi';
 import { QuotaPage } from './QuotaPage';
 
 const LIMITS = { cpuCores: 20, memoryGib: 64, storageGib: 500 };
+
+const QUOTA_ON = new ConfigReader({ platform: { quota: { enabled: true } } });
 
 function renderPage() {
   const api = {
@@ -42,7 +46,14 @@ function renderPage() {
     ]),
   };
   render(
-    <TestApiProvider apis={[[platformConfigApiRef, api]] as never}>
+    <TestApiProvider
+      apis={
+        [
+          [platformConfigApiRef, api],
+          [configApiRef, QUOTA_ON],
+        ] as never
+      }
+    >
       <MemoryRouter>
         <QuotaPage />
       </MemoryRouter>
@@ -59,7 +70,14 @@ describe('QuotaPage', () => {
       getQuotas: jest.fn(),
     };
     render(
-      <TestApiProvider apis={[[platformConfigApiRef, api]] as never}>
+      <TestApiProvider
+        apis={
+          [
+            [platformConfigApiRef, api],
+            [configApiRef, QUOTA_ON],
+          ] as never
+        }
+      >
         <MemoryRouter>
           <QuotaPage />
         </MemoryRouter>
@@ -146,5 +164,30 @@ describe('QuotaPage', () => {
     expect(
       await screen.findByText('No locations configured.'),
     ).toBeInTheDocument();
+  });
+});
+
+describe('QuotaPage with quotas off', () => {
+  it('sends the visitor home without asking for quotas', () => {
+    const api = { getQuotaProjects: jest.fn(), getQuotaLocations: jest.fn() };
+    render(
+      <TestApiProvider
+        apis={
+          [
+            [platformConfigApiRef, api],
+            [configApiRef, new ConfigReader({})],
+          ] as never
+        }
+      >
+        <MemoryRouter initialEntries={['/quota']}>
+          <Routes>
+            <Route path="/" element={<div>home page</div>} />
+            <Route path="/quota" element={<QuotaPage />} />
+          </Routes>
+        </MemoryRouter>
+      </TestApiProvider>,
+    );
+    expect(screen.getByText('home page')).toBeInTheDocument();
+    expect(api.getQuotaProjects).not.toHaveBeenCalled();
   });
 });

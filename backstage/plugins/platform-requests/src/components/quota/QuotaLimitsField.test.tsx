@@ -1,5 +1,7 @@
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { ConfigReader } from '@backstage/config';
+import { configApiRef } from '@backstage/core-plugin-api';
 import { TestApiProvider } from '@backstage/test-utils';
 import { platformConfigApiRef, QuotaView } from '../../platformConfigApi';
 import {
@@ -20,10 +22,13 @@ const QUOTAS: QuotaView[] = [
   },
 ];
 
+const QUOTA_ON = new ConfigReader({ platform: { quota: { enabled: true } } });
+
 function renderField(
   root: Record<string, unknown>,
   formData?: Record<string, unknown>,
   getQuotas: jest.Mock = jest.fn(async () => QUOTAS),
+  config = QUOTA_ON,
 ) {
   const api = { getQuotas };
   const onChange = jest.fn();
@@ -35,7 +40,14 @@ function renderField(
     registry: { formContext: { formData: root } },
   };
   const view = render(
-    <TestApiProvider apis={[[platformConfigApiRef, api]] as never}>
+    <TestApiProvider
+      apis={
+        [
+          [platformConfigApiRef, api],
+          [configApiRef, config],
+        ] as never
+      }
+    >
       <QuotaLimitsFieldComponent {...(props as any)} />
     </TestApiProvider>,
   );
@@ -43,6 +55,18 @@ function renderField(
 }
 
 describe('QuotaLimits field', () => {
+  it('says quotas are off and asks for nothing', () => {
+    const { api } = renderField(
+      { project: 'payments', location: LOCATION },
+      undefined,
+      jest.fn(),
+      new ConfigReader({}),
+    );
+    expect(screen.getByText('Quotas are turned off')).toBeInTheDocument();
+    expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
+    expect(api.getQuotas).not.toHaveBeenCalled();
+  });
+
   it('asks for a project and location before showing anything', () => {
     const { api } = renderField({ project: 'payments' });
     expect(
@@ -140,7 +164,14 @@ describe('QuotaLimits field when the location changes', () => {
     );
     await screen.findByText('current 20');
     view.rerender(
-      <TestApiProvider apis={[[platformConfigApiRef, { getQuotas }]] as never}>
+      <TestApiProvider
+        apis={
+          [
+            [platformConfigApiRef, { getQuotas }],
+            [configApiRef, QUOTA_ON],
+          ] as never
+        }
+      >
         <QuotaLimitsFieldComponent
           {...(props as any)}
           registry={{

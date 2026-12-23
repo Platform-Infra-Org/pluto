@@ -46,6 +46,9 @@ export const ADMIN_NAV_HREFS = ['/admin'];
  */
 export const GRAFANA_NAV_HREFS = ['/dashboard'];
 
+/** Routes offered only with `platform.quota.enabled` (see quota.ts). */
+export const QUOTA_NAV_HREFS = ['/quota'];
+
 /** Who a sidebar item is offered to. */
 export type NavAudience = 'all' | 'admins' | 'nobody';
 
@@ -80,17 +83,18 @@ export function navAudience(
 /**
  * `isAdmin` is undefined while the identity is still loading, which counts as
  * not-an-admin — the admin links appearing a beat after the rest is a smaller
- * flaw than them showing to everyone and then vanishing. `grafanaConfigured`
- * defaults to false for the same reason. A Grafana tab stays hidden without
- * Grafana whatever the override: it would only redirect home.
+ * flaw than them showing to everyone and then vanishing. `features` default
+ * to off for the same reason. A Grafana or Quota tab stays hidden with its
+ * feature off whatever the override: it would only redirect home.
  */
 export function navItemVisible(
   href: string,
   isAdmin: boolean | undefined,
-  grafanaConfigured: boolean = false,
+  features: { grafana?: boolean; quota?: boolean } = {},
   overrides?: NavOverrides,
 ): boolean {
-  if (GRAFANA_NAV_HREFS.includes(href) && !grafanaConfigured) return false;
+  if (GRAFANA_NAV_HREFS.includes(href) && !features.grafana) return false;
+  if (QUOTA_NAV_HREFS.includes(href) && !features.quota) return false;
   const audience = navAudience(href, overrides);
   if (audience === 'nobody') return false;
   return audience === 'all' || isAdmin === true;

@@ -28,6 +28,7 @@ import {
   requestDashboardUrl,
   usePlutoLanguage,
   usePlatformDataRevision,
+  isQuotaEnabled,
 } from '@internal/plugin-platform-ui';
 import {
   Request,
@@ -114,6 +115,7 @@ export function RequestPage() {
   const api = useApi(requestsApiRef);
   const identity = useApi(identityApiRef);
   const config = useApi(configApiRef);
+  const quotaEnabled = isQuotaEnabled(config);
   const adminGroups = config.getOptionalStringArray(
     'platform.rbac.adminGroups',
   ) ?? ['group:default/platform-admins'];
@@ -642,7 +644,7 @@ export function RequestPage() {
                   </>
                 )}
             </dl>
-            {request.internalAction?.name === 'quota:set' && (
+            {quotaEnabled && request.internalAction?.name === 'quota:set' && (
               <QuotaChange request={request} />
             )}
           </CardBody>

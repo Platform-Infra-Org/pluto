@@ -209,6 +209,7 @@ const HEBREW: Record<string, string> = {
     'מיקומים, תצורה מדורגת וכללי שמות דרך /api/config',
   Coordinates: 'מיקומים',
   'Quota management': 'ניהול מכסות',
+  'Quotas are turned off': 'המכסות כבויות',
   'Platform-wide switches': 'הגדרות כלליות של הפלטפורמה',
   'Maintenance mode': 'מצב תחזוקה',
   'AI assistant': 'עוזר AI',

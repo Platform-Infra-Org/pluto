@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { useApi } from '@backstage/core-plugin-api';
+import { configApiRef, useApi } from '@backstage/core-plugin-api';
 import {
   createFormField,
   FormFieldBlueprint,
 } from '@backstage/plugin-scaffolder-react/alpha';
 import type { CustomFieldValidator } from '@backstage/plugin-scaffolder-react';
-import { InfoTooltip, usePlutoLanguage } from '@internal/plugin-platform-ui';
+import {
+  InfoTooltip,
+  isQuotaEnabled,
+  usePlutoLanguage,
+} from '@internal/plugin-platform-ui';
 import { blockNonDigits, isWholeNumber } from './wholeNumber';
 import {
   Limits,
@@ -89,6 +93,15 @@ export const validateQuotaLimits: CustomFieldValidator<
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function QuotaLimitsFieldComponent(props: any) {
+  const { t } = usePlutoLanguage();
+  if (!isQuotaEnabled(useApi(configApiRef))) {
+    return <div className="sc sc-muted">{t('Quotas are turned off')}</div>;
+  }
+  return <QuotaLimitsInputs {...props} />;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function QuotaLimitsInputs(props: any) {
   const { isHebrew, t } = usePlutoLanguage();
   const { formData, onChange, registry, idSchema } = props;
   // Same as DynamicSelectField: under Backstage's Stepper the formContext (and
@@ -159,7 +172,9 @@ export function QuotaLimitsFieldComponent(props: any) {
         </div>
       )}
       {where && error && <div className="sc-muted">{error}</div>}
-      {where && !error && !current && <div className="sc-muted">{t('Loading…')}</div>}
+      {where && !error && !current && (
+        <div className="sc-muted">{t('Loading…')}</div>
+      )}
       {/* After a failed fetch the inputs stay usable without a minimum: the
           quota:set handler still refuses a decrease at approval. */}
       {/* Once shown, the box stays while another project or location loads:
@@ -183,7 +198,9 @@ export function QuotaLimitsFieldComponent(props: any) {
                 </div>
                 <div className="sc-quota-limit-row">
                   <span className="sc-muted sc-quota-limit-current">
-                    {shown === undefined || error ? '' : `${t('current')} ${shown}`}
+                    {shown === undefined || error
+                      ? ''
+                      : `${t('current')} ${shown}`}
                   </span>
                   <input
                     id={`${id}_${r.key}`}
