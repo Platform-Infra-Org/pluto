@@ -23,7 +23,7 @@ composited over the accent colour — as the browser tab icon.
 
 This repo ships an optional example: `/branding/trident.svg`, Poseidon's trident. It's a useful worked example — white fill, transparent
 background, `width`/`height` on the root, heavy strokes so it survives 16px.
-Remove the key to use the built-in sculpted Pluto artwork. Its luminance is preserved while the selected palette supplies its hue.
+Remove the key to use the built-in sculpted Pluto artwork embedded in the app bundle. Its luminance is preserved while the selected palette supplies its hue.
 
 ## What the tile does to your logo
 

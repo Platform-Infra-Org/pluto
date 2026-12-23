@@ -1,5 +1,7 @@
-/** The supplied Pluto artwork, served with the app's other branding assets. */
-export const PLUTO_ICON_SRC = '/branding/sculpted-pluto.png';
+import { PLUTO_ARTWORK } from './plutoArtwork';
+
+/** The built-in mark travels inside the app bundle. */
+export const PLUTO_ICON_SRC = PLUTO_ARTWORK;
 
 /** The shared app mark inherits the accent of its enclosing brand tile. */
 export function PlutoIcon({ className }: { className?: string }) {

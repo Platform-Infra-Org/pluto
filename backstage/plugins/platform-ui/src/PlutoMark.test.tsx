@@ -3,10 +3,11 @@ import { render } from '@testing-library/react';
 import { PLUTO_ICON_SRC, PlutoMark } from './PlutoMark';
 
 describe('PlutoMark', () => {
-  it('uses the locally served sculpted artwork and the shared theme class', () => {
+  it('embeds the sculpted artwork and uses the shared theme class', () => {
     const { container } = render(<PlutoMark />);
     const img = container.querySelector('img.sc-pluto-disc.sc-pluto-icon');
     expect(img).toHaveAttribute('src', PLUTO_ICON_SRC);
+    expect(PLUTO_ICON_SRC).toMatch(/^data:image\/png;base64,/);
   });
 
   it('carries no colour of its own', () => {
