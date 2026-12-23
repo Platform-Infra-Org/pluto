@@ -21,6 +21,7 @@ import {
 import ExitToAppIcon from '@material-ui/icons/ExitToApp';
 import { NavContentBlueprint } from '@backstage/plugin-app-react';
 import { PlatformMark } from './components';
+import { OfekMark } from './OfekMark';
 import { screenName, Flavour } from './flavour';
 import { navItemVisible, orderNavItems } from './navVisibility';
 import { setNavEntries, useNavSettings } from './navSettings';
@@ -278,6 +279,9 @@ export function CustomNav({ navItems }: { navItems: any }) {
         {items.map(renderItem)}
       </nav>
       <div className="sc-nav-footer">
+        <div className="sc-nav-credit">
+          <OfekMark label={t('Developed by Ofek 324')} />
+        </div>
         <button
           type="button"
           className="sc-nav-language"
