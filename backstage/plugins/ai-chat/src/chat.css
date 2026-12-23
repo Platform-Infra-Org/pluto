@@ -1942,3 +1942,21 @@
   font-size: var(--sc-type-support-size);
   line-height: var(--sc-type-support-line);
 }
+
+/* Settings > AI: the MCP address and the command that uses it. */
+.platform-ai-mcp-address {
+  gap: var(--sc-space-2) var(--sc-space-4);
+  flex-wrap: wrap;
+  margin-top: var(--sc-space-2);
+}
+.platform-ai-mcp-address code,
+.platform-ai-mcp-command {
+  overflow-wrap: anywhere;
+}
+.platform-ai-mcp-note {
+  margin-top: var(--sc-space-4);
+}
+.platform-ai-mcp-command {
+  display: block;
+  margin-top: var(--sc-space-2);
+}

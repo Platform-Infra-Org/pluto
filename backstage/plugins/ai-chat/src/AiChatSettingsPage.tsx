@@ -15,6 +15,7 @@ import {
   useIsAdmin,
 } from '@internal/plugin-platform-ui';
 import type { ChatAvailability } from './AiChatShell';
+import { McpConnectCard } from './McpConnectCard';
 
 /** The SAME admin-group UI guard as Settings > Maintenance. Server checks too. */
 export function AiChatSettingsPage() {
@@ -146,6 +147,7 @@ export function AiChatSettingsPage() {
           </p>
         </CardBody>
       </Card>
+      <McpConnectCard />
     </Page>
   );
 }
