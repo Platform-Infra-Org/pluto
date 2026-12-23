@@ -232,6 +232,8 @@ export function toolDefinitions(opts: {
       input: z => templateRef(z).extend({ language: language(z) }),
       run: async (c, i) => {
         const ref = canonicalTemplateRef(i.templateRef);
+        // Refuses a service caller before anything is read with its credential.
+        await draftAccess(c, i.language, opts.quotaEnabled);
         const schema = await explained(readTemplateSchema(c, ref));
         const { pages, fields } = describeTemplate(ref, schema, {});
         return {

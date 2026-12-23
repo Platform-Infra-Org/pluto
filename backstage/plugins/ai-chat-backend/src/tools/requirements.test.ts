@@ -2,7 +2,7 @@ import { Sessions } from '../sessions';
 import { LINUX, linuxBackend, USER } from '../testDraft';
 import { toolDefinitions } from './actions';
 import { BackstageClient } from './backstageClient';
-import { fakeTransport } from './testTransport';
+import { fakeTransport, status } from './testTransport';
 
 const NAMES = [
   'describe_template_requirements',
@@ -104,4 +104,24 @@ it('refuses a field without choices and a caller who is not a user', async () =>
   await expect(
     run('check_request_values', { templateRef: LINUX, values: {} }, ''),
   ).rejects.toThrow('signed-in user');
+});
+
+it('refuses a caller who is not a signed-in user before reading anything', async () => {
+  const read: string[] = [];
+  const client = new BackstageClient({
+    transport: fakeTransport(url => {
+      // What the userinfo lookup answers for a service principal.
+      if (url.pathname === '/api/auth/v1/userinfo') return status(404);
+      read.push(url.pathname);
+      return linuxBackend()(url);
+    }),
+  });
+  for (const name of NAMES) {
+    const tool = tools.find(t => t.name === name)!;
+    const input = { templateRef: LINUX, field: 'network', values: {} };
+    await expect(
+      tool.run(client, tool.input(zod).parse(input)),
+    ).rejects.toThrow('signed-in user');
+  }
+  expect(read).toEqual([]);
 });
