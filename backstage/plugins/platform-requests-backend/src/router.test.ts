@@ -355,7 +355,11 @@ describe('createRouter', () => {
     suspendedNodesFor?: (name: string, ns?: string) => Promise<SuspendedNode[]>;
     workflowGraphFor?: (name: string, ns?: string) => Promise<WorkflowInfo>;
     retryWorkflow?: (name: string, ns?: string) => Promise<string | undefined>;
-    podLogsFor?: (workflow: string, pod: string, ns?: string) => Promise<string>;
+    podLogsFor?: (
+      workflow: string,
+      pod: string,
+      ns?: string,
+    ) => Promise<string>;
     resumeNode?: jest.Mock<Promise<void>, [string, string, object]>;
     stopWorkflow?: jest.Mock<Promise<void>, [string, object]>;
     config?: RootConfigService;
@@ -832,7 +836,9 @@ describe('createRouter', () => {
     await store.setWorkflow(created.body.id, { name: 'root', namespace: 'vm' });
 
     await request(app)
-      .get(`/requests/${created.body.id}/workflow/create-vm/nodes/node-123/logs`)
+      .get(
+        `/requests/${created.body.id}/workflow/create-vm/nodes/node-123/logs`,
+      )
       .expect(503);
     expect(podLogsFor).not.toHaveBeenCalled();
   });
@@ -894,7 +900,11 @@ describe('createRouter', () => {
       .set('Authorization', asAdmin)
       .expect(200, { phase: 'Running' });
     expect(retryWorkflow).toHaveBeenCalledTimes(1);
-    expect(retryWorkflow).toHaveBeenCalledWith('delete-db-a', 'postgres', 'db-a-uid');
+    expect(retryWorkflow).toHaveBeenCalledWith(
+      'delete-db-a',
+      'postgres',
+      'db-a-uid',
+    );
   });
 
   it('retries the failed main workflow for a platform admin and puts the request back in progress', async () => {
@@ -923,7 +933,10 @@ describe('createRouter', () => {
       .send(NEW_REQUEST)
       .expect(201);
     const id = created.body.id;
-    await store.setWorkflow(id, { name: 'orchestrator', namespace: 'postgres' });
+    await store.setWorkflow(id, {
+      name: 'orchestrator',
+      namespace: 'postgres',
+    });
     await store.setState(id, 'FAILED');
     const main = {
       name: 'orchestrator',
@@ -1086,6 +1099,39 @@ describe('createRouter', () => {
           secretSpec: [{ name: 'pw', source: 'generate' }],
         });
       expect(res.status).toBe(400);
+    });
+
+    it('fails a quota:set approved after quotas were turned off', async () => {
+      // filed while quotas were on, decided by a backend without the action
+      const { app, store } = await makeApp({
+        result: AuthorizeResult.ALLOW,
+        ownerResolver: async () => 'group:default/team-a',
+        principalResolver: groupMember,
+        internalActions: { 'quota:set': jest.fn() },
+      });
+      const created = await request(app).post('/requests').send(INTERNAL);
+      const off = express();
+      off.use(
+        await createRouter({
+          httpAuth: mockServices.httpAuth(),
+          permissions: mockServices.permissions({
+            result: AuthorizeResult.ALLOW,
+          }),
+          store,
+          principalResolver: groupMember,
+          internalActions: {},
+        }),
+      );
+      off.use(mockErrorHandler());
+
+      const res = await request(off)
+        .post(`/requests/${created.body.id}/approve`)
+        .set('Authorization', asAdmin)
+        .send({});
+
+      expect(res.status).toBe(200);
+      expect(res.body.state).toBe('FAILED');
+      expect(res.body.error).toMatch(/quotas are turned off/i);
     });
 
     it('/refresh never reconciles a FAILED internal request against Argo', async () => {

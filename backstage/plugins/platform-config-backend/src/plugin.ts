@@ -77,6 +77,8 @@ export const platformConfigPlugin = createBackendPlugin({
         const adminGroups =
           config.getOptionalStringArray('platform.rbac.adminGroups') ?? [];
         const quotaStore = await QuotaStore.create(database);
+        const quotaEnabled =
+          config.getOptionalBoolean('platform.quota.enabled') ?? false;
 
         // Production leaves the source unset until the real one exists.
         const usageCfg = config.getOptionalConfig('platform.config.quotaUsage');
@@ -89,7 +91,7 @@ export const platformConfigPlugin = createBackendPlugin({
             `platform.config.quotaUsage.source '${usageSource}' is not supported; quota usage will not sync`,
           );
         }
-        if (usageSource === 'fake') {
+        if (quotaEnabled && usageSource === 'fake') {
           await scheduler.scheduleTask({
             id: 'config-quota-usage',
             frequency,
@@ -103,14 +105,16 @@ export const platformConfigPlugin = createBackendPlugin({
           });
         }
 
-        const quotas = createQuotaRouter({
-          httpAuth,
-          quotaStore,
-          usageStaleAfterMs: 3 * durationToMilliseconds(frequency),
-          store,
-          listProjects: guardCatalog(listProjects, logger),
-          principalOf: quotaPrincipalOf({ auth, userInfo, adminGroups }),
-        });
+        const quotas = quotaEnabled
+          ? createQuotaRouter({
+              httpAuth,
+              quotaStore,
+              usageStaleAfterMs: 3 * durationToMilliseconds(frequency),
+              store,
+              listProjects: guardCatalog(listProjects, logger),
+              principalOf: quotaPrincipalOf({ auth, userInfo, adminGroups }),
+            })
+          : undefined;
 
         // Let external SSO tokens reach the router, which then demands either
         // a pluto credential or a verified token — nothing here is open.

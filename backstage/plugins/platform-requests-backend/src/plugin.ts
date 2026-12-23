@@ -697,17 +697,22 @@ export const platformRequestsPlugin = createBackendPlugin({
               request.cleanupTargets
                 ? cleanupBatch.start(request)
                 : submitWorkflow(request),
-            internalActions: {
-              'quota:set': createQuotaSetAction({
-                // Ancestors too, like the config API's ownershipEntityRefs:
-                // a sub-group member who can see a project can change it.
-                groupsOf: async userRef =>
-                  withAncestors(await memberOfRefs(userRef)),
-                isAdmin: adminLookup,
-                getQuota,
-                putQuota,
-              }),
-            },
+            // Omitted when quotas are off: new requests are refused, and ones
+            // already pending fail on approval (runInternalAction).
+            internalActions:
+              config.getOptionalBoolean('platform.quota.enabled') ?? false
+                ? {
+                    'quota:set': createQuotaSetAction({
+                      // Ancestors too, like the config API's ownershipEntityRefs:
+                      // a sub-group member who can see a project can change it.
+                      groupsOf: async userRef =>
+                        withAncestors(await memberOfRefs(userRef)),
+                      isAdmin: adminLookup,
+                      getQuota,
+                      putQuota,
+                    }),
+                  }
+                : {},
             onCreated: notify.approvalNeeded,
             onDecided: notify.decided,
             workflowGraphFor: (name, namespace) =>
