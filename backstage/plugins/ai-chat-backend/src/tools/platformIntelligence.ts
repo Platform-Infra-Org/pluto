@@ -375,7 +375,7 @@ export async function getMyAccess(client: JsonClient) {
 export async function getTeamOverview(
   client: JsonClient,
   { groupRef, scope = 'visible' }: { groupRef?: string; scope?: string } = {},
-  { quotaEnabled = true }: { quotaEnabled?: boolean } = {},
+  { quotaEnabled }: { quotaEnabled: boolean },
 ) {
   if (!['visible', 'admin'].includes(scope))
     throw Error('Invalid request scope');

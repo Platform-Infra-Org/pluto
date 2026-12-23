@@ -11,6 +11,7 @@ const turn = (userMessage: string) =>
     state: { messages: [], turns: 0 },
     userMessage,
     fetchImpl: limited,
+    quotaEnabled: false,
   });
 
 test('fallback messages follow the language of the question', async () => {

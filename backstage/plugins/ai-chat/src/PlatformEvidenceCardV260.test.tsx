@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { ConfigReader } from '@backstage/config';
 import { configApiRef } from '@backstage/core-plugin-api';
 import { TestApiProvider } from '@backstage/test-utils';
@@ -37,4 +37,32 @@ describe('PlatformEvidenceCard quota link', () => {
     renderCard(false);
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
+});
+
+it('says nothing was changed when quotas were turned off before confirming', async () => {
+  render(
+    <TestApiProvider apis={[[configApiRef, new ConfigReader({})]]}>
+      <PlatformEvidenceCard
+        view={
+          {
+            kind: 'action-preview',
+            challengeId: 'c',
+            expiresAt: '2030-01-01T00:00:00Z',
+            title: 'Set CPU',
+            details: [],
+            fields: [],
+            requestIds: [],
+            warning: 'w',
+          } as never
+        }
+        onAction={async () => {
+          throw Error('quota_disabled');
+        }}
+      />
+    </TestApiProvider>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: /confirm/i }));
+  expect(
+    await screen.findByText('Quotas are turned off. Nothing was changed.'),
+  ).toBeInTheDocument();
 });

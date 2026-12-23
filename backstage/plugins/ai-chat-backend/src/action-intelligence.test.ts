@@ -35,7 +35,7 @@ function fixture() {
 describe('human-confirmed AI actions', () => {
   it('prepares without writing, then executes exactly once for the same user/session', async () => {
     const { io } = fixture();
-    const manager = new ActionManager();
+    const manager = new ActionManager(undefined, undefined, false);
     const preview = await manager.prepare(io, {
       action: 'approve',
       requestIds: [1],
@@ -69,7 +69,7 @@ describe('human-confirmed AI actions', () => {
 
   it('rejects revoked authorization and requests outside the visible collection', async () => {
     const { io } = fixture();
-    const manager = new ActionManager();
+    const manager = new ActionManager(undefined, undefined, false);
     await expect(
       manager.prepare(io, { action: 'approve', requestIds: [999] }),
     ).rejects.toThrow('request_not_visible');
@@ -87,7 +87,7 @@ describe('human-confirmed AI actions', () => {
   it('requires a fresh confirmation when the request changes or the ticket expires', async () => {
     const { io, rows } = fixture();
     let now = 1000;
-    const manager = new ActionManager(() => now);
+    const manager = new ActionManager(() => now, undefined, false);
     const preview = await manager.prepare(io, {
       action: 'approve',
       requestIds: [1],
@@ -109,7 +109,7 @@ describe('human-confirmed AI actions', () => {
 
   it('stops bulk writes when an upstream effect is uncertain', async () => {
     const { io } = fixture();
-    const manager = new ActionManager();
+    const manager = new ActionManager(undefined, undefined, false);
     const preview = await manager.prepare(io, {
       action: 'bulk_approve',
       requestIds: [1, 2],
@@ -136,7 +136,10 @@ describe('quota actions with quotas off', () => {
     async action => {
       const { io } = fixture();
       await expect(
-        new ActionManager().prepare(io, { ...input, action }),
+        new ActionManager(undefined, undefined, false).prepare(io, {
+          ...input,
+          action,
+        }),
       ).rejects.toThrow('quota_disabled');
       expect(io.get).not.toHaveBeenCalled();
     },
@@ -159,7 +162,7 @@ describe('quota actions with quotas off', () => {
       input,
     );
     await expect(
-      new ActionManager(undefined, tickets).confirm(
+      new ActionManager(undefined, tickets, false).confirm(
         io,
         preview.challengeId,
         {},

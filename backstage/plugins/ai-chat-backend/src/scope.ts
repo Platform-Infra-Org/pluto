@@ -9,7 +9,7 @@ export type TemplateAccessCheck = (templateRef: string) => Promise<boolean>;
 export function permissionScopedMcp(
   mcp: McpClient,
   mayReadTemplate: TemplateAccessCheck,
-  quotaEnabled = false,
+  quotaEnabled: boolean,
 ): McpClient {
   async function permitted(ref: string): Promise<boolean> {
     if (

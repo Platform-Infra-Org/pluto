@@ -359,6 +359,10 @@ const actionErrors: Record<string, [string, string]> = {
     'Pluto permission required for this action.',
     'נדרשת הרשאת Pluto לפעולה.',
   ],
+  quota_disabled: [
+    'Quotas are turned off. Nothing was changed.',
+    'המכסות כבויות. לא בוצע שום שינוי.',
+  ],
   action_busy: ['Another action is in progress.', 'פעולה נוספת מתבצעת.'],
   missing_gate_field: [
     'Complete all required fields.',

@@ -700,7 +700,7 @@ export class ActionManager {
   constructor(
     private readonly now = () => Date.now(),
     private readonly tickets: TicketStore = new MemoryTicketStore(),
-    private readonly quotaEnabled = false,
+    private readonly quotaEnabled: boolean,
   ) {}
   private allow(kind: ActionKind) {
     if (quotaAction(kind) && !this.quotaEnabled) fail('quota_disabled');

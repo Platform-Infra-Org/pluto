@@ -24,8 +24,12 @@ async function modelRequest(quotaEnabled: boolean) {
     }) as typeof fetch,
   });
   const tools = sent[0].tools.map((t: any) => t.function);
+  const describe = (name: string) =>
+    tools.find((t: any) => t.name === name).description as string;
   return {
     system: sent[0].messages[0].content as string,
+    prepare: describe('prepare_platform_action'),
+    overview: describe('get_team_overview'),
     names: tools.map((t: any) => t.name) as string[],
     actions: tools.find((t: any) => t.name === 'prepare_platform_action')
       .parameters.properties.action.enum as string[],
@@ -43,6 +47,9 @@ it('gives the model no quota prompt, tool or action when quotas are off', async 
   for (const name of QUOTA_TOOLS) expect(off.names).not.toContain(name);
   expect(off.actions).not.toContain('set_cpu');
   expect(off.actions).toContain('approve');
+  expect(off.system).not.toMatch(/quota/i);
+  expect(off.prepare).not.toMatch(/quota/i);
+  expect(off.overview).not.toMatch(/quota/i);
 });
 
 it('keeps them when quotas are on', async () => {
@@ -53,6 +60,15 @@ it('keeps them when quotas are on', async () => {
     expect.arrayContaining([...QUOTA_TOOLS, 'simulate_quota_change']),
   );
   expect(on.actions).toContain('set_cpu');
+  expect(on.system).toContain('For quota changes preserve other limits.');
+  expect(on.system).toContain('For quota what-if use fresh recorded usage');
+  expect(on.system).toContain('If simulate_quota_change is available');
+  expect(on.prepare).toContain(
+    'For quota use project alias or exact name, exact location label/path or fresh quota locationIndex.',
+  );
+  expect(on.overview).toBe(
+    'Summarize verified Catalog group: visible members/resources, owner-group requests and project quota if authorized. Group G alias or exact group name. scope=admin only for admin/global request analysis, not membership permission bypass.',
+  );
 });
 
 it('does not let a quota tool call through when quotas are off', async () => {

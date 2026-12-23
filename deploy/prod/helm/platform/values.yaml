@@ -280,7 +280,7 @@ aiChat:
 # clients (Claude, IDEs) at <baseUrl>/api/mcp-actions/v1 by the same backend.
 mcp:
   name: pluto
-  description: Pluto's read-only platform tools for requests, resources, quotas and workflows.
+  description: Pluto's read-only platform tools for requests, resources and workflows.
   # Let MCP clients sign users in with OAuth through Pluto's own login (client
   # ID metadata documents). Off: the endpoint accepts only Backstage tokens.
   oauth:
