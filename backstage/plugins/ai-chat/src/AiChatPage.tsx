@@ -316,8 +316,13 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
         throw new Error(
           response.status === 410
             ? copy(
-                'This session expired. Start a new chat.',
-                'השיחה הזמנית הסתיימה. התחל שיחה חדשה.',
+                'This conversation is no longer available. Start a new chat.',
+                'השיחה כבר לא זמינה. התחילו שיחה חדשה.',
+              )
+            : response.status === 409
+            ? copy(
+                'Still answering your previous message. Try again in a moment.',
+                'עדיין עונה להודעה הקודמת. נסו שוב בעוד רגע.',
               )
             : copy(
                 `Request failed (HTTP ${response.status})`,

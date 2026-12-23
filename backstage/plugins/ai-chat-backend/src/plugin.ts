@@ -66,7 +66,12 @@ const safeSessionError = (error: unknown) => {
   return {
     status:
       code === 'SESSION_FORBIDDEN' ? 403 : code === 'SESSION_BUSY' ? 409 : 410,
-    message: 'Session unavailable; start a new chat',
+    // Busy is temporary: another message in this conversation is still being
+    // answered (possibly on the other replica). Waiting is the fix, not a new chat.
+    message:
+      code === 'SESSION_BUSY'
+        ? 'Still answering your previous message; try again in a moment'
+        : 'Session unavailable; start a new chat',
   };
 };
 const asRecord = (v: unknown): Record<string, unknown> =>
