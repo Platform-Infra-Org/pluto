@@ -424,6 +424,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../how-to/cleanup-registry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Clean up orphaned resources
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../how-to/add-a-dynamic-select-field/" class="md-nav__link">
         
   
@@ -544,6 +572,34 @@
     
   
     Pause the platform
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-to/set-up-the-ai-assistant/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Set up the AI assistant
   
 
     
@@ -1074,6 +1130,17 @@
     <span class="md-ellipsis">
       
         platform.requests.retention
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#aichat" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        aiChat
       
     </span>
   </a>
@@ -1678,6 +1745,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#aichat" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        aiChat
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#appextensions" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1750,9 +1828,10 @@
 <span class="w">    </span><span class="nt">favicon</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/branding/tab.png</span><span class="w">   </span><span class="c1"># optional: pins the tab icon instead of generating it</span>
 </code></pre></div></td></tr></table></div>
 <p>Both optional and both frontend-visible. Same-origin only (<code>img-src 'self'
-data:</code>). Unset <code>mark</code> falls back to the built-in glyph. Unset <code>favicon</code>, the tab
-icon is generated from whichever glyph applies — configured or built-in — over
-the picked accent colour, and follows the colour picker. See
+data:</code>). Unset <code>mark</code> falls back to the built-in app icon, Pluto with Hades'
+bident. Unset <code>favicon</code>, the tab icon is generated from whichever mark applies —
+configured or built-in — over the picked accent colour, and follows the colour
+picker. See
 <strong><a href="../../how-to/rebrand-the-portal/">Change the logo, favicon and title</a></strong>.</p>
 <h3 id="appbrandingtemplateheaders"><code>app.branding.templateHeaders</code><a class="headerlink" href="#appbrandingtemplateheaders" title="Permanent link">&para;</a></h3>
 <div class="language-yaml highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1</span>
@@ -1977,6 +2056,74 @@ CORS, CSP and bucket-lifecycle requirements this needs on the S3 side.</p>
 <p>Any window may be <code>0</code> to keep that state forever. <code>APPROVED</code> and <code>IN_PROGRESS</code>
 are never deleted regardless of configuration. See
 <strong><a href="../../explanation/request-lifecycle/">the request lifecycle</a></strong>.</p>
+<h2 id="aichat"><code>aiChat</code><a class="headerlink" href="#aichat" title="Permanent link">&para;</a></h2>
+<p>The AI assistant (<code>ai-chat-backend</code>). Backend-only; <code>apiKey</code> is a secret.</p>
+<div class="language-yaml highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"> 1</span>
+<span class="normal"> 2</span>
+<span class="normal"> 3</span>
+<span class="normal"> 4</span>
+<span class="normal"> 5</span>
+<span class="normal"> 6</span>
+<span class="normal"> 7</span>
+<span class="normal"> 8</span>
+<span class="normal"> 9</span>
+<span class="normal">10</span>
+<span class="normal">11</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nt">aiChat</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">model</span><span class="p">:</span><span class="w">                       </span><span class="c1"># the chat is off unless url and name are set</span>
+<span class="w">    </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${AI_CHAT_MODEL_URL}</span><span class="w">  </span><span class="c1"># an OpenAI-compatible chat-completions URL</span>
+<span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${AI_CHAT_MODEL}</span><span class="w">     </span><span class="c1"># the model id the endpoint expects</span>
+<span class="w">    </span><span class="nt">apiKey</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${AI_CHAT_API_KEY}</span><span class="w"> </span><span class="c1"># only if the endpoint needs one</span>
+<span class="w">  </span><span class="nt">history</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">retentionDays</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span><span class="w">            </span><span class="c1"># must be above 0</span>
+<span class="w">    </span><span class="nt">maxConversationsPerUser</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">50</span><span class="w">  </span><span class="c1"># one more deletes their oldest</span>
+<span class="w">  </span><span class="nt">tools</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">proxyAllowlist</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">&#39;/demo-options/&#39;</span><span class="p p-Indicator">]</span><span class="w">  </span><span class="c1"># each must start and end with /</span>
+<span class="w">    </span><span class="nt">diagnosticsDeepRead</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+</code></pre></div></td></tr></table></div>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Default</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>model.url</code>, <code>model.name</code></td>
+<td>unset</td>
+<td>The model endpoint. Either one unset keeps the chat off.</td>
+</tr>
+<tr>
+<td><code>model.apiKey</code></td>
+<td>unset</td>
+<td>Bearer token for the endpoint.</td>
+</tr>
+<tr>
+<td><code>history.retentionDays</code></td>
+<td>30</td>
+<td>Days a saved conversation is kept after its last use.</td>
+</tr>
+<tr>
+<td><code>history.maxConversationsPerUser</code></td>
+<td>50</td>
+<td>Newest conversations kept per user. Each is also capped at 256 KB.</td>
+</tr>
+<tr>
+<td><code>tools.proxyAllowlist</code></td>
+<td><code>['/demo-options/']</code></td>
+<td>Proxy path prefixes a template's DynamicSelect may be resolved through.</td>
+</tr>
+<tr>
+<td><code>tools.diagnosticsDeepRead</code></td>
+<td><code>false</code></td>
+<td>Lets failure diagnosis read the request and workflow details, after confirming the request is the caller's own.</td>
+</tr>
+</tbody>
+</table>
+<p>Turning the chat on or off is an admin setting in the app, not config. Which
+plugins' actions MCP lists is <code>backend.actions.pluginSources</code> (<code>auth</code> and
+<code>ai-chat</code>). See <strong><a href="../../how-to/set-up-the-ai-assistant/">Set up the AI assistant</a></strong>.</p>
 <h2 id="appextensions"><code>app.extensions</code><a class="headerlink" href="#appextensions" title="Permanent link">&para;</a></h2>
 <p>Backstage's own extensions are configured here, by id. Two this suite sets:</p>
 <div class="language-yaml highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"> 1</span>
