@@ -42,6 +42,7 @@ platform:
       - standingRequests
       - pendingApprovals
       - favouriteTemplates
+      - pluto
     maxItems: 8
 ```
 
@@ -57,7 +58,7 @@ That includes new cards after an upgrade: add the key or it will not appear.
 | `awaitingCleanup` | a prominent notice for cleanup requests pending approval |
 | `recentlyVisited` | pages you opened, newest first (5) |
 | `favouriteTemplates` | up to 6 starred templates under **Requests → My requests** |
-| `pluto` | decorative planet |
+| `pluto` | decorative planet in the Requests card |
 
 Cards follow the configured order in a responsive grid. The **Requests** card
 sits below the greeting and project memberships. The cleanup notice spans the full width above the request

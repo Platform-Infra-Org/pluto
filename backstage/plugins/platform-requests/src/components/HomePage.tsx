@@ -15,7 +15,7 @@ import {
   Card,
   CardHeader,
   CardBody,
-  PlutoMark,
+  PlutoHomeIllustration,
   PixelStar,
   usePlutoLanguage,
   usePlatformDataRevision,
@@ -523,6 +523,7 @@ export function HomePage() {
     'standingRequests',
     'pendingApprovals',
     'favouriteTemplates',
+    'pluto',
   ];
   const maxItems = home?.getOptionalNumber('maxItems') ?? 8;
   const joinProjectUrl =
@@ -568,9 +569,11 @@ export function HomePage() {
           <li>{t('Submit and track it in Requests')}</li>
         </ol>
       </details>
-      <div className="sc-home-planet" aria-hidden="true">
-        <PlutoMark decorative />
-      </div>
+      {sections.includes('pluto') && (
+        <div className="sc-home-planet">
+          <PlutoHomeIllustration />
+        </div>
+      )}
     </>
   );
 
@@ -641,9 +644,6 @@ export function HomePage() {
               // 5, not maxItems: a longer list stops being "recent".
               return <RecentlyVisited key={s} max={5} />;
             case 'favouriteTemplates':
-              return null;
-            case 'pluto':
-              // Older configurations place the mark in the lower grid.
               return null;
             default:
               return null;

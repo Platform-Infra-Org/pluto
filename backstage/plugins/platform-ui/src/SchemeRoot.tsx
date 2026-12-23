@@ -6,7 +6,11 @@ import {
   useRef,
   useState,
 } from 'react';
-import { appThemeApiRef, configApiRef, useApi } from '@backstage/core-plugin-api';
+import {
+  appThemeApiRef,
+  configApiRef,
+  useApi,
+} from '@backstage/core-plugin-api';
 import { SHADCN_CSS } from './styles';
 import { BRAND_DEFS } from './brands';
 import {
@@ -17,8 +21,7 @@ import {
   Sprite,
   TOKKURI_VESSEL,
 } from './sprites';
-import { BIDENT_PATH } from './PlutoMark';
-import { PLUTO_PHOTO } from './plutoPhoto';
+import { PLUTO_ICON_SRC } from './PlutoMark';
 import { PixelPotion, PixelStar } from './components';
 import { templateHeaderCss } from './templateHeaders';
 import { listenForKonami } from './konami';
@@ -234,7 +237,8 @@ let branding: {
   defaultScheme?: string;
 } = {};
 
-const defaultScheme = (): Scheme => resolveDefaultScheme(branding.defaultScheme);
+const defaultScheme = (): Scheme =>
+  resolveDefaultScheme(branding.defaultScheme);
 
 /**
  * Images bundled from packages/app/src/branding, keyed by subfolder. The app
@@ -296,7 +300,13 @@ function drawTile(g: CanvasRenderingContext2D, accentHsl: string) {
   const fill = () => {
     if (typeof g.roundRect === 'function') {
       g.beginPath();
-      g.roundRect(0, 0, ICON_SIZE, ICON_SIZE, Math.round(ICON_SIZE * ICON_RADIUS));
+      g.roundRect(
+        0,
+        0,
+        ICON_SIZE,
+        ICON_SIZE,
+        Math.round(ICON_SIZE * ICON_RADIUS),
+      );
       g.fill();
     } else {
       g.fillRect(0, 0, ICON_SIZE, ICON_SIZE); // jsdom, and Safari before 16.4
@@ -330,10 +340,13 @@ function cardHsl(): string {
  *
  * `app.branding.favicon` pins a fixed icon and wins outright. Otherwise the tile
  * is drawn in the picked accent and either the configured `app.branding.mark`
- * image or — by default — Pluto with the bident is drawn on top. The static icons
+ * image or the default sculpted Pluto artwork is drawn on top. The static icons
  * in `packages/app/public` remain the pre-JavaScript first paint.
  */
-function updateFavicon(accentHsl: string, haloHsl: string) {
+let faviconGeneration = 0;
+
+function updateFavicon(accentHsl: string) {
+  const generation = ++faviconGeneration;
   // EVERY icon link, not just the first. The Backstage index.html declares
   // three (`icon` -> favicon.ico, plus sized 16x16 and 32x32 PNGs) and a
   // `shortcut icon`. A browser picks by `sizes`, so an explicitly sized
@@ -356,6 +369,7 @@ function updateFavicon(accentHsl: string, haloHsl: string) {
   if (!g) return;
 
   const publish = () => {
+    if (generation !== faviconGeneration) return;
     try {
       setHref(canvas.toDataURL('image/png'));
     } catch {
@@ -382,29 +396,25 @@ function updateFavicon(accentHsl: string, haloHsl: string) {
     return;
   }
 
-  // Default: Pluto and the bident, as the sidebar draws them (PlutoIcon).
-  // The photo is a data URL, so the canvas is never tainted.
+  // Match the CSS luminosity blend used by the in-app artwork. Keep a
+  // narrow accent frame and clip the source's white outer corners.
   const photo = new Image();
   photo.onload = () => {
     drawTile(g, accentHsl);
-    const box = ICON_SIZE - ICON_INSET * 2;
-    g.imageSmoothingEnabled = false; // the same chunky grid as in the app
-    g.drawImage(photo, ICON_INSET, ICON_INSET, box, box);
+    const inset = Math.round(ICON_SIZE * 0.04);
+    const box = ICON_SIZE - inset * 2;
     g.save();
-    g.translate(ICON_INSET, ICON_INSET);
-    g.scale(box / 120, box / 120);
-    const bident = new Path2D(BIDENT_PATH);
-    // The dark keyline first, under the fill, as .sc-pluto-glyph does.
-    g.lineJoin = 'round';
-    g.lineWidth = 6;
-    g.strokeStyle = `hsl(${haloHsl})`;
-    g.stroke(bident);
-    g.fillStyle = `hsl(${accentHsl})`;
-    g.fill(bident);
+    if (typeof g.roundRect === 'function') {
+      g.beginPath();
+      g.roundRect(inset, inset, box, box, Math.round(box * 0.2));
+      g.clip();
+    }
+    g.globalCompositeOperation = 'luminosity';
+    g.drawImage(photo, inset, inset, box, box);
     g.restore();
     publish();
   };
-  photo.src = PLUTO_PHOTO;
+  photo.src = PLUTO_ICON_SRC;
 }
 
 function ensureStyle(id: string, css: string) {
@@ -473,10 +483,7 @@ export function applyScheme(scheme?: string) {
   // computed value is what keeps the tab icon in step with the page — the
   // same reason cardHsl() reads computed style rather than a constant.
   const root = getComputedStyle(document.documentElement);
-  updateFavicon(
-    root.getPropertyValue('--sc-primary').trim() || s.hsl,
-    root.getPropertyValue('--sc-bg').trim() || s.fg,
-  );
+  updateFavicon(root.getPropertyValue('--sc-primary').trim() || s.hsl);
 }
 
 // The event a scheme pick is broadcast on, so every mounted SchemePicker

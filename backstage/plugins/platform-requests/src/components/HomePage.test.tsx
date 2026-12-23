@@ -8,12 +8,14 @@ import { TestApiProvider } from '@backstage/test-utils';
 import { MemoryRouter } from 'react-router-dom';
 import { requestsApiRef } from '../api';
 import { HomePage } from './HomePage';
+import { PLUTO_ICON_SRC } from '@internal/plugin-platform-ui';
 
 function renderHome(
   ownershipEntityRefs?: string[],
   configureOnboarding = true,
   showCleanup = false,
   showWorkCards = false,
+  showPluto = false,
 ) {
   const entities: Record<string, unknown> = {
     'user:default/gaia': {
@@ -52,6 +54,7 @@ function renderHome(
                 home: {
                   sections: [
                     'quickActions',
+                    ...(showPluto ? ['pluto'] : []),
                     ...(showWorkCards
                       ? [
                           'standingRequests',
@@ -269,4 +272,16 @@ it('keeps the request links visible and expands the guide when requested', () =>
   expect(
     screen.getByRole('link', { name: 'View your requests' }),
   ).toHaveAttribute('href', '/requests');
+});
+
+it('keeps the original decorative Pluto photograph and bident in the request card', async () => {
+  renderHome(['user:default/gaia'], true, false, false, true);
+  await screen.findByRole('heading', { name: 'Hi גאיה' });
+  const tile = document.querySelector('.sc-home-planet .sc-pluto-home');
+  expect(tile).toHaveAttribute('aria-hidden', 'true');
+  const photo = tile?.querySelector('img.sc-pluto-disc');
+  expect(photo?.getAttribute('src')).toMatch(/^data:image\/png;base64,/);
+  expect(photo).not.toHaveAttribute('src', PLUTO_ICON_SRC);
+  expect(photo).toHaveAttribute('alt', '');
+  expect(tile?.querySelector('svg.sc-pluto-glyph path')).not.toBeNull();
 });

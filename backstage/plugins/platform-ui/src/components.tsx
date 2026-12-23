@@ -221,8 +221,8 @@ export function EmptyState({
  * image keeps its own colors where it is opaque, and its transparent areas
  * show the tile, which follows the color picker.
  *
- * Without that config it is Pluto with Hades' bident (`PlutoIcon`), the same
- * mark as the home page's Pluto tile; the bident follows the picked colour.
+ * Without that config the sculpted Pluto image is tinted by the active
+ * palette inside the shared brand tile.
  *
  * See TechDocs → How-to → *Change the logo, favicon and title*.
  */

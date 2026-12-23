@@ -12,8 +12,7 @@ app:
 ```
 
 Both optional and both frontend-visible. Same-origin only (`img-src 'self'
-data:`). Unset `mark` falls back to the built-in app icon, Pluto with Hades'
-bident. Unset `favicon`, the tab icon is generated from whichever mark applies —
+data:`). Unset `mark` falls back to the built-in sculpted Pluto app icon, tinted by the selected palette. Unset `favicon`, the tab icon is generated from whichever mark applies —
 configured or built-in — over the picked accent colour, and follows the colour
 picker. See
 **[Change the logo, favicon and title](../how-to/rebrand-the-portal.md)**.
