@@ -19,9 +19,7 @@ describe('PlutoMark', () => {
   });
 
   it('is announced where it illustrates, and silent where it decorates', () => {
-    // On the maintenance page it is the illustration for the message beside
-    // it; in the home page's spare cell it says nothing a screen reader
-    // needs, and an "image: Pluto" announcement there is pure noise.
+    // Keep the larger brand illustration accessible when it has meaning.
     const named = render(<PlutoMark />).container.querySelector('img');
     expect(named).toHaveAttribute('alt', 'Pluto');
     expect(named).not.toHaveAttribute('aria-hidden');

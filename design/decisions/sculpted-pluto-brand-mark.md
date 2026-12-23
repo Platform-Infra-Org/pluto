@@ -8,7 +8,7 @@ Use the supplied sculpted Pluto artwork as the default app mark. The shared logo
 
 - Atom: `PlutoIcon` and `PlutoMark` share one local artwork source. The artwork uses the existing primary color, radius and tile geometry.
 - Molecules and organisms: the shared `PlatformMark` supplies the sidebar brand, sign-in card and assistant brand tiles, including assistant avatars.
-- Templates and pages: Home and maintenance use the larger branded illustration. Settings continues to control the existing palette and appearance modes across routes.
+- Templates and pages: Home keeps the original photographic illustration and animated bident. Maintenance uses the larger sculpted branded illustration. Settings continues to control the existing palette and appearance modes across routes.
 
 The existing configurable brand mark and fixed favicon remain supported for deployments with their own identity. The mark is decorative when adjacent text names the app. The larger illustration retains its existing accessible name when needed.
 
@@ -23,3 +23,7 @@ TypeScript and the focused branding, theme, sign-in, navigation and assistant te
 The default mark now embeds a 384px copy of the supplied PNG in the frontend bundle. The shipped favicon files and full-resolution artwork remain available as public assets. The shared runtime mark and generated tab icon no longer depend on `/branding/sculpted-pluto.png` being served from a deployment's site root. The application's existing CSP permits the embedded PNG.
 
 Verification: TypeScript, 122 focused tests, and the production frontend build passed. The production JavaScript contains the exact embedded PNG. The local sidebar and assistant image elements decoded the embedded 384px image successfully.
+
+## Home illustration
+
+Keep the existing New Horizons photograph, pixelated treatment, scanlines and animated bident in the optional `pluto` Home section. The decorative illustration uses its original geometry and theme tokens. The independent sculpted mark remains the default for every app icon and the maintenance illustration.

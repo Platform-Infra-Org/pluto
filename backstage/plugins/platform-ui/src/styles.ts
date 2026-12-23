@@ -2634,6 +2634,27 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .sc-nav-mark, .sc-login-mark, .platform-ai-brand-tile { isolation: isolate; }
 .sc-nav-mark img.sc-pluto-icon, .sc-login-mark img.sc-pluto-icon,
 .platform-ai-brand-tile img.sc-pluto-icon { width: calc(100% - 2px); height: calc(100% - 2px); }
+/* Pluto. A photograph keeps colours of its own — it is a photograph's
+   subject, not a themed surface — but everything laid over it answers to the
+   scheme. image-rendering: pixelated is what makes a real photo belong in an
+   8-bit interface: the 72px source is drawn back up on the same chunky grid
+   the sprites live on, so no rule has to fake a texture. */
+.sc-pluto-home { position: relative; width: 168px; height: 168px; flex: 0 0 auto; }
+.sc-pluto-home .sc-pluto-disc { width: 100%; height: 100%; display: block;
+  image-rendering: pixelated; }
+/* Keep the scanline layer clipped to
+   the disc. Texture, not motion, so it survives reduced-motion. */
+.sc-pluto-home::after { content: ''; position: absolute; inset: 0; border-radius: 50%;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg,
+    hsl(var(--sc-fg) / .05) 0 1px, transparent 1px 3px); }
+.sc-pluto-glyph { position: absolute; inset: 0; width: 100%; height: 100%;
+  fill: hsl(var(--sc-primary));
+  /* A hairline keyline, not the 2.5 the blockier fork carried: these blades
+     taper to nothing, and a fat outline blunts the tips into blobs. The halo
+     is what actually separates the mark from the photograph behind it. */
+  stroke: hsl(var(--sc-bg)); stroke-width: 1.2; stroke-linejoin: round;
+  filter: drop-shadow(0 0 3px hsl(var(--sc-bg) / .85)); }
 /* The home page's decorative cell: no card, no edge, no ground. The planet
    floats in the grid the way the scanline layer floats over the page —
    ornament that the layout flows around rather than a panel holding content.
@@ -3547,6 +3568,7 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
   .sc-empty .sc-state-ic { animation: sc-bob 1.2s steps(2) infinite; }
   /* Slower and gentler than the empty-state bob: this one is a planet
      drifting, not a sprite hopping. steps(), like everything else here. */
+  .sc-pluto-glyph { animation: sc-bob 3.2s steps(4) infinite; }
   .sc-press-start { animation: sc-caret 1s steps(1) infinite; }
   .sc-qs-box::after { animation: sc-caret 1s steps(1) infinite; }
 
