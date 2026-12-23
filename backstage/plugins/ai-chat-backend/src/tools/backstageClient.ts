@@ -68,7 +68,7 @@ function dotted(values: Json, prefix = '', depth = 0): [string, Json][] {
 
 export class BackstageClient implements JsonClient {
   private readonly transport: Transport;
-  private readonly optionCache: OptionCache;
+  readonly optionCache: OptionCache;
   /** Unset: any proxy path a visible template declares. */
   readonly allowedProxyPrefixes?: string[];
 

@@ -141,7 +141,7 @@ const firstDefault = (spec: FieldSpec) =>
 
 /** Only `type: string` (or none) and labels: nothing to choose or check here. */
 const TRIVIAL = new Set(['type', 'title', 'description', 'default']);
-const needsForm = (spec: FieldSpec, kind: FieldKind) =>
+const unfillable = (spec: FieldSpec, kind: FieldKind) =>
   spec.uiField === '__unevaluable__' ||
   (kind === 'unknown' &&
     spec.declarations.every(
@@ -149,6 +149,16 @@ const needsForm = (spec: FieldSpec, kind: FieldKind) =>
         [undefined, 'string', 'object', 'array'].includes(d.type as string) &&
         Object.keys(d).every(k => TRIVIAL.has(k) || k.startsWith('ui:')),
     ));
+
+/** Secrets, files and controls the chat can't drive. */
+export const needsForm = (spec: FieldSpec, kind: FieldKind) =>
+  isHidden(kind) || unfillable(spec, kind);
+
+/** A sensitive field is named by its path: its title may quote the value. */
+export const shownTitle = (spec: FieldSpec) =>
+  spec.declarations.some(d => sensitiveField(spec.path, d))
+    ? spec.path.slice(spec.path.lastIndexOf('.') + 1)
+    : spec.title;
 
 async function view(
   spec: FieldSpec,
@@ -160,13 +170,10 @@ async function view(
   const handler = handlerFor(spec, { quotaEnabled });
   const kind = handler.kind(spec);
   const present = has(values, spec.path);
-  const sensitive = spec.declarations.some(d => sensitiveField(spec.path, d));
   const base = {
     path: spec.path,
     page: spec.page,
-    title: sensitive
-      ? spec.path.slice(spec.path.lastIndexOf('.') + 1)
-      : spec.title,
+    title: shownTitle(spec),
     kind,
     ...(present ? { value: values[spec.path] } : {}),
   };
@@ -186,7 +193,7 @@ async function view(
   if (unset.length && (present || spec.required)) return waiting(unset);
   if (!present) {
     if (!spec.required) return as('optional');
-    if (isHidden(kind) || needsForm(spec, kind))
+    if (needsForm(spec, kind))
       return as('needs-form', { reason: reason(lang, 'useForm') });
     // ponytail: only these say why they can't be chosen; probing every
     // catalog picker would page through the catalog on each edit.
@@ -289,7 +296,7 @@ export async function updateDraft({
         cleared.add(path);
         if (!fromForm) refused.set(path, reason(lang, 'useForm'));
       }
-    } else if (!fromForm && needsForm(specs.get(path)!, kindOf(path))) {
+    } else if (!fromForm && unfillable(specs.get(path)!, kindOf(path))) {
       // Its own control decides what a valid value is; the chat would guess.
       cleared.add(path);
       refused.set(path, reason(lang, 'useForm'));
