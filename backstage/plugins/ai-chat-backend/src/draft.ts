@@ -1,6 +1,7 @@
 /** Deterministic, read-only request draft. The model proposes edits; the server validates them. */
 import type { McpClient } from './agent';
 import { draftRefAllowed, sensitiveField } from './draft-policy';
+import { assertPath, MAX_DEPTH, MAX_FIELDS, MAX_STEPS } from './fields/form';
 
 export type DraftValue = string | number | boolean;
 export type DraftValues = Record<string, DraftValue>;
@@ -25,8 +26,6 @@ export type RequestDraft = {
   checkedAt: string;
 };
 
-const SAFE_PATH = /^[a-zA-Z_][a-zA-Z0-9_-]*(\.[a-zA-Z_][a-zA-Z0-9_-]*)*$/;
-const DANGEROUS_SEGMENTS = new Set(['__proto__', 'prototype', 'constructor']);
 const isObject = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value);
 const asObject = (value: unknown): Record<string, unknown> =>
@@ -39,16 +38,6 @@ const isScalar = (v: unknown): v is DraftValue =>
   (typeof v === 'number' && Number.isFinite(v));
 const hasOwn = (value: Record<string, unknown>, key: string) =>
   Object.prototype.hasOwnProperty.call(value, key);
-
-function assertPath(path: string) {
-  if (
-    path.length > 200 ||
-    !SAFE_PATH.test(path) ||
-    path.split('.').some(p => DANGEROUS_SEGMENTS.has(p))
-  ) {
-    throw new Error('Invalid field path');
-  }
-}
 
 export type FieldDescriptor = {
   path: string;
@@ -95,7 +84,7 @@ export function describeFields(
   schema: Record<string, unknown>,
 ): FieldDescriptor[] {
   const steps = asArray(schema.steps);
-  if (!steps.length || steps.length > 20)
+  if (!steps.length || steps.length > MAX_STEPS)
     throw new Error('Invalid template schema');
   const fields: FieldDescriptor[] = [];
   const visited = new Set<string>();
@@ -106,10 +95,10 @@ export function describeFields(
     parentRequired: boolean,
     depth: number,
   ) => {
-    if (depth > 8 || fields.length >= 250)
+    if (depth > MAX_DEPTH || fields.length >= MAX_FIELDS)
       throw new Error('Form is too complex for draft preview');
     for (const [name, untrusted] of Object.entries(properties)) {
-      if (fields.length >= 250)
+      if (fields.length >= MAX_FIELDS)
         throw new Error('Form contains too many fields');
       const path = prefix ? `${prefix}.${name}` : name;
       assertPath(path);
