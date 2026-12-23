@@ -304,7 +304,10 @@ export async function createRouter(
         'Cleanup registry status requires admin access',
       );
     res.json(
-      options.cleanupRegistry?.status() ?? { enabled: false, entries: [] },
+      (await options.cleanupRegistry?.sharedStatus()) ?? {
+        enabled: false,
+        entries: [],
+      },
     );
   });
 
@@ -1024,14 +1027,15 @@ export async function createRouter(
         }
       }
       const groupSet = new Set(groups);
-      const { nextState, approval } = applyDecision(request, actor, decision, {
-        note: parsed.data.note,
-        isAdmin,
-        approverInGroup: group => groupSet.has(group),
-      });
-
-      await store.addApproval(request.id, approval);
-      await store.setState(request.id, nextState);
+      // Decided on the row as it is under the store's lock, not on `request`
+      // read above: a concurrent decision may have landed in between.
+      const { nextState } = await store.recordDecision(request.id, current =>
+        applyDecision({ ...request, ...current }, actor, decision, {
+          note: parsed.data.note,
+          isAdmin,
+          approverInGroup: group => groupSet.has(group),
+        }),
+      );
 
       if (nextState === 'APPROVED' && request.internalAction) {
         // No workflow: the handler is the whole job, so it lands terminal here

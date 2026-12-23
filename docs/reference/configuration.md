@@ -12,9 +12,10 @@ app:
 ```
 
 Both optional and both frontend-visible. Same-origin only (`img-src 'self'
-data:`). Unset `mark` falls back to the built-in glyph. Unset `favicon`, the tab
-icon is generated from whichever glyph applies — configured or built-in — over
-the picked accent colour, and follows the colour picker. See
+data:`). Unset `mark` falls back to the built-in app icon, Pluto with Hades'
+bident. Unset `favicon`, the tab icon is generated from whichever mark applies —
+configured or built-in — over the picked accent colour, and follows the colour
+picker. See
 **[Change the logo, favicon and title](../how-to/rebrand-the-portal.md)**.
 
 ### `app.branding.templateHeaders`
@@ -237,6 +238,37 @@ platform:
 Any window may be `0` to keep that state forever. `APPROVED` and `IN_PROGRESS`
 are never deleted regardless of configuration. See
 **[the request lifecycle](../explanation/request-lifecycle.md)**.
+
+## `aiChat`
+
+The AI assistant (`ai-chat-backend`). Backend-only; `apiKey` is a secret.
+
+```yaml
+aiChat:
+  model:                       # the chat is off unless url and name are set
+    url: ${AI_CHAT_MODEL_URL}  # an OpenAI-compatible chat-completions URL
+    name: ${AI_CHAT_MODEL}     # the model id the endpoint expects
+    apiKey: ${AI_CHAT_API_KEY} # only if the endpoint needs one
+  history:
+    retentionDays: 30            # must be above 0
+    maxConversationsPerUser: 50  # one more deletes their oldest
+  tools:
+    proxyAllowlist: ['/demo-options/']  # each must start and end with /
+    diagnosticsDeepRead: false
+```
+
+| Key | Default | What it does |
+|---|---|---|
+| `model.url`, `model.name` | unset | The model endpoint. Either one unset keeps the chat off. |
+| `model.apiKey` | unset | Bearer token for the endpoint. |
+| `history.retentionDays` | 30 | Days a saved conversation is kept after its last use. |
+| `history.maxConversationsPerUser` | 50 | Newest conversations kept per user. Each is also capped at 256 KB. |
+| `tools.proxyAllowlist` | `['/demo-options/']` | Proxy path prefixes a template's DynamicSelect may be resolved through. |
+| `tools.diagnosticsDeepRead` | `false` | Lets failure diagnosis read the request and workflow details, after confirming the request is the caller's own. |
+
+Turning the chat on or off is an admin setting in the app, not config. Which
+plugins' actions MCP lists is `backend.actions.pluginSources` (`auth` and
+`ai-chat`). See **[Set up the AI assistant](../how-to/set-up-the-ai-assistant.md)**.
 
 ## `app.extensions`
 

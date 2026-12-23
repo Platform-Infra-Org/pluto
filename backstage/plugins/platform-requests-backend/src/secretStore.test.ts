@@ -90,8 +90,9 @@ describe('KubernetesSecretStore', () => {
     const api = mockApi({
       listNamespacedSecret: jest.fn().mockResolvedValue({
         items: [
-          secret('active', '10', 60_000), // request still active -> keep
-          secret('orphan', '11', 60_000), // request not active -> delete
+          secret('active', '10', 10 * 60_000), // request still active -> keep
+          secret('orphan', '11', 10 * 60_000), // request not active -> delete
+          secret('fresh', '14', 60_000), // not active but just made -> keep
           secret('old', '12', 48 * 3600_000), // active but expired -> delete
           secret('kept', '13', 48 * 3600_000, true), // keep label -> ignore
         ],
@@ -114,6 +115,7 @@ describe('the sweep active set', () => {
   // The states the poller's sweep task feeds into activeRequestIds, and one
   // request in each: a Secret survives iff its request's state is in the set.
   const requests: { id: number; state: RequestState }[] = [
+    { id: 0, state: 'APPROVED' },
     { id: 1, state: 'IN_PROGRESS' },
     { id: 2, state: 'AWAITING_INPUT' },
     { id: 3, state: 'FAILED' },
@@ -158,7 +160,8 @@ describe('the sweep active set', () => {
   it('keeps the Secret of a request whose workflow may still need it', async () => {
     // AWAITING_INPUT: suspended at a gate, the resumed step still mounts it.
     // FAILED: the workflow may still exist and be retried by an operator.
-    expect(await sweepWithAge(60_000)).toEqual([
+    // APPROVED: the Secret is created just before the workflow is submitted.
+    expect(await sweepWithAge(10 * 60_000)).toEqual([
       'secret-EXPIRED',
       'secret-REJECTED',
       'secret-SUCCEEDED',
@@ -167,6 +170,7 @@ describe('the sweep active set', () => {
 
   it('still sweeps on age, whatever the state — the backstop is untouched', async () => {
     expect(await sweepWithAge(48 * 3600_000)).toEqual([
+      'secret-APPROVED',
       'secret-AWAITING_INPUT',
       'secret-EXPIRED',
       'secret-FAILED',

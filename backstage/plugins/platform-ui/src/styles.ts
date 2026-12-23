@@ -802,6 +802,9 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
   box-sizing: border-box;
 }
 .MuiSelect-select { padding-block: 8px !important; padding-inline: 10px 36px !important; }
+/* Backstage's own select draws its border on this box: without border-box it
+   comes to 24 + 16 + 2 = 42px instead of the 40px control height. */
+.MuiSelect-select.MuiInputBase-input:not(.MuiOutlinedInput-input) { box-sizing: border-box !important; height: var(--sc-button-height); padding-block: 7px !important; }
 .MuiSelect-icon,
 .MuiInputBase-root:has(> .MuiSelect-select) > svg {
   inset-inline-start: auto !important;
@@ -931,7 +934,8 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
    does. */
 .MuiToggleButton-root {
   min-height: var(--sc-button-compact-height);
-  padding: 2px 12px;
+  /* !important: MUI's own 11px padding otherwise wins, making it 42px. */
+  padding: 2px 8px !important;
   border: var(--sc-border-w) solid hsl(var(--sc-border)) !important;
   border-radius: var(--sc-radius-sm) !important;
   background: hsl(var(--sc-card)) !important;
@@ -942,6 +946,8 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
   text-transform: none !important;
   box-shadow: var(--sc-button-secondary-shadow) !important;
 }
+/* The theme choices carry a 31px icon, so they take the default height. */
+.sc-user-settings .MuiToggleButton-root { min-height: var(--sc-button-height); }
 .MuiToggleButtonGroup-root { display: inline-flex; flex-wrap: wrap; gap: 8px; border: 0; margin: 0 !important; }
 .MuiToggleButton-root:hover { background: hsl(var(--sc-accent)) !important; }
 .MuiToggleButton-root:focus-visible {
@@ -959,6 +965,15 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .MuiToggleButton-root.Mui-selected:hover,
 .MuiToggleButton-root.MuiToggleButton-selected:hover { background-color: hsl(var(--sc-primary) / .9) !important; }
 .MuiSwitch-colorPrimary.Mui-checked { color: hsl(var(--sc-primary)) !important; }
+/* The default keyboard ring for anything focusable that has no rule of its own:
+   the design system's 2px ring with 2px offset instead of the browser's.
+   :where() keeps it at zero specificity, so every component rule still wins. */
+:where(a, button, summary, input, select, textarea, [tabindex], [role="button"], [role="tab"], .sc-table-wrap, .MuiStepper-root):focus-visible {
+  outline: 2px solid hsl(var(--sc-ring)); outline-offset: 2px; }
+/* Keyboard focus on MUI Select and Switch: the select is a focusable div and
+   the switch's real input is invisible, so neither shows a ring by default. */
+.MuiSelect-select:focus-visible,
+.MuiSwitch-switchBase.Mui-focusVisible { outline: 2px solid hsl(var(--sc-ring)) !important; outline-offset: 2px; }
 .MuiCheckbox-colorPrimary.Mui-checked, .MuiRadio-colorPrimary.Mui-checked { color: hsl(var(--sc-primary)) !important; }
 .MuiChip-root { border-radius: var(--sc-radius) !important; }
 /* ===== Graphs =====
@@ -1080,6 +1095,8 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
   overflow-wrap: anywhere;
 }
 .react-flow__controls { box-shadow: none !important; }
+/* Graph controls on the compact button height (48px on coarse pointers). */
+.react-flow__controls-button { width: var(--sc-button-compact-height) !important; height: var(--sc-button-compact-height) !important; }
 .react-flow__controls button { background: #17171f !important; border-color: #32303e !important; }
 .react-flow__controls button svg, .react-flow__controls-button svg { fill: #e7e7ef !important; }
 .react-flow__attribution { display: none !important; }
@@ -1624,7 +1641,9 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
   border: 1px solid hsl(var(--sc-primary) / .3);
   border-radius: 50%;
   background: hsl(var(--sc-primary) / .09);
-  color: hsl(var(--sc-primary));
+  /* Text colour, not the accent: accent digits on an accent tint fell below
+     4.5:1 and would vary with the picked palette. The circle keeps the accent. */
+  color: hsl(var(--sc-fg));
   font-size: var(--sc-type-control-size);
   font-weight: var(--sc-font-weight-bold);
   font-variant-numeric: tabular-nums;
@@ -1710,8 +1729,8 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .sc-home-grid > * { min-width: 0; }
 .sc-home-owned { grid-column: 1 / -1; }
 .sc .sc-request-create {
-  min-height: 44px;
-  padding-inline: 18px;
+  min-height: var(--sc-button-height);
+  padding-inline: var(--sc-space-4);
   font-weight: var(--sc-font-weight-strong);
 }
 .sc .sc-request-create { gap: 8px; }
@@ -1878,9 +1897,12 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .sc-route-create label[data-shrink="false"] + [class*="MuiInputBase-formControl"] [class*="MuiInputBase-input"]::placeholder {
   opacity: 0.5 !important;
 }
+/* The same 2px ring as .sc-input, not a faint glow. */
 .sc-route-create [class*="MuiInput-root"].Mui-focused {
   border-color: hsl(var(--sc-ring));
-  box-shadow: 0 0 0 3px hsl(var(--sc-ring) / .25);
+  box-shadow: none;
+  outline: 2px solid hsl(var(--sc-ring));
+  outline-offset: 2px;
 }
 
 /* Request form: keep Backstage's Scaffolder step flow, while giving its
@@ -1923,18 +1945,18 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .sc-route-create [class*="MuiStepper-root"] + div form > div:last-child {
   align-items: center;
   justify-content: flex-end;
-  gap: 10px;
-  margin-top: 26px;
-  padding-top: 18px;
+  gap: var(--sc-space-2);
+  margin-top: var(--sc-space-6);
+  padding-top: var(--sc-space-4);
   border-top: 1px solid hsl(var(--sc-border) / .75);
 }
 .sc-route-create [class*="MuiStepper-root"] + div form > div:last-child button {
-  min-height: 44px;
+  min-height: var(--sc-button-height);
   border-radius: var(--sc-radius-sm);
 }
 .sc-route-create [class*="MuiStepper-root"] + div form > div:last-child button:focus-visible {
   outline: 2px solid hsl(var(--sc-ring));
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 
 @media (max-width: 640px) {
@@ -2008,8 +2030,14 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .sc-card-h { padding: var(--sc-space-4) var(--sc-space-6) 0; }
 /* Title and its optional action share a row; the action keeps to the right and
    never squeezes the title, which wraps first. */
-.sc-card-hrow { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sc-space-4); }
+.sc-card-hrow { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sc-space-2) var(--sc-space-4);
+  /* Header actions keep their size, so on a narrow card they move under the
+     title instead of squeezing it. */
+  flex-wrap: wrap; }
 .sc-card-action { flex: 0 0 auto; font-size: var(--sc-type-body-size); }
+/* A header action is a short label beside the title: one line, never squeezed
+   into a column (.sc-btn otherwise breaks anywhere when a flex row shrinks it). */
+.sc-card-action .sc-btn { white-space: nowrap; overflow-wrap: normal; flex-shrink: 0; }
 .sc-card-title { margin: 0; font-size: var(--sc-type-component-size); line-height: var(--sc-type-component-line); font-weight: var(--sc-font-weight-strong); }
 .sc-card-desc { color: hsl(var(--sc-muted-fg)); font-size: var(--sc-type-body-size); line-height: var(--sc-type-body-line); margin-top: var(--sc-space-2); }
 .sc-card-b { padding: var(--sc-space-4) var(--sc-space-6); }
@@ -2026,7 +2054,9 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .sc-btn-outline:hover:not(:disabled) { background: hsl(var(--sc-accent)); }
 .sc-btn-ghost { background: transparent; color: hsl(var(--sc-fg)); }
 .sc-btn-ghost:hover:not(:disabled) { background: hsl(var(--sc-accent)); }
-.sc-btn-destructive { background: transparent; color: hsl(var(--sc-destructive)); border-color: transparent; }
+/* Outline shape in the danger colour: a text-only destructive action had no
+   visible control boundary next to the outlined buttons beside it. */
+.sc-btn-destructive { background: transparent; color: hsl(var(--sc-destructive)); border-color: hsl(var(--sc-destructive)); }
 .sc-btn-destructive:hover:not(:disabled) { background: hsl(var(--sc-destructive) / .1); }
 /* Neutral at rest, red under the pointer. A control that ends a running
    workflow sits in a toolbar beside ordinary ones, and a permanently red button
@@ -2088,7 +2118,7 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .sc-request-cleanup-row .sc-table-action { width: 112px; }
 .sc-cleanup-review-shortcut { white-space: nowrap; }
 .sc-icon-link { display: inline-flex; align-items: center; justify-content: center;
-  width: 36px; height: 36px; border: 1px solid hsl(var(--sc-border));
+  width: var(--sc-button-height); height: var(--sc-button-height); border: 1px solid hsl(var(--sc-border));
   border-radius: var(--sc-radius-sm); color: hsl(var(--sc-fg)); padding: 0;
   background: hsl(var(--sc-card)); box-shadow: 0 1px 2px hsl(var(--sc-fg) / .06);
   cursor: pointer; font: inherit; }
@@ -2129,7 +2159,7 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .sc-home-cleanup-copy h2 { margin: 0; font-size: var(--sc-type-section-size); line-height: var(--sc-type-section-line); font-weight: var(--sc-font-weight-strong); text-wrap: balance; }
 .sc-home-cleanup-copy p { margin: 5px 0 0; font-size: var(--sc-type-body-size); line-height: var(--sc-type-body-line); max-inline-size: 68ch; }
 .sc .sc-home-cleanup-link {
-  min-height: 44px;
+  min-height: var(--sc-button-height);
   background: hsl(var(--sc-card));
   border-color: hsl(var(--sc-warning) / .6);
   font-weight: var(--sc-font-weight-strong);
@@ -2137,7 +2167,7 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .sc .sc-home-cleanup-link:hover { background: hsl(var(--sc-accent)); }
 @container platform-home (max-width: 700px) {
   .sc-home-cleanup-area { grid-template-columns: auto minmax(0, 1fr); align-items: start; padding: 14px; }
-  .sc-home-cleanup-link { grid-column: 2; justify-self: start; white-space: normal; height: auto; padding-block: 8px; }
+  .sc-home-cleanup-link { grid-column: 2; justify-self: start; white-space: normal; height: auto; }
 }
 .sc-home-request-empty {
   display: flex;
@@ -2451,15 +2481,24 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 }
 
 /* tabs */
-.sc-tabs { display: flex; gap: 4px; margin-bottom: 14px; border-bottom: 1px solid hsl(var(--sc-border)); }
+.sc-tabs { display: flex; gap: 4px; margin-bottom: var(--sc-space-4); border-bottom: 1px solid hsl(var(--sc-border)); }
+/* Tabs take the control role and the standard action height (48px on coarse
+   pointers through the token), like Backstage's own tabs below. */
 .sc-tab { appearance: none; background: none; border: none; cursor: pointer; font: inherit;
-  padding: 9px 14px; color: hsl(var(--sc-muted-fg)); font-weight: var(--sc-font-weight-semibold); font-size: var(--sc-type-body-size);
+  display: inline-flex; align-items: center; min-height: var(--sc-button-height); box-sizing: border-box;
+  padding: 0 var(--sc-space-4); color: hsl(var(--sc-muted-fg)); font-weight: var(--sc-font-weight-semibold);
+  font-size: var(--sc-type-control-size); line-height: var(--sc-type-control-line);
   border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.bui-Tab { min-height: var(--sc-button-height); box-sizing: border-box; }
+.bui-HeaderNavItem { display: inline-flex; align-items: center; min-height: var(--sc-button-height); box-sizing: border-box; }
+/* Backstage's About card labels are 10px h2s from an anonymous makeStyles
+   class; the supporting role is the smallest the scale allows. */
+#platform-page-content :is([class*="MuiCardContent-root"], .bui-CardBody) [class*="MuiTypography-h2"] { font-size: var(--sc-type-support-size) !important; line-height: var(--sc-type-support-line) !important; }
 .sc-tab:hover { color: hsl(var(--sc-fg)); }
 .sc-tab.active { color: hsl(var(--sc-primary)); border-bottom-color: hsl(var(--sc-primary)); }
 /* Request queues are URL-backed navigation. */
 .sc-request-queues { flex-wrap: wrap; }
-.sc-request-queues .sc-tab { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+.sc-request-queues .sc-tab { text-decoration: none; }
 .sc-request-queues .sc-tab:hover { background: hsl(var(--sc-accent)); }
 .sc-request-queues .sc-tab.active:not(.sc-tab-cleanup) { color: hsl(var(--sc-fg)); }
 .sc-request-back { display: inline-block; margin-bottom: 16px; }
@@ -2497,6 +2536,8 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 /* collapsible JSON viewer */
 .sc-json { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .sc-json-bar { display: flex; gap: 8px; flex-wrap: wrap; }
+/* In a narrow column the bar wraps whole buttons, never their labels. */
+.sc-json-bar .sc-btn { white-space: nowrap; }
 /* min-width:0 is what makes overflow-x actually engage. A flex or grid item
    defaults to min-width:auto, so one long unbreakable line grows the item
    instead of scrolling inside it, and an ancestor clips it at the window edge —
@@ -2513,14 +2554,18 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
    horizontal scrolling makes readable. */
 .sc-json-row { white-space: nowrap; min-width: 0; }
 .sc-json-string, .sc-json-number { white-space: pre-wrap; overflow-wrap: anywhere; }
-.sc-json-toggle { cursor: pointer; border-radius: var(--sc-radius); }
+.sc-json-toggle { cursor: pointer; border-radius: var(--sc-radius);
+  /* A 24px target without spacing the tree out: the padding grows the hit
+     area and the negative margin gives the space back. */
+  padding-block: 4px; margin-block: -4px; }
 .sc-json-toggle:hover { background: hsl(var(--sc-primary) / .08); }
 .sc-json-chevron { display: inline-block; width: 14px; color: hsl(var(--sc-muted-fg)); }
 .sc-json-key { color: hsl(var(--sc-fg)); font-weight: var(--sc-font-weight-semibold); }
 .sc-json-punc, .sc-json-collapsed { color: hsl(var(--sc-muted-fg)); }
-.sc-json-string { color: hsl(152 42% 42%); }
-.sc-json-number { color: hsl(217 60% 55%); }
-.sc-json-boolean { color: hsl(280 50% 58%); }
+.sc-json-string { color: hsl(152 42% 34%); }
+.sc-json-number { color: hsl(217 60% 50%); }
+/* Light-mode value colours are darkened to 4.5:1 on the tree's surface. */
+.sc-json-boolean { color: hsl(280 50% 53%); }
 .sc-json-null { color: hsl(var(--sc-muted-fg)); font-style: italic; }
 .sc-dark .sc-json-string { color: hsl(152 45% 60%); }
 .sc-dark .sc-json-number { color: hsl(217 70% 70%); }
@@ -2530,7 +2575,7 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
    rather than as a real nested object. The difference decides what the workflow
    receives: a string param arrives escaped where an object arrives clean. */
 .sc-json-embedded > .sc-json-row > .sc-json-punc,
-.sc-json-embedded > .sc-json-row > .sc-json-collapsed { color: hsl(152 42% 42%); }
+.sc-json-embedded > .sc-json-row > .sc-json-collapsed { color: hsl(152 42% 34%); }
 :root.sc-dark .sc-json-embedded > .sc-json-row > .sc-json-punc,
 :root.sc-dark .sc-json-embedded > .sc-json-row > .sc-json-collapsed { color: hsl(152 45% 60%); }
 
@@ -2600,6 +2645,12 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
      is what actually separates the mark from the photograph behind it. */
   stroke: hsl(var(--sc-bg)); stroke-width: 1.2; stroke-linejoin: round;
   filter: drop-shadow(0 0 3px hsl(var(--sc-bg) / .85)); }
+/* The app icon (PlutoIcon): the same planet and bident at mark-tile size.
+   The halo is a keyline only; a drop-shadow would smear at 17px. */
+.sc-pluto-icon image { image-rendering: pixelated; }
+.sc-pluto-icon path { fill: hsl(var(--sc-primary));
+  stroke: hsl(var(--sc-bg)); stroke-width: 6; stroke-linejoin: round;
+  paint-order: stroke; }
 /* The home page's decorative cell: no card, no edge, no ground. The planet
    floats in the grid the way the scanline layer floats over the page —
    ornament that the layout flows around rather than a panel holding content.
@@ -2634,11 +2685,8 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
     0 0 0 2px hsl(var(--sc-card)),
     0 0 0 4px hsl(var(--sc-fg) / .85),
     var(--sc-shadow); }
-/* The 78px is clearance for the picker sitting in the same corner. Once the
-   picker has been moved, the tour box can have the space back. */
 /* The picker docks bottom-LEFT now, so the tour box no longer has to clear it.
    A dragged picker can still be anywhere, which is what needsFlip handles. */
-:root:not([data-picker-moved='true']) .sc-qs-box { bottom: 18px; }
 /* …and when even that is not enough — the picker is draggable, so it can be
    parked exactly here — the box moves to the opposite end rather than sitting
    on top of the element it is describing. Decided in Quickstart.tsx from the
@@ -2918,6 +2966,10 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .sc-link:hover { text-decoration: underline; }
 .sc-muted { color: hsl(var(--sc-muted-fg)); }
 .sc-row { display: flex; align-items: center; gap: 8px; }
+/* A row whose button sits beside prose: on narrow screens the prose wraps
+   below instead of squeezing the button onto several lines. */
+.sc-row-wrap { flex-wrap: wrap; }
+.sc-row-wrap > .sc-btn { flex: 0 0 auto; }
 .sc-catalog-picker-mode { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sc-space-2) 12px; margin: 0 0 var(--sc-space-2); font-size: var(--sc-type-control-size); }
 .sc-catalog-picker-mode__switch { display: inline-flex; align-items: center; gap: var(--sc-button-gap); min-height: var(--sc-button-height); padding: 4px 12px; border: var(--sc-border-w) solid transparent; border-radius: var(--sc-radius-sm); background: transparent; color: hsl(var(--sc-fg)); font-size: var(--sc-type-control-size); line-height: var(--sc-type-control-line); font-weight: var(--sc-font-weight-semibold); cursor: pointer; }
 .sc-catalog-picker-mode__switch:hover { border-color: hsl(var(--sc-border)); background: hsl(var(--sc-accent)); }
@@ -2938,7 +2990,13 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
    ponytail: the sibling <select> needs nothing — GraphDirection already gives
    it .sc-select, which is the token ground/border/radius this would add. */
 .sc-row input[type="checkbox"] { accent-color: hsl(var(--sc-primary)); }
-.sc-kv { display: grid; grid-template-columns: 140px 1fr; gap: 6px 16px; font-size: var(--sc-type-body-size); }
+.sc-kv { display: grid; grid-template-columns: 140px 1fr; gap: var(--sc-space-2) var(--sc-space-4); font-size: var(--sc-type-body-size); }
+/* On phones the 140px label column left values ~120px, breaking even a state
+   name mid-word; stack label over value instead. */
+@media (max-width: 639px) {
+  .sc-kv { grid-template-columns: minmax(0, 1fr); row-gap: 0; }
+  .sc-kv dd { margin-block-end: var(--sc-space-2); }
+}
 .sc-kv dt { color: hsl(var(--sc-muted-fg)); }
 /* min-width:0 so a long value scrolls inside its own cell. A grid item defaults
    to min-width:auto, so one unbreakable line widens the whole column and the
@@ -2968,7 +3026,7 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
    added on top of it. Before this the mark sat at 18px and the icons at 24px. */
 .sc-nav-top { display: flex; align-items: center; justify-content: space-between; padding: 4px 0 14px; }
 .sc-nav-brand { padding-inline-start: 8px; }
-.sc-nav-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; min-width: 0; }
+.sc-nav-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; min-width: 0; min-height: var(--sc-button-compact-height); }
 .sc-nav-mark { width: 26px; height: 26px; border-radius: var(--sc-radius); flex: 0 0 auto;
   display: flex; align-items: center; justify-content: center;
   background: linear-gradient(135deg, hsl(var(--sc-primary)), hsl(var(--sc-primary) / .65));
@@ -3176,7 +3234,7 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 
 /* Each bottle sits in its own slot on the shelf. Positioned, so the sparkles
    on the equipped one have something to anchor to. */
-.sc-potion { position: relative; width: 26px; height: 26px; padding: 0; cursor: pointer;
+.sc-potion { position: relative; width: var(--sc-button-compact-height); height: var(--sc-button-compact-height); padding: 3px; cursor: pointer;
   background: none; border: none; line-height: 0;
   color: hsl(var(--sc-fg) / .85); }
 /* The sprite is decoration inside the button, and an svg child will otherwise
@@ -3659,8 +3717,13 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 
 /* Template form: the back button replaces the scaffolder's own header
    (Create › Templates breadcrumbs and its tabs), lined up with the form card. */
-.sc-template-return-wrap { display: flex; padding: 24px 24px 0; }
-.sc .sc-template-return { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding-inline: 12px 16px; font-size: var(--sc-type-control-size); font-weight: var(--sc-font-weight-semibold); text-decoration: none; }
+.sc-template-return-wrap { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sc-space-4); padding: var(--sc-space-6) var(--sc-space-6) 0; }
+/* The page h1 now carries the template's name; its card title would repeat it. */
+#platform-page-content:has(.sc-template-title) [class*="MuiCardHeader-title"] { display: none; }
+/* Template names and descriptions are catalog data in their own language. */
+#platform-page-content:has(.sc-template-title) :is([class*="MuiCardHeader-subheader"] p, [class*="MuiFormHelperText-root"], form p) { unicode-bidi: plaintext; }
+html[dir="rtl"] #platform-page-content:has(.sc-template-title) :is([class*="MuiCardHeader-subheader"] p, [class*="MuiFormHelperText-root"], form p, form [dir="auto"]) { text-align: right; }
+.sc .sc-template-return { display: inline-flex; align-items: center; gap: 8px; min-height: var(--sc-button-height); padding-inline: var(--sc-space-2) var(--sc-space-4); font-size: var(--sc-type-control-size); font-weight: var(--sc-font-weight-semibold); text-decoration: none; }
 .sc-template-return svg { flex: 0 0 auto; }
 .sc-template-return:dir(rtl) svg { transform: scaleX(-1); }
 .sc .sc-request-catalog > .sc-template-return { margin-block-end: 16px; }
@@ -3673,9 +3736,12 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
    content gutter below it. */
 .sc-page-bar { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap;
   padding: 16px 24px 0; border-bottom: 1px solid hsl(var(--sc-border)); }
-.sc-page-bar .sc-tabs { margin-bottom: -1px; border-bottom: none; flex: 1 1 auto; }
-.sc-page-bar .sc-tab { text-decoration: none; display: inline-block; }
-.sc-page-back { align-self: center; padding: 9px 0; color: hsl(var(--sc-muted-fg));
+.sc-page-bar .sc-tabs { margin-bottom: -1px; border-bottom: none; flex: 1 1 auto;
+  /* One scrolling row on narrow screens rather than wrapped labels and a page
+     wider than the phone. */
+  min-width: 0; flex-wrap: nowrap; overflow-x: auto; }
+.sc-page-bar .sc-tab { text-decoration: none; white-space: nowrap; flex: 0 0 auto; }
+.sc-page-back { align-self: center; display: inline-flex; align-items: center; min-height: var(--sc-button-height); color: hsl(var(--sc-muted-fg));
   text-decoration: none; font-weight: var(--sc-font-weight-semibold); white-space: nowrap; }
 .sc-page-back:hover { color: hsl(var(--sc-primary)); }
 .sc-page-actions { margin-inline-start: auto; align-self: center; display: flex; gap: 8px; padding-bottom: 6px; }
@@ -3697,8 +3763,9 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
   position: absolute; inset-block-start: 0; inset-inline-end: 0; width: 6px; height: 100%;
   cursor: col-resize; background: transparent; z-index: var(--sc-z-elevated); }
 .sc-nav-resize:hover, .sc-nav-resize:focus-visible {
-  background: linear-gradient(90deg, transparent 2px, hsl(var(--sc-primary)) 2px 4px, transparent 4px);
-  outline: none; }
+  background: linear-gradient(90deg, transparent 2px, hsl(var(--sc-primary)) 2px 4px, transparent 4px); }
+/* Keyboard focus also gets the system ring, inset so it stays on the 6px strip. */
+.sc-nav-resize:focus-visible { outline: 2px solid hsl(var(--sc-ring)); outline-offset: -2px; }
 .sc-nav.dragging { user-select: none; }
 .sc-nav.dragging .sc-nav-resize {
   background: linear-gradient(90deg, transparent 2px, hsl(var(--sc-primary)) 2px 4px, transparent 4px); }
@@ -3788,14 +3855,17 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .sc .sc-tab.sc-tab-cleanup { color: hsl(var(--sc-destructive)); display: inline-flex; align-items: center; gap: 6px; }
 .sc .sc-tab.sc-tab-cleanup.active { border-bottom-color: hsl(var(--sc-destructive)); background: hsl(var(--sc-destructive) / .07); }
 .sc .sc-cleanup-warning { margin: 14px 0 18px; padding: 16px 18px; border: 1px solid hsl(var(--sc-destructive) / .6); border-left: 4px solid hsl(var(--sc-destructive)); border-radius: var(--sc-radius); background: hsl(var(--sc-destructive) / .07); color: hsl(var(--sc-fg)); }
-.sc .sc-cleanup-warning-title, .sc .sc-cleanup-relations h3 { display: flex; align-items: center; gap: 8px; color: hsl(var(--sc-destructive)); font-weight: var(--sc-font-weight-bold); }
+/* Text in ink: red text on the red tint measured 3.78:1. The border, tint and
+   icons stay destructive, so the warning still reads as one. */
+.sc .sc-cleanup-warning-title, .sc .sc-cleanup-relations h3 { display: flex; align-items: center; gap: 8px; color: hsl(var(--sc-fg)); font-weight: var(--sc-font-weight-bold); }
+.sc .sc-cleanup-warning-title svg, .sc .sc-cleanup-relations h3 svg { color: hsl(var(--sc-destructive)); }
 .sc .sc-cleanup-warning p { margin: 8px 0 0; font-size: var(--sc-type-body-size); line-height: var(--sc-type-body-line); max-width: 95ch; }
 .sc .sc-cleanup-warning-compact { margin: 0 20px 14px; padding: 12px; }
-.sc .sc-cleanup-warning-toggle { cursor: pointer; color: hsl(var(--sc-destructive)); font-size: var(--sc-type-body-size); }
+.sc .sc-cleanup-warning-toggle { cursor: pointer; color: hsl(var(--sc-fg)); font-size: var(--sc-type-body-size); }
 .sc .sc-cleanup-warning-toggle .sc-cleanup-warning-title { display: inline-flex; vertical-align: middle; }
 .sc .sc-cleanup-warning-toggle:focus-visible { outline: 2px solid hsl(var(--sc-destructive)); outline-offset: 4px; border-radius: var(--sc-radius); }
 .sc .sc-cleanup-warning-explanation p { font-size: var(--sc-type-body-size); line-height: var(--sc-type-body-line); }
-.sc .sc-cleanup-approval-notice { color: hsl(var(--sc-destructive)); font-weight: var(--sc-font-weight-semibold); text-align: right; }
+.sc .sc-cleanup-approval-notice { color: hsl(var(--sc-fg)); font-weight: var(--sc-font-weight-semibold); text-align: end; }
 .sc .sc-home-cleanup { border-color: hsl(var(--sc-destructive) / .6); }
 .sc .sc-home-cleanup > .sc-card-h .sc-card-title { min-width: 0; display: flex; align-items: center; gap: 8px; color: hsl(var(--sc-destructive)); }
 .sc .sc-home-cleanup > .sc-card-h .sc-link { white-space: nowrap; color: hsl(var(--sc-destructive)); }

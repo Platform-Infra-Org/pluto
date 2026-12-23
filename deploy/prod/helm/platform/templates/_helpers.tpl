@@ -40,7 +40,7 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end -}}
 
 {{- define "platform.mcp.hostname" -}}
-{{- printf "%s.%s.svc.%s" (include "platform.mcp.fullname" .) .Release.Namespace .Values.mcp.clusterDomain -}}
+{{- printf "%s.%s.svc.%s" (include "platform.mcp.fullname" .) .Release.Namespace .Values.universalMcp.clusterDomain -}}
 {{- end -}}
 
 {{- define "platform.baseUrl" -}}
@@ -67,4 +67,16 @@ Deployment and any job that needs the same environment cannot drift apart.
       name: {{ $s.existingSecret }}
       key: {{ $key }}
 {{- end }}
+{{- if and (include "platform.aiChatEnabled" .) $s.keys.aiChatApiKey }}
+- name: AI_CHAT_API_KEY
+  valueFrom:
+    secretKeyRef:
+      name: {{ $s.existingSecret }}
+      key: {{ $s.keys.aiChatApiKey }}
+{{- end }}
+{{- end -}}
+
+{{/* Non-empty when the AI chat has a model to talk to. */}}
+{{- define "platform.aiChatEnabled" -}}
+{{- if and .Values.aiChat.model.url .Values.aiChat.model.name }}true{{ end -}}
 {{- end -}}

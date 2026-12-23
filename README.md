@@ -51,8 +51,6 @@ backstage/                     The Backstage app (the product)
   plugins/                     The platform plugins (see below)
   app-config*.yaml             Config (dev + production split)
 
-pluto-universal-mcp/           Independent MCP server, npm tests and Dockerfile
-
 docs/, mkdocs.yml              The documentation site (Diátaxis)
 
 deploy/prod/helm/platform      PRODUCTION: the Helm chart, and the only thing
@@ -105,27 +103,49 @@ yarn start
 Frontend on **:3000**, backend on **:7007**. The frontend is what you open; the
 backend serves the API and, in production, the built frontend too.
 
-For AI/MCP development, start the separate MCP process in another terminal
-from the repository root:
+The AI chat is off until the backend has a model, configured under
+`aiChat.model` (`url`, `name` and, if the endpoint needs one, `apiKey`).
+`app-config.yaml` fills them from `AI_CHAT_MODEL_URL`, `AI_CHAT_MODEL` and
+`AI_CHAT_API_KEY`. Any OpenAI-compatible chat-completions endpoint that supports
+tool calls works. Its read-only tools are Backstage actions
+(`plugins/ai-chat-backend/src/tools`) and run with the signed-in user's own
+permissions; outside MCP clients reach the same tools at `/api/mcp-actions/v1`.
+Tool settings live under `aiChat.tools`.
+
+Once a model is configured, admins turn the chat on or off for everyone in
+**Admin settings › AI assistant**, next to Maintenance mode. Every user's
+**Settings › AI Chat** tab shows the MCP address for connecting their own AI
+client.
+
+Conversations are saved in the database, per user: the chat's History tab
+lists your own, and nobody else's are reachable, admins included. That also
+lets any backend replica continue any conversation. They are deleted
+`aiChat.history.retentionDays` days (default 30) after their last use, and
+each user keeps at most `aiChat.history.maxConversationsPerUser` (default 50),
+each capped at 256 KB, so nobody can fill the database by spamming the chat.
+
+For Cloudflare Workers AI, put this in `backstage/.env` (gitignored):
 
 ```bash
-cd pluto-universal-mcp
-npm ci
-npm start
+AI_CHAT_MODEL_URL=https://api.cloudflare.com/client/v4/accounts/<account-id>/ai/v1/chat/completions
+AI_CHAT_MODEL=@cf/qwen/qwen3.8-27b
+AI_CHAT_API_KEY=<api-token>   # a Cloudflare API token with Workers AI read access
 ```
 
-Set `MCP_URL=http://127.0.0.1:3100/mcp` in the Backstage backend environment.
-The AI provider credentials also belong to Backstage. See the
-[MCP README](pluto-universal-mcp/README.md) and [Helm chart](deploy/prod/helm/platform/README.md#optional-pluto-universal-mcp).
+and start with `set -a; source .env; set +a; yarn start`. In production the
+Helm chart sets these from `aiChat.*` values and a key in the chart's Secret.
 
-The two components release independently. Changes under `pluto-universal-mcp/`
-run the MCP workflow, publish the `pluto-universal-mcp` image and use Git tags
-`mcp-vX.Y.Z`. Pluto retains its `backstage` image and `vX.Y.Z` Git tags. A change
-to both components runs both release streams. Pin each image version separately
-in Helm. The first MCP release uses its package version; subsequent releases
-bump from the last MCP tag using conventional commits (patch by default).
-If branch protection requires both workflows, configure a path-aware required
-check policy so a skipped workflow does not block an unrelated PR.
+### Optional standalone Universal MCP
+
+The independent `pluto-universal-mcp/` component can also be started from
+its directory with `npm ci` and `npm start`. The built-in AI chat uses
+Backstage actions, and the standalone server remains available for MCP clients.
+See the [MCP README](pluto-universal-mcp/README.md) and
+[optional Helm component](deploy/prod/helm/platform/README.md#optional-pluto-universal-mcp).
+
+The two components release independently. MCP publishes the
+`pluto-universal-mcp` image with `mcp-vX.Y.Z` tags; Pluto publishes its
+`backstage` image with `vX.Y.Z` tags. Pin each image version separately in Helm.
 
 To run the **production image** instead of the dev build — same dev stack, one
 container on :7007, minified bundle — use `bash scripts/prod-image-up.sh`. See

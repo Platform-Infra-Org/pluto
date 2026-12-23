@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useApi } from '@backstage/core-plugin-api';
-import { Button, Select } from '@internal/plugin-platform-ui';
+import { Button, Select, usePlutoLanguage } from '@internal/plugin-platform-ui';
 import {
   ChildWorkflow,
   isWorkflowFailure,
@@ -19,6 +19,7 @@ export function WorkflowLogsPanel({
   onRetry?: () => void;
 }) {
   const api = useApi(requestsApiRef);
+  const { t } = usePlutoLanguage();
   const pods = workflow.nodes.filter(
     node =>
       node.type === 'Pod' && isWorkflowFailure(node.phase) && node.podName,
@@ -52,21 +53,23 @@ export function WorkflowLogsPanel({
         <div className="sc-pod-log-title">
           {selected ? (
             <>
-              <span className="sc-pod-log-failure-label">Failed step</span>
+              <span className="sc-pod-log-failure-label">
+                {t('Failed step')}
+              </span>
               <h3>{selected.name}</h3>
               <div className="sc-pod-log-meta">
                 <span>
-                  Pod <code>{selected.podName}</code>
+                  {t('Pod')} <code>{selected.podName}</code>
                 </span>
                 {lineCount > 0 && (
                   <span>
-                    {lineCount} {lineCount === 1 ? 'line' : 'lines'}
+                    {lineCount} {lineCount === 1 ? t('line') : t('lines')}
                   </span>
                 )}
               </div>
             </>
           ) : (
-            <h3>Pod logs</h3>
+            <h3>{t('Pod logs')}</h3>
           )}
         </div>
         {onRetry && (
@@ -74,9 +77,9 @@ export function WorkflowLogsPanel({
             className="sc-pod-log-retry"
             variant="outline"
             onClick={event => setRetryAnchor(event.currentTarget)}
-            aria-label={`Retry child workflow ${workflow.name}`}
+            aria-label={`${t('Retry child workflow')} ${workflow.name}`}
           >
-            Retry child workflow
+            {t('Retry child workflow')}
           </Button>
         )}
       </div>
@@ -95,7 +98,7 @@ export function WorkflowLogsPanel({
       <div className="sc-pod-log-body">
         {pods.length > 1 && (
           <Select
-            aria-label="Failed pod"
+            aria-label={t('Failed pod')}
             value={nodeId}
             onChange={event => setNodeId(event.target.value)}
           >
@@ -107,19 +110,21 @@ export function WorkflowLogsPanel({
           </Select>
         )}
         {!selected && (
-          <p>Argo did not report a failed pod for this workflow.</p>
+          <p>{t('Argo did not report a failed pod for this workflow.')}</p>
         )}
-        {selected && failed && <p role="alert">Pod logs are unavailable.</p>}
+        {selected && failed && (
+          <p role="alert">{t('Pod logs are unavailable.')}</p>
+        )}
         {selected && !failed && logs === undefined && (
-          <p role="status">Loading pod logs…</p>
+          <p role="status">{t('Loading pod logs…')}</p>
         )}
-        {logs === '' && <p>Argo returned no log lines for this pod.</p>}
+        {logs === '' && <p>{t('Argo returned no log lines for this pod.')}</p>}
         {logs && (
           <div
             role="region"
             // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- The log viewport must accept keyboard scrolling.
             tabIndex={0}
-            aria-label="Pod log output"
+            aria-label={t('Pod log output')}
             className="sc-pod-log-viewport"
           >
             <div className="sc-pod-log-lines">

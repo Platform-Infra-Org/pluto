@@ -32,7 +32,7 @@ export {
 export { STATE_SPRITES, TEMPLE, SCROLL, HOURGLASS, LAUREL } from './sprites';
 export type { Sprite } from './sprites';
 export { MaintenancePage } from './MaintenancePage';
-export { PlutoMark } from './PlutoMark';
+export { PlutoMark, PlutoIcon, BIDENT_PATH } from './PlutoMark';
 export { MaintenanceGate } from './MaintenanceGate';
 export { useMaintenance, usePlatformDataRevision } from './useMaintenance';
 export { useIsAdmin } from './useIsAdmin';

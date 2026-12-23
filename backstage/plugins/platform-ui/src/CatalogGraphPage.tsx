@@ -14,7 +14,8 @@ import { parseEntityRef } from '@backstage/catalog-model';
 import { ALL_RELATION_PAIRS } from '@backstage/plugin-catalog-graph';
 import { entityRouteRef } from '@backstage/plugin-catalog-react';
 import { useRouteRef } from '@backstage/core-plugin-api';
-import { Card, CardBody, Page, PageHeader } from './components';
+import { Page, PageHeader } from './components';
+import { usePlutoLanguage } from './language';
 import { STARFIELD, STAR_WIDE } from './starfield';
 import { layout, NODE_H, NODE_W } from './graph/layout';
 import { dedupeEdges, handlePositions } from './graph/flow';
@@ -46,6 +47,7 @@ const EDGE_TYPE = {
  */
 export function CatalogGraphPage() {
   const location = useLocation();
+  const { t } = usePlutoLanguage();
   const navigate = useNavigate();
   const entityRoute = useRouteRef(entityRouteRef);
   const state = useMemo(
@@ -53,7 +55,12 @@ export function CatalogGraphPage() {
     [location.search],
   );
 
-  const { nodes: gNodes, edges: gEdges, loading, error } = useCatalogGraphData({
+  const {
+    nodes: gNodes,
+    edges: gEdges,
+    loading,
+    error,
+  } = useCatalogGraphData({
     rootEntityRefs: state.rootEntityRefs,
     maxDepth: state.maxDepth,
     kinds: state.selectedKinds.length ? state.selectedKinds : undefined,
@@ -120,43 +127,41 @@ export function CatalogGraphPage() {
   };
 
   const availableKinds = useMemo(
-    () => [...new Set(gNodes.map(n => n.kind.toLocaleLowerCase('en-US')))].sort(),
+    () =>
+      [...new Set(gNodes.map(n => n.kind.toLocaleLowerCase('en-US')))].sort(),
     [gNodes],
   );
 
   return (
     <Page>
       <PageHeader
-        title="Catalog graph"
+        title={t('Catalog graph')}
         subtitle={state.rootEntityRefs.join(', ') || undefined}
       />
       <div className="sc-graph-layout">
-        <Card>
-          <CardBody>
-            <GraphFilters
-              maxDepth={state.maxDepth}
-              kinds={state.selectedKinds}
-              relations={state.selectedRelations}
-              direction={state.direction}
-              curve={state.curve}
-              unidirectional={state.unidirectional}
-              mergeRelations={state.mergeRelations}
-              availableKinds={availableKinds}
-              availableRelations={ALL_RELATION_PAIRS.flat()}
-              onChange={next =>
-                patch({
-                  maxDepth: next.maxDepth,
-                  selectedKinds: next.kinds,
-                  selectedRelations: next.relations,
-                  direction: next.direction,
-                  curve: next.curve,
-                  unidirectional: next.unidirectional,
-                  mergeRelations: next.mergeRelations,
-                } as Partial<typeof state>)
-              }
-            />
-          </CardBody>
-        </Card>
+        {/* GraphFilters is its own card; wrapping it drew a card in a card. */}
+        <GraphFilters
+          maxDepth={state.maxDepth}
+          kinds={state.selectedKinds}
+          relations={state.selectedRelations}
+          direction={state.direction}
+          curve={state.curve}
+          unidirectional={state.unidirectional}
+          mergeRelations={state.mergeRelations}
+          availableKinds={availableKinds}
+          availableRelations={ALL_RELATION_PAIRS.flat()}
+          onChange={next =>
+            patch({
+              maxDepth: next.maxDepth,
+              selectedKinds: next.kinds,
+              selectedRelations: next.relations,
+              direction: next.direction,
+              curve: next.curve,
+              unidirectional: next.unidirectional,
+              mergeRelations: next.mergeRelations,
+            } as Partial<typeof state>)
+          }
+        />
 
         {/* A definite height, not minHeight: React Flow measures its container on
             mount, and with an indefinite height it initialises at zero — nodes
@@ -205,8 +210,18 @@ export function CatalogGraphPage() {
 }
 
 /** A sentence beats a blank canvas — the built-in page showed neither. */
-function Empty({ text }: { text: string }) {
-  return <div className="sc-graph-empty">{text}</div>;
+function Empty({ text, detail }: { text: string; detail?: string }) {
+  const { t } = usePlutoLanguage();
+  return (
+    <div className="sc-graph-empty">
+      {t(text)}
+      {detail && (
+        <>
+          : <bdi dir="auto">{detail}</bdi>
+        </>
+      )}
+    </div>
+  );
 }
 
 /**
@@ -225,7 +240,7 @@ function placeholder(s: {
       <Empty text="Pick an entity to root the graph on — open one from the catalog and use Explore graph." />
     );
   if (s.error)
-    return <Empty text={`Could not load the graph: ${s.error.message}`} />;
+    return <Empty text="Could not load the graph" detail={s.error.message} />;
   if (s.loading && s.nodeCount === 0) return <Empty text="Loading…" />;
   if (s.nodeCount === 0)
     return <Empty text="Nothing is related to this entity." />;

@@ -1,18 +1,22 @@
 import { ReactNode } from 'react';
-import { useLocation } from 'react-router-dom';
-import { PluginHeader } from '@backstage/ui';
+import { Link } from 'react-router-dom';
 import {
   Badge,
   Card,
   CardBody,
   EmptyState,
   Page,
+  PageHeader,
   TEMPLE,
   usePlutoLanguage,
 } from '@internal/plugin-platform-ui';
 import { ConfigData, useConfigData } from './useConfigData';
 
-/** The bar every Admin sub-page shares: "Admin settings › <title>". */
+/**
+ * What every Admin sub-page shares: a link back to the hub, then one visible
+ * page title — the same pattern as a request page. Backstage's PluginHeader
+ * hid its h1 whenever it showed breadcrumbs, leaving no visible title.
+ */
 export function AdminChrome({
   title,
   children,
@@ -20,20 +24,15 @@ export function AdminChrome({
   title: string;
   children: ReactNode;
 }) {
-  const { pathname } = useLocation();
   const { t } = usePlutoLanguage();
   return (
-    <>
-      {/* Backstage's own page bar, as on Settings: "Admin settings › Page". */}
-      <PluginHeader
-        title={t('Admin settings')}
-        breadcrumbs={[
-          { label: t('Admin settings'), href: '/admin' },
-          { label: t(title), href: pathname },
-        ]}
-      />
-      <Page>{children}</Page>
-    </>
+    <Page>
+      <Link className="sc-link sc-request-back" to="/admin">
+        {t('Back to admin settings')}
+      </Link>
+      <PageHeader title={t(title)} />
+      {children}
+    </Page>
   );
 }
 
@@ -58,8 +57,12 @@ export function AdminSubPage({
       {error && (
         <Card>
           <CardBody>
-            <Badge tone="destructive">{t('Could not load the config API')}</Badge>{' '}
-            <span className="sc-muted"><bdi dir="auto">{error}</bdi></span>
+            <Badge tone="destructive">
+              {t('Could not load the config API')}
+            </Badge>{' '}
+            <span className="sc-muted">
+              <bdi dir="auto">{error}</bdi>
+            </span>
           </CardBody>
         </Card>
       )}

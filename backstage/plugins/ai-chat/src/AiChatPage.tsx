@@ -25,6 +25,7 @@ import type {
 } from './DraftControls';
 import { GuidedNextStep } from './GuidedNextStep';
 import { PlatformBrandTile } from './PlatformBrandTile';
+import { ChatHistory } from './ChatHistory';
 
 type ChatMessage = {
   choices?: VerifiedChoice;
@@ -33,6 +34,20 @@ type ChatMessage = {
   tools?: string[];
 
   view?: PlatformCard;
+};
+/**
+ * The open conversation's id, so a reload or reopening the drawer continues
+ * it. Only the id: the conversation itself is on the server, readable by its
+ * owner alone, so another user in this browser just gets a 404 and a new chat.
+ */
+const CURRENT_KEY = 'platform-ai-conversation';
+const remember = (id?: string) => {
+  try {
+    if (id) localStorage.setItem(CURRENT_KEY, id);
+    else localStorage.removeItem(CURRENT_KEY);
+  } catch {
+    /* storage blocked: the chat still works, it just will not resume */
+  }
 };
 type Reply = {
   choices?: VerifiedChoice;
@@ -145,7 +160,12 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
   );
   const [pendingQuestion, setPendingQuestion] = useState('');
   const currentContext = contextPrompt(locationPath, copy);
-  const [activePanel, setActivePanel] = useState<'chat' | 'draft'>('chat');
+  const [activePanel, setActivePanel] = useState<'chat' | 'draft' | 'history'>(
+    'chat',
+  );
+  // A saved conversation that ended in a submission attempt cannot take more
+  // messages (the server refuses them); New chat starts the next one.
+  const [closed, setClosed] = useState(false);
   const [requestDraft, setRequestDraft] = useState<RequestDraft | null>(null);
   const [review, setReview] = useState<DraftReview | null>(null);
   const [submissionEnabled, setSubmissionEnabled] = useState(false);
@@ -192,10 +212,11 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
       active = false;
     };
   }, [api, discovery]);
+  // New chat keeps the current conversation: it is saved, under History.
   const reset = useCallback(() => {
     if (busy) return;
-    const oldId = session.current;
     session.current = undefined;
+    remember(undefined);
     setMessages([]);
     setActivePanel('chat');
     setDraft('');
@@ -203,27 +224,73 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
     setRequestDraft(null);
     setReview(null);
     setSubmission(null);
+    setClosed(false);
     composer.current?.focus();
-    // Best-effort immediate deletion of the previous volatile backend session.
-    // New chat never waits on the network, never restores it, and never stores
-    // history in localStorage/sessionStorage/database.
-    if (oldId)
-      void (async () => {
-        try {
-          const base = await discovery.getBaseUrl('ai-chat');
-          await api.fetch(`${base}/session/clear`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ sessionId: oldId }),
-          });
-        } catch {
-          /* Previous session also expires automatically after 30 minutes. */
+  }, [busy]);
+  // Show a saved conversation, half-finished draft included, and continue it.
+  const open = useCallback(
+    async (id: string, quiet = false) => {
+      try {
+        const base = await discovery.getBaseUrl('ai-chat');
+        const r = await api.fetch(
+          `${base}/conversations/${encodeURIComponent(id)}`,
+        );
+        if (r.status === 404) {
+          remember(undefined);
+          if (!quiet)
+            setError(
+              copy(
+                'That conversation is no longer available.',
+                'השיחה הזאת כבר לא זמינה.',
+              ),
+            );
+          return;
         }
-      })();
-  }, [busy, api, discovery]);
+        if (!r.ok) throw new Error(String(r.status));
+        const data = await r.json();
+        session.current = id;
+        remember(id);
+        setMessages(
+          (Array.isArray(data.transcript) ? data.transcript : []).map(
+            (m: ChatMessage) => ({
+              role: m.role,
+              content: m.content,
+              tools: m.tools,
+              view: m.view,
+              choices: m.choices,
+            }),
+          ),
+        );
+        setRequestDraft(data.draft ?? null);
+        setReview(data.review ?? null);
+        setSubmission(data.submission ?? null);
+        setClosed(data.submitted === true);
+        setError('');
+        setActivePanel('chat');
+      } catch {
+        if (!quiet)
+          setError(
+            copy('Could not open the conversation.', 'לא ניתן לפתוח את השיחה.'),
+          );
+      }
+    },
+    [api, discovery, copy],
+  );
+  useEffect(() => {
+    let stored: string | null = null;
+    try {
+      stored = localStorage.getItem(CURRENT_KEY);
+    } catch {
+      /* no storage */
+    }
+    if (stored) void open(stored, true);
+    // Once, on mount: later opens come from History.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const send = useCallback(async () => {
     const message = draft.trim();
-    if (!message || busy || submission || message.length > 2000) return;
+    if (!message || busy || submission || closed || message.length > 2000)
+      return;
     setBusy(true);
     setPendingQuestion(
       /(?:למה|אבחן|diagnos|why)/i.test(message)
@@ -249,8 +316,13 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
         throw new Error(
           response.status === 410
             ? copy(
-                'This session expired. Start a new chat.',
-                'השיחה הזמנית הסתיימה. התחל שיחה חדשה.',
+                'This conversation is no longer available. Start a new chat.',
+                'השיחה כבר לא זמינה. התחילו שיחה חדשה.',
+              )
+            : response.status === 409
+            ? copy(
+                'Still answering your previous message. Try again in a moment.',
+                'עדיין עונה להודעה הקודמת. נסו שוב בעוד רגע.',
               )
             : copy(
                 `Request failed (HTTP ${response.status})`,
@@ -308,6 +380,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
           copy('Invalid server response', 'תשובה לא תקינה מהשרת'),
         );
       session.current = payload.sessionId;
+      remember(payload.sessionId);
       setRequestDraft(payload.draft ?? null);
       setReview(payload.review ?? null);
       setMessages(prev => [
@@ -330,7 +403,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
       setBusy(false);
       setPendingQuestion('');
     }
-  }, [draft, busy, submission, discovery, api, copy]);
+  }, [draft, busy, submission, closed, discovery, api, copy]);
   const chooseSuggestion = (value: string) => {
     setActivePanel('chat');
     setDraft(value);
@@ -375,14 +448,23 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
               />
             )}
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activePanel === 'history'}
+            className={activePanel === 'history' ? 'active' : ''}
+            onClick={() => setActivePanel('history')}
+          >
+            <span>{copy('History', 'היסטוריה')}</span>
+          </button>
         </div>
         <button
           type="button"
           className="platform-ai-new-chat"
           aria-label={copy('Start a new chat', 'התחל שיחה חדשה')}
           title={copy(
-            'New chat (clears this session)',
-            'שיחה חדשה (מוחקת את השיחה הזמנית)',
+            'New chat (this one stays in History)',
+            'שיחה חדשה (השיחה הנוכחית נשמרת בהיסטוריה)',
           )}
           onClick={reset}
           disabled={busy}
@@ -404,9 +486,6 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
         </button>
       </div>
       <div className="platform-ai-context-strip" role="note">
-        <span className="platform-ai-context-label">DEMO</span>{' '}
-        {copy('Synthetic demo data only', 'מידע ציבורי לדוגמה בלבד')}{' '}
-        <span aria-hidden="true">·</span>{' '}
         {submissionEnabled
           ? copy('Human confirmation required', 'הגשה דרך אישור אנושי')
           : copy('Submission unavailable', 'ללא הגשה')}
@@ -436,7 +515,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
             <div className="platform-ai-empty">
               <PlatformBrandTile size="empty" />
               <div className="platform-ai-empty-overline">
-                PLATFORM WORKSPACE
+                {copy('Platform workspace', 'מרחב העבודה')}
               </div>
               <h2>{copy('What can I help with?', 'מה בונים היום?')}</h2>
               <p>
@@ -483,7 +562,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
               <div className="platform-ai-message-body">
                 <div className="platform-ai-message-name">
                   {item.role === 'assistant'
-                    ? 'Platform Assistant'
+                    ? copy('Platform Assistant', 'עוזר הפלטפורמה')
                     : copy('You', 'אתה')}
                 </div>
                 {/* platform-ai-v22-rich-view: model prose and selected verified card are independent */}
@@ -654,7 +733,9 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
         >
           <div className="platform-ai-draft-head">
             <div>
-              <span className="platform-ai-draft-eyebrow">REQUEST DETAILS</span>
+              <span className="platform-ai-draft-eyebrow">
+                {copy('Request details', 'פרטי הבקשה')}
+              </span>
               <h2>{copy('Request draft', 'טיוטת הבקשה')}</h2>
             </div>
             <span
@@ -710,6 +791,14 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
             ) + ' '}
           </div>
         </section>
+        <ChatHistory
+          active={activePanel === 'history'}
+          currentId={session.current}
+          onOpen={id => void open(id)}
+          onDeleted={id => {
+            if (id === session.current) reset();
+          }}
+        />
       </div>
       {error && (
         <div className="platform-ai-error" role="alert">
@@ -749,7 +838,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
               )}
               aria-label={copy('Write a message', 'כתוב הודעה')}
               value={draft}
-              disabled={busy || !!submission}
+              disabled={busy || !!submission || closed}
               onChange={e => setDraft(e.target.value)}
               onKeyDown={e => {
                 if (
@@ -766,7 +855,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
               type="submit"
               className="platform-ai-submit"
               aria-label={copy('Send message', 'שלח הודעה')}
-              disabled={busy || !!submission || !draft.trim()}
+              disabled={busy || !!submission || closed || !draft.trim()}
             >
               <svg
                 width="20"
@@ -790,7 +879,14 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
                 'Enter לשליחה · Shift + Enter לשורה',
               )}
             </span>
-            <span>{copy('Temporary conversation', 'שיחה זמנית בלבד')}</span>
+            <span>
+              {closed
+                ? copy(
+                    'This chat ended with a submission. Start a new chat to continue.',
+                    'השיחה הסתיימה בהגשה. כדי להמשיך יש להתחיל שיחה חדשה.',
+                  )
+                : copy('Saved in your History', 'נשמרת בהיסטוריה שלך')}
+            </span>
           </div>
         </form>
       )}

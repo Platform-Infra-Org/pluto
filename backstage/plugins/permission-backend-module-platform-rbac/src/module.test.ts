@@ -22,7 +22,7 @@ function userWith(refs: string[]) {
   } as any;
 }
 
-const query = (name: string) => ({ permission: { name } }) as any;
+const query = (name: string) => ({ permission: { name } } as any);
 
 type StubTemplate = {
   metadata: { name: string; annotations: Record<string, string> };
@@ -64,7 +64,7 @@ const entity = (
     ...(opts.ownedBy
       ? { relations: [{ type: 'ownedBy', targetRef: opts.ownedBy }] }
       : {}),
-  }) as any;
+  } as any);
 
 function makePolicy(opts: { templates?: StubTemplate[] } = {}) {
   const catalog = {
@@ -150,6 +150,57 @@ describe('PlatformPermissionPolicy', () => {
       userWith([]),
     );
     expect(res.result).toBe(AuthorizeResult.ALLOW);
+  });
+
+  describe('catalog writes', () => {
+    // entity.delete is a resource permission: it must not reach the
+    // catalog-entity branch, which ALLOWs anything that is not a Resource.
+    const deletePermission = createPermission({
+      name: 'catalog.entity.delete',
+      attributes: { action: 'delete' },
+      resourceType: 'catalog-entity',
+    });
+    const writes = [
+      { permission: deletePermission },
+      query('catalog.entity.create'),
+      query('catalog.location.create'),
+      query('catalog.location.delete'),
+    ] as never[];
+
+    it('denies every catalog write to a non-admin', async () => {
+      for (const q of writes) {
+        const res = await policy.handle(q, userWith(['group:default/team-a']));
+        expect(res.result).toBe(AuthorizeResult.DENY);
+      }
+    });
+
+    it('allows every catalog write to an admin', async () => {
+      for (const q of writes) {
+        const res = await policy.handle(
+          q,
+          userWith(['group:default/platform-admins']),
+        );
+        expect(res.result).toBe(AuthorizeResult.ALLOW);
+      }
+    });
+
+    it('denies them to a pure auditor', async () => {
+      const res = await policy.handle(
+        query('catalog.location.create'),
+        userWith(['group:default/platform-auditors']),
+      );
+      expect(res.result).toBe(AuthorizeResult.DENY);
+    });
+
+    it('leaves catalog refresh and validate open', async () => {
+      for (const name of [
+        'catalog.entity.refresh',
+        'catalog.entity.validate',
+      ]) {
+        const res = await policy.handle(query(name), userWith([]));
+        expect(res.result).toBe(AuthorizeResult.ALLOW);
+      }
+    });
   });
 
   describe('catalog.entity.read', () => {

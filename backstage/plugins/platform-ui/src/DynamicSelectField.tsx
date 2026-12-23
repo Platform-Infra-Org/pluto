@@ -228,8 +228,12 @@ export function DynamicSelectFieldComponent(props: any) {
     <div className="sc">
       {title && (
         <div className="sc-term">
-          <label className="sc-label" htmlFor={idSchema?.$id}>{translatedTitle}</label>
-          {isHebrew && ENGLISH_INFO_TERMS.has(title) && <InfoTooltip term={title} />}
+          <label className="sc-label" htmlFor={idSchema?.$id}>
+            {translatedTitle}
+          </label>
+          {isHebrew && ENGLISH_INFO_TERMS.has(title) && (
+            <InfoTooltip term={title} />
+          )}
         </div>
       )}
       {url ? (
@@ -267,7 +271,15 @@ export function DynamicSelectFieldComponent(props: any) {
         </div>
       )}
       {schema?.description && (
-        <div className="sc-muted" style={{ fontSize: 'var(--sc-type-support-size)', lineHeight: 'var(--sc-type-support-line)', marginTop: 'var(--sc-space-1)' }}>
+        <div
+          dir="auto"
+          className="sc-muted"
+          style={{
+            fontSize: 'var(--sc-type-support-size)',
+            lineHeight: 'var(--sc-type-support-line)',
+            marginTop: 'var(--sc-space-1)',
+          }}
+        >
           {schema.description}
         </div>
       )}

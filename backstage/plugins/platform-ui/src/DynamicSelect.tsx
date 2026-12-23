@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { usePlutoLanguage } from './language';
 
 export interface ChoiceOption {
   label: string;
@@ -61,12 +62,13 @@ export function DynamicSelect({
   value,
   onChange,
   fetcher = defaultFetcher,
-  placeholder = 'Select…',
+  placeholder,
   inputId,
   disabled,
   className = '',
   onOptions,
 }: DynamicSelectProps) {
+  const { t } = usePlutoLanguage();
   const [fetched, setFetched] = useState<ChoiceOption[]>([]);
   const options = givenOptions ?? fetched;
   const [loading, setLoading] = useState(!givenOptions);
@@ -97,7 +99,8 @@ export function DynamicSelect({
         setLoading(false);
         onOptionsRef.current?.(next);
       } catch (e) {
-        if (cancelled || (e as { name?: string })?.name === 'AbortError') return;
+        if (cancelled || (e as { name?: string })?.name === 'AbortError')
+          return;
         setError(String((e as Error)?.message ?? e));
         setLoading(false);
       }
@@ -114,9 +117,9 @@ export function DynamicSelect({
   }, [url, intervalMs, givenOptions]);
 
   const showError = !!error && options.length === 0;
-  let placeholderText = placeholder;
-  if (loading && options.length === 0) placeholderText = 'Loading…';
-  else if (showError) placeholderText = 'Failed to load';
+  let placeholderText = placeholder ?? t('Select…');
+  if (loading && options.length === 0) placeholderText = t('Loading…');
+  else if (showError) placeholderText = t('Failed to load');
 
   return (
     <div className={`sc ${className}`}>
@@ -139,9 +142,16 @@ export function DynamicSelect({
       {error && (
         <div
           className="sc-muted"
-          style={{ fontSize: 'var(--sc-type-support-size)', lineHeight: 'var(--sc-type-support-line)', marginTop: 'var(--sc-space-1)', color: 'hsl(var(--sc-destructive))' }}
+          style={{
+            fontSize: 'var(--sc-type-support-size)',
+            lineHeight: 'var(--sc-type-support-line)',
+            marginTop: 'var(--sc-space-1)',
+            color: 'hsl(var(--sc-destructive))',
+          }}
         >
-          {showError ? `Could not load options: ${error}` : `Refresh failed (showing last values)`}
+          {showError
+            ? `${t('Could not load options')}: ${error}`
+            : t('Refresh failed (showing last values)')}
         </div>
       )}
     </div>

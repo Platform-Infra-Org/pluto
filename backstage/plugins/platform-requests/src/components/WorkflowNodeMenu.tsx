@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Popover } from '@material-ui/core';
-import { Button } from '@internal/plugin-platform-ui';
+import { Button, usePlutoLanguage } from '@internal/plugin-platform-ui';
 
 export type NodeAction = 'logs' | 'retry-child' | 'retry-main';
 export type RetryKind = 'main' | 'child';
@@ -30,6 +30,7 @@ export function WorkflowNodeMenu({
   onRetry: (kind: RetryKind) => void;
   onClose: () => void;
 }) {
+  const { t } = usePlutoLanguage();
   // A node has at most one kind of retry: main or child.
   let kind: RetryKind | undefined;
   if (actions.includes('retry-main')) kind = 'main';
@@ -49,33 +50,46 @@ export function WorkflowNodeMenu({
           system's fonts and colours (the variables live on :root). */}
       <div className="sc sc-workflow-menu">
         {confirming && kind ? (
-          <div role="group" aria-label={`Retry ${kind} workflow`}>
-            <strong>Retry {kind} workflow?</strong>
+          <div
+            role="group"
+            aria-label={
+              kind === 'main'
+                ? t('Retry main workflow')
+                : t('Retry child workflow')
+            }
+          >
+            <strong>
+              {kind === 'main'
+                ? t('Retry main workflow?')
+                : t('Retry child workflow?')}
+            </strong>
             <code>{workflow}</code>
-            <span className="sc-workflow-menu-hint">{HINT[kind]}</span>
+            <span className="sc-workflow-menu-hint">{t(HINT[kind])}</span>
             <div className="sc-row">
               <Button
                 variant="outline"
-                aria-label={`Retry ${workflow}`}
+                aria-label={`${t('Retry')} ${workflow}`}
                 onClick={() => onRetry(kind!)}
               >
-                Retry
+                {t('Retry')}
               </Button>
               <Button variant="ghost" onClick={onClose}>
-                Cancel
+                {t('Cancel')}
               </Button>
             </div>
           </div>
         ) : (
-          <div role="group" aria-label={`Actions for ${workflow}`}>
+          <div role="group" aria-label={`${t('Actions for')} ${workflow}`}>
             {actions.includes('logs') && onLogs && (
               <Button variant="ghost" onClick={onLogs}>
-                View pod logs
+                {t('View pod logs')}
               </Button>
             )}
             {kind && (
               <Button variant="ghost" onClick={() => setConfirming(true)}>
-                Retry {kind} workflow…
+                {kind === 'main'
+                  ? t('Retry main workflow…')
+                  : t('Retry child workflow…')}
               </Button>
             )}
           </div>

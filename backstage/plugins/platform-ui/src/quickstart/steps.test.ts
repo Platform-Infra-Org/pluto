@@ -1,4 +1,4 @@
-import { QUICKSTART_STEPS, QUICKSTART_VERSION } from './steps';
+import { enabledSteps, QUICKSTART_STEPS, QUICKSTART_VERSION } from './steps';
 
 describe('the quickstart steps', () => {
   it('has steps at all', () => {
@@ -30,5 +30,25 @@ describe('the quickstart steps', () => {
   it('has a version to compare stored progress against', () => {
     expect(Number.isInteger(QUICKSTART_VERSION)).toBe(true);
     expect(QUICKSTART_VERSION).toBeGreaterThan(0);
+  });
+});
+
+describe('enabledSteps', () => {
+  const ids = (has: Parameters<typeof enabledSteps>[1]) =>
+    enabledSteps(QUICKSTART_STEPS, has).map(s => s.id);
+  const everything = { route: () => true, assistant: true };
+
+  it('keeps every step when everything is on', () => {
+    expect(ids(everything)).toEqual(QUICKSTART_STEPS.map(s => s.id));
+  });
+
+  it('drops the quota step when the quota page is disabled', () => {
+    const got = ids({ ...everything, route: p => p !== '/quota' });
+    expect(got).not.toContain('quota');
+    expect(got).toContain('resources');
+  });
+
+  it('drops the assistant step when the chat is off', () => {
+    expect(ids({ ...everything, assistant: false })).not.toContain('assistant');
   });
 });

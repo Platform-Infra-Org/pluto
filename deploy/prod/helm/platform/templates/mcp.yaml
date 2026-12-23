@@ -1,18 +1,18 @@
-{{- if .Values.mcp.enabled }}
-{{- $mcp := .Values.mcp }}
+{{- if .Values.universalMcp.enabled }}
+{{- $mcp := .Values.universalMcp }}
 {{- $name := include "platform.mcp.fullname" . }}
 {{- $host := include "platform.mcp.hostname" . }}
 {{- if eq (include "platform.name" .) "pluto-universal-mcp" }}
 {{- fail "nameOverride must distinguish the Pluto and MCP pod selectors" }}
 {{- end }}
 {{- if not (regexMatch `^https://[^/?#@[:space:]]+/?$` $mcp.backstageUrl) }}
-{{- fail "mcp.backstageUrl must be an HTTPS origin reachable by MCP" }}
+{{- fail "universalMcp.backstageUrl must be an HTTPS origin reachable by MCP" }}
 {{- end }}
 {{- if not $mcp.backstageEgress }}
-{{- fail "mcp.backstageEgress must explicitly allow the HTTPS route to Backstage" }}
+{{- fail "universalMcp.backstageEgress must explicitly allow the HTTPS route to Backstage" }}
 {{- end }}
 {{- if lt (int $mcp.replicaCount) 1 }}
-{{- fail "mcp.replicaCount must be at least 1" }}
+{{- fail "universalMcp.replicaCount must be at least 1" }}
 {{- end }}
 apiVersion: apps/v1
 kind: Deployment
@@ -51,7 +51,7 @@ spec:
                     {{- include "platform.mcp.selectorLabels" . | nindent 20 }}
       containers:
         - name: mcp
-          image: {{ printf "%s:%s" (required "mcp.image.repository is required" $mcp.image.repository) (required "mcp.image.tag is required" $mcp.image.tag) | quote }}
+          image: {{ printf "%s:%s" (required "universalMcp.image.repository is required" $mcp.image.repository) (required "universalMcp.image.tag is required" $mcp.image.tag) | quote }}
           imagePullPolicy: {{ $mcp.image.pullPolicy }}
           ports:
             - name: https
@@ -94,10 +94,10 @@ spec:
       volumes:
         - name: tls
           secret:
-            secretName: {{ required "mcp.tlsSecret is required" $mcp.tlsSecret | quote }}
+            secretName: {{ required "universalMcp.tlsSecret is required" $mcp.tlsSecret | quote }}
         - name: ca
           configMap:
-            name: {{ required "mcp.caConfigMap is required" $mcp.caConfigMap | quote }}
+            name: {{ required "universalMcp.caConfigMap is required" $mcp.caConfigMap | quote }}
 ---
 apiVersion: v1
 kind: Service

@@ -1,3 +1,4 @@
+import { usePlutoLanguage } from './language';
 import { useEffect, useRef, useState } from 'react';
 import { Field, Input } from './components';
 import { Leaf, pathKey } from './deepEdits';
@@ -170,6 +171,7 @@ export function JsonEditTree({
   errors: Record<string, string>;
   onChange: (key: string, value: string) => void;
 }) {
+  const { t } = usePlutoLanguage();
   const [gen, setGen] = useState(0);
   const [forceOpen, setForceOpen] = useState<boolean | undefined>(undefined);
   const set = (o: boolean) => {
@@ -201,14 +203,14 @@ export function JsonEditTree({
           className="sc-btn sc-btn-outline sc-btn-sm"
           onClick={() => set(true)}
         >
-          Expand all
+          {t('Expand all')}
         </button>
         <button
           type="button"
           className="sc-btn sc-btn-outline sc-btn-sm"
           onClick={() => set(false)}
         >
-          Collapse all
+          {t('Collapse all')}
         </button>
       </div>
       {/* Always left to right, as JsonTree: JSON mirrored under dir="rtl" is

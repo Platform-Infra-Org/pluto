@@ -5,7 +5,17 @@ import {
   useRef,
   useState,
 } from 'react';
-import { QUICKSTART_STEPS } from './steps';
+import {
+  configApiRef,
+  discoveryApiRef,
+  fetchApiRef,
+  useApi,
+} from '@backstage/core-plugin-api';
+import { navItemVisible, NavOverrides } from '../navVisibility';
+import { isGrafanaConfigured } from '../grafana';
+import { useIsAdmin } from '../useIsAdmin';
+import { appTreeApiRef } from '@backstage/frontend-plugin-api';
+import { enabledSteps, QUICKSTART_STEPS, QuickstartStep } from './steps';
 import { needsFlip } from './placement';
 import { usePlutoLanguage } from '../language';
 
@@ -44,13 +54,58 @@ const RESOLVE_INTERVAL_MS = 120;
  */
 export function Quickstart({ onClose }: { onClose: () => void }) {
   const { t } = usePlutoLanguage();
-  const steps = QUICKSTART_STEPS;
+  const appTree = useApi(appTreeApiRef);
+  const discovery = useApi(discoveryApiRef);
+  const fetchApi = useApi(fetchApiRef);
+  const config = useApi(configApiRef);
+  const isAdmin = useIsAdmin();
+  const [steps, setSteps] = useState<QuickstartStep[] | null>(null);
   const [index, setIndex] = useState(0);
+
+  // Leave out what this deployment has turned off. A route counts when a page
+  // is mounted there (a disabled extension mounts nothing) AND the sidebar
+  // offers it to this user: an admin can hide an item in Admin settings ›
+  // Sidebar visibility, and the step points at that item. Same rule as
+  // CustomNav, same outage behaviour (no overrides → built-in defaults). The
+  // assistant asks the ai-chat backend, the same answer that decides whether
+  // its launcher renders; no ai-chat plugin or an error means off.
+  useEffect(() => {
+    if (isAdmin === undefined) return undefined;
+    let live = true;
+    void (async () => {
+      let overrides: NavOverrides = {};
+      try {
+        const base = await discovery.getBaseUrl('platform-requests');
+        const r = await fetchApi.fetch(`${base}/nav-visibility`);
+        if (r.ok) overrides = (await r.json()).overrides ?? {};
+      } catch {
+        /* defaults */
+      }
+      const grafana = isGrafanaConfigured(config);
+      const route = (path: string) =>
+        appTree.getNodesByRoutePath(path).nodes.length > 0 &&
+        navItemVisible(path, isAdmin, grafana, overrides);
+      let assistant = false;
+      try {
+        const base = await discovery.getBaseUrl('ai-chat');
+        const r = await fetchApi.fetch(`${base}/availability`);
+        const a = r.ok ? await r.json() : null;
+        assistant = a?.enabled === true && a?.configured === true;
+      } catch {
+        /* off */
+      }
+      if (live) setSteps(enabledSteps(QUICKSTART_STEPS, { route, assistant }));
+    })();
+    return () => {
+      live = false;
+    };
+  }, [appTree, discovery, fetchApi, config, isAdmin]);
   const [box, setBox] = useState<Box | null>(null);
   const [flipped, setFlipped] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
 
-  const step = steps[index];
+  const step = steps?.[index];
+  const count = steps?.length ?? 0;
 
   // Measured when the step is shown, then re-measured whenever the layout
   // moves: the sidebar is drag-resizable and the page scrolls, so a fixed
@@ -59,8 +114,13 @@ export function Quickstart({ onClose }: { onClose: () => void }) {
     if (!step) return undefined;
     let tries = 0;
     let timer: ReturnType<typeof setTimeout>;
+    // The resize and scroll listeners each start a retry chain while the
+    // element is missing, and clearTimeout below only reaches the latest. A
+    // chain outliving its step used to advance the NEXT step, skipping it.
+    let live = true;
 
     const measure = () => {
+      if (!live) return;
       const found = rectOf(step.selector);
       if (found) {
         setBox(found);
@@ -76,9 +136,11 @@ export function Quickstart({ onClose }: { onClose: () => void }) {
       // skipped, and said so in development where the selector can be fixed.
       if (process.env.NODE_ENV !== 'production') {
         // eslint-disable-next-line no-console
-        console.warn(`quickstart: no element for "${step.selector}" (${step.id})`);
+        console.warn(
+          `quickstart: no element for "${step.selector}" (${step.id})`,
+        );
       }
-      setIndex(i => (i + 1 < steps.length ? i + 1 : i));
+      setIndex(i => (i + 1 < count ? i + 1 : i));
     };
 
     measure();
@@ -87,12 +149,13 @@ export function Quickstart({ onClose }: { onClose: () => void }) {
     window.addEventListener('scroll', measure, true);
     window.addEventListener('resize', measure);
     return () => {
+      live = false;
       clearTimeout(timer);
       ro.disconnect();
       window.removeEventListener('scroll', measure, true);
       window.removeEventListener('resize', measure);
     };
-  }, [step, steps.length]);
+  }, [step, count]);
 
   // Move the dialogue out of the way when the thing it is pointing at is
   // underneath it. The picker is draggable, so it can be parked exactly where
@@ -105,16 +168,17 @@ export function Quickstart({ onClose }: { onClose: () => void }) {
     }
     const el = boxRef.current;
     if (!el) return;
-    // The offset the stylesheet is currently using: 78px of picker clearance
-    // until the picker has been dragged, 18px after.
-    const bottomOffset =
-      document.documentElement.dataset.pickerMoved === 'true' ? 18 : 78;
+    // Where the box sits when not flipped: 18px from the bottom (styles.ts,
+    // .sc-qs-box), on whichever side inline-end is. Flipping only moves it
+    // vertically, so the measured left edge holds in both positions.
+    const rect = el.getBoundingClientRect();
     setFlipped(
       needsFlip(
         box,
         { w: window.innerWidth, h: window.innerHeight },
-        el.getBoundingClientRect().height,
-        bottomOffset,
+        rect.height,
+        18,
+        rect.left,
       ),
     );
   }, [box]);
@@ -131,7 +195,7 @@ export function Quickstart({ onClose }: { onClose: () => void }) {
 
   if (!step) return null;
 
-  const last = index === steps.length - 1;
+  const last = index === count - 1;
 
   return (
     <div className="sc sc-qs" role="dialog" aria-label={t('Quickstart tour')}>
@@ -152,7 +216,7 @@ export function Quickstart({ onClose }: { onClose: () => void }) {
         className={`sc-qs-box${flipped ? ' sc-qs-box-top' : ''}`}
       >
         <div className="sc-qs-count">
-          {index + 1}/{steps.length}
+          {index + 1}/{count}
         </div>
         <h2 className="sc-qs-title">{t(step.title)}</h2>
         <p className="sc-qs-body">{t(step.body)}</p>

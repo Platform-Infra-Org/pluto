@@ -12,6 +12,8 @@ import {
   resourceRef,
 } from '@internal/plugin-platform-common';
 import { RequestsStore } from './store';
+
+const STATUS_KEY = 'cleanup-registry-status';
 import { ResourceProvenance } from './resourceProvenance';
 
 export interface CleanupRegistryConfig {
@@ -621,9 +623,19 @@ export function createCleanupRegistrySync(deps: {
           'Cannot read cleanup registry; check context, ConfigMap and RBAC',
       };
     }
+    // Shared, because only the replica that wins the scheduled sync runs
+    // this scan; the other one must not answer with its own empty status.
+    await deps.store
+      .setSetting(STATUS_KEY, JSON.stringify(status))
+      .catch(() => deps.logger.warn('Could not save cleanup registry status'));
   };
   return {
     status: () => status,
+    /** The last scan's status, from whichever replica ran it. */
+    sharedStatus: async (): Promise<CleanupRegistryStatus> => {
+      const saved = await deps.store.getSetting(STATUS_KEY);
+      return saved ? (JSON.parse(saved) as CleanupRegistryStatus) : status;
+    },
     verify: async (request: Request) => {
       if (!request.cleanupPayloadHash) return; // Previously imported legacy requests keep their original contract.
       const data = await deps.read();

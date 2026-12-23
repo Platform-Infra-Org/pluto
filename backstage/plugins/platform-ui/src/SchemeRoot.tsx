@@ -15,11 +15,10 @@ import {
   CAULDRON_VESSEL,
   TANKARD_VESSEL,
   Sprite,
-  SPRITE_SIZE,
-  spriteRects,
-  TEMPLE,
   TOKKURI_VESSEL,
 } from './sprites';
+import { BIDENT_PATH } from './PlutoMark';
+import { PLUTO_PHOTO } from './plutoPhoto';
 import { PixelPotion, PixelStar } from './components';
 import { templateHeaderCss } from './templateHeaders';
 import { listenForKonami } from './konami';
@@ -331,10 +330,10 @@ function cardHsl(): string {
  *
  * `app.branding.favicon` pins a fixed icon and wins outright. Otherwise the tile
  * is drawn in the picked accent and either the configured `app.branding.mark`
- * image or — by default — the built-in glyph is drawn on top. The static icons
+ * image or — by default — Pluto with the bident is drawn on top. The static icons
  * in `packages/app/public` remain the pre-JavaScript first paint.
  */
-function updateFavicon(accentHsl: string, fgHsl: string) {
+function updateFavicon(accentHsl: string, haloHsl: string) {
   // EVERY icon link, not just the first. The Backstage index.html declares
   // three (`icon` -> favicon.ico, plus sized 16x16 and 32x32 PNGs) and a
   // `shortcut icon`. A browser picks by `sizes`, so an explicitly sized
@@ -383,16 +382,29 @@ function updateFavicon(accentHsl: string, fgHsl: string) {
     return;
   }
 
-  // Default: the same pixel glyph the sidebar draws.
-  drawTile(g, accentHsl);
-  const scale = (ICON_SIZE - ICON_INSET * 2) / SPRITE_SIZE;
-  g.save();
-  g.translate(ICON_INSET, ICON_INSET);
-  g.scale(scale, scale);
-  g.fillStyle = `hsl(${fgHsl})`; // the scheme's own foreground
-  for (const r of spriteRects(TEMPLE)) g.fillRect(r.x, r.y, r.w, 1);
-  g.restore();
-  publish();
+  // Default: Pluto and the bident, as the sidebar draws them (PlutoIcon).
+  // The photo is a data URL, so the canvas is never tainted.
+  const photo = new Image();
+  photo.onload = () => {
+    drawTile(g, accentHsl);
+    const box = ICON_SIZE - ICON_INSET * 2;
+    g.imageSmoothingEnabled = false; // the same chunky grid as in the app
+    g.drawImage(photo, ICON_INSET, ICON_INSET, box, box);
+    g.save();
+    g.translate(ICON_INSET, ICON_INSET);
+    g.scale(box / 120, box / 120);
+    const bident = new Path2D(BIDENT_PATH);
+    // The dark keyline first, under the fill, as .sc-pluto-glyph does.
+    g.lineJoin = 'round';
+    g.lineWidth = 6;
+    g.strokeStyle = `hsl(${haloHsl})`;
+    g.stroke(bident);
+    g.fillStyle = `hsl(${accentHsl})`;
+    g.fill(bident);
+    g.restore();
+    publish();
+  };
+  photo.src = PLUTO_PHOTO;
 }
 
 function ensureStyle(id: string, css: string) {
@@ -463,7 +475,7 @@ export function applyScheme(scheme?: string) {
   const root = getComputedStyle(document.documentElement);
   updateFavicon(
     root.getPropertyValue('--sc-primary').trim() || s.hsl,
-    root.getPropertyValue('--sc-primary-fg').trim() || s.fg,
+    root.getPropertyValue('--sc-bg').trim() || s.fg,
   );
 }
 
@@ -532,7 +544,9 @@ export function SchemePicker({
       typeof localStorage !== 'undefined'
         ? localStorage.getItem('platform-scheme')
         : null;
-    return SCHEMES.find(option => option.id === saved)?.id ?? defaultScheme().id;
+    return (
+      SCHEMES.find(option => option.id === saved)?.id ?? defaultScheme().id
+    );
   });
   // Closed, the shelf shows only the bottle that is actually equipped. Same
   // shape as the sidebar's collapse (CustomNav.tsx): lazy read on mount, and a
@@ -844,9 +858,15 @@ export function SchemePicker({
             : {})}
           // The sprite is decorative, so the button carries the name itself.
           aria-label={
-            collapsed ? `${s.label} — ${translateLabel('open potion inventory')}` : s.label
+            collapsed
+              ? `${s.label} — ${translateLabel('open potion inventory')}`
+              : s.label
           }
-          title={collapsed ? `${s.label} — ${translateLabel('open potion inventory')}` : s.label}
+          title={
+            collapsed
+              ? `${s.label} — ${translateLabel('open potion inventory')}`
+              : s.label
+          }
           onClick={() => (collapsed ? setInv(v => !v) : setScheme(s.id))}
         >
           <PixelPotion
@@ -877,7 +897,10 @@ export function SchemePicker({
           aria-label={translateLabel('Potion inventory')}
         >
           <p className="sc-picker-current">
-            {translateLabel('Active theme')} <bdi dir="auto" translate="no">{equipped.label}</bdi>
+            {translateLabel('Active theme')}{' '}
+            <bdi dir="auto" translate="no">
+              {equipped.label}
+            </bdi>
           </p>
           <ul className="sc-inv-list">
             {SCHEMES.map(s => (
@@ -939,7 +962,9 @@ export function SchemeRoot() {
   // layout or passive — gets a chance to run, then immediately persists
   // whatever it saw to localStorage. An effect alone would arrive one render
   // too late: the wrong default would already be locked in and saved.
-  branding.defaultScheme = config.getOptionalString('app.branding.defaultScheme');
+  branding.defaultScheme = config.getOptionalString(
+    'app.branding.defaultScheme',
+  );
 
   useEffect(() => {
     setBranding({
@@ -966,7 +991,8 @@ export function SchemeRoot() {
   // a new visitor never sees obsidian paint first.
   useLayoutEffect(() => {
     const stored =
-      typeof localStorage !== 'undefined' && localStorage.getItem('platform-scheme');
+      typeof localStorage !== 'undefined' &&
+      localStorage.getItem('platform-scheme');
     if (!stored) applyScheme(defaultScheme().id);
   }, []);
 

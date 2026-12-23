@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Select } from './components';
+import { usePlutoLanguage } from './language';
 import type { Direction } from './graph/graphUrlState';
 
 export const DIRECTION_OPTIONS: Array<{ value: Direction; label: string }> = [
@@ -26,17 +27,18 @@ export function GraphDirectionPicker({
   /** Distinguishes the control when two graphs share a page. */
   id?: string;
 }) {
+  const { t } = usePlutoLanguage();
   return (
     <Select
       id={id}
-      aria-label="Graph direction"
+      aria-label={t('Graph direction')}
       className="sc-select sc-select-sm"
       value={value}
       onChange={e => onChange(e.target.value as Direction)}
     >
       {DIRECTION_OPTIONS.map(o => (
         <option key={o.value} value={o.value}>
-          {o.label}
+          {t(o.label)}
         </option>
       ))}
     </Select>

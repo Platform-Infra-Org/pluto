@@ -23,8 +23,10 @@ export function needsFlip(
   view: { w: number; h: number },
   boxHeight: number,
   bottomOffset: number,
+  /** The dialogue's measured left edge. It sits at inline-end, which is the
+   *  LEFT in Hebrew, so assuming the right edge misses every RTL collision. */
+  left: number = view.w - QS_BOX_GAP - QS_BOX_W,
 ): boolean {
-  const left = view.w - QS_BOX_GAP - QS_BOX_W;
   const top = view.h - bottomOffset - boxHeight;
   // Standard rectangle overlap: they miss if either axis has a gap.
   return !(

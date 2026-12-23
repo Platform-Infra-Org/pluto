@@ -4,6 +4,7 @@ import { CardHeader, Page, PageHeader, usePlutoLanguage } from '@internal/plugin
 import { CoordinatesPage } from './CoordinatesPage';
 import { QuotasPage } from './QuotasPage';
 import { MaintenancePage } from './MaintenancePage';
+import { AiChatAdminPage } from './AiChatAdminPage';
 import { SidebarPage } from './SidebarPage';
 
 type Section = {
@@ -33,6 +34,7 @@ const SECTIONS: Section[] = [
     description: 'Platform-wide switches',
     links: [
       { label: 'Maintenance mode', to: '/admin/maintenance' },
+      { label: 'AI assistant', to: '/admin/ai-chat' },
       { label: 'Sidebar visibility', to: '/admin/sidebar' },
     ],
   },
@@ -91,6 +93,7 @@ export function AdminPage() {
       <Route path="coordinates" element={<CoordinatesPage />} />
       <Route path="quotas" element={<QuotasPage />} />
       <Route path="maintenance" element={<MaintenancePage />} />
+      <Route path="ai-chat" element={<AiChatAdminPage />} />
       <Route path="sidebar" element={<SidebarPage />} />
     </Routes>
   );

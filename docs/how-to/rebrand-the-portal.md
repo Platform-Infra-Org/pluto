@@ -24,7 +24,7 @@ composited over the accent colour — as the browser tab icon.
 This repo ships one: `/branding/trident.svg`, Poseidon's trident, wired up in
 `app-config.yaml`. It's a useful worked example — white fill, transparent
 background, `width`/`height` on the root, heavy strokes so it survives 16px.
-Remove the key and you fall back to the built-in temple glyph.
+Remove the key and you fall back to the built-in app icon: Pluto with Hades' bident.
 
 ## What the tile does to your logo
 
@@ -66,7 +66,8 @@ seconds, and the picker's tray shows the whole shelf at once.
 The tab icon is **generated**, always: a 64×64 rounded tile in the picked accent
 colour with the logo drawn on it, redrawn every time the user changes swatch, so
 the tab matches the sidebar. With no config at all that logo is the built-in
-temple glyph; set `branding.mark` and it becomes your logo instead.
+Pluto icon (the planet with Hades' bident, the bident in the picked colour); set
+`branding.mark` and it becomes your logo instead.
 
 To pin a fixed icon and opt out of the theming:
 
@@ -78,9 +79,10 @@ app:
 ```
 
 The static files in `packages/app/public` (`favicon.ico`, `favicon-32x32.png`, …)
-are still what the browser shows for the split second before JavaScript runs, and
-they're the fallback if icon generation fails. Replace them too if that first
-paint matters to you.
+are still what the browser shows for the split second before JavaScript runs, on
+phone home screens, and if icon generation fails. They are the Pluto icon in the
+default colour. Replace them too if you rebrand and that first paint matters to
+you.
 
 ## Template card headers
 
@@ -179,7 +181,7 @@ to mush there. Simple marks win.
 
 | | Where |
 |---|---|
-| The built-in glyph (fallback when `branding.mark` is unset) | `backstage/plugins/platform-ui/src/sprites.ts` → `TEMPLE`, a 16×16 character grid rendered by `PixelSprite` |
+| The built-in app icon (fallback when `branding.mark` is unset) | `backstage/plugins/platform-ui/src/PlutoMark.tsx` → `PlutoIcon` (the photo in `plutoPhoto.ts`, the bident in `BIDENT_PATH`) |
 | Tile size, radius, and the accent gradient | `platform-ui/src/styles.ts` (`.sc-nav-mark`, `.sc-login-mark`) |
 | The colour palette itself | `platform-ui/src/SchemeRoot.tsx` → `SCHEMES` |
 | Tab icon generation | `platform-ui/src/SchemeRoot.tsx` → `updateFavicon` |

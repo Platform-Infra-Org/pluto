@@ -18,12 +18,13 @@ const renderMark = (config: object) =>
   );
 
 describe('PlatformMark', () => {
-  it('draws the built-in glyph when no mark is configured', () => {
+  it('draws the Pluto icon when no mark is configured', () => {
     const { container } = renderMark({});
-    const svg = container.querySelector('svg');
+    const svg = container.querySelector('svg.sc-pluto-icon');
     expect(svg).not.toBeNull();
-    // currentColor is what lets the color picker tint the glyph.
-    expect(svg!.getAttribute('fill')).toBe('currentColor');
+    // The planet photo and the bident, which the picked colour fills (CSS).
+    expect(svg!.querySelector('image')).not.toBeNull();
+    expect(svg!.querySelector('path')?.getAttribute('d')).toBeTruthy();
     expect(container.querySelector('img')).toBeNull();
   });
 

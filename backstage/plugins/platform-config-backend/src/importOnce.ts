@@ -29,6 +29,8 @@ export async function importOnce(
   const enterprise = await read(FILES[0]);
   const naming = await read(FILES[1]);
   const rows = mongoToRows(enterprise, naming);
-  await store.replaceAll(rows.nodes, rows.naming);
+  // Checked again under a lock: another replica may have imported meanwhile.
+  if (!(await store.replaceAll(rows.nodes, rows.naming, { onlyIfEmpty: true })))
+    return undefined;
   return { nodes: rows.nodes.length, naming: rows.naming.length };
 }

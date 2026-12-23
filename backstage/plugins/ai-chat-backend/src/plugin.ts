@@ -4,6 +4,10 @@ import {
   createBackendPlugin,
   type BackstageCredentials,
 } from '@backstage/backend-plugin-api';
+import {
+  actionsRegistryServiceRef,
+  actionsServiceRef,
+} from '@backstage/backend-plugin-api/alpha';
 import { randomUUID } from 'node:crypto';
 import {
   createPermission,
@@ -12,11 +16,12 @@ import {
 import { PLATFORM_PERMISSIONS } from '@internal/plugin-platform-common';
 import { catalogServiceRef } from '@backstage/plugin-catalog-node';
 import { Router, json } from 'express';
-import { McpHttpClient } from './mcp';
+import { createActionsToolClientFactory } from './actionsClient';
+import { registerToolActions } from './tools/actions';
 import { routeSelfServiceIntent } from './self-service-chat';
-import { type ModelConfig } from './agent';
+import { type ModelConfig, withTurn } from './agent';
 import { runSmartAgentTurn } from './smart-agent';
-import { Sessions } from './sessions';
+import { ensureConversationTable, Session, Sessions } from './sessions';
 import { overview, track, simulate } from './operations';
 import {
   ActionManager,
@@ -24,6 +29,7 @@ import {
   UpstreamError,
   safeActionError,
   type ActionIO,
+  createDbTicketStore,
 } from './action-intelligence';
 import { permissionScopedMcp } from './scope';
 import { updateDraft, describeFields } from './draft';
@@ -60,7 +66,12 @@ const safeSessionError = (error: unknown) => {
   return {
     status:
       code === 'SESSION_FORBIDDEN' ? 403 : code === 'SESSION_BUSY' ? 409 : 410,
-    message: 'Session unavailable; start a new chat',
+    // Busy is temporary: another message in this conversation is still being
+    // answered (possibly on the other replica). Waiting is the fix, not a new chat.
+    message:
+      code === 'SESSION_BUSY'
+        ? 'Still answering your previous message; try again in a moment'
+        : 'Session unavailable; start a new chat',
   };
 };
 const asRecord = (v: unknown): Record<string, unknown> =>
@@ -81,8 +92,11 @@ export const aiChatPlugin = createBackendPlugin({
         auth: coreServices.auth,
         discovery: coreServices.discovery,
         database: coreServices.database,
+        scheduler: coreServices.scheduler,
         permissions: coreServices.permissions,
         config: coreServices.rootConfig,
+        actionsRegistry: actionsRegistryServiceRef,
+        actionsService: actionsServiceRef,
       },
       async init({
         httpRouter,
@@ -93,28 +107,81 @@ export const aiChatPlugin = createBackendPlugin({
         auth,
         discovery,
         database,
+        scheduler,
         config,
         permissions,
+        actionsRegistry,
+        actionsService,
       }) {
+        // The chat's read-only tools, also published to outside MCP clients
+        // through Backstage's MCP server. See tools/actions.ts.
+        registerToolActions({
+          actionsRegistry,
+          auth,
+          discovery,
+          userInfo,
+          proxyAllowlist: config.getOptionalStringArray(
+            'aiChat.tools.proxyAllowlist',
+          ) ?? ['/demo-options/'],
+          diagnosticsDeepRead:
+            config.getOptionalBoolean('aiChat.tools.diagnosticsDeepRead') ??
+            false,
+        });
+        const toolClient = createActionsToolClientFactory(actionsService);
         const router = Router();
         router.use(json({ limit: '8kb' }));
-        const sessions = new Sessions();
-        const actions = new ActionManager();
-        const availability = await createChatSettingStore(
-          await database.getClient(),
+        const db = await database.getClient();
+        await ensureConversationTable(db);
+        // Both in the database, so any replica can serve any request.
+        const sessions = new Sessions(
+          db,
+          undefined,
+          config.getOptionalNumber('aiChat.history.maxConversationsPerUser') ??
+            50,
         );
+        const tickets = await createDbTicketStore(db);
+        const actions = new ActionManager(undefined, tickets);
+        // Saved conversations are kept this many days after they were last
+        // used. A scheduled task is cluster-wide: one replica runs each pass.
+        const retentionDays =
+          config.getOptionalNumber('aiChat.history.retentionDays') ?? 30;
+        if (!(retentionDays > 0))
+          throw new Error('aiChat.history.retentionDays must be above 0');
+        await scheduler.scheduleTask({
+          id: 'ai-chat-history-retention',
+          frequency: { hours: 1 },
+          timeout: { minutes: 5 },
+          initialDelay: { minutes: 1 },
+          fn: async () => {
+            const removed = await sessions.purgeOlderThan(
+              retentionDays * 24 * 60 * 60_000,
+            );
+            await tickets.prune(Date.now());
+            if (removed > 0)
+              logger.info(
+                `Removed ${removed} AI chat conversations past retention`,
+              );
+          },
+        });
+        const availability = await createChatSettingStore(db);
         const adminGroups =
           config.getOptionalStringArray('platform.rbac.adminGroups') ??
           DEFAULT_ADMIN_GROUPS;
 
-        // Availability is based on actual connection settings, not release feature flags.
-        // The configured model may be an authenticated public test provider or an approved internal endpoint.
-        const chatConfigured = () =>
-          Boolean(
-            process.env.MCP_URL?.trim() &&
-              process.env.QWEN_API_URL?.trim() &&
-              process.env.QWEN_MODEL?.trim(),
-          );
+        // The model connection (aiChat.model): any OpenAI-compatible
+        // chat-completions endpoint. The chat is available only when both the
+        // URL and the model name are set; the key is optional.
+        const modelUrl = config.getOptionalString('aiChat.model.url')?.trim();
+        const modelName = config.getOptionalString('aiChat.model.name')?.trim();
+        const modelConfig: ModelConfig | undefined =
+          modelUrl && modelName
+            ? {
+                apiUrl: modelUrl,
+                model: modelName,
+                apiKey: config.getOptionalString('aiChat.model.apiKey') ?? '',
+              }
+            : undefined;
+        const chatConfigured = () => Boolean(modelConfig);
         // Same group-based authorization as platform-requests PUT /maintenance.
         // Backend enforces it independently of whether Settings renders a button.
         async function isAdmin(
@@ -165,10 +232,9 @@ export const aiChatPlugin = createBackendPlugin({
               return;
             }
             await availability.setEnabled(req.body.enabled);
-            if (!req.body.enabled) {
-              sessions.clearAll();
-              actions.clearAll();
-            }
+            // Turning the chat off cancels pending action confirmations but
+            // keeps everyone's saved conversations.
+            if (!req.body.enabled) await actions.clearAll();
             res.json({
               enabled: req.body.enabled && chatConfigured(),
               configured: chatConfigured(),
@@ -209,21 +275,6 @@ export const aiChatPlugin = createBackendPlugin({
           }
         });
 
-        // Private user-token verification for the standalone MCP bridge.
-        // Backstage's native HTTP auth verifies signature and expiry; allow:user
-        // rejects service credentials. Same bearer is then used by MCP for Catalog.
-        router.get('/auth/validate-user', async (req, res) => {
-          try {
-            await httpAuth.credentials(req, { allow: ['user'] });
-            res.setHeader('Cache-Control', 'no-store');
-            res.status(204).end();
-          } catch {
-            res
-              .status(401)
-              .json({ error: 'Valid Backstage user token required' });
-          }
-        });
-
         async function canSubmitAsUser(credentials: BackstageCredentials) {
           const [decision] = await permissions.authorize(
             [{ permission: requestCreatePermission }],
@@ -244,8 +295,6 @@ export const aiChatPlugin = createBackendPlugin({
           const principal = info.userEntityRef;
           if (typeof principal !== 'string' || !principal.startsWith('user:'))
             throw new Error('Invalid user identity');
-          const mcpUrl = process.env.MCP_URL;
-          if (!mcpUrl) throw new Error('MCP_NOT_CONFIGURED');
           // The browser's fetchApi sent a Backstage user token. It has already
           // been authenticated above as a USER, not a service principal.
           const match = /^Bearer ([^\s]+)$/i.exec(
@@ -269,11 +318,10 @@ export const aiChatPlugin = createBackendPlugin({
               templateRef.toLowerCase()
             );
           };
-          const original = new McpHttpClient(mcpUrl, {
-            token: userToken,
+          const mcp = permissionScopedMcp(
+            toolClient({ credentials, mayReadTemplate }),
             mayReadTemplate,
-          });
-          const mcp = permissionScopedMcp(original, mayReadTemplate);
+          );
           return {
             principal,
             mcp,
@@ -355,7 +403,7 @@ export const aiChatPlugin = createBackendPlugin({
         });
         router.post('/actions/confirm', async (req, res) => {
           res.setHeader('Cache-Control', 'no-store');
-          let session: ReturnType<Sessions['acquire']> | undefined;
+          let session: Session | undefined;
           try {
             const ctx = await context(req);
             const body = asRecord(req.body);
@@ -375,7 +423,7 @@ export const aiChatPlugin = createBackendPlugin({
               return;
             }
             try {
-              session = acquire(ctx.principal, body.sessionId);
+              session = await acquire(ctx.principal, body.sessionId);
             } catch (e) {
               const x = safeSessionError(e);
               res.status(x.status).json({ error: 'action_unavailable' });
@@ -383,7 +431,7 @@ export const aiChatPlugin = createBackendPlugin({
             }
             const io = actionIO(ctx, session.id);
             if (body.cancel === true) {
-              actions.cancel(io, body.challengeId);
+              await actions.cancel(io, body.challengeId);
               res.json({ cancelled: true });
             } else {
               const result = await actions.confirm(
@@ -407,18 +455,18 @@ export const aiChatPlugin = createBackendPlugin({
               )
               .json({ error: code });
           } finally {
-            if (session) sessions.finish(session);
+            if (session) await sessions.finish(session);
           }
         });
-        function acquire(principal: string, sessionId: unknown) {
+        async function acquire(principal: string, sessionId: unknown) {
           if (typeof sessionId !== 'string' || sessionId.length > 80)
             throw new Error('INVALID_SESSION_ID');
           return sessions.acquire(principal, sessionId);
         }
 
-        // Explicitly erase a temporary draft and conversation on "New chat".
+        // Delete one of the caller's saved conversations (History > delete).
         // Identity comes only from authenticated Backstage credentials; do not
-        // accept user IDs from request bodies. No DB write or audit log.
+        // accept user IDs from request bodies. Someone else's id is a no-op.
         router.post('/session/clear', async (req, res) => {
           try {
             const credentials = await httpAuth.credentials(req, {
@@ -431,8 +479,8 @@ export const aiChatPlugin = createBackendPlugin({
               return;
             }
             try {
-              sessions.clear(info.userEntityRef, id);
-              actions.clear(info.userEntityRef, id);
+              await sessions.clear(info.userEntityRef, id);
+              await actions.clear(info.userEntityRef, id);
             } catch (e) {
               res
                 .status(
@@ -451,6 +499,51 @@ export const aiChatPlugin = createBackendPlugin({
           }
         });
 
+        // The caller's own saved conversations. Keyed by the authenticated
+        // principal only: there is no way, admin or not, to list or open
+        // anyone else's.
+        router.get('/conversations', async (req, res) => {
+          res.setHeader('Cache-Control', 'no-store');
+          try {
+            const { principal } = await context(req);
+            res.json({ conversations: await sessions.list(principal) });
+          } catch (e) {
+            res
+              .status(authError(e) ? 401 : 503)
+              .json({ error: 'Conversations unavailable' });
+          }
+        });
+        router.get('/conversations/:id', async (req, res) => {
+          res.setHeader('Cache-Control', 'no-store');
+          try {
+            const { principal } = await context(req);
+            const id = req.params.id;
+            const state =
+              /^[-a-f0-9]{36}$/.test(id) &&
+              (await sessions.read(principal, id));
+            // Not found and not yours look the same, on purpose.
+            if (!state) {
+              res.status(404).json({ error: 'Conversation not found' });
+              return;
+            }
+            const submitted = Boolean(
+              state.submission || state.submissionAttempted,
+            );
+            res.json({
+              id,
+              transcript: state.transcript ?? [],
+              draft: state.draft ?? null,
+              review: state.review ?? null,
+              submission: state.submission ?? null,
+              submitted,
+            });
+          } catch (e) {
+            res
+              .status(authError(e) ? 401 : 503)
+              .json({ error: 'Conversation unavailable' });
+          }
+        });
+
         router.get('/capabilities', async (req, res) => {
           try {
             const { credentials } = await context(req);
@@ -466,7 +559,7 @@ export const aiChatPlugin = createBackendPlugin({
         });
 
         router.post('/chat/diagnose-stream', async (req, res) => {
-          let session: ReturnType<Sessions['acquire']> | undefined;
+          let session: Session | undefined;
           try {
             const { principal, mcp } = await context(req);
             const message = req.body?.message;
@@ -491,24 +584,22 @@ export const aiChatPlugin = createBackendPlugin({
               return;
             }
             try {
-              session = sessions.acquire(principal, sessionId);
+              session = await sessions.acquire(principal, sessionId);
             } catch (e) {
               const x = safeSessionError(e);
               res.status(x.status).json({ error: x.message });
               return;
             }
             if (session.state.submissionAttempted || session.state.submission) {
-              sessions.finish(session);
+              await sessions.finish(session);
               session = undefined;
-              res
-                .status(409)
-                .json({
-                  error:
-                    'This draft already had a submission attempt; start a new chat',
-                });
+              res.status(409).json({
+                error:
+                  'This draft already had a submission attempt; start a new chat',
+              });
               return;
             }
-            actions.clear(principal, session.id);
+            await actions.clear(principal, session.id);
             res.status(200).set({
               'Content-Type': 'application/x-ndjson; charset=utf-8',
               'Cache-Control': 'no-store, no-transform',
@@ -524,12 +615,8 @@ export const aiChatPlugin = createBackendPlugin({
             progress('בודק את הבקשה והראיות הזמינות ב־Pluto…');
             // v1.6.1 configured-model auto agent; no results sent to public LLM
             {
-              const apiUrl = process.env.QWEN_API_URL,
-                apiKey = process.env.QWEN_API_KEY ?? '',
-                model = process.env.QWEN_MODEL;
-              if (!apiUrl || !model)
-                throw new Error('AI provider not configured');
-              const config: ModelConfig = { apiUrl, apiKey, model };
+              if (!modelConfig) throw new Error('AI provider not configured');
+              const config = modelConfig;
               const out = await runSmartAgentTurn({
                 mcp,
                 config,
@@ -542,7 +629,10 @@ export const aiChatPlugin = createBackendPlugin({
                 },
               });
               const id = session.id;
-              sessions.finish(session, out.state);
+              await sessions.finish(
+                session,
+                withTurn(session.state, message, out),
+              );
               session = undefined;
               progress('הבדיקה הסתיימה; מציג תשובה ומקורות');
               res.write(
@@ -565,7 +655,7 @@ export const aiChatPlugin = createBackendPlugin({
               return;
             }
           } catch (e) {
-            if (session) sessions.finish(session);
+            if (session) await sessions.finish(session);
             if (!res.headersSent)
               res.status(503).json({ error: 'Diagnosis unavailable' });
             else {
@@ -581,7 +671,7 @@ export const aiChatPlugin = createBackendPlugin({
         });
 
         router.post('/chat/stream', async (req, res) => {
-          let session: ReturnType<Sessions['acquire']> | undefined;
+          let session: Session | undefined;
           try {
             const ctx = await context(req);
             const { principal, mcp } = ctx;
@@ -600,24 +690,22 @@ export const aiChatPlugin = createBackendPlugin({
               return;
             }
             try {
-              session = sessions.acquire(principal, sessionId);
+              session = await sessions.acquire(principal, sessionId);
             } catch (e) {
               const x = safeSessionError(e);
               res.status(x.status).json({ error: x.message });
               return;
             }
             if (session.state.submissionAttempted || session.state.submission) {
-              sessions.finish(session);
+              await sessions.finish(session);
               session = undefined;
-              res
-                .status(409)
-                .json({
-                  error:
-                    'This draft already had a submission attempt; start a new chat',
-                });
+              res.status(409).json({
+                error:
+                  'This draft already had a submission attempt; start a new chat',
+              });
               return;
             }
-            actions.clear(principal, session.id);
+            await actions.clear(principal, session.id);
             res.status(200).set({
               'Content-Type': 'application/x-ndjson; charset=utf-8',
               'Cache-Control': 'no-store, no-transform',
@@ -633,12 +721,8 @@ export const aiChatPlugin = createBackendPlugin({
             progress('מעבד את השאלה…');
             // v1.6.1 configured-model auto agent; no results sent to public LLM
             {
-              const apiUrl = process.env.QWEN_API_URL,
-                apiKey = process.env.QWEN_API_KEY ?? '',
-                model = process.env.QWEN_MODEL;
-              if (!apiUrl || !model)
-                throw new Error('AI provider not configured');
-              const config: ModelConfig = { apiUrl, apiKey, model };
+              if (!modelConfig) throw new Error('AI provider not configured');
+              const config = modelConfig;
               const out = await runSmartAgentTurn({
                 mcp,
                 config,
@@ -655,7 +739,10 @@ export const aiChatPlugin = createBackendPlugin({
                 },
               });
               const id = session.id;
-              sessions.finish(session, out.state);
+              await sessions.finish(
+                session,
+                withTurn(session.state, message, out),
+              );
               session = undefined;
               progress('הבדיקה הסתיימה; מציג תשובה ומקורות');
               res.write(
@@ -678,7 +765,7 @@ export const aiChatPlugin = createBackendPlugin({
               return;
             }
           } catch (e) {
-            if (session) sessions.finish(session);
+            if (session) await sessions.finish(session);
             if (!res.headersSent)
               res
                 .status(authError(e) ? 401 : 503)
@@ -696,7 +783,7 @@ export const aiChatPlugin = createBackendPlugin({
         });
 
         router.post('/chat', async (req, res) => {
-          let session: ReturnType<Sessions['acquire']> | undefined;
+          let session: Session | undefined;
           try {
             const ctx = await context(req);
             const { principal, mcp } = ctx;
@@ -717,23 +804,20 @@ export const aiChatPlugin = createBackendPlugin({
             }
             // Unified model-driven conversation and local validated drafts.
             // User-scoped MCP reads and separate human submission remain mandatory.
-            const apiUrl = process.env.QWEN_API_URL,
-              apiKey = process.env.QWEN_API_KEY ?? '',
-              model = process.env.QWEN_MODEL;
-            if (!apiUrl || !model) {
+            if (!modelConfig) {
               res.status(503).json({ error: 'AI provider not configured' });
               return;
             }
-            const config: ModelConfig = { apiUrl, apiKey, model };
+            const config = modelConfig;
             try {
-              session = sessions.acquire(principal, requestedSession);
+              session = await sessions.acquire(principal, requestedSession);
             } catch (e) {
               const x = safeSessionError(e);
               res.status(x.status).json({ error: x.message });
               return;
             }
             if (session.state.submissionAttempted || session.state.submission) {
-              sessions.finish(session);
+              await sessions.finish(session);
               session = undefined;
               res
                 .status(409)
@@ -741,7 +825,7 @@ export const aiChatPlugin = createBackendPlugin({
               return;
             }
             const id = session.id;
-            actions.clear(principal, id);
+            await actions.clear(principal, id);
             const out = await runSmartAgentTurn({
               mcp,
               config,
@@ -754,7 +838,10 @@ export const aiChatPlugin = createBackendPlugin({
                   logger.warn('AI response degraded: ' + name);
               },
             });
-            sessions.finish(session, out.state);
+            await sessions.finish(
+              session,
+              withTurn(session.state, message, out),
+            );
             session = undefined;
             res.json({
               reply: out.reply,
@@ -769,7 +856,7 @@ export const aiChatPlugin = createBackendPlugin({
             });
             return;
           } catch (e) {
-            if (session) sessions.finish(session);
+            if (session) await sessions.finish(session);
             logger.warn(
               `AI chat failure: ${
                 e instanceof Error ? `${e.name}: ${e.message}` : 'UnknownError'
@@ -782,7 +869,7 @@ export const aiChatPlugin = createBackendPlugin({
         });
 
         router.post('/draft/edit', async (req, res) => {
-          let session: ReturnType<Sessions['acquire']> | undefined;
+          let session: Session | undefined;
           try {
             const { principal, mcp } = await context(req);
             if (
@@ -793,7 +880,7 @@ export const aiChatPlugin = createBackendPlugin({
               return;
             }
             try {
-              session = acquire(principal, req.body.sessionId);
+              session = await acquire(principal, req.body.sessionId);
             } catch (e) {
               const x = safeSessionError(e);
               res.status(x.status).json({ error: x.message });
@@ -803,7 +890,7 @@ export const aiChatPlugin = createBackendPlugin({
               res.status(409).json({
                 error: 'A submission was already attempted; start a new chat',
               });
-              sessions.finish(session);
+              await sessions.finish(session);
               session = undefined;
               return;
             }
@@ -811,7 +898,7 @@ export const aiChatPlugin = createBackendPlugin({
               res
                 .status(409)
                 .json({ error: 'Start a request draft in chat first' });
-              sessions.finish(session);
+              await sessions.finish(session);
               session = undefined;
               return;
             }
@@ -832,11 +919,11 @@ export const aiChatPlugin = createBackendPlugin({
               review: undefined,
               submissionChallenge: undefined,
             };
-            sessions.finish(session);
+            await sessions.finish(session);
             session = undefined;
             res.json({ draft: next, review: null });
           } catch (e) {
-            if (session) sessions.finish(session);
+            if (session) await sessions.finish(session);
             logger.warn(
               `AI draft edit rejected: ${
                 e instanceof Error ? e.name : 'UnknownError'
@@ -850,7 +937,7 @@ export const aiChatPlugin = createBackendPlugin({
         });
 
         router.get('/draft/options', async (req, res) => {
-          let session: ReturnType<Sessions['acquire']> | undefined;
+          let session: Session | undefined;
           try {
             const { principal, mcp } = await context(req);
             if (
@@ -863,7 +950,7 @@ export const aiChatPlugin = createBackendPlugin({
               return;
             }
             try {
-              session = acquire(principal, req.query.sessionId);
+              session = await acquire(principal, req.query.sessionId);
             } catch (e) {
               const x = safeSessionError(e);
               res.status(x.status).json({ error: x.message });
@@ -940,12 +1027,12 @@ export const aiChatPlugin = createBackendPlugin({
               .status(authError(e) ? 401 : denied(e) ? 403 : 503)
               .json({ error: 'Dynamic options unavailable' });
           } finally {
-            if (session) sessions.finish(session);
+            if (session) await sessions.finish(session);
           }
         });
 
         router.post('/draft/review', async (req, res) => {
-          let session: ReturnType<Sessions['acquire']> | undefined;
+          let session: Session | undefined;
           try {
             const { principal, mcp } = await context(req);
             if (
@@ -956,7 +1043,7 @@ export const aiChatPlugin = createBackendPlugin({
               return;
             }
             try {
-              session = acquire(principal, req.body.sessionId);
+              session = await acquire(principal, req.body.sessionId);
             } catch (e) {
               const x = safeSessionError(e);
               res.status(x.status).json({ error: x.message });
@@ -966,7 +1053,7 @@ export const aiChatPlugin = createBackendPlugin({
               res.status(409).json({
                 error: 'A submission was already attempted; start a new chat',
               });
-              sessions.finish(session);
+              await sessions.finish(session);
               session = undefined;
               return;
             }
@@ -980,7 +1067,7 @@ export const aiChatPlugin = createBackendPlugin({
               review,
               submissionChallenge: undefined,
             };
-            sessions.finish(session);
+            await sessions.finish(session);
             session = undefined;
             res.json({
               draft,
@@ -988,7 +1075,7 @@ export const aiChatPlugin = createBackendPlugin({
               note: 'Preview acknowledged only. No request/task/workflow created.',
             });
           } catch (e) {
-            if (session) sessions.finish(session);
+            if (session) await sessions.finish(session);
             logger.warn(
               `AI review rejected: ${
                 e instanceof Error ? e.name : 'UnknownError'
@@ -1004,7 +1091,7 @@ export const aiChatPlugin = createBackendPlugin({
         // Prepare issues a short-lived, session-bound one-time challenge after
         // live validation and a user-scoped Catalog read.
         router.post('/draft/submit/prepare', async (req, res) => {
-          let session: ReturnType<Sessions['acquire']> | undefined;
+          let session: Session | undefined;
           try {
             const { principal, mcp, credentials } = await context(req);
             if (!(await canSubmitAsUser(credentials)))
@@ -1017,7 +1104,7 @@ export const aiChatPlugin = createBackendPlugin({
               res.status(400).json({ error: 'Existing sessionId required' });
               return;
             }
-            session = acquire(principal, req.body.sessionId);
+            session = await acquire(principal, req.body.sessionId);
             if (session.state.submissionAttempted || session.state.submission)
               throw new Error('Already attempted');
             const verified = await validateSubmissionDraft(
@@ -1068,12 +1155,12 @@ export const aiChatPlugin = createBackendPlugin({
                 'Submission not permitted or draft changed; review it again',
             });
           } finally {
-            if (session) sessions.finish(session);
+            if (session) await sessions.finish(session);
           }
         });
 
         router.post('/draft/submit', async (req, res) => {
-          let session: ReturnType<Sessions['acquire']> | undefined;
+          let session: Session | undefined;
           try {
             if (
               typeof req.body?.confirmationToken !== 'string' ||
@@ -1093,7 +1180,7 @@ export const aiChatPlugin = createBackendPlugin({
               res.status(400).json({ error: 'Existing sessionId required' });
               return;
             }
-            session = acquire(principal, req.body.sessionId);
+            session = await acquire(principal, req.body.sessionId);
             if (session.state.submissionAttempted || session.state.submission)
               throw new Error('Already attempted');
             const challenge = session.state.submissionChallenge;
@@ -1151,6 +1238,10 @@ export const aiChatPlugin = createBackendPlugin({
             // Fail closed on retries after any ambiguous upstream outcome.
             session.state.submissionAttempted = true;
             session.state.submissionChallenge = undefined;
+            // Saved now, not at finish: if this replica dies during the call,
+            // the guard must already be in the database when the lease runs
+            // out, or the user could submit the same draft twice.
+            await sessions.save(session);
             const taskId = await createScaffolderTask({
               baseUrl,
               token,
@@ -1188,12 +1279,12 @@ export const aiChatPlugin = createBackendPlugin({
                 : 'Not permitted or draft/review expired; no submission attempted',
             });
           } finally {
-            if (session) sessions.finish(session);
+            if (session) await sessions.finish(session);
           }
         });
         // Task status is restricted to the authenticated user's existing session receipt.
         router.post('/draft/submit/status', async (req, res) => {
-          let session: ReturnType<Sessions['acquire']> | undefined;
+          let session: Session | undefined;
           try {
             const { principal, credentials } = await context(req);
             const sessionId = req.body?.sessionId;
@@ -1203,7 +1294,7 @@ export const aiChatPlugin = createBackendPlugin({
               sessionId.length > 80
             )
               throw Error('Invalid session');
-            session = acquire(principal, sessionId);
+            session = await acquire(principal, sessionId);
             const receipt = session.state.submission;
             if (!receipt) throw Error('No submitted task');
             const { token } = await auth.getPluginRequestToken({
@@ -1221,7 +1312,7 @@ export const aiChatPlugin = createBackendPlugin({
               .status(authError(e) ? 401 : 409)
               .json({ error: 'task_status_unavailable' });
           } finally {
-            if (session) sessions.finish(session);
+            if (session) await sessions.finish(session);
           }
         });
         httpRouter.use(router);

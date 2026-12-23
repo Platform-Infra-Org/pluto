@@ -4,6 +4,10 @@ Pluto reads a named ConfigMap and creates one grouped cleanup per data entry.
 Project members request DELETE; only platform admins approve. Approval creates
 one linked DELETE request per top-level root and tracks every execution.
 
+Cleanup is **off by default**: no registry polling, no Cleanup tab, no cleanup
+actions. Turn it on with `platform.cleanup.enabled: true` in `app-config.yaml`,
+or `platform.cleanup.enabled=true` in the Helm chart's values.
+
 ## Entry contract
 
 Each ConfigMap `data` value is JSON with three root fields: `$`, `owner`, and `request-json`:

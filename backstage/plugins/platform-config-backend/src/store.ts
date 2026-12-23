@@ -85,9 +85,28 @@ export class ConfigStore {
     return !node && !naming;
   }
 
-  /** Replace both tables in one transaction: all of the import, or none. */
-  async replaceAll(nodes: NewNode[], naming: NamingRow[]): Promise<void> {
-    await this.db.transaction(async tx => {
+  /**
+   * Replace both tables in one transaction: all of the import, or none.
+   * With `onlyIfEmpty`, the tables are locked first and the import is skipped
+   * (false) if they already hold data: two replicas starting on an empty
+   * database both try the first import, and the second must see the first's.
+   */
+  async replaceAll(
+    nodes: NewNode[],
+    naming: NamingRow[],
+    opts: { onlyIfEmpty?: boolean } = {},
+  ): Promise<boolean> {
+    return this.db.transaction(async tx => {
+      if (opts.onlyIfEmpty) {
+        // SQLite has no LOCK TABLE, and its writers are serialised anyway.
+        if (tx.client.dialect === 'postgresql')
+          await tx.raw(
+            'LOCK TABLE config_nodes, config_naming IN EXCLUSIVE MODE',
+          );
+        const node = await tx('config_nodes').first('id');
+        const name = await tx('config_naming').first('name');
+        if (node || name) return false;
+      }
       await tx('config_naming').delete();
       await tx('config_nodes').delete();
       const ids = new Map<string, number>();
@@ -115,6 +134,7 @@ export class ConfigStore {
           })),
         );
       }
+      return true;
     });
   }
 }

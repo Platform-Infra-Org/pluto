@@ -81,6 +81,13 @@ describe('AppLayoutContent', () => {
     expect(back).toHaveAttribute('href', '/request-catalog');
   });
 
+  it('titles a template form with one visible h1', async () => {
+    await renderLayout('/create/templates/default/provision-vm');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'provision-vm' }),
+    ).toBeInTheDocument();
+  });
+
   it.each(['/create', '/create/templates', '/create/'])(
     'sends the old template list %s to the request catalog',
     async path => {

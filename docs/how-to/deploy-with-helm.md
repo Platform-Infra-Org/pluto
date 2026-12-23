@@ -33,6 +33,7 @@ have rather than copying data around):
 | `BITBUCKET_TOKEN` | reading catalog + template repos |
 | `ARGO_TOKEN` | submitting workflows, injected by the proxy server-side |
 | `PLATFORM_SECRET_KEY` | envelope key for per-request secrets |
+| `AI_CHAT_API_KEY` | the AI chat model's key; read only when `aiChat.model` is set (set `secrets.keys.aiChatApiKey: ""` if the endpoint needs none) |
 
 Either create that Secret yourself, or let External Secrets Operator sync it:
 
@@ -85,6 +86,35 @@ helm upgrade --install platform deploy/prod/helm/platform \
   -f my-values.yaml
 ```
 
+### AI chat and MCP (optional)
+
+The chat is off until it has a model. Any OpenAI-compatible chat-completions
+endpoint that supports tool calls works:
+
+```yaml
+aiChat:
+  model:
+    url: https://llm.acme.internal/v1/chat/completions
+    name: qwen3-32b
+```
+
+Its read-only tools are Backstage actions in the same backend, so there is no
+separate MCP service to deploy. Outside MCP clients (Claude, IDEs) reach them
+at `https://<host>/api/mcp-actions/v1`, under the name in `mcp.name`. To let
+those clients sign users in through Pluto's own login rather than handing them
+Backstage tokens, turn on OAuth (client ID metadata documents):
+
+```yaml
+mcp:
+  oauth:
+    enabled: true
+    allowedRedirectUriPatterns: ["http://localhost:*", "https://*.acme.com/*"]
+```
+
+Discovery is then served at `https://<host>/.well-known/oauth-authorization-server`
+and `https://<host>/.well-known/oauth-protected-resource/api/mcp-actions/v1`;
+the ingress's `/` path already routes both.
+
 ## 3. What to check afterwards
 
 ```bash
@@ -118,9 +148,27 @@ from the browser.
 
 ## Scaling
 
-`replicaCount` is safe above 1: the backend is stateless and the scheduled tasks
-coordinate through the database. A PodDisruptionBudget is created automatically
-when there is more than one replica.
+`replicaCount` is safe above 1, and needs no sticky sessions: everything a
+request may need later lives in the database, not in a replica's memory.
+
+- Scheduled tasks run on one replica at a time, through the database.
+- Approve and reject lock the request's row, so two decisions at once (two
+  replicas, or a double click) are applied one after the other.
+- A request's finished state and its notification happen once, even if two
+  replicas check the same workflow at the same time.
+- AI chat conversations and pending confirmations are stored in the database,
+  so any replica can continue them.
+- Live notifications cross replicas through the events backend's
+  database-backed event bus.
+- The cleanup registry status and the first config import are shared the same
+  way.
+
+TechDocs is the exception: with the default `local` builder and publisher each
+pod builds and serves its own copy. Use an external publisher (S3, GCS) for
+production.
+
+A PodDisruptionBudget is created automatically when there is more than one
+replica.
 
 ## Still to port before production
 

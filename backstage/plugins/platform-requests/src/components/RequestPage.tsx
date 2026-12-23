@@ -308,7 +308,7 @@ export function RequestPage() {
   const pending = request.state === 'PENDING_APPROVAL';
   const isCleanupRequest = cleanupEnabled && !!request.cleanupKey;
   const approvalTeam = isCleanupRequest
-    ? 'Platform admins'
+    ? t('Platform admins')
     : request.ownerGroup?.split('/').pop() ?? '— (admin only)';
   const pendingHint = isCleanupRequest
     ? t('Cleanup requires platform admin approval.')
@@ -387,18 +387,6 @@ export function RequestPage() {
                 {t('Request DELETE')}
               </Button>
             )}
-            {canApproveCleanup && (
-              <Button
-                variant="destructive"
-                disabled={busy}
-                onClick={() => {
-                  setCleanupReviewConfirmed(false);
-                  setConfirmCleanupApproval(true);
-                }}
-              >
-                {t('Approve DELETE')}
-              </Button>
-            )}
           </div>
         }
       />
@@ -419,7 +407,7 @@ export function RequestPage() {
           ) : (
             <>
               ✓ {t('Created')} {resultRefs.length} {t('resources:')}
-              <ul style={{ margin: '4px 0 0', paddingLeft: 16 }}>
+              <ul style={{ margin: '4px 0 0', paddingInlineStart: 16 }}>
                 {resultRefs.map(ref => (
                   <li key={ref}>{refLink(ref)}</li>
                 ))}
@@ -444,7 +432,7 @@ export function RequestPage() {
           {/* An internal action never ran a workflow; Argo has nothing to
               re-read, and the backend refuses to look. */}
           {request.state === 'FAILED' && !request.internalAction && (
-            <div className="sc-row">
+            <div className="sc-row sc-row-wrap">
               <Button variant="outline" disabled={busy} onClick={recheck}>
                 {t('Re-check status')}
               </Button>
@@ -621,14 +609,14 @@ export function RequestPage() {
                     {request.resourceOwnerRefs?.join(', ') || t('Not recorded')}
                   </dd>
                   <dt>{t('DELETE requested by')}</dt>
-                  <dd>{request.cleanupRequestedBy ?? 'Not requested'}</dd>
+                  <dd>{request.cleanupRequestedBy ?? t('Not requested')}</dd>
                   {request.cleanupRequestedAt && (
                     <>
-                      <dt>DELETE requested at</dt>
+                      <dt>{t('DELETE requested at')}</dt>
                       <dd>{formatTs(request.cleanupRequestedAt, locale)}</dd>
                     </>
                   )}
-                  <dt>Cleanup registry key</dt>
+                  <dt>{t('Cleanup registry key')}</dt>
                   <dd>{request.cleanupKey}</dd>
                 </>
               )}
@@ -781,7 +769,7 @@ export function RequestPage() {
               />
             )}
             {request.approvals.map((a, i) => (
-              <div key={i} style={{ marginBottom: 6 }}>
+              <div key={i} style={{ marginBottom: 'var(--sc-space-2)' }}>
                 <b>{a.approver}</b> {a.decision}
                 {a.note ? ` — ${a.note}` : ''}
                 <span className="sc-muted"> · {formatTs(a.at, locale)}</span>
@@ -792,7 +780,7 @@ export function RequestPage() {
               !request.parentCleanupId &&
               !request.cleanupRequestedAt &&
               mayAccessCleanup(request, myGroups, me, isAdmin) && (
-                <div style={{ marginTop: 14 }}>
+                <div style={{ marginTop: 'var(--sc-space-4)' }}>
                   <p>
                     {t(
                       'Use Request DELETE above to send this cleanup to platform admins for approval.',
@@ -801,13 +789,16 @@ export function RequestPage() {
                 </div>
               )}
             {pending && canApprove && !request.cleanupKey && (
-              <div style={{ marginTop: 14 }}>
+              <div style={{ marginTop: 'var(--sc-space-4)' }}>
                 <Input
                   placeholder={t('Note (optional)')}
                   value={note}
                   onChange={e => setNote(e.target.value)}
                 />
-                <div className="sc-row" style={{ marginTop: 10 }}>
+                <div
+                  className="sc-row"
+                  style={{ marginTop: 'var(--sc-space-2)' }}
+                >
                   <Button
                     variant="primary"
                     disabled={busy}
@@ -826,7 +817,7 @@ export function RequestPage() {
               </div>
             )}
             {pending && canApproveCleanup && (
-              <div style={{ marginTop: 14 }}>
+              <div style={{ marginTop: 'var(--sc-space-4)' }}>
                 <Input
                   placeholder={t('Note (optional)')}
                   value={note}
@@ -834,20 +825,37 @@ export function RequestPage() {
                 />
                 <p className="sc-muted">
                   {t(
-                    'Review the DELETE roots and captured payloads above, then use Approve DELETE at the top of the page.',
+                    'Review the DELETE roots and captured payloads above before approving.',
                   )}
                 </p>
-                <Button
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => decide('reject')}
-                >
-                  {t('Reject cleanup')}
-                </Button>
+                {/* Approve and reject sit together, as on any request; the
+                    approval still opens its confirmation dialog. */}
+                <div className="sc-row sc-row-wrap">
+                  <Button
+                    variant="destructive"
+                    disabled={busy}
+                    onClick={() => {
+                      setCleanupReviewConfirmed(false);
+                      setConfirmCleanupApproval(true);
+                    }}
+                  >
+                    {t('Approve DELETE')}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => decide('reject')}
+                  >
+                    {t('Reject cleanup')}
+                  </Button>
+                </div>
               </div>
             )}
             {pending && !canApprove && (
-              <div className="sc-muted" style={{ marginTop: 10 }}>
+              <div
+                className="sc-muted"
+                style={{ marginTop: 'var(--sc-space-2)' }}
+              >
                 {isCleanupRequest
                   ? t(
                       'Only platform admins can approve cleanup. The owning project can submit a DELETE request.',
@@ -858,8 +866,11 @@ export function RequestPage() {
               </div>
             )}
             {!pending && isTerminal(request.state) && (
-              <div className="sc-muted" style={{ marginTop: 10 }}>
-                This request is closed.
+              <div
+                className="sc-muted"
+                style={{ marginTop: 'var(--sc-space-2)' }}
+              >
+                {t('This request is closed.')}
               </div>
             )}
             {error && (

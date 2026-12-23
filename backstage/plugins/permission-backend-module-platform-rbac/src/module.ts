@@ -19,7 +19,10 @@ import {
   catalogConditions,
   createCatalogConditionalDecision,
 } from '@backstage/plugin-catalog-backend/alpha';
-import { catalogServiceRef, CatalogService } from '@backstage/plugin-catalog-node';
+import {
+  catalogServiceRef,
+  CatalogService,
+} from '@backstage/plugin-catalog-node';
 import {
   PLATFORM_PERMISSIONS,
   ServiceOwnerMap,
@@ -35,12 +38,27 @@ const DEFAULT_AUDITOR_GROUPS = ['group:default/platform-auditors'];
 // enough to spare a catalog query on every permission check".
 const SERVICE_OWNERS_TTL_MS = 30_000;
 
+/**
+ * Catalog writes: registering or unregistering a location, creating or
+ * deleting an entity. Admin-only. In Pluto the catalog is written by the
+ * git-ops workflow, never by a person, so these exist only for admins fixing
+ * the catalog by hand. Names, not the catalog-common singletons, for the same
+ * reason module.test.ts gives.
+ */
+export const CATALOG_WRITE_PERMISSIONS = new Set([
+  'catalog.entity.create',
+  'catalog.entity.delete',
+  'catalog.location.create',
+  'catalog.location.delete',
+]);
+
 const RESOURCE_TYPE_ANNOTATION = 'platform.io/resource-type';
 
 /**
  * Coarse gate on the identity's ownershipEntityRefs:
  * - approve/create/delete requests, or mint a presigned upload → anyone
  *   except a pure auditor (auditor = read-only)
+ * - catalog writes (CATALOG_WRITE_PERMISSIONS) → admins only
  * - everything else → allow (read, catalog, scaffolder, …)
  *
  * Delete shares approve's branch rather than getting its own. The catch-all
@@ -99,7 +117,10 @@ export class PlatformPermissionPolicy implements PermissionPolicy {
           },
         })),
       );
-      this.cachedServiceOwners = { map, expiresAt: now + SERVICE_OWNERS_TTL_MS };
+      this.cachedServiceOwners = {
+        map,
+        expiresAt: now + SERVICE_OWNERS_TTL_MS,
+      };
       return map;
     } catch (e) {
       this.logger.warn(`serviceOwners failed to fetch templates: ${e}`);
@@ -126,6 +147,12 @@ export class PlatformPermissionPolicy implements PermissionPolicy {
         result:
           isAuditor && !isAdmin ? AuthorizeResult.DENY : AuthorizeResult.ALLOW,
       };
+    }
+
+    // Checked before the catalog-entity branch below, which would otherwise
+    // let anyone delete any entity that is not a platform Resource.
+    if (CATALOG_WRITE_PERMISSIONS.has(name)) {
+      return { result: isAdmin ? AuthorizeResult.ALLOW : AuthorizeResult.DENY };
     }
 
     // A platform Resource may be seen by an admin, its own owner, or the

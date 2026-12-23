@@ -28,7 +28,9 @@ If no owning template is found, the request is **admin-only** (a safe default).
 There are no elaborate roles. Two configurable group lists
 (`platform.rbac.adminGroups` / `auditorGroups`) decide:
 
-- **admin** → bypasses the gate, sees all requests;
+- **admin** → bypasses the gate, sees all requests, and is the only one who
+  may write to the catalog directly (register or unregister a location, create
+  or delete an entity);
 - **auditor** → read-only (the permission policy denies create/approve/delete);
 - everyone else → scoped to their own + their teams' requests.
 
@@ -77,6 +79,15 @@ This is a *sidebar* rule and nothing more. Each route still resolves if it is
 typed into the address bar, and it is meant to: what may actually be done on a
 page is decided by the permission policy on the backend, which is the only
 check a URL cannot walk around. Hiding a link declutters; it never protects.
+
+That is why **Register Existing Component** is also closed on the backend: the
+policy denies catalog writes (`catalog.entity.create`/`delete`,
+`catalog.location.create`/`delete`) to anyone who is not an admin. In Pluto the
+catalog is written by the git-ops workflow, so a person writing to it directly
+is an operator fixing something by hand. The same rule keeps those writes out
+of reach of MCP clients, which act with the signed-in user's permissions; and
+`/api/mcp-actions/v1` exposes only read-only tools in the first place
+(`backend.actions.pluginSources`: `auth` and `ai-chat`).
 
 ## Where it could go further
 

@@ -38,9 +38,23 @@ export type ModelConfig = {
   model: string;
   allowHttpDev?: boolean;
 };
+/**
+ * One line of the chat as the user saw it, for showing a saved conversation
+ * again. Separate from `messages`, which is the model's own (sanitised)
+ * context and has no cards or choices in it.
+ */
+export type TranscriptEntry = {
+  role: 'user' | 'assistant';
+  content: string;
+  at: string;
+  tools?: string[];
+  view?: unknown;
+  choices?: unknown;
+};
 export type ConversationState = {
   messages: ModelMessage[];
   turns: number;
+  transcript?: TranscriptEntry[];
   draft?: RequestDraft;
   review?: DraftReview;
   submission?: SubmissionReceipt;
@@ -497,4 +511,39 @@ export async function runAgentTurn({
     }
   }
   throw new Error('Tool loop exceeded maximum rounds');
+}
+
+/**
+ * The state to save after a chat turn: the agent's new state plus this turn
+ * in the display transcript. Takes the transcript from the state BEFORE the
+ * turn, because the agent may build its state afresh without it.
+ */
+export function withTurn(
+  before: ConversationState,
+  message: string,
+  out: {
+    state: ConversationState;
+    reply: string;
+    toolsUsed?: string[];
+    view?: unknown;
+    choices?: unknown;
+  },
+  now = new Date(),
+): ConversationState {
+  const at = now.toISOString();
+  return {
+    ...out.state,
+    transcript: [
+      ...(before.transcript ?? []),
+      { role: 'user', content: message, at },
+      {
+        role: 'assistant',
+        content: out.reply,
+        at,
+        ...(out.toolsUsed?.length ? { tools: out.toolsUsed } : {}),
+        ...(out.view ? { view: out.view } : {}),
+        ...(out.choices ? { choices: out.choices } : {}),
+      },
+    ],
+  };
 }

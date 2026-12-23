@@ -1,6 +1,8 @@
-import { ReactNode, useEffect } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { Link, SidebarPage } from '@backstage/core-components';
 import ArrowBackIcon from '@material-ui/icons/ArrowBack';
+import { useApiHolder } from '@backstage/core-plugin-api';
+import { catalogApiRef } from '@backstage/plugin-catalog-react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { MaintenanceGate } from './MaintenanceGate';
 import { usePlutoLanguage } from './language';
@@ -9,7 +11,7 @@ const LAST_NON_FORM_PATH_KEY = 'pluto:last-non-template-form-path';
 const TEMPLATE_FORM_PREFIX = '/create/templates/';
 const OLD_TEMPLATE_LISTS = new Set(['/create', '/create/templates']);
 
-function isTemplateForm(pathname: string) {
+export function isTemplateForm(pathname: string) {
   const normalized = pathname.replace(/\/+$/, '');
   return (
     normalized.startsWith(TEMPLATE_FORM_PREFIX) &&
@@ -32,6 +34,38 @@ function returnPathFromStorage() {
     // The fallback keeps the return action available if browser storage is disabled.
   }
   return '/request-catalog';
+}
+
+/**
+ * The template's name as the page's one visible h1; the scaffolder only shows
+ * it as a card title. Read through the API holder so a page without the
+ * catalog API (tests) still gets the name from the path rather than throwing.
+ */
+function TemplateFormTitle({ pathname }: { pathname: string }) {
+  const [namespace, name] = pathname
+    .slice(TEMPLATE_FORM_PREFIX.length)
+    .split('/');
+  const catalog = useApiHolder().get(catalogApiRef);
+  const [title, setTitle] = useState<string>();
+  useEffect(() => {
+    let live = true;
+    setTitle(undefined);
+    const done = (value: string) => live && setTitle(value);
+    if (!catalog) done(name);
+    else
+      catalog
+        .getEntityByRef({ kind: 'template', namespace, name })
+        .then(e => done(e?.metadata.title ?? name))
+        .catch(() => done(name));
+    return () => {
+      live = false;
+    };
+  }, [catalog, namespace, name]);
+  return title ? (
+    <h1 className="sc-h1 sc-template-title" dir="auto">
+      {title}
+    </h1>
+  ) : null;
 }
 
 function TemplateFormReturnLink() {
@@ -72,6 +106,7 @@ function TemplateFormReturnLink() {
         <ArrowBackIcon aria-hidden="true" fontSize="small" />
         <span>{label}</span>
       </Link>
+      <TemplateFormTitle pathname={location.pathname} />
     </div>
   );
 }

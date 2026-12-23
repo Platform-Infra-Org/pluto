@@ -183,7 +183,9 @@ export function GuidedNextStep({
     >
       <div className="platform-ai-guide-head">
         <div>
-          <span className="platform-ai-guide-eyebrow">REQUEST ASSISTANT</span>
+          <span className="platform-ai-guide-eyebrow">
+            {copy('Request assistant', 'עוזר הבקשה')}
+          </span>
           <strong>{draft.title}</strong>
         </div>
         <span className="platform-ai-guide-count" dir="ltr">
