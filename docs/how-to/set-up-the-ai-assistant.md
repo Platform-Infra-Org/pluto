@@ -42,7 +42,13 @@ The tour includes the assistant only while it is on.
   the platform's status.
 - **Request drafts.** The assistant fills in a template's form from the
   conversation; the user reviews the draft and submits it themselves. It then
-  goes through the normal approval.
+  goes through the normal approval. See [Request drafts](#4-request-drafts).
+- **Only platform topics.** Anything else gets one fixed line. See
+  [Topic limit](#5-topic-limit).
+- **The language set in Pluto.** Answers, progress lines, cards, reasons and
+  errors are in English or Hebrew, whatever language the message is typed in.
+  Template field titles and option labels stay as the template wrote them, and
+  state names (`SUCCEEDED`, `FAILED`) and identifiers stay in English.
 - **Confirmed actions.** Anything that changes something (approving, rejecting,
   maintenance mode, quotas) is shown as a card with what will change. Nothing
   happens until the user clicks Confirm on that card; typing "yes" does
@@ -50,11 +56,61 @@ The tour includes the assistant only while it is on.
   rights again before acting. Admin-only actions are refused for everyone else.
   Quota changes apply only with
   [`platform.quota.enabled: true`](../reference/configuration.md#platformquota).
+  While it is `false` (the default) the assistant has no quota tools and does
+  not mention quotas.
 - **History.** Conversations are saved, and the History tab lists the user's
   own. Opening one restores its half-finished request draft. Nobody can open
   another user's conversation, admins included.
 
-## 4. Storage limits
+## 4. Request drafts
+
+The assistant works from the template itself, so there is nothing to set up per
+template.
+
+- **Requirements.** Ask what a template needs and it lists the fields page by
+  page: which are required, which depend on another, and which can only be
+  filled in the form.
+- **Mini form.** When it needs values, its reply holds real controls for a few
+  fields at a time, with live choices. A dependent field unlocks once its parent
+  is chosen. **Add to draft** saves them.
+- **Checklist.** The draft lists every field, grouped by page, with its state
+  (filled, missing, invalid, optional, fill in the form, waiting) and the reason.
+  A draft is saved however incomplete it is.
+- **Full form.** **Open the full form** shows the template's real Scaffolder form
+  inside the draft, prefilled, starting on its first page. **Save to draft**
+  brings the changes back and they are checked again. A deployment's own custom
+  fields work here only if they are registered in its Pluto build.
+- **Secrets and files** are only ever typed in that embedded form, never in the
+  chat. A draft that has any is submitted from the browser with the Scaffolder's
+  own submit, so the value never passes through the assistant or the model. The
+  server checks every other field first.
+
+Choices are read as the signed-in user, from the template's own `proxyPath`,
+`pluginPath`, same-origin `/api/...` `url` or the catalog, and cached per user
+for 30 seconds. The model names fields; it never supplies a URL.
+
+## 5. Topic limit
+
+The assistant answers only about Pluto and practical questions about the kinds
+of resources it provisions. Before each turn a short model call classifies the
+message; out of scope gets one fixed line and no tools run.
+
+That call can use its own model. A small, fast one is recommended:
+
+```yaml
+aiChat:
+  topicModel:            # optional; unset keys come from aiChat.model
+    url: https://llm.acme.internal/v1/chat/completions
+    name: qwen3-4b
+    apiKey: ${AI_CHAT_TOPIC_API_KEY}
+```
+
+Without `topicModel` the main model does the check, and each turn may wait up to
+3 seconds for it. If the check fails or times out, the message is let through
+(the system prompt states the same rule) and the backend logs a warning, at most
+once a minute. It keeps the assistant focused; it is not a security boundary.
+
+## 6. Storage limits
 
 Conversations are stored in the plugin's Postgres database. That is also what
 lets any backend replica continue any conversation.
@@ -74,7 +130,7 @@ messages. A user may have at most 20 actions waiting for confirmation.
 These limits are about storage only. Nothing limits how many messages a user
 sends, which matters for the model's cost.
 
-## 5. Connect an outside AI client (MCP)
+## 7. Connect an outside AI client (MCP)
 
 Every user's **Settings › AI Chat** tab shows the MCP address,
 `https://<host>/api/mcp-actions/v1`, with a copy button.
@@ -82,6 +138,11 @@ Every user's **Settings › AI Chat** tab shows the MCP address,
 - **The tools are read-only.** MCP exposes only the assistant's read tools, so
   an outside client can look things up but cannot change anything: for
   example it can say whether maintenance mode is on, not turn it on.
+- **Requests can be explained and checked, in text only:**
+  `describe_template_requirements` (every field a template asks for),
+  `list_field_choices` (live choices for one field) and `check_request_values`
+  (each field's state and reason). None saves a draft or submits. Never send
+  them secrets or files.
 - **They run as the signed-in user,** with that user's permissions, exactly as
   in the chat.
 - **Sign-in.** By default the endpoint accepts only Backstage tokens. To let

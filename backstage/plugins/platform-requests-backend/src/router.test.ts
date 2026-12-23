@@ -2282,6 +2282,29 @@ describe('createRouter', () => {
         'AP South (Mumbai)': 'ap-south-1',
       });
     });
+
+    it('has a disk policy for every environment in the Linux tree', async () => {
+      const { app } = await makeApp({
+        result: AuthorizeResult.ALLOW,
+        config: mockServices.rootConfig({
+          data: { platform: { demoOptions: true } },
+        }),
+      });
+      const tree = await request(app).get('/options/linux-tree');
+      const policies = await request(app).get('/options/linux-disk-policies');
+      const environments = Object.values<any>(tree.body.coordinates)
+        .flatMap(space => Object.values<any>(space))
+        .flatMap(network => Object.values<any>(network))
+        .flatMap(region => Object.values<string[]>(region))
+        .flat();
+      expect(Object.keys(tree.body.coordinates)).toEqual(
+        expect.arrayContaining(['prod-il', 'prod-eu']),
+      );
+      expect(environments.length).toBeGreaterThan(0);
+      for (const environment of environments) {
+        expect(policies.body.byEnvironment[environment]).not.toHaveLength(0);
+      }
+    });
   });
 
   describe('maintenance mode', () => {

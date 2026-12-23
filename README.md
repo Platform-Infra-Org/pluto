@@ -112,6 +112,12 @@ tool calls works. Its read-only tools are Backstage actions
 permissions; outside MCP clients reach the same tools at `/api/mcp-actions/v1`.
 Tool settings live under `aiChat.tools`.
 
+It drafts requests from a template's own form, with live choices and a per-field
+checklist; secrets and files are typed only in the embedded real form. It answers
+only platform topics (`aiChat.topicModel` can give that check a smaller model),
+in the language set in Pluto. See
+[Set up the AI assistant](docs/how-to/set-up-the-ai-assistant.md).
+
 Once a model is configured, admins turn the chat on or off for everyone in
 **Admin settings › AI assistant**, next to Maintenance mode. Every user's
 **Settings › AI Chat** tab shows the MCP address for connecting their own AI

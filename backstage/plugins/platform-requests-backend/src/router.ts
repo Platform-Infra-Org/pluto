@@ -530,6 +530,31 @@ export async function createRouter(
       'AP South (Mumbai)': 'ap-south-1',
     },
     sizes: ['small', 'medium', 'large'],
+    // For the linux-machine-demo template: one tree for its whole cascade
+    // (space -> network -> region -> island -> environments)...
+    'linux-tree': {
+      coordinates: {
+        'prod-il': {
+          core: { 'il-central': { alpha: ['production', 'staging'] } },
+          dmz: { 'il-central': { gamma: ['production'] } },
+        },
+        'prod-eu': {
+          core: {
+            'eu-west': { delta: ['production', 'staging'] },
+            'eu-north': { epsilon: ['production'] },
+          },
+        },
+        lab: { core: { 'il-central': { sandbox: ['dev', 'staging'] } } },
+      },
+    },
+    // ...and the second-page field that depends on its environment.
+    'linux-disk-policies': {
+      byEnvironment: {
+        production: ['mirrored', 'mirrored-with-snapshots'],
+        staging: ['single', 'mirrored'],
+        dev: ['single', 'ephemeral'],
+      },
+    },
   };
   // Demo data in a production binary, so it is opt-in rather than opt-out.
   // Answering 404 with the reason beats registering nothing: a developer whose

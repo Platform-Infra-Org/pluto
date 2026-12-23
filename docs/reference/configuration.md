@@ -272,6 +272,10 @@ aiChat:
     url: ${AI_CHAT_MODEL_URL}  # an OpenAI-compatible chat-completions URL
     name: ${AI_CHAT_MODEL}     # the model id the endpoint expects
     apiKey: ${AI_CHAT_API_KEY} # only if the endpoint needs one
+  topicModel:                  # optional; the topic check's own, smaller model
+    url: ${AI_CHAT_TOPIC_URL}
+    name: ${AI_CHAT_TOPIC_MODEL}
+    apiKey: ${AI_CHAT_TOPIC_API_KEY}
   history:
     retentionDays: 30            # must be above 0
     maxConversationsPerUser: 50  # one more deletes their oldest
@@ -284,6 +288,8 @@ aiChat:
 |---|---|---|
 | `model.url`, `model.name` | unset | The model endpoint. Either one unset keeps the chat off. |
 | `model.apiKey` | unset | Bearer token for the endpoint. |
+| `topicModel.url`, `topicModel.name` | from `model` | The model that checks a message is about the platform. Use a small fast one: with both unset the main model is used and each turn may wait up to 3 s for it. A failed or late check lets the message through and logs a warning, at most once a minute. |
+| `topicModel.apiKey` | from `model` if `topicModel.url` is unset | Bearer token for `topicModel.url`. The main key is never sent to another URL. |
 | `history.retentionDays` | 30 | Days a saved conversation is kept after its last use. |
 | `history.maxConversationsPerUser` | 50 | Newest conversations kept per user. Each is also capped at 256 KB. |
 | `tools.proxyAllowlist` | unset | Restricts the proxy path prefixes a template's DynamicSelect may be resolved through. Unset: any path a template the user can see declares. |
