@@ -42,6 +42,7 @@ platform:
       - standingRequests
       - pendingApprovals
       - favouriteTemplates
+      - pluto
     maxItems: 8
 ```
 
