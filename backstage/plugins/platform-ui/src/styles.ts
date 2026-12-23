@@ -3047,11 +3047,16 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .sc-nav-toggle:focus-visible {
   outline: 2px solid hsl(var(--sc-ring)); outline-offset: 2px; }
 .sc-nav-list { display: flex; flex-direction: column; gap: 2px; }
-.sc-nav-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 12px; border-top: 1px solid hsl(var(--sc-border) / .45); }
+.sc-nav-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 12px; border-top: 1px solid hsl(var(--sc-border) / .45); }
+.sc-nav-credit { display: flex; flex: 0 0 100%; justify-content: center; padding: 10px 0 6px; color: hsl(var(--sc-muted-fg)); }
+.sc-ofek-mark { width: 64px; height: auto; }
+.sc-nav.collapsed .sc-ofek-mark { width: 40px; }
 .sc-nav-language { display: inline-flex; align-items: center; gap: var(--sc-button-gap); min-height: var(--sc-button-height); padding: 4px 8px; border: var(--sc-border-w) solid hsl(var(--sc-border)); border-radius: var(--sc-radius-sm); background: hsl(var(--sc-card)); color: hsl(var(--sc-fg)); font: inherit; font-size: var(--sc-type-control-size); line-height: var(--sc-type-control-line); font-weight: var(--sc-font-weight-semibold); cursor: pointer; box-shadow: var(--sc-button-secondary-shadow); }
 .sc-nav-language:hover { border-color: hsl(var(--sc-primary) / .7); background: hsl(var(--sc-accent)); }
 .sc-nav-language:focus-visible { outline: 2px solid hsl(var(--sc-ring)); outline-offset: 2px; }
 .sc-nav.collapsed .sc-nav-footer { flex-direction: column; align-items: center; }
+/* A column: a 100% basis would be read as height. */
+.sc-nav.collapsed .sc-nav-credit { flex-basis: auto; }
 .sc-nav.collapsed .sc-nav-language { justify-content: center; width: 100%; padding-inline: 4px; font-size: var(--sc-type-control-size); }
 .sc-nav-sign-out { display: inline-flex; align-items: center; justify-content: center;
   width: var(--sc-button-height); height: var(--sc-button-height); padding: 0; border: var(--sc-border-w) solid hsl(var(--sc-border)); border-radius: var(--sc-radius-sm);
@@ -3118,6 +3123,7 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
   .sc-nav.sc .sc-nav-item { flex: 0 0 auto; min-height: var(--sc-button-height); padding: 8px 10px; }
   .sc-nav.sc .sc-nav-tx { display: block; }
   .sc-nav-footer { position: fixed; inset-inline-end: 12px; bottom: 12px; z-index: var(--sc-z-elevated); margin: 0; padding: 0; border: 0; justify-content: flex-end; }
+  .sc-nav-credit { display: none; }
   .sc-nav-language { min-height: var(--sc-button-height); }
   .sc-nav-sign-out { width: var(--sc-button-height); height: var(--sc-button-height); padding: 0; }
   .sc-picker-float { left: 12px; right: auto; bottom: 64px; max-width: calc(100vw - 120px); }
@@ -3150,7 +3156,7 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
    overhang: CustomNav writes the live width onto --sc-nav-w, so the shelf
    re-flows with the same drag that resizes the nav. The picker sits above
    navigation and below modal surfaces, including when its inventory is open. */
-.sc-picker-float { position: fixed; left: 8px; bottom: 74px; z-index: var(--sc-z-fab);
+.sc-picker-float { position: fixed; left: 8px; bottom: 135px; z-index: var(--sc-z-fab);
   cursor: grab; touch-action: none;
   max-width: calc(var(--sc-nav-w) - 16px);
   flex-wrap: wrap; justify-content: center; }
@@ -3174,9 +3180,9 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 [class*="MuiPopover-root"], [class*="MuiPopper-root"],
 [class*="bui-Popover"] { z-index: var(--sc-z-popover) !important; }
 [class*="MuiTooltip-popper"], [class*="bui-Tooltip"] { z-index: var(--sc-z-tooltip) !important; }
-/* Collapsed, the footer stacks language over sign-out and grows to ~99px, so
-   the 74px dock above would sit on the language button. */
-:root[data-nav-collapsed='true'] .sc-picker-docked { bottom: 110px; }
+/* Collapsed, the footer stacks owl, language and sign-out and grows to ~146px,
+   so the 135px dock above would sit on the owl. */
+:root[data-nav-collapsed='true'] .sc-picker-docked { bottom: 157px; }
 /* A movable floating picker drops its corner anchors after a drag, or it would
    be pinned by both edges and stretch instead of move. The docked sidebar
    picker never receives this attribute and stays above its footer. */
