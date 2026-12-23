@@ -335,8 +335,7 @@ export class BackstageClient implements JsonClient {
     // "unavailable".
     sourceUrl(spec, this.allowedProxyPrefixes);
 
-    // Who the cache entry belongs to. Without a user there is nothing safe to
-    // key it by, so read straight through.
+    // Who the cache entry belongs to; with no user nothing is cached.
     const user = await this.json('/api/auth/v1/userinfo').then(
       info => info?.userEntityRef as string | undefined,
       () => undefined,
@@ -347,7 +346,7 @@ export class BackstageClient implements JsonClient {
       values,
       language: 'en',
       client: this,
-      options: user ? this.optionCache : { get: (_u, _url, load) => load() },
+      options: this.optionCache,
     });
     if (result.status === 'unavailable') throw new Error(result.reason);
     if (result.status === 'waiting')

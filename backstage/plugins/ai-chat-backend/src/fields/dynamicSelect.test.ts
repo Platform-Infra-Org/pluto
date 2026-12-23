@@ -199,6 +199,48 @@ describe('flat lists', () => {
   });
 });
 
+describe('without a signed-in user', () => {
+  it('reads every time and never writes the cache', async () => {
+    const cache = memoryCache();
+    const ctx = {
+      ...context({}, { options: createOptionCache(cache) }),
+      userEntityRef: '',
+    };
+    await list(linux('space'), ctx);
+    await list(linux('space'), ctx);
+    expect(calls).toHaveLength(2);
+    expect(cache.set).not.toHaveBeenCalled();
+  });
+});
+
+describe('unreadable flat bodies', () => {
+  const spec = field({ proxyPath: '/x/y' });
+  const read = (body: unknown) =>
+    dynamicSelectHandler.choices!(spec, context({}, { respond: () => body }));
+
+  it.each([
+    [[{ value: 'a', label: 'A' }]],
+    [['a', null]],
+    [{ options: ['a'] }],
+    [null],
+    ['a'],
+    [7],
+    [true],
+  ])('are unavailable: %j', async body => {
+    expect(await read(body)).toEqual(unavailable);
+  });
+
+  it('still reads scalar lists and maps', async () => {
+    expect(await read(['a', 2])).toMatchObject({
+      choices: [{ value: 'a' }, { value: '2' }],
+    });
+    expect(await read({ Two: 2 })).toMatchObject({
+      choices: [{ value: '2', label: 'Two' }],
+    });
+    expect(await read([])).toMatchObject({ status: 'ok', choices: [] });
+  });
+});
+
 describe('where choices may come from', () => {
   it('applies the allowlist only when set', () => {
     const spec = linux('space');

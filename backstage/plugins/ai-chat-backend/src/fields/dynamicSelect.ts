@@ -73,6 +73,14 @@ async function withTimeout<T>(read: Promise<T>): Promise<T> {
   }
 }
 
+/** A list or map of scalars; anything else would become junk choices. */
+const isFlat = (data: unknown) =>
+  !!data &&
+  typeof data === 'object' &&
+  Object.values(data).every(v =>
+    ['string', 'number', 'boolean'].includes(typeof v),
+  );
+
 /** Every choice for the current parent values; `choices` bounds the list. */
 export async function allChoices(
   spec: FieldSpec,
@@ -89,7 +97,7 @@ export async function allChoices(
   let data: unknown;
   try {
     const url = sourceUrl(spec, ctx.client.allowedProxyPrefixes);
-    data = await ctx.options.get(ctx.userEntityRef, url, () => {
+    const load = () => {
       const [path, query] = url.split('?');
       return withTimeout(
         ctx.client.json(
@@ -97,18 +105,20 @@ export async function allChoices(
           query ? Object.fromEntries(new URLSearchParams(query)) : undefined,
         ),
       );
-    });
+    };
+    // No user, nothing safe to key an entry by.
+    data = ctx.userEntityRef
+      ? await ctx.options.get(ctx.userEntityRef, url, load)
+      : await load();
   } catch {
     return unavailable;
   }
 
   const treePath = text(spec.uiOptions.treePath);
   if (!treePath)
-    return {
-      status: 'ok',
-      choices: toChoiceOptions(data),
-      truncated: false,
-    };
+    return isFlat(data)
+      ? { status: 'ok', choices: toChoiceOptions(data), truncated: false }
+      : unavailable;
 
   const tree = pickPath(data, treePath);
   if (!walkTree(tree, [])) return unavailable;
