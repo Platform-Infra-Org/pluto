@@ -33,9 +33,9 @@ export interface Config {
     /** The chat's read-only tools (registered as Backstage actions). */
     tools?: {
       /**
-       * Proxy path prefixes a template's DynamicSelect may be resolved through,
-       * e.g. `/demo-options/`. Each must start and end with `/`.
-       * Defaults to `['/demo-options/']`.
+       * Restricts the proxy paths a template's DynamicSelect may be resolved
+       * through, e.g. `/demo-options/`. Each must start and end with `/`.
+       * Unset: any path a template the user can see declares.
        */
       proxyAllowlist?: string[];
       /**

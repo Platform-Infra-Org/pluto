@@ -1,9 +1,8 @@
-import { getFieldAtPath, schemaToFormPlan } from './formSchema';
-import {
-  readDotPath,
-  resolveHierarchicalOptions,
-  normalizeFlatOptions,
-} from './treeOptions';
+import { allChoices, sourceUrl } from '../fields/dynamicSelect';
+import { assertPath, describeTemplate } from '../fields/form';
+import type { OptionCache } from '../fields/optionCache';
+import type { DraftValues } from '../fields/types';
+import { schemaToFormPlan } from './formSchema';
 import { schemaRevision } from './schemaRevision';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -58,19 +57,33 @@ function compactTemplate(entity: Json) {
   };
 }
 
+/** `{a: {b: 1}}` and `{'a.b': 1}` both become `{'a.b': 1}`. */
+function dotted(values: Json, prefix = '', depth = 0): [string, Json][] {
+  return Object.entries(values).flatMap(([key, value]): [string, Json][] =>
+    value && typeof value === 'object' && !Array.isArray(value) && depth < 8
+      ? dotted(value, `${prefix}${key}.`, depth + 1)
+      : [[prefix + key, value]],
+  );
+}
+
 export class BackstageClient implements JsonClient {
   private readonly transport: Transport;
-  private readonly allowedProxyPrefixes: string[];
+  private readonly optionCache: OptionCache;
+  /** Unset: any proxy path a visible template declares. */
+  readonly allowedProxyPrefixes?: string[];
 
   constructor({
     transport,
-    allowedProxyPrefixes = ['/demo-options/'],
+    allowedProxyPrefixes,
+    optionCache,
   }: {
     transport: Transport;
     allowedProxyPrefixes?: string[];
+    optionCache?: OptionCache;
   }) {
     this.transport = transport;
-    this.allowedProxyPrefixes = allowedProxyPrefixes.filter(
+    this.optionCache = optionCache ?? { get: (_user, _url, load) => load() };
+    this.allowedProxyPrefixes = allowedProxyPrefixes?.filter(
       p => /^\/[a-zA-Z0-9/_-]+\/$/.test(p) && !p.includes('..'),
     );
   }
@@ -286,29 +299,8 @@ export class BackstageClient implements JsonClient {
     fieldName: string;
     selectedValues?: Json;
   }) {
-    const data = await this.getTemplateSchema(templateRef);
-    const { field } = getFieldAtPath(data.steps, fieldName);
-    if (field['ui:field'] !== 'DynamicSelect')
-      throw new Error(`Field ${fieldName} is not DynamicSelect`);
-
-    const opts = field['ui:options'] || {};
-    const proxyPath = opts.proxyPath;
-    if (
-      typeof proxyPath !== 'string' ||
-      !/^\/[a-zA-Z0-9/_-]+$/.test(proxyPath) ||
-      proxyPath.includes('..')
-    ) {
-      throw new Error(
-        'DynamicSelect has no safe static proxyPath; a dedicated field adapter is required',
-      );
-    }
-    if (
-      !this.allowedProxyPrefixes.some(prefix => proxyPath.startsWith(prefix))
-    ) {
-      throw new Error(
-        `Proxy path ${proxyPath} is not in aiChat.tools.proxyAllowlist`,
-      );
-    }
+    const schema = await this.getTemplateSchema(templateRef);
+    assertPath(fieldName);
     if (
       !selectedValues ||
       Array.isArray(selectedValues) ||
@@ -320,92 +312,59 @@ export class BackstageClient implements JsonClient {
     }
     if (Object.keys(selectedValues).length > 40)
       throw new Error('Too many selected field values');
-
-    // Local-value-only context: never build an arbitrary URL or query string from model input.
-    const normalized: Record<string, Json> = {};
-    const parent = fieldName.includes('.')
-      ? fieldName.slice(0, fieldName.lastIndexOf('.'))
-      : '';
-    const dependencies: string[] = Array.isArray(opts.dependsOn)
-      ? opts.dependsOn.map((dep: Json) => {
-          if (
-            !/^[a-zA-Z_][a-zA-Z0-9_-]*(\.[a-zA-Z_][a-zA-Z0-9_-]*)*$/.test(dep)
-          ) {
-            throw new Error('Schema has invalid dependsOn field name');
-          }
-          if (dep.includes('.')) return dep;
-          return parent ? `${parent}.${dep}` : dep;
-        })
-      : [];
-    for (const name of dependencies) {
-      const candidate = Object.prototype.hasOwnProperty.call(
-        selectedValues,
-        name,
+    const values: DraftValues = Object.fromEntries(dotted(selectedValues));
+    const spec = describeTemplate(
+      schema.templateRef,
+      schema,
+      values,
+    ).fields.find(f => f.path === fieldName);
+    if (!spec)
+      throw new Error(`Field ${fieldName} is not declared in the template`);
+    if (spec.uiField !== 'DynamicSelect')
+      throw new Error(`Field ${fieldName} is not DynamicSelect`);
+    for (const name of spec.dependsOn) {
+      const value = values[name];
+      if (
+        value !== undefined &&
+        (!['string', 'number'].includes(typeof value) ||
+          String(value).length > 200)
       )
-        ? selectedValues[name]
-        : readDotPath(selectedValues, name);
-      if (candidate !== undefined) {
-        if (
-          !['string', 'number'].includes(typeof candidate) ||
-          String(candidate).length > 200
-        ) {
-          throw new Error(`Invalid selected value for ${name}`);
-        }
-        normalized[name] = candidate;
-      }
+        throw new Error(`Invalid selected value for ${name}`);
     }
-    const missing = dependencies.filter(name => normalized[name] === undefined);
-    if (missing.length) {
+    // Throws the specific reason a source is refused; the handler only says
+    // "unavailable".
+    sourceUrl(spec, this.allowedProxyPrefixes);
+
+    // Who the cache entry belongs to. Without a user there is nothing safe to
+    // key it by, so read straight through.
+    const user = await this.json('/api/auth/v1/userinfo').then(
+      info => info?.userEntityRef as string | undefined,
+      () => undefined,
+    );
+    const result = await allChoices(spec, {
+      userEntityRef: user ?? '',
+      ownershipRefs: [],
+      values,
+      language: 'en',
+      client: this,
+      options: user ? this.optionCache : { get: (_u, _url, load) => load() },
+    });
+    if (result.status === 'unavailable') throw new Error(result.reason);
+    if (result.status === 'waiting')
       return {
         templateRef,
         fieldName,
         needsInput: true,
-        missingDependencies: missing,
+        missingDependencies: result.waitingFor,
         options: [],
         note: 'Collect parent values first, then call again.',
       };
-    }
-
-    const response = await this.json(`/api/proxy${proxyPath}`);
-    const treePath = opts.treePath;
-    if (!treePath) {
-      const options = normalizeFlatOptions(response, { fieldName });
-      return {
-        templateRef,
-        fieldName,
-        proxyPath,
-        options,
-        note: 'Normalized live options; verify against Backstage before any future submission. Read-only POC.',
-      };
-    }
-    const treeRoot = readDotPath(response, treePath);
-    if (treeRoot === undefined) {
-      throw new Error(
-        `DynamicSelect treePath ${treePath} is absent in proxy response`,
-      );
-    }
-    const chosen = resolveHierarchicalOptions(
-      treeRoot,
-      [...dependencies, fieldName],
-      normalized,
-    );
-    if (Array.isArray(chosen)) {
-      return {
-        templateRef,
-        fieldName,
-        proxyPath,
-        dependencies,
-        options: chosen,
-        note: 'Structured hierarchy resolved against selected parent values. Recheck before future submission.',
-      };
-    }
     return {
       templateRef,
       fieldName,
-      proxyPath,
-      needsInput: true,
-      missingDependencies: [chosen.missingDependency],
-      options: [],
+      dependencies: spec.dependsOn,
+      options: result.choices.slice(0, 1000),
+      note: 'Live options for the current parent values; recheck before any submission.',
     };
   }
 }

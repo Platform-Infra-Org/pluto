@@ -276,7 +276,7 @@ aiChat:
     retentionDays: 30            # must be above 0
     maxConversationsPerUser: 50  # one more deletes their oldest
   tools:
-    proxyAllowlist: ['/demo-options/']  # each must start and end with /
+    proxyAllowlist: ['/demo-options/']  # optional; each must start and end with /
     diagnosticsDeepRead: false
 ```
 
@@ -286,7 +286,7 @@ aiChat:
 | `model.apiKey` | unset | Bearer token for the endpoint. |
 | `history.retentionDays` | 30 | Days a saved conversation is kept after its last use. |
 | `history.maxConversationsPerUser` | 50 | Newest conversations kept per user. Each is also capped at 256 KB. |
-| `tools.proxyAllowlist` | `['/demo-options/']` | Proxy path prefixes a template's DynamicSelect may be resolved through. |
+| `tools.proxyAllowlist` | unset | Restricts the proxy path prefixes a template's DynamicSelect may be resolved through. Unset: any path a template the user can see declares. |
 | `tools.diagnosticsDeepRead` | `false` | Lets failure diagnosis read the request and workflow details, after confirming the request is the caller's own. |
 
 Turning the chat on or off is an admin setting in the app, not config. Which

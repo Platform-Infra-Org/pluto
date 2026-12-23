@@ -99,7 +99,7 @@ including any that write, so check them first.
 ```yaml
 aiChat:
   tools:
-    proxyAllowlist: ['/demo-options/']  # proxy paths a template's DynamicSelect may use
+    proxyAllowlist: ['/demo-options/']  # optional: restrict the proxy paths a DynamicSelect may use
     diagnosticsDeepRead: false          # let failure diagnosis read the user's own workflow details
 ```
 

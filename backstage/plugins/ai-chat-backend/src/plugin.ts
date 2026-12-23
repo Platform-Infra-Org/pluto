@@ -18,6 +18,7 @@ import { catalogServiceRef } from '@backstage/plugin-catalog-node';
 import { Router, json } from 'express';
 import { createActionsToolClientFactory } from './actionsClient';
 import { registerToolActions } from './tools/actions';
+import { createOptionCache } from './fields/optionCache';
 import { routeSelfServiceIntent } from './self-service-chat';
 import { type ModelConfig, withTurn } from './agent';
 import { runSmartAgentTurn } from './smart-agent';
@@ -109,6 +110,7 @@ export const aiChatPlugin = createBackendPlugin({
         discovery,
         database,
         scheduler,
+        cache,
         config,
         permissions,
         actionsRegistry,
@@ -126,7 +128,8 @@ export const aiChatPlugin = createBackendPlugin({
           userInfo,
           proxyAllowlist: config.getOptionalStringArray(
             'aiChat.tools.proxyAllowlist',
-          ) ?? ['/demo-options/'],
+          ),
+          optionCache: createOptionCache(cache),
           diagnosticsDeepRead:
             config.getOptionalBoolean('aiChat.tools.diagnosticsDeepRead') ??
             false,

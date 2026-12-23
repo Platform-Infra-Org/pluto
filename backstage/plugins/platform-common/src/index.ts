@@ -6,6 +6,8 @@
 
 export { pickPath, walkTree } from './tree';
 
+export { toChoiceOptions, type ChoiceOption } from './choices';
+
 export { mayAccessCleanup, cleanupOwnerGroups } from './cleanup';
 
 export {

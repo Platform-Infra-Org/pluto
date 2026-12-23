@@ -3,36 +3,13 @@ import { schemaToFormPlan } from './formSchema';
 import { fakeTransport, status } from './testTransport';
 
 const tree = {
-  coordinates: [
-    {
-      value: 'space-a',
-      label: 'Space A',
-      children: [
-        {
-          value: 'network-a',
-          label: 'Network A',
-          children: [
-            {
-              value: 'eu-west-1',
-              label: 'Europe',
-              children: [
-                {
-                  value: 'island-a',
-                  label: 'Island A',
-                  children: [
-                    { value: 'dev', label: 'Development' },
-                    { value: 'prod', label: 'Production' },
-                  ],
-                },
-              ],
-            },
-          ],
-        },
-        { value: 'network-b', label: 'Network B', children: [] },
-      ],
+  coordinates: {
+    'space-a': {
+      'network-a': { 'eu-west-1': { 'island-a': ['dev', 'prod'] } },
+      'network-b': {},
     },
-    { value: 'space-b', label: 'Space B', children: [] },
-  ],
+    'space-b': {},
+  },
 };
 
 const coordinateSchema = {
@@ -130,12 +107,12 @@ function makeClient() {
       if (url.pathname === '/api/proxy/demo-options/coordinate-tree')
         return tree;
       if (url.pathname === '/api/proxy/demo-options/regions')
-        return [{ value: 'eu-west-1', label: 'Ireland' }];
+        return { Ireland: 'eu-west-1' };
       return status(404);
     }),
   });
 }
-const values = (r: { options: { value: string }[] }) =>
+const values = (r: { options: { value: unknown }[] }) =>
   r.options.map(x => x.value);
 
 test('form plan exposes nested required fields and valid sibling dependencies', async () => {
@@ -226,16 +203,13 @@ test('nested DynamicSelect selects right descendants, no cross-branch leak', asy
     },
   });
   expect(values(region)).toStrictEqual(['eu-west-1']);
-  await expect(
-    client.resolveDynamicOptions({
-      templateRef: ref,
-      fieldName: 'metadata.region',
-      selectedValues: {
-        'metadata.space': 'space-b',
-        'metadata.network': 'network-a',
-      },
-    }),
-  ).rejects.toThrow(/not valid for the current parent/);
+  const stale = await client.resolveDynamicOptions({
+    templateRef: ref,
+    fieldName: 'metadata.region',
+    selectedValues: { metadata: { space: 'space-b', network: 'network-a' } },
+  });
+  expect(stale.needsInput).toBe(true);
+  expect(stale.options).toStrictEqual([]);
 });
 
 test('nested paths cannot bypass schema allowlist or select special fields', async () => {
@@ -268,7 +242,7 @@ test('nested paths cannot bypass schema allowlist or select special fields', asy
   ).rejects.toThrow(/not in aiChat.tools.proxyAllowlist/);
 });
 
-test('unsupported backend tree shapes fail closed with adapter explanation', async () => {
+test('unsupported backend tree shapes fail closed', async () => {
   const client = new BackstageClient({
     allowedProxyPrefixes: ['/demo-options/'],
     transport: fakeTransport(url => {
@@ -283,5 +257,5 @@ test('unsupported backend tree shapes fail closed with adapter explanation', asy
       templateRef: 'template:default/coordinate-demo',
       fieldName: 'metadata.space',
     }),
-  ).rejects.toThrow(/Unsupported DynamicSelect tree structure/);
+  ).rejects.toThrow(/choices unavailable right now/);
 });

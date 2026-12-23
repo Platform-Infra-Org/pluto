@@ -18,6 +18,7 @@ import type {
 import type { ActionsRegistryService } from '@backstage/backend-plugin-api/alpha';
 import { BackstageClient } from './backstageClient';
 import { createToolTransport } from './transport';
+import type { OptionCache } from '../fields/optionCache';
 import { canonicalTemplateRef } from './templatePolicy';
 import { safeSchemaForModel } from './schemaSafety';
 import { diagnoseFailedRequest } from './requestDiagnostics';
@@ -145,7 +146,7 @@ export function toolDefinitions(opts: {
       name: 'resolve_dynamic_options',
       title: 'Resolve dynamic options',
       description:
-        'READ ONLY. Resolve a schema-declared DynamicSelect field. For nested fields use dot paths (metadata.region). For cascading selects provide previously chosen values keyed by field path. Supports normalized arrays and keyed hierarchy maps; unknown shapes fail closed.',
+        'READ ONLY. Resolve a schema-declared DynamicSelect field. For nested fields use dot paths (metadata.region). For cascading selects provide previously chosen values keyed by field path. Reads lists, alias maps and keyed trees as the form does; unknown shapes fail closed.',
       input: z =>
         z.object({
           templateRef: z.string(),
@@ -340,11 +341,12 @@ export function registerToolActions(opts: {
   auth: AuthService;
   discovery: DiscoveryService;
   userInfo: UserInfoService;
-  proxyAllowlist: string[];
+  proxyAllowlist?: string[];
+  optionCache?: OptionCache;
   diagnosticsDeepRead: boolean;
   quotaEnabled: boolean;
 }) {
-  const { actionsRegistry, auth, discovery, userInfo, proxyAllowlist } = opts;
+  const { actionsRegistry, auth, discovery, userInfo } = opts;
   const clientFor = (credentials: BackstageCredentials) =>
     new BackstageClient({
       transport: createToolTransport({
@@ -353,7 +355,8 @@ export function registerToolActions(opts: {
         credentials,
         userInfo,
       }),
-      allowedProxyPrefixes: proxyAllowlist,
+      allowedProxyPrefixes: opts.proxyAllowlist,
+      optionCache: opts.optionCache,
     });
   for (const tool of toolDefinitions(opts)) {
     actionsRegistry.register({

@@ -1,5 +1,6 @@
 /** One handler per kind of form control; `handlerFor` picks a field's. */
 import type { BackstageClient } from '../tools/backstageClient';
+import { dynamicSelectHandler } from './dynamicSelect';
 import type { OptionCache } from './optionCache';
 import { hiddenHandler, standardHandler, unknownHandler } from './standard';
 import type {
@@ -49,6 +50,7 @@ export const MAX_CHOICES = 200;
 const handlers = (): FieldHandler[] => [
   hiddenHandler,
   // Specific `ui:field` handlers go here.
+  dynamicSelectHandler,
   standardHandler,
   unknownHandler,
 ];

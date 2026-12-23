@@ -37,6 +37,11 @@ const REASONS = {
     en: 'cannot be checked here, use the form',
     he: 'אי אפשר לבדוק את הערך כאן, יש להשתמש בטופס',
   }),
+  unavailable: () => ({
+    en: 'choices unavailable right now',
+    he: 'האפשרויות אינן זמינות כרגע',
+  }),
+  waiting: p => ({ en: `choose ${p} first`, he: `יש לבחור קודם: ${p}` }),
 } satisfies Record<string, Text>;
 
 export type ReasonKey = keyof typeof REASONS;
