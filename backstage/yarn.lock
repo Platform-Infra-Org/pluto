@@ -5738,6 +5738,7 @@ __metadata:
     "@backstage/test-utils": "npm:*"
     "@internal/plugin-platform-ui": "workspace:^"
     "@material-ui/icons": "npm:^4.9.1"
+    "@testing-library/react": "npm:*"
     react: "npm:^18.0.2"
   peerDependencies:
     react-router-dom: ^6 || ^7

@@ -127,6 +127,20 @@ describe('draft endpoints', () => {
     ).toBe(400);
   });
 
+  it('lists choices under parent values not saved in the draft yet', async () => {
+    const { get, stored } = await setup();
+    const res = await get('/draft/choices', {
+      field: 'network',
+      values: JSON.stringify({ space: 's1' }),
+    });
+    expect(res.body.choices.map((c: any) => c.value)).toEqual(['n1', 'n2']);
+    expect((await stored()).draft?.values).not.toHaveProperty('space');
+    expect(
+      (await get('/draft/choices', { field: 'network', values: 'nope' }))
+        .status,
+    ).toBe(400);
+  });
+
   it('keeps /draft/options answering in its old shape', async () => {
     const { get } = await setup({}, { space: 's1' });
     const res = await get('/draft/options', { fieldName: 'network' });

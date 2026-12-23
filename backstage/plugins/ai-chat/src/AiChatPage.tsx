@@ -12,12 +12,9 @@ import {
   PlatformEvidenceCard,
   type PlatformCard,
 } from './PlatformEvidenceCardV260';
-import {
-  ChatMessageContent,
-  ChatChoices,
-  VerifiedSource,
-  type VerifiedChoice,
-} from './ChatMessageContent';
+import { ChatMessageContent, VerifiedSource } from './ChatMessageContent';
+import { FieldAskForm } from './FieldAskForm';
+import type { FieldAsk, RequestDraft as AskDraft } from './types';
 import type {
   RequestDraft,
   DraftReview,
@@ -28,7 +25,7 @@ import { PlatformBrandTile } from './PlatformBrandTile';
 import { ChatHistory } from './ChatHistory';
 
 type ChatMessage = {
-  choices?: VerifiedChoice;
+  ask?: FieldAsk;
   role: 'user' | 'assistant';
   content: string;
   tools?: string[];
@@ -50,7 +47,7 @@ const remember = (id?: string) => {
   }
 };
 type Reply = {
-  choices?: VerifiedChoice;
+  ask?: FieldAsk;
   reply: string;
   sessionId: string;
   toolsUsed: string[];
@@ -257,7 +254,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
               content: m.content,
               tools: m.tools,
               view: m.view,
-              choices: m.choices,
+              ask: m.ask,
             }),
           ),
         );
@@ -390,7 +387,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
           content: payload.reply,
           tools: Array.isArray(payload.toolsUsed) ? payload.toolsUsed : [],
           view: payload.view,
-          choices: payload.choices,
+          ask: payload.ask,
         },
       ]);
     } catch (err) {
@@ -409,12 +406,13 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
     setDraft(value);
     window.requestAnimationFrame(() => composer.current?.focus());
   };
-  const lastChoice = messages[messages.length - 1]?.choices;
-  const activeChoice =
+  const lastAsk = messages[messages.length - 1]?.ask;
+  const activeAsk =
     requestDraft &&
-    'checkedAt' in requestDraft &&
-    lastChoice?.checkedAt === requestDraft.checkedAt
-      ? lastChoice
+    !submission &&
+    !closed &&
+    lastAsk?.templateRef === requestDraft.templateRef
+      ? lastAsk
       : undefined;
   return (
     <div className={`platform-ai${compact ? ' platform-ai-compact' : ''}`}>
@@ -683,13 +681,21 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
                   <VerifiedSource tools={item.view ? undefined : item.tools} />
                 )}
 
-                {item.role === 'assistant' &&
-                  index === messages.length - 1 &&
-                  activeChoice && (
-                    <ChatChoices
-                      choice={activeChoice}
-                      onChoose={chooseSuggestion}
-                      disabled={busy || !!submission}
+                {index === messages.length - 1 &&
+                  activeAsk &&
+                  session.current && (
+                    <FieldAskForm
+                      key={`${session.current}:${index}`}
+                      ask={activeAsk}
+                      sessionId={session.current}
+                      // ponytail: the panel's draft type is still the old shape; Task 12 unifies them
+                      draft={requestDraft as unknown as AskDraft}
+                      disabled={busy}
+                      onDraft={next => {
+                        setRequestDraft(next as unknown as RequestDraft);
+                        setReview(null);
+                      }}
+                      onOpenForm={() => setActivePanel('draft')}
                     />
                   )}
               </div>
@@ -710,7 +716,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
             session.current &&
             !submission &&
             !busy &&
-            !activeChoice && (
+            !activeAsk && (
               <GuidedNextStep
                 draft={requestDraft}
                 sessionId={session.current}

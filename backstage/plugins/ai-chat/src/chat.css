@@ -1726,6 +1726,616 @@
   color: hsl(var(--sc-success));
   font-weight: 700;
 }
+.platform-ai-ask,
+.platform-ai-ask-field,
+.platform-ai-ask-multi {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.platform-ai-ask {
+  margin-block: 8px 0;
+  padding: 8px;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: var(--sc-radius-sm);
+  font-size: var(--sc-type-support-size);
+  justify-items: start;
+}
+.platform-ai-ask-field {
+  justify-self: stretch;
+  justify-items: start;
+  overflow-wrap: anywhere;
+}
+.platform-ai-ask-field .sc,
+.platform-ai-ask-field .sc-input {
+  justify-self: stretch;
+}
+.platform-ai-ask-multi {
+  max-height: 160px;
+  overflow: auto;
+}
+.platform-ai-ask-multi label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.platform-ai-ask-field.is-invalid {
+  border-inline-start: 2px solid hsl(var(--sc-destructive));
+  padding-inline-start: 8px;
+}
+.platform-ai-ask-field.is-invalid .platform-ai-ask-reason {
+  color: hsl(var(--sc-destructive));
+}
+.platform-ai-ask small {
+  opacity: 0.85;
+}
+.platform-ai-evidence {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--platform-ai-border);
+  border-radius: var(--sc-radius);
+  background: hsl(var(--sc-muted) / 0.22);
+  font-size: var(--sc-type-control-size);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.platform-ai-evidence-top,
+.platform-ai-evidence-result,
+.platform-ai-evidence-items li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.platform-ai-evidence-status {
+  border-radius: var(--sc-radius-sm);
+  padding: 4px 8px;
+  background: hsl(var(--sc-muted) / 0.6);
+  white-space: nowrap;
+  font-size: var(--sc-type-support-size);
+}
+.platform-ai-evidence-status.is-failed {
+  background: hsl(var(--sc-destructive) / 0.15);
+  color: hsl(var(--sc-destructive));
+}
+.platform-ai-evidence-status.is-done {
+  background: hsl(var(--sc-success) / 0.18);
+  color: hsl(var(--sc-success));
+}
+.platform-ai-evidence-resource,
+.platform-ai-evidence p {
+  margin: 0;
+}
+.platform-ai-evidence-result {
+  padding: 8px 8px;
+  border-radius: var(--sc-radius-sm);
+  background: hsl(var(--sc-muted) / 0.36);
+}
+.platform-ai-evidence-caution {
+  font-size: var(--sc-type-support-size);
+  opacity: 0.75;
+  line-height: 1.5;
+}
+.platform-ai-evidence-footer {
+  font-size: var(--sc-type-support-size);
+  opacity: 0.75;
+}
+.platform-ai-evidence details {
+  border-top: 1px solid hsl(var(--sc-border));
+  padding-top: 8px;
+}
+.platform-ai-evidence summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.platform-ai-evidence ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.platform-ai-evidence details li {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.platform-ai-evidence details li small {
+  margin-inline-start: auto;
+  opacity: 0.65;
+}
+.platform-ai-evidence-items li {
+  border-top: 1px solid hsl(var(--sc-border));
+  padding-top: 8px;
+  min-width: 0;
+}
+.platform-ai-evidence-items a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.platform-ai-evidence-items small {
+  display: block;
+  opacity: 0.7;
+}
+.platform-ai-context-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.platform-ai-context-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--sc-button-compact-height);
+  border: 1px solid hsl(var(--sc-border));
+  background: transparent;
+  border-radius: var(--sc-radius-sm);
+  color: inherit;
+  padding: 0 var(--sc-space-2);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--sc-type-control-size);
+  font-weight: var(--sc-font-weight-semibold);
+}
+.platform-ai-context-action:focus-visible,
+.platform-ai-evidence a:focus-visible {
+  outline: 2px solid hsl(var(--sc-ring));
+  outline-offset: 2px;
+}
+.platform-ai-thinking-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+@media (max-width: 420px) {
+  .platform-ai-evidence {
+    padding: 8px;
+  }
+  .platform-ai-evidence-top {
+    align-items: flex-start;
+  }
+}
+
+/* v1.5.1: One primary answer: card by default, optional collapsed text version. */
+.platform-ai-text-alternative {
+  margin-top: 8px;
+  font-size: var(--sc-type-support-size);
+  max-width: 100%;
+}
+.platform-ai-text-alternative > summary {
+  cursor: pointer;
+  color: inherit;
+  opacity: 0.75;
+  padding: 4px 0;
+  list-style: revert;
+}
+.platform-ai-text-alternative[open] > .platform-ai-bubble {
+  margin-top: 8px;
+}
+.platform-ai-text-alternative > summary:focus-visible {
+  outline: 2px solid hsl(var(--sc-ring));
+  outline-offset: 3px;
+}
+
+/* v2.2 – AI prose remains primary; rich, scoped evidence is a visual attachment. */
+.platform-ai-assistant .platform-ai-message-body {
+  min-width: 0;
+  max-width: 100%;
+}
+.platform-ai-assistant .platform-ai-bubble {
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
+  text-align: start;
+  line-height: 1.7;
+}
+.platform-ai-assistant .platform-ai-evidence {
+  margin-block-start: 8px;
+}
+.platform-ai-evidence {
+  direction: inherit;
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--ai-border);
+  border-radius: var(--sc-radius);
+  background: var(--ai-card);
+  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.09);
+  font-size: var(--sc-type-control-size);
+  line-height: 1.55;
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: inherit;
+}
+.platform-ai-evidence-top,
+.platform-ai-evidence-items li,
+.platform-ai-evidence-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.platform-ai-evidence-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: var(--sc-type-control-size);
+}
+.platform-ai-evidence-icon {
+  height: 28px;
+  width: 28px;
+  flex: 0 0 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid hsl(var(--sc-border));
+  background: hsl(var(--sc-muted) / 0.44);
+  border-radius: var(--sc-radius-sm);
+  font-weight: 700;
+}
+.platform-ai-evidence-source {
+  font-size: var(--sc-type-support-size);
+  color: var(--platform-ai-muted);
+  border: 1px solid hsl(var(--sc-border));
+  padding: 4px 8px;
+  border-radius: var(--sc-radius-sm);
+  white-space: nowrap;
+}
+.platform-ai-evidence-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.platform-ai-evidence-metrics > div {
+  background: hsl(var(--sc-muted) / 0.4);
+  border: 1px solid hsl(var(--sc-border));
+  border-radius: var(--sc-radius);
+  padding: 16px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+  text-align: center;
+}
+.platform-ai-evidence-metrics strong {
+  font-size: var(--sc-type-section-size);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.platform-ai-evidence-metrics span {
+  font-size: var(--sc-type-support-size);
+  opacity: 0.8;
+}
+.platform-ai-evidence-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0;
+}
+.platform-ai-evidence-items li {
+  padding: 16px 0;
+  border-block-start: 1px solid hsl(var(--sc-border));
+  min-width: 0;
+}
+.platform-ai-evidence-item-title {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.platform-ai-evidence-item-title small {
+  font-size: var(--sc-type-support-size);
+  opacity: 0.73;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.platform-ai-evidence-request-id {
+  font-weight: 650;
+  font-size: var(--sc-type-control-size);
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.platform-ai-evidence-status {
+  border-radius: var(--sc-radius-sm);
+  padding: 4px 8px;
+  background: hsl(var(--sc-muted));
+  white-space: nowrap;
+  font-size: var(--sc-type-support-size);
+  flex-shrink: 0;
+}
+.platform-ai-evidence-status.is-failed {
+  background: hsl(var(--sc-destructive) / 0.15);
+  color: hsl(var(--sc-destructive));
+}
+.platform-ai-evidence-status.is-done {
+  background: hsl(var(--sc-success) / 0.17);
+  color: hsl(var(--sc-success));
+}
+.platform-ai-evidence-status.is-pending {
+  background: hsl(var(--sc-warning) / 0.13);
+  color: hsl(var(--sc-warning));
+}
+.platform-ai-evidence-resource,
+.platform-ai-evidence p {
+  margin: 0;
+}
+.platform-ai-evidence-result {
+  padding: 16px;
+  border: 1px solid hsl(var(--sc-border));
+  border-radius: var(--sc-radius-sm);
+  background: hsl(var(--sc-muted) / 0.28);
+}
+.platform-ai-evidence-caution {
+  font-size: var(--sc-type-support-size);
+  opacity: 0.78;
+  line-height: 1.65;
+}
+.platform-ai-evidence-steps ul,
+.platform-ai-evidence-details ul {
+  list-style: disc;
+  padding-inline-start: 16px;
+  margin: 8px 0 0;
+}
+.platform-ai-evidence-steps li,
+.platform-ai-evidence-details li {
+  padding-block: 4px;
+}
+.platform-ai-evidence-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--sc-type-support-size);
+  opacity: 0.82;
+  border-block-start: 1px solid hsl(var(--sc-border));
+  padding-block-start: 8px;
+}
+.platform-ai-evidence-details {
+  border-block-start: 1px solid hsl(var(--sc-border));
+  padding-block-start: 8px;
+}
+.platform-ai-evidence-details summary {
+  cursor: pointer;
+}
+.platform-ai-evidence-resource-type {
+  font-size: var(--sc-type-support-size);
+  opacity: 0.75;
+}
+.platform-ai-evidence a {
+  color: inherit;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+.platform-ai-evidence .platform-ai-ltr {
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: start;
+}
+.platform-ai-evidence :focus-visible {
+  outline: 2px solid hsl(var(--sc-ring));
+  outline-offset: 3px;
+}
+@media (max-width: 540px) {
+  .platform-ai-evidence {
+    padding: 16px;
+    gap: 8px;
+  }
+  .platform-ai-evidence-metrics > div {
+    padding: 8px 4px;
+  }
+  .platform-ai-evidence-items li {
+    gap: 8px;
+  }
+  .platform-ai-evidence-status {
+    font-size: var(--sc-type-support-size);
+    padding: 4px 8px;
+  }
+}
+
+/* v2.2.2 – single visual result, RTL bullet flow without JSX rewrite. */
+/* MessageBody fragments must flow inside a single block, never as separate flex items. */
+.platform-ai-prose-line.is-bullet {
+  display: block !important;
+  direction: inherit;
+  text-align: start;
+  unicode-bidi: plaintext;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.platform-ai-prose-line.is-bullet .platform-ai-list-marker {
+  display: inline-block;
+  flex: none;
+  float: none;
+  position: static;
+  width: 5px;
+  height: 5px;
+  min-width: 5px;
+  margin-inline-end: 8px;
+  vertical-align: middle;
+  align-self: auto;
+}
+.platform-ai-prose-line.is-bullet strong,
+.platform-ai-prose-line.is-bullet code {
+  display: inline;
+  max-width: 100%;
+}
+.platform-ai-prose-more {
+  margin-block-start: 8px;
+  padding-inline: 4px;
+  color: var(--ai-muted);
+  font-size: var(--sc-type-support-size);
+}
+.platform-ai-prose-more summary {
+  cursor: pointer;
+  user-select: none;
+  padding: 8px 2px;
+}
+.platform-ai-prose-more .platform-ai-bubble {
+  margin-block-start: 8px;
+  line-height: 1.65;
+  color: var(--ai-fg, inherit);
+}
+.platform-ai-prose-more:focus-within {
+  outline-offset: 2px;
+}
+.platform-ai-assistant .platform-ai-evidence {
+  margin-block-start: 0;
+}
+.platform-ai-message-body .platform-ai-prose {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* platform-ai-v260-presentation */
+.platform-ai-message-body,
+.platform-ai-message-rich,
+.platform-ai-bubble {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.platform-ai-bubble {
+  padding-block: 8px !important;
+  line-height: 1.65 !important;
+}
+.platform-ai-message-rich {
+  font-size: var(--sc-type-control-size);
+  line-height: 1.65;
+  text-align: start;
+  overflow-wrap: anywhere;
+  letter-spacing: normal;
+}
+.platform-ai-message-rich > * {
+  margin: 0;
+}
+.platform-ai-message-rich > * + * {
+  margin-block-start: 0.65em;
+}
+.platform-ai-message-rich p,
+.platform-ai-message-rich li {
+  white-space: normal;
+  text-align: start;
+  unicode-bidi: isolate;
+}
+.platform-ai-message-rich h3 {
+  font-size: var(--sc-type-component-size);
+  font-weight: 650;
+  line-height: 1.45;
+}
+.platform-ai-message-rich ul,
+.platform-ai-message-rich ol {
+  padding-inline-start: 1.45em;
+  padding-inline-end: 0;
+  list-style-position: outside;
+  display: block;
+}
+.platform-ai-message-rich ul {
+  list-style-type: disc;
+}
+.platform-ai-message-rich ol {
+  list-style-type: decimal;
+}
+.platform-ai-message-rich li {
+  display: list-item !important;
+  padding: 0;
+  margin-block: 0.18em;
+}
+.platform-ai-message-rich li::marker {
+  color: var(--ai-accent);
+}
+.platform-ai-message-rich li > span {
+  display: block;
+  unicode-bidi: isolate;
+  text-align: start;
+  max-width: 100%;
+}
+.platform-ai-message-rich strong {
+  font-weight: 650;
+}
+.platform-ai-message-rich code,
+.platform-ai-tech-token {
+  direction: ltr;
+  unicode-bidi: isolate;
+  display: inline-block;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  vertical-align: baseline;
+}
+.platform-ai-message-rich code {
+  font-size: inherit;
+  padding: 1px 4px;
+  border-radius: var(--sc-radius-sm);
+  line-height: 1.45;
+  border: 1px solid color-mix(in srgb, currentColor 23%, transparent);
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+.platform-ai-message-rich pre {
+  max-width: 100%;
+  overflow: auto;
+  /* Code reads left to right inside a Hebrew answer too. */
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: start;
+  padding: 8px 16px;
+  border-radius: var(--sc-radius-sm);
+  background: color-mix(in srgb, currentColor 7%, transparent);
+  white-space: pre;
+}
+.platform-ai-message-rich pre code {
+  display: block;
+  max-width: none;
+  white-space: pre;
+  overflow-wrap: normal;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.platform-ai-table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: var(--sc-radius-sm);
+}
+.platform-ai-message-rich table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--sc-type-control-size);
+}
+.platform-ai-message-rich th,
+.platform-ai-message-rich td {
+  padding: 8px 8px;
+  text-align: start;
+  vertical-align: top;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+}
+.platform-ai-message-rich th {
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+.platform-ai-message-rich tr:last-child td {
+  border-bottom: 0;
+}
+.platform-ai-source-note {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--sc-type-support-size);
+  opacity: 0.72;
+  padding-inline: 4px;
+  margin-block-start: 8px;
+}
+.platform-ai-source-note span {
+  color: hsl(var(--sc-success));
+  font-weight: 700;
+}
 .platform-ai-choice-box {
   margin-block: 8px 0;
   padding: 8px;
@@ -1762,6 +2372,33 @@
 }
 .platform-ai-choice-box small {
   opacity: 0.72;
+}
+.platform-ai-choice-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 8px;
+}
+.platform-ai-choice-row button {
+  font: inherit;
+  color: inherit;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  padding: 8px 8px;
+  border-radius: var(--sc-radius-sm);
+  cursor: pointer;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.platform-ai-choice-row button:enabled:hover,
+.platform-ai-choice-row button:focus-visible {
+  border-color: var(--ai-accent);
+  outline: 2px solid hsl(var(--sc-ring));
+  outline-offset: 2px;
+}
+.platform-ai-choice-row button:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 .platform-ai-evidence {
   min-width: 0;

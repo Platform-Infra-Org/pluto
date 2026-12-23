@@ -1,4 +1,5 @@
 /** OpenAI-compatible model ↔ read-only MCP bridge; no Scaffolder writes. */
+import type { FieldAsk } from './smart-agent';
 import type { RequestDraft } from './draft';
 import { draftRefAllowed, sensitiveField } from './draft-policy';
 import { describeTemplate } from './fields/form';
@@ -46,7 +47,8 @@ export type TranscriptEntry = {
   at: string;
   tools?: string[];
   view?: unknown;
-  choices?: unknown;
+  /** The reply's mini form, without its option lists. */
+  ask?: unknown;
 };
 export type ConversationState = {
   messages: ModelMessage[];
@@ -215,6 +217,18 @@ export function modelSafeToolData(
 }
 
 /**
+ * A reply's mini form as it is stored: no option lists (they would fill the
+ * conversation cap, and go stale). The form fetches them again.
+ */
+const slimAsk = ({ templateRef, fields }: FieldAsk) => ({
+  templateRef,
+  fields: fields.map(({ choices, truncated, ...field }) => ({
+    ...field,
+    ...(choices ? { hasChoices: true } : {}),
+  })),
+});
+
+/**
  * The state to save after a chat turn: the agent's new state plus this turn
  * in the display transcript. Takes the transcript from the state BEFORE the
  * turn, because the agent may build its state afresh without it.
@@ -227,7 +241,7 @@ export function withTurn(
     reply: string;
     toolsUsed?: string[];
     view?: unknown;
-    choices?: unknown;
+    ask?: FieldAsk;
   },
   now = new Date(),
 ): ConversationState {
@@ -243,7 +257,7 @@ export function withTurn(
         at,
         ...(out.toolsUsed?.length ? { tools: out.toolsUsed } : {}),
         ...(out.view ? { view: out.view } : {}),
-        ...(out.choices ? { choices: out.choices } : {}),
+        ...(out.ask ? { ask: slimAsk(out.ask) } : {}),
       },
     ],
   };

@@ -24,7 +24,8 @@
   },
   "devDependencies": {
     "@backstage/cli": "^0.36.4",
-    "@backstage/test-utils": "*"
+    "@backstage/test-utils": "*",
+    "@testing-library/react": "*"
   },
   "files": [
     "dist"

@@ -708,7 +708,6 @@ export const aiChatPlugin = createBackendPlugin({
                     sessionId: id,
                     toolsUsed: out.toolsUsed,
                     view: out.view,
-                    choices: out.choices,
                     ask: out.ask,
                     degraded: out.degraded,
                     draft: out.state.draft ?? null,
@@ -822,7 +821,6 @@ export const aiChatPlugin = createBackendPlugin({
                     sessionId: id,
                     toolsUsed: out.toolsUsed,
                     view: out.view,
-                    choices: out.choices,
                     ask: out.ask,
                     degraded: out.degraded,
                     draft: out.state.draft ?? null,
@@ -921,7 +919,6 @@ export const aiChatPlugin = createBackendPlugin({
               sessionId: id,
               toolsUsed: out.toolsUsed,
               view: out.view,
-              choices: out.choices,
               ask: out.ask,
               degraded: out.degraded,
               draft: out.state.draft ?? null,
@@ -1022,6 +1019,20 @@ export const aiChatPlugin = createBackendPlugin({
         // those fields is dropped, never stored.
         router.post('/draft/sync', draftWrite(true));
 
+        /** `?values=` as an object: {} if absent, undefined if it isn't one. */
+        function jsonObject(raw: unknown): object | undefined {
+          if (raw === undefined) return {};
+          if (typeof raw !== 'string' || raw.length > 4000) return undefined;
+          try {
+            const value = JSON.parse(raw);
+            return value && typeof value === 'object' && !Array.isArray(value)
+              ? value
+              : undefined;
+          } catch {
+            return undefined;
+          }
+        }
+
         // Live choices for one field of the caller's draft, read as the caller.
         // A read, not a lease: the checklist asks for several fields at once.
         async function draftChoices(
@@ -1033,7 +1044,9 @@ export const aiChatPlugin = createBackendPlugin({
         > {
           const ctx = await context(req);
           const { sessionId, search } = req.query;
+          const unsaved = jsonObject(req.query.values);
           if (
+            !unsaved ||
             typeof sessionId !== 'string' ||
             sessionId.length > 80 ||
             typeof field !== 'string' ||
@@ -1047,6 +1060,15 @@ export const aiChatPlugin = createBackendPlugin({
           );
           if (!stored) return { error: 409, message: 'No draft available' };
           const access = ctx.drafts(languageOf(req.query.language));
+          // Parents chosen in a form but not saved yet; '' clears one. Read
+          // only: nothing here is stored.
+          const values = {
+            ...stored.values,
+            ...upgradeStoredDraft({
+              templateRef: stored.templateRef,
+              values: unsaved,
+            })?.values,
+          };
           const schema = await readTemplateSchema(
             access.client,
             stored.templateRef,
@@ -1054,14 +1076,14 @@ export const aiChatPlugin = createBackendPlugin({
           const spec = describeTemplate(
             stored.templateRef,
             schema,
-            stored.values,
+            values,
           ).fields.find(f => f.path === field && f.active);
           const handler = spec && handlerFor(spec, { quotaEnabled });
           if (!spec || !handler?.choices)
             return { error: 400, message: 'Field has no choices' };
           const result = await handler.choices(
             spec,
-            { ...access.ctx, values: stored.values },
+            { ...access.ctx, values },
             search as string | undefined,
           );
           return { result, spec };

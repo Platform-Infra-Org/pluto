@@ -83,17 +83,12 @@ type TemplateCard = {
   more?: boolean;
 };
 type AgentCard = PlatformCard | TemplateCard | ActionPreview;
-type Choice = {
-  field: string;
-  title: string;
-  checkedAt: string;
-  options: Array<{ value: string | number | boolean; label: string }>;
-};
 /** The mini form in a reply: the model names the fields, the server builds them. */
 export type FieldAsk = {
   templateRef: string;
   fields: {
     path: string;
+    page: number;
     title: string;
     kind: FieldKind;
     required: boolean;
@@ -107,8 +102,6 @@ export type FieldAsk = {
 };
 type Result = {
   ask?: FieldAsk;
-  // ponytail: the old frontend reads this; Task 11 removes it.
-  choices?: Choice;
   reply: string;
   state: ConversationState;
   toolsUsed: string[];
@@ -2176,6 +2169,7 @@ export async function runSmartAgentTurn({
           (async (): Promise<FieldAsk['fields'][number]> => {
             const field = {
               path,
+              page: view.page,
               title: view.title,
               kind: view.kind,
               required: spec.required,
@@ -2436,12 +2430,6 @@ export async function runSmartAgentTurn({
       draft ? [aliasOf(mem, 'template', draft.templateRef)] : [],
     ),
     cache = new Map<string, Obj>();
-  const dynamicChoices: Array<{
-    templateRef: string;
-    field: string;
-    parents: Obj;
-    options: unknown[];
-  }> = [];
   const currentEvidence: Array<{ tool: string; summary: Obj }> = [],
     currentResults: Array<{ name: string; data: Obj; summary: Obj }> = [];
   let actionPreview: ActionPreview | undefined;
@@ -2939,17 +2927,6 @@ export async function runSmartAgentTurn({
             const summary = safeToolData(actualName, data, mem);
             output = summary;
             if (
-              actualName === 'resolve_dynamic_options' &&
-              data.needsInput !== true &&
-              Array.isArray(data.options)
-            )
-              dynamicChoices.push({
-                templateRef: String(normalized.templateRef),
-                field: String(normalized.fieldName),
-                parents: rec(normalized.selectedValues),
-                options: data.options,
-              });
-            if (
               actualName === 'get_template_schema' ||
               actualName === 'resolve_dynamic_options'
             ) {
@@ -3183,77 +3160,12 @@ export async function runSmartAgentTurn({
       : linkedResult
       ? presentSelfServiceView('get_resource_summary', linkedResult.data)
       : undefined);
-  // Local diagnostics are intentionally not sent to the provider or UI as raw data.
-  let choices: Choice | undefined;
-  if (
-    !actionPreview &&
-    draft &&
-    !draft.fields.some(f => f.state === 'invalid') &&
-    (draftChanged ||
-      used.includes(READ_DRAFT_NAME) ||
-      currentResults.some(
-        r =>
-          r.name === 'get_template_schema' ||
-          r.name === 'resolve_dynamic_options',
-      ))
-  ) {
-    const availableFields = draft.fields.filter(
-      f => f.state === 'missing' || f.state === 'optional',
-    );
-    const selected = [...dynamicChoices]
-      .reverse()
-      .find(
-        x =>
-          x.templateRef === draft!.templateRef &&
-          availableFields.some(
-            f =>
-              f.path === x.field &&
-              f.kind === 'choice' &&
-              Object.entries(x.parents).every(
-                ([dep, v]) => draft!.values[dep] === v,
-              ),
-          ),
-      );
-    // ponytail: enum fields lost their quick choices here; Task 11's mini form brings them back.
-    const field = selected
-      ? availableFields.find(f => f.path === selected.field)
-      : undefined;
-    if (field && selected) {
-      const raw = selected.options;
-      const options = raw
-        .slice(0, 12)
-        .map(rec)
-        .flatMap(o => {
-          const v = o.value;
-          if (
-            !['string', 'number', 'boolean'].includes(typeof v) ||
-            (typeof v === 'string' &&
-              (v.length > 120 || /[^\S ]|[\x00-\x1f\x7f]/.test(v)))
-          )
-            return [];
-          return [
-            {
-              value: v as string | number | boolean,
-              label: textSafe(o.label, 120) || String(v),
-            },
-          ];
-        });
-      if (options.length)
-        choices = {
-          field: field.path,
-          title: field.title,
-          checkedAt: draft.checkedAt,
-          options,
-        };
-    }
-  }
   return {
     reply,
     state: nextState,
     toolsUsed: used,
     view,
     degraded,
-    choices,
     ask,
   };
 }
