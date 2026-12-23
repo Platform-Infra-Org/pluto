@@ -261,6 +261,11 @@ aiChat:
   model:
     url: ""
     name: ""
+  # Saved conversations (the chat's History tab) are deleted this many days
+  # after they were last used. They live in Postgres, which is also what lets
+  # any replica continue any conversation.
+  history:
+    retentionDays: 30
 
 # The chat's read-only tools are Backstage actions, served to outside MCP
 # clients (Claude, IDEs) at <baseUrl>/api/mcp-actions/v1 by the same backend.

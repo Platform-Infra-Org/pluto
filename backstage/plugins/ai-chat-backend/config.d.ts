@@ -16,6 +16,14 @@ export interface Config {
        */
       apiKey?: string;
     };
+    /** Saved conversations (the chat's History tab). */
+    history?: {
+      /**
+       * Days a conversation is kept after it was last used, then deleted.
+       * Must be above 0. Defaults to 30.
+       */
+      retentionDays?: number;
+    };
     /** The chat's read-only tools (registered as Backstage actions). */
     tools?: {
       /**

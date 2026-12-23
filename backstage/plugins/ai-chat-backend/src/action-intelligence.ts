@@ -1,6 +1,7 @@
 /** v2.9.0. No model write access. Every effect requires an opaque, short-lived,
  * user/session-bound challenge and fresh authorization through Pluto. */
 import { randomUUID, createHash } from 'node:crypto';
+import type { Knex } from 'knex';
 type Obj = Record<string, unknown>;
 export type ActionKind =
   | 'approve'
@@ -591,28 +592,125 @@ const resultDetail = (
       }
     : { status: 'unknown', detail: 'יש לבדוק את מצב הבקשה' };
 };
-export class ActionManager {
-  private readonly tickets = new Map<string, Ticket>();
-  private readonly locks = new Set<string>();
-  constructor(private readonly now = () => Date.now()) {}
-  clear(principal: string, session: string) {
-    for (const [id, t] of this.tickets)
-      if (t.owner === principal && t.session === session)
-        this.tickets.delete(id);
+export type StoredTicket = Ticket & { id: string };
+
+/**
+ * Where pending action tickets live. The ticket is made on whichever replica
+ * ran the chat turn, and confirmed on whichever one gets the click, so in the
+ * app this is the database (createDbTicketStore); memory is for tests.
+ */
+export interface TicketStore {
+  get(id: string): Promise<StoredTicket | undefined>;
+  put(t: StoredTicket): Promise<void>;
+  /** Delete a ticket: true only for the one caller that actually deleted it. */
+  take(id: string): Promise<boolean>;
+  clearSession(owner: string, session: string): Promise<void>;
+  clearAll(): Promise<void>;
+  prune(now: number): Promise<void>;
+  count(): Promise<number>;
+}
+
+export class MemoryTicketStore implements TicketStore {
+  private readonly tickets = new Map<string, StoredTicket>();
+  async get(id: string) {
+    return this.tickets.get(id);
   }
-  clearAll() {
+  async put(t: StoredTicket) {
+    this.tickets.set(t.id, t);
+  }
+  async take(id: string) {
+    return this.tickets.delete(id);
+  }
+  async clearSession(owner: string, session: string) {
+    for (const [id, t] of this.tickets)
+      if (t.owner === owner && t.session === session) this.tickets.delete(id);
+  }
+  async clearAll() {
     this.tickets.clear();
   }
-  private prune() {
+  async prune(now: number) {
     for (const [id, t] of this.tickets)
-      if (t.expires <= this.now()) this.tickets.delete(id);
+      if (t.expires <= now) this.tickets.delete(id);
+  }
+  async count() {
+    return this.tickets.size;
+  }
+}
+
+const TICKETS = 'ai_chat_action_tickets';
+
+export async function createDbTicketStore(db: Knex): Promise<TicketStore> {
+  if (!(await db.schema.hasTable(TICKETS))) {
+    try {
+      await db.schema.createTable(TICKETS, t => {
+        t.string('id', 36).primary();
+        t.string('owner', 255).notNullable();
+        t.string('session', 80).notNullable();
+        t.bigInteger('expires').notNullable().index();
+        t.text('data').notNullable();
+        t.index(['owner', 'session']);
+      });
+    } catch (error) {
+      if (!(await db.schema.hasTable(TICKETS))) throw error;
+    }
+  }
+  return {
+    async get(id) {
+      const row = await db(TICKETS).where({ id }).first();
+      return row
+        ? { ...JSON.parse(row.data), id, expires: Number(row.expires) }
+        : undefined;
+    },
+    async put(t) {
+      const { id, owner, session, expires, ...rest } = t;
+      await db(TICKETS).insert({
+        id,
+        owner,
+        session,
+        expires,
+        data: JSON.stringify({ owner, session, ...rest }),
+      });
+    },
+    async take(id) {
+      return (await db(TICKETS).where({ id }).delete()) === 1;
+    },
+    async clearSession(owner, session) {
+      await db(TICKETS).where({ owner, session }).delete();
+    },
+    async clearAll() {
+      await db(TICKETS).delete();
+    },
+    async prune(now) {
+      await db(TICKETS).where('expires', '<=', now).delete();
+    },
+    async count() {
+      const row = await db(TICKETS).count({ n: '*' }).first();
+      return Number(row?.n ?? 0);
+    },
+  };
+}
+
+export class ActionManager {
+  // ponytail: per-replica. A ticket runs once across replicas (TicketStore.take);
+  // this only stops two different tickets writing the same target at once on
+  // one replica. Pluto's own state checks catch the cross-replica case.
+  private readonly locks = new Set<string>();
+  constructor(
+    private readonly now = () => Date.now(),
+    private readonly tickets: TicketStore = new MemoryTicketStore(),
+  ) {}
+  async clear(principal: string, session: string) {
+    await this.tickets.clearSession(principal, session);
+  }
+  async clearAll() {
+    await this.tickets.clearAll();
   }
   async prepare(io: ActionIO, raw: ActionInput): Promise<ActionPreview> {
-    this.prune();
+    await this.tickets.prune(this.now());
     const input = validated(raw);
     const p = await build(io, input);
-    this.clear(io.principal, io.sessionId);
-    if (this.tickets.size >= 500) fail('too_many_pending_actions');
+    await this.clear(io.principal, io.sessionId);
+    if ((await this.tickets.count()) >= 500) fail('too_many_pending_actions');
     const challengeId = randomUUID(),
       expires = this.now() + 5 * 60_000;
     const preview: ActionPreview = {
@@ -625,7 +723,8 @@ export class ActionManager {
       requestIds: input.requestIds ?? [],
       warning: p.warning,
     };
-    this.tickets.set(challengeId, {
+    await this.tickets.put({
+      id: challengeId,
       owner: io.principal,
       session: io.sessionId,
       expires,
@@ -634,25 +733,27 @@ export class ActionManager {
     });
     return preview;
   }
-  cancel(io: Pick<ActionIO, 'principal' | 'sessionId'>, id: string) {
-    const t = this.tickets.get(id);
+  async cancel(io: Pick<ActionIO, 'principal' | 'sessionId'>, id: string) {
+    const t = await this.tickets.get(id);
     if (!t || t.owner !== io.principal || t.session !== io.sessionId)
       fail('action_unavailable');
-    this.tickets.delete(id);
+    await this.tickets.take(id);
   }
   async confirm(
     io: ActionIO,
     id: string,
     values: unknown,
   ): Promise<ActionResult> {
-    this.prune();
-    const t = this.tickets.get(id);
+    await this.tickets.prune(this.now());
+    const t = await this.tickets.get(id);
     if (!t || t.owner !== io.principal || t.session !== io.sessionId)
       fail('action_unavailable');
-    // Validation does not consume on correctable input error. Once valid, consume
-    // synchronously before ANY await; network errors never automatically replay.
+    // Validation does not consume on correctable input error. Once valid,
+    // consume before any write; only the caller whose delete removed the row
+    // goes on, so two clicks (or two replicas) never both run it, and network
+    // errors never automatically replay.
     const params = validateValues(t.prepared.fields, values);
-    this.tickets.delete(id);
+    if (!(await this.tickets.take(id))) fail('action_unavailable');
     const locked = t.prepared.operations.map(x => x.key);
     if (locked.some(k => this.locks.has(k))) fail('action_busy');
     locked.forEach(k => this.locks.add(k));

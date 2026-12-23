@@ -1960,3 +1960,94 @@
   display: block;
   margin-top: var(--sc-space-2);
 }
+
+/* History tab: the caller's saved conversations. */
+.platform-ai-history {
+  position: absolute;
+  inset: 0;
+  padding: 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: none;
+}
+.platform-ai-history.is-active {
+  display: block;
+}
+.platform-ai-history-note {
+  color: var(--ai-muted);
+}
+.platform-ai-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+}
+.platform-ai-history-list li {
+  display: flex;
+  align-items: stretch;
+  gap: var(--sc-space-2);
+  border: 1px solid var(--ai-border);
+  border-radius: var(--sc-radius);
+  background: var(--ai-surface);
+}
+.platform-ai-history-list li.is-current {
+  border-color: var(--ai-primary);
+}
+.platform-ai-history-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sc-space-1);
+  padding: var(--sc-space-2) var(--sc-space-4);
+  border: 0;
+  background: transparent;
+  color: var(--ai-fg);
+  text-align: start;
+  cursor: pointer;
+}
+.platform-ai-history-title {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.platform-ai-history-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sc-space-2);
+  color: var(--ai-muted);
+  font-size: var(--sc-type-support-size);
+}
+.platform-ai-history-tag {
+  padding: 0 var(--sc-space-2);
+  border: 1px solid var(--ai-border);
+  border-radius: var(--sc-radius);
+}
+.platform-ai-history-delete {
+  flex-shrink: 0;
+  padding: 0 var(--sc-space-4);
+  border: 0;
+  border-inline-start: 1px solid var(--ai-border);
+  background: transparent;
+  color: var(--ai-muted);
+  cursor: pointer;
+}
+.platform-ai-history-delete:hover {
+  color: var(--ai-fg);
+}
+.platform-ai-history-open:focus-visible,
+.platform-ai-history-delete:focus-visible {
+  outline: 2px solid hsl(var(--sc-ring));
+  outline-offset: -2px;
+}
+@media (max-width: 520px) {
+  .platform-ai-history {
+    padding: 16px;
+  }
+}

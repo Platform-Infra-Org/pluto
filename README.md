@@ -112,6 +112,11 @@ tool calls works. Its read-only tools are Backstage actions
 permissions; outside MCP clients reach the same tools at `/api/mcp-actions/v1`.
 Tool settings live under `aiChat.tools`.
 
+Conversations are saved in the database, per user: the chat's History tab
+lists your own, and nobody else's are reachable, admins included. That also
+lets any backend replica continue any conversation. They are deleted
+`aiChat.history.retentionDays` days (default 30) after their last use.
+
 For Cloudflare Workers AI, put this in `backstage/.env` (gitignored):
 
 ```bash

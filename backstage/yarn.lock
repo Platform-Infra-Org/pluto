@@ -5616,6 +5616,7 @@ __metadata:
   resolution: "@internal/backstage-plugin-ai-chat-backend@workspace:plugins/ai-chat-backend"
   dependencies:
     "@backstage/backend-plugin-api": "npm:^1.9.3"
+    "@backstage/backend-test-utils": "npm:^1.11.5"
     "@backstage/cli": "npm:^0.36.4"
     "@backstage/errors": "npm:^1.3.1"
     "@backstage/plugin-catalog-node": "npm:^2.2.3"
