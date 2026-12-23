@@ -310,6 +310,7 @@ export function describeTemplate(
       title: (title ?? path.slice(path.lastIndexOf('.') + 1)).slice(0, 120),
       ...(description ? { description: description.slice(0, 1000) } : {}),
       declarations: raws,
+      everyDeclaration: list.map(d => d.raw),
       ...(uiField ? { uiField } : {}),
       ...(uiWidget ? { uiWidget } : {}),
       uiOptions,

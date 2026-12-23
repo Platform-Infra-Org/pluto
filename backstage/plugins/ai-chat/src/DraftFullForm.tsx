@@ -38,6 +38,8 @@ type Props = {
   onDraft: (draft: RequestDraft) => void;
   onClose: () => void;
   onSubmitted: (receipt: SubmissionReceipt) => void;
+  /** True while a save or submit is in flight: nothing may leave the form. */
+  onBusy?: (busy: boolean) => void;
 };
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -201,7 +203,8 @@ function Form({
   onClose,
   onSubmitted,
   onFail,
-}: Props & { onFail: () => void }) {
+  setBusy,
+}: Props & { onFail: () => void; setBusy: (busy: boolean) => void }) {
   const { copy } = useAiLanguage();
   const discovery = useApi(discoveryApiRef);
   const api = useApi(fetchApiRef);
@@ -241,6 +244,7 @@ function Form({
   const onCreate = async (values: Values) => {
     if (busy.current) return;
     busy.current = true;
+    setBusy(true);
     setError('');
     setReasons([]);
     const language = copy('en', 'he');
@@ -333,6 +337,7 @@ function Form({
       );
     } finally {
       busy.current = false;
+      setBusy(false);
     }
   };
 
@@ -389,6 +394,15 @@ export function DraftFullForm(props: Props) {
   const { copy } = useAiLanguage();
   const [failed, setFailed] = useState(false);
   const onFail = useCallback(() => setFailed(true), []);
+  const [busy, setBusyState] = useState(false);
+  const { onBusy } = props;
+  const setBusy = useCallback(
+    (b: boolean) => {
+      setBusyState(b);
+      onBusy?.(b);
+    },
+    [onBusy],
+  );
   const fallback = (
     <p className="pa302-alert">
       {copy('The form could not open here.', 'לא ניתן לפתוח כאן את הטופס.') +
@@ -404,6 +418,7 @@ export function DraftFullForm(props: Props) {
         <button
           type="button"
           className="pa302-button pa302-link"
+          disabled={busy}
           onClick={props.onClose}
         >
           {copy('Back to the checklist', 'חזרה לרשימה')}
@@ -419,7 +434,7 @@ export function DraftFullForm(props: Props) {
             }
           >
             <SecretsContextProvider>
-              <Form {...props} onFail={onFail} />
+              <Form {...props} onFail={onFail} setBusy={setBusy} />
             </SecretsContextProvider>
           </Suspense>
         </Fallback>

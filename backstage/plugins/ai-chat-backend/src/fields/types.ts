@@ -27,6 +27,8 @@ export type FieldSpec = {
   title: string;
   description?: string;
   declarations: Record<string, unknown>[]; // every page that declares this path
+  /** Every declaration, live branch or not: what decides if it is a secret. */
+  everyDeclaration?: Record<string, unknown>[];
   uiField?: string;
   uiWidget?: string;
   uiOptions: Record<string, unknown>;

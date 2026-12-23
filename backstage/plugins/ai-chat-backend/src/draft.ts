@@ -12,6 +12,7 @@ import {
   MAX_FIELDS,
 } from './fields/form';
 import { type FieldContext, handlerFor } from './fields/handlers';
+import { hiddenHandler } from './fields/standard';
 import { reason } from './fields/reasons';
 import type {
   DraftValue,
@@ -19,6 +20,7 @@ import type {
   FieldKind,
   FieldSpec,
   FieldState,
+  Language,
   TemplateForm,
 } from './fields/types';
 import type { BackstageClient } from './tools/backstageClient';
@@ -356,6 +358,7 @@ export async function updateDraft({
   };
   form = describe(next);
   for (let i = 0; i < MAX_SETTLE_ROUNDS && settle(); i++) form = describe(next);
+  if (sweepHidden(next, form, fromForm, refused, lang)) form = describe(next);
 
   const fieldCtx = { ...ctx, values: next };
   const fields = await Promise.all(
@@ -388,6 +391,70 @@ export async function updateDraft({
     notes: [...new Set(notes)],
     checkedAt: new Date().toISOString(),
   };
+}
+
+/** A nested value without any key whose dotted path names a secret. */
+function withoutSensitive(value: unknown, path: string, depth = 0): unknown {
+  if (depth > MAX_DEPTH) return undefined;
+  if (Array.isArray(value))
+    return value.map(v => withoutSensitive(v, path, depth + 1));
+  if (!isObject(value)) return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key]) => !sensitiveField(`${path}.${key}`, {}))
+      .map(([key, v]) => [
+        key,
+        withoutSensitive(v, `${path}.${key}`, depth + 1),
+      ]),
+  );
+}
+
+/**
+ * The last word on secrets, after branches settle: a value at a path that any
+ * declaration hides (whatever branch the request switched on) keeps only the
+ * marker, and no value keeps a key whose path names a secret. True if
+ * anything changed.
+ */
+function sweepHidden(
+  next: DraftValues,
+  form: TemplateForm,
+  fromForm: boolean,
+  refused: Map<string, string>,
+  lang: Language,
+): boolean {
+  const specs = new Map(form.fields.map(f => [f.path, f]));
+  let changed = false;
+  for (const [path, value] of Object.entries(next)) {
+    const spec = specs.get(path);
+    const every = spec && {
+      ...spec,
+      declarations: spec.everyDeclaration ?? spec.declarations,
+    };
+    const kind =
+      every && hiddenHandler.matches(every) && hiddenHandler.kind(every);
+    if (!every || kind) {
+      if (value === SECRET_ENTERED) continue;
+      changed = true;
+      if (
+        fromForm &&
+        kind === 'secret' &&
+        typeof value === 'string' &&
+        /^\*+$/.test(value)
+      )
+        next[path] = SECRET_ENTERED;
+      else {
+        delete next[path];
+        if (!fromForm) refused.set(path, reason(lang, 'useForm'));
+      }
+      continue;
+    }
+    const clean = withoutSensitive(value, path);
+    if (JSON.stringify(clean) !== JSON.stringify(value)) {
+      next[path] = clean as DraftValue;
+      changed = true;
+    }
+  }
+  return changed;
 }
 
 /** Model-facing: states and reasons, never a secret or file field's value. */

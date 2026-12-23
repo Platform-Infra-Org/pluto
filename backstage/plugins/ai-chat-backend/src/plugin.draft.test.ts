@@ -229,6 +229,61 @@ describe('draft endpoints', () => {
     }
   });
 
+  describe('never stores a secret a branch reveals in the same request', () => {
+    const plain = { type: 'string', title: 'PIN' };
+    const branches: Record<string, (m: Record<string, any>) => void> = {
+      'dependencies.oneOf': m => {
+        m.properties.mode = { type: 'string', enum: ['plain', 'hidden'] };
+        m.dependencies = {
+          mode: {
+            oneOf: [
+              { properties: { mode: { enum: ['plain'] }, pin: plain } },
+              {
+                properties: {
+                  mode: { enum: ['hidden'] },
+                  pin: { ...plain, 'ui:widget': 'password' },
+                },
+              },
+            ],
+          },
+        };
+      },
+      'if/then': m => {
+        m.properties.mode = { type: 'string', enum: ['plain', 'hidden'] };
+        m.if = { properties: { mode: { const: 'hidden' } } };
+        m.then = {
+          properties: { pin: { ...plain, 'ui:field': 'PlatformSecret' } },
+        };
+        m.else = { properties: { pin: plain } };
+      },
+      'a free-form object': m => {
+        m.properties.mode = { type: 'string', enum: ['plain', 'hidden'] };
+        m.properties.pin = { type: 'object', title: 'Config' };
+      },
+    };
+    for (const [name, add] of Object.entries(branches))
+      for (const route of ['/draft/sync', '/draft/edit'])
+        it(`${name} via ${route}`, async () => {
+          const schema = linuxSchema();
+          add(schema.steps[1].schema as Record<string, any>);
+          const { post, stored } = await setup({ schema }, { mode: 'plain' });
+          const pin =
+            name === 'a free-form object'
+              ? { password: 'hunter2', nested: [{ token: 'hunter2' }] }
+              : 'hunter2';
+          const values = { mode: 'hidden', pin };
+          const res = await post(
+            route,
+            route === '/draft/sync'
+              ? { formData: { ...filled, ...values } }
+              : { values },
+          );
+          expect(res.status).toBe(200);
+          expect(JSON.stringify(await stored())).not.toContain('hunter2');
+          expect(JSON.stringify(res.body)).not.toContain('hunter2');
+        });
+  });
+
   it('sends a secret draft to the browser instead of submitting it here', async () => {
     const { post, tasks } = await setup();
     await post('/draft/sync', {

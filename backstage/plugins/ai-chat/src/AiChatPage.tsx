@@ -203,6 +203,8 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
   // Between prepare and record nothing else may change the draft: the chat
   // and its controls wait while the form submits.
   const formSubmitting = formMode === 'submit';
+  // A save or submit in flight in the form: no leaving it for another chat.
+  const [formBusy, setFormBusy] = useState(false);
   const [draft, setDraft] = useState(''),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
@@ -247,7 +249,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
   }, [api, discovery]);
   // New chat keeps the current conversation: it is saved, under History.
   const reset = useCallback(() => {
-    if (busy) return;
+    if (busy || formBusy) return;
     session.current = undefined;
     remember(undefined);
     setMessages([]);
@@ -260,7 +262,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
     setFormMode(null);
     setClosed(false);
     composer.current?.focus();
-  }, [busy]);
+  }, [busy, formBusy]);
   // Show a saved conversation, half-finished draft included, and continue it.
   const open = useCallback(
     async (id: string, quiet = false) => {
@@ -510,6 +512,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
             role="tab"
             aria-selected={activePanel === 'history'}
             className={activePanel === 'history' ? 'active' : ''}
+            disabled={formBusy}
             onClick={() => setActivePanel('history')}
           >
             <span>{copy('History', 'היסטוריה')}</span>
@@ -524,7 +527,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
             'שיחה חדשה (השיחה הנוכחית נשמרת בהיסטוריה)',
           )}
           onClick={reset}
-          disabled={busy}
+          disabled={busy || formBusy}
         >
           <svg
             width="16"
@@ -847,6 +850,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
                 setReview(null);
               }}
               onClose={() => setFormMode(null)}
+              onBusy={setFormBusy}
               onSubmitted={receipt => {
                 if (receipt.unrecorded && session.current)
                   keepUnrecorded(session.current, receipt);
@@ -885,7 +889,9 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
         <ChatHistory
           active={activePanel === 'history'}
           currentId={session.current}
-          onOpen={id => void open(id)}
+          onOpen={id => {
+            if (!formBusy) void open(id);
+          }}
           onDeleted={id => {
             if (id === session.current) reset();
           }}

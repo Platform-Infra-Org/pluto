@@ -115,6 +115,7 @@ function setup(
     prepare = { ok: true, challenge: 'chal-1' } as unknown,
     schema = async (): Promise<unknown> => manifest,
     recordStatus = 200,
+    gate = Promise.resolve(),
   } = {},
 ) {
   const calls: string[] = [];
@@ -124,8 +125,10 @@ function setup(
     calls.push(path);
     if (path === '/draft/sync')
       return new Response(JSON.stringify({ draft: synced, review: null }));
-    if (path === '/draft/browser-submit/prepare')
+    if (path === '/draft/browser-submit/prepare') {
+      await gate;
       return new Response(JSON.stringify(prepare));
+    }
     if (path === '/draft/browser-submit/record')
       return new Response(JSON.stringify({ error: 'not_prepared' }), {
         status: recordStatus,
@@ -367,6 +370,26 @@ describe('DraftFullForm', () => {
     expect(t.onSubmitted).toHaveBeenCalledWith(
       expect.objectContaining({ taskId: 'task-0001-abcd', unrecorded: true }),
     );
+  });
+
+  it('keeps Back disabled while a submit is in flight', async () => {
+    let release = () => {};
+    const gate = new Promise<void>(r => {
+      release = r;
+    });
+    const t = setup('submit', { gate });
+    const back = await screen.findByRole('button', {
+      name: 'Back to the checklist',
+    });
+    fireEvent.click(screen.getByText('create'));
+    await waitFor(() =>
+      expect(t.calls).toContain('/draft/browser-submit/prepare'),
+    );
+    expect((back as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(back);
+    expect(t.onClose).not.toHaveBeenCalled();
+    release();
+    await waitFor(() => expect(t.onSubmitted).toHaveBeenCalled());
   });
 
   it('falls back to the template page when the form throws', async () => {
