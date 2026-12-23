@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+export { pickPath, walkTree } from './tree';
+
 export { mayAccessCleanup, cleanupOwnerGroups } from './cleanup';
 
 export {
