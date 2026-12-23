@@ -148,9 +148,27 @@ from the browser.
 
 ## Scaling
 
-`replicaCount` is safe above 1: the backend is stateless and the scheduled tasks
-coordinate through the database. A PodDisruptionBudget is created automatically
-when there is more than one replica.
+`replicaCount` is safe above 1, and needs no sticky sessions: everything a
+request may need later lives in the database, not in a replica's memory.
+
+- Scheduled tasks run on one replica at a time, through the database.
+- Approve and reject lock the request's row, so two decisions at once (two
+  replicas, or a double click) are applied one after the other.
+- A request's finished state and its notification happen once, even if two
+  replicas check the same workflow at the same time.
+- AI chat conversations and pending confirmations are stored in the database,
+  so any replica can continue them.
+- Live notifications cross replicas through the events backend's
+  database-backed event bus.
+- The cleanup registry status and the first config import are shared the same
+  way.
+
+TechDocs is the exception: with the default `local` builder and publisher each
+pod builds and serves its own copy. Use an external publisher (S3, GCS) for
+production.
+
+A PodDisruptionBudget is created automatically when there is more than one
+replica.
 
 ## Still to port before production
 

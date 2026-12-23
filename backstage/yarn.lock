@@ -3323,6 +3323,25 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@backstage/plugin-events-backend@npm:0.6.4":
+  version: 0.6.4
+  resolution: "@backstage/plugin-events-backend@npm:0.6.4"
+  dependencies:
+    "@backstage/backend-openapi-utils": "npm:^0.7.0"
+    "@backstage/backend-plugin-api": "npm:^1.9.3"
+    "@backstage/config": "npm:^1.3.8"
+    "@backstage/errors": "npm:^1.3.1"
+    "@backstage/plugin-events-node": "npm:^0.4.24"
+    "@backstage/types": "npm:^1.2.2"
+    "@types/express": "npm:^4.17.6"
+    content-type: "npm:^1.0.5"
+    express: "npm:^4.22.0"
+    express-promise-router: "npm:^4.1.0"
+    knex: "npm:^3.0.0"
+  checksum: 10c0/8c5bfd40c3ada888a434cb103e8b8259a2aefab84f3d07e04e947c63054a86a7725f3d85094771e6450dae89dcb2e06a4954509ec897c698d4b27dde6c819879
+  languageName: node
+  linkType: hard
+
 "@backstage/plugin-events-node@npm:^0.4.24":
   version: 0.4.24
   resolution: "@backstage/plugin-events-node@npm:0.4.24"
@@ -13634,6 +13653,7 @@ __metadata:
     "@backstage/plugin-catalog-backend-module-ldap": "npm:^0.12.7"
     "@backstage/plugin-catalog-backend-module-logs": "npm:^0.1.24"
     "@backstage/plugin-catalog-backend-module-scaffolder-entity-model": "npm:^0.2.22"
+    "@backstage/plugin-events-backend": "npm:0.6.4"
     "@backstage/plugin-kubernetes-backend": "npm:^0.21.6"
     "@backstage/plugin-mcp-actions-backend": "npm:^0.2.0"
     "@backstage/plugin-notifications-backend": "npm:^0.6.7"

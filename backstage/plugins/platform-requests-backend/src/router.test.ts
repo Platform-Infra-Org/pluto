@@ -199,6 +199,12 @@ describe('createRouter', () => {
           configMap: 'cleanup-registry',
           entries: [],
         }),
+        sharedStatus: async () => ({
+          enabled: true,
+          namespace: 'argo-workflows',
+          configMap: 'cleanup-registry',
+          entries: [],
+        }),
       },
     });
     const row = await store.create({

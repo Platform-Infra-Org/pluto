@@ -693,10 +693,9 @@ export async function createDbTicketStore(db: Knex): Promise<TicketStore> {
 
 export class ActionManager {
   // ponytail: per-replica. A ticket runs once across replicas (TicketStore.take),
-  // but two DIFFERENT tickets for the same target on two replicas are not
-  // stopped here, and Pluto's approve/reject is not atomic either (it reads,
-  // checks, then writes), so that pair can both write. Fix it in Pluto's
-  // decide route (a conditional state transition), not with a lock here.
+  // and Pluto's approve/reject locks the request row, so two different tickets
+  // for one target on two replicas cannot both decide it. This Set only saves
+  // the second, doomed call on the same replica.
   private readonly locks = new Set<string>();
   constructor(
     private readonly now = () => Date.now(),
