@@ -381,6 +381,8 @@ describe('DraftFullForm', () => {
     const back = await screen.findByRole('button', {
       name: 'Back to the checklist',
     });
+    // The panel's own button styles don't reach the form: the design system's do.
+    expect(back.className).toContain('sc-btn');
     fireEvent.click(screen.getByText('create'));
     await waitFor(() =>
       expect(t.calls).toContain('/draft/browser-submit/prepare'),

@@ -25,6 +25,7 @@ import {
   type WorkflowProps,
 } from '@backstage/plugin-scaffolder-react/alpha';
 import { hiddenKind, sensitiveField } from '@internal/plugin-platform-common';
+import { Button } from '@internal/plugin-platform-ui';
 import { useAiLanguage } from './language';
 import { formLink } from './DraftWorkspaceV302';
 import type { RequestDraft, SubmissionReceipt } from './types';
@@ -176,21 +177,17 @@ function SaveStep({
   }, [handleCreate]);
   return (
     <div className="pa302-actions">
-      <button
-        type="button"
-        className="pa302-button pa302-secondary"
-        onClick={handleBack}
-      >
+      <Button type="button" variant="outline" onClick={handleBack}>
         {copy('Back', 'חזרה')}
-      </button>
-      <button
+      </Button>
+      <Button
         type="button"
-        className="pa302-button pa302-primary"
+        variant="primary"
         disabled={disableButtons}
         onClick={handleCreate}
       >
         {copy('Save to draft', 'שמירה בטיוטה')}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -415,14 +412,15 @@ export function DraftFullForm(props: Props) {
   return (
     <section className="pa302-full-form">
       <div className="pa302-actions">
-        <button
+        <Button
           type="button"
-          className="pa302-button pa302-link"
+          variant="outline"
+          size="sm"
           disabled={busy}
           onClick={props.onClose}
         >
           {copy('Back to the checklist', 'חזרה לרשימה')}
-        </button>
+        </Button>
       </div>
       {failed ? (
         fallback

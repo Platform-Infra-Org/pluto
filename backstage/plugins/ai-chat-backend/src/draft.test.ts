@@ -108,6 +108,63 @@ describe('updateDraft', () => {
     expect(cleared.values).toEqual({});
   });
 
+  it('takes a group by its name from chat, when exactly one matches', async () => {
+    const { edit } = setup({ groups: ['owners-payments', 'team-a'] });
+    for (const given of ['owners-payments', ' OWNERS-PAYMENTS ']) {
+      const draft = await edit({ values: { project: given } });
+      expect(field(draft, 'project')).toMatchObject({
+        state: 'filled',
+        value: 'group:default/owners-payments',
+      });
+    }
+    const unknown = await edit({ values: { project: 'owners-billing' } });
+    expect(field(unknown, 'project')).toMatchObject({
+      state: 'invalid',
+      value: 'owners-billing',
+    });
+    // The form already sends real values: nothing is rewritten.
+    const form = await edit({
+      values: { project: 'owners-payments' },
+      fromForm: true,
+    });
+    expect(form.values.project).toBe('owners-payments');
+  });
+
+  it('leaves a label two choices share as invalid', async () => {
+    const base = linuxBackend();
+    const { edit } = setup({}, url =>
+      url.pathname === '/api/catalog/entities/by-query'
+        ? {
+            items: ['pay-eu', 'pay-us'].map(name => ({
+              kind: 'Group',
+              metadata: { name, namespace: 'default', title: 'Payments' },
+            })),
+            pageInfo: {},
+          }
+        : base(url),
+    );
+    const draft = await edit({ values: { project: 'payments' } });
+    expect(field(draft, 'project')).toMatchObject({
+      state: 'invalid',
+      value: 'payments',
+    });
+  });
+
+  it('resolves a name before its dependants are judged', async () => {
+    const { edit } = setup();
+    const first = await edit({ values: filled });
+    const same = await edit({ current: first, values: { space: 'S1' } });
+    expect(same.values).toMatchObject({ space: 's1', network: 'n1' });
+    const labelled = await edit({
+      values: { os: 'rhel', space: 'S1', network: 'N1' },
+    });
+    expect(labelled.values).toMatchObject({
+      os: 'rhel',
+      space: 's1',
+      network: 'n1',
+    });
+  });
+
   it('never stores a secret typed outside the form; stores the mask as a marker', async () => {
     const { edit } = setup();
     const typed = await edit({ values: { adminPassword: 'hunter2' } });

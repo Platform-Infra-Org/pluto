@@ -223,6 +223,45 @@ async function view(
   return problem ? as('invalid', { reason: problem }) : as('filled');
 }
 
+/** Kinds whose values come from a list the chat model sees by label. */
+const NAMEABLE = new Set<FieldKind>([
+  'choice',
+  'multi-choice',
+  'entity',
+  'entities',
+]);
+
+/**
+ * A chat value given by its label or ref name, as the one choice it names. No
+ * match or several: left as given, for validation to refuse.
+ */
+async function byName(
+  spec: FieldSpec,
+  value: DraftValue,
+  ctx: FieldContext,
+  quotaEnabled: boolean,
+): Promise<DraftValue> {
+  const handler = handlerFor(spec, { quotaEnabled });
+  if (!NAMEABLE.has(handler.kind(spec)) || !handler.choices) return value;
+  const result = await handler.choices(spec, ctx).catch(() => undefined);
+  // ponytail: a cut list can't prove a name is unique; search here if 200+ bites.
+  if (result?.status !== 'ok' || result.truncated) return value;
+  const one = (v: DraftValue): DraftValue => {
+    if (typeof v !== 'string' || result.choices.some(c => c.value === v))
+      return v;
+    const name = v.trim().toLocaleLowerCase();
+    const named = result.choices.filter(
+      c =>
+        c.label.toLocaleLowerCase() === name ||
+        (typeof c.value === 'string' &&
+          /^[^:/]+:[^/]+\/(.+)$/.exec(c.value)?.[1].toLocaleLowerCase() ===
+            name),
+    );
+    return named.length === 1 ? named[0].value : v;
+  };
+  return Array.isArray(value) ? value.map(one) : one(value);
+}
+
 /** Who drafts: the user's own client and field context. */
 export type DraftAccess = {
   client: BackstageClient;
@@ -314,6 +353,18 @@ export async function updateDraft({
     } else next[path] = value;
   }
   for (const path of cleared) delete next[path];
+
+  // The form sends real values; the chat may name one. In field order, so a
+  // parent is resolved before its dependants' choices are read.
+  if (!fromForm)
+    for (const f of form.fields)
+      if (input.has(f.path) && has(next, f.path))
+        next[f.path] = await byName(
+          f,
+          next[f.path],
+          { ...ctx, values: next },
+          quotaEnabled,
+        );
 
   // A changed parent invalidates its dependants unless they changed with it.
   const changed = new Set([
