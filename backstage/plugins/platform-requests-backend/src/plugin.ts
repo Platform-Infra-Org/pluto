@@ -645,6 +645,12 @@ export const platformRequestsPlugin = createBackendPlugin({
               ) ?? {},
           };
           const reader = createConfigMapReader(cleanupConfig);
+          logger.info('Cleanup registry Kubernetes client configured', {
+            connection: reader.connection,
+            apiHost: reader.apiHost,
+            namespace: cleanupConfig.namespace,
+            configMap: cleanupConfig.configMap,
+          });
           cleanupRegistry = createCleanupRegistrySync({
             config: cleanupConfig,
             ...reader,
