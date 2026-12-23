@@ -357,6 +357,7 @@ export function RequestPage() {
     : t('Waiting on the owning service team or an admin.');
   // Undefined whenever the Argo UI is not configured or the request has no
   // workflow yet — both render the name as the plain text it always was.
+  const cleanupApproveLabel = isHebrew ? t('Approve DELETE') : 'DELETE';
   const workflowUrl = argoWorkflowUrl(
     argoUiUrl,
     request.workflowNamespace,
@@ -581,10 +582,10 @@ export function RequestPage() {
                       {request.workflowName}
                     </bdi>
                   </Link>
-                ) : request.workflowName ? (
-                  <bdi dir="ltr" translate="no">{request.workflowName}</bdi>
                 ) : (
-                  '—'
+                  <bdi dir="ltr" translate="no">
+                    {request.workflowName || '—'}
+                  </bdi>
                 )}
               </dd>
               <dt>{t('Phase')}</dt>
@@ -863,13 +864,12 @@ export function RequestPage() {
               />
             )}
             {request.approvals.map((a, i) => {
-              const decisionLabel = isHebrew
-                ? a.decision.toUpperCase().startsWith('APPROV')
-                  ? 'אישור'
-                  : a.decision.toUpperCase().startsWith('REJECT')
-                    ? 'דחייה'
-                    : a.decision
-                : a.decision;
+              const decision = a.decision.toUpperCase();
+              let decisionLabel: string = a.decision;
+              if (isHebrew && decision.startsWith('APPROV'))
+                decisionLabel = 'אישור';
+              if (isHebrew && decision.startsWith('REJECT'))
+                decisionLabel = 'דחייה';
               return (
                 <div key={i} style={{ marginBottom: 6 }}>
                   <b>
@@ -1206,7 +1206,7 @@ export function RequestPage() {
               disabled={busy || !cleanupReviewConfirmed}
               onClick={() => decide('approve')}
             >
-              {busy ? t('Approving…') : isHebrew ? t('Approve DELETE') : 'DELETE'}
+              {busy ? t('Approving…') : cleanupApproveLabel}
             </Button>
           </>
         }

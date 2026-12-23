@@ -124,11 +124,8 @@ export function FileFieldComponent(props: any) {
   const hasRawErrors = Array.isArray(rawErrors) && rawErrors.length > 0;
   const isInvalid = Boolean(err) || hasRawErrors;
   const descId = schema?.description ? `${id}-description` : undefined;
-  const errId = err
-    ? `${id}-error`
-    : hasRawErrors
-      ? `${id}__error`
-      : undefined;
+  const errorSuffix = err ? '-error' : '__error';
+  const errId = isInvalid ? `${id}${errorSuffix}` : undefined;
   const describedBy = [descId, errId].filter(Boolean).join(' ') || undefined;
 
   return (

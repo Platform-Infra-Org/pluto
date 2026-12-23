@@ -106,11 +106,9 @@ export function SecretFieldComponent(props: any) {
     schema?.title ??
     t('Secret');
   const descId = schema?.description ? `${id}-description` : undefined;
-  const errId = patternError
-    ? `${id}-error`
-    : hasRawErrors
-      ? `${id}__error`
-      : undefined;
+  const errorSuffix = patternError ? '-error' : '__error';
+  const errId =
+    patternError || hasRawErrors ? `${id}${errorSuffix}` : undefined;
   const describedBy = [descId, errId].filter(Boolean).join(' ') || undefined;
 
   return (

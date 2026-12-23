@@ -46,7 +46,11 @@ export function MaintenancePage() {
   const known =
     override?.revision === dataRevision ? override.enabled : maintenance;
   let statusLabel = t('Loading…');
-  if (known !== undefined) statusLabel = known ? t('On') : t('Off');
+  let statusTone: 'muted' | 'warning' | 'success' = 'muted';
+  if (known !== undefined) {
+    statusLabel = t(known ? 'On' : 'Off');
+    statusTone = known ? 'warning' : 'success';
+  }
 
   const toggle = async () => {
     setSaving(true);
@@ -84,17 +88,7 @@ export function MaintenancePage() {
           ) : (
             <>
               <div className="sc-row" style={{ marginBottom: 12 }}>
-                <Badge
-                  tone={
-                    known === undefined
-                      ? 'muted'
-                      : known
-                        ? 'warning'
-                        : 'success'
-                  }
-                >
-                  {statusLabel}
-                </Badge>
+                <Badge tone={statusTone}>{statusLabel}</Badge>
               </div>
               <Button onClick={toggle} disabled={saving || known === undefined}>
                 {saving

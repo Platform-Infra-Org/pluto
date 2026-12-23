@@ -121,15 +121,14 @@ export function ExperienceBar({
       {/* Numbers beside the bar, never a bar alone: it is the NES convention
           and the readable one at the same time. */}
       <span className="sc-xp-count">
-        {running ? (
-          isHebrew ? (
-            <>טוען<span className="sc-xp-dots" aria-hidden="true">...</span>{' '}</>
-          ) : (
-            <>
-              LOADING<span className="sc-xp-dots" aria-hidden="true">...</span>{' '}
-            </>
-          )
-        ) : null}
+        {running && (
+          <>
+            {isHebrew ? 'טוען' : 'LOADING'}
+            <span className="sc-xp-dots" aria-hidden="true">
+              ...
+            </span>{' '}
+          </>
+        )}
         <bdi dir="ltr">
           {progress.done}/{progress.total}
         </bdi>{' '}

@@ -251,13 +251,8 @@ export function DynamicSelectFieldComponent(props: any) {
   const id = idSchema?.$id as string | undefined;
   const hasRawErrors = Array.isArray(rawErrors) && rawErrors.length > 0;
   const descId = schema?.description && id ? `${id}-description` : undefined;
-  const errId = err
-    ? id
-      ? `${id}-error`
-      : undefined
-    : hasRawErrors && id
-      ? `${id}__error`
-      : undefined;
+  const errorSuffix = err ? '-error' : '__error';
+  const errId = id && (err || hasRawErrors) ? `${id}${errorSuffix}` : undefined;
   const describedBy = [descId, errId].filter(Boolean).join(' ') || undefined;
 
   return (
@@ -277,9 +272,8 @@ export function DynamicSelectFieldComponent(props: any) {
           )}
         </div>
       )}
-      {err ? (
-        <InlineError id={errId}>{err}</InlineError>
-      ) : url ? (
+      {err && <InlineError id={errId}>{err}</InlineError>}
+      {!err && url && (
         <DynamicSelect
           url={url}
           inputId={id}
@@ -308,7 +302,8 @@ export function DynamicSelectFieldComponent(props: any) {
           }
           fetcher={(u, signal) => fetchApi.fetch(u, { signal })}
         />
-      ) : (
+      )}
+      {!err && !url && (
         <div className="sc-select" aria-disabled="true">
           {t('Loading…')}
         </div>

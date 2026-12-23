@@ -384,7 +384,7 @@ export const Button = forwardRef<
     variant?: Variant;
     size?: 'sm';
   }
->(function Button(
+>(function PlutoButton(
   { variant = 'primary', size, type = 'button', className = '', ...props },
   ref,
 ) {
@@ -427,7 +427,7 @@ export function Badge({
 export const Input = forwardRef<
   HTMLInputElement,
   InputHTMLAttributes<HTMLInputElement> & { controlSize?: 'sm' }
->(function Input({ className = '', controlSize, ...rest }, ref) {
+>(function PlutoInput({ className = '', controlSize, ...rest }, ref) {
   return (
     <input
       ref={ref}
@@ -442,7 +442,7 @@ export const Input = forwardRef<
 export const Textarea = forwardRef<
   HTMLTextAreaElement,
   TextareaHTMLAttributes<HTMLTextAreaElement> & { mono?: boolean }
->(function Textarea(
+>(function PlutoTextarea(
   { className = '', rows = 4, mono = false, spellCheck, ...rest },
   ref,
 ) {
@@ -462,7 +462,7 @@ export const Textarea = forwardRef<
 export const Select = forwardRef<
   HTMLSelectElement,
   SelectHTMLAttributes<HTMLSelectElement> & { controlSize?: 'sm' }
->(function Select({ className = '', controlSize, ...rest }, ref) {
+>(function PlutoSelect({ className = '', controlSize, ...rest }, ref) {
   return (
     <select
       ref={ref}
@@ -480,7 +480,7 @@ export const Checkbox = forwardRef<
     label: ReactNode;
     description?: ReactNode;
   }
->(function Checkbox({ label, description, className = '', ...rest }, ref) {
+>(function PlutoCheckbox({ label, description, className = '', ...rest }, ref) {
   return (
     <label className={`sc-checkbox ${className}`.trim()}>
       <input ref={ref} type="checkbox" {...rest} />
@@ -696,8 +696,7 @@ export function Dialog({
   }, [open]);
 
   if (!open || typeof document === 'undefined') return null;
-  const sizeClass =
-    size === 'sm' ? 'sc-dialog-sm' : size === 'lg' ? 'sc-dialog-lg' : '';
+  const sizeClass = size === 'md' ? '' : `sc-dialog-${size}`;
   // Portal to <body> so the overlay escapes any ancestor stacking context
   // (e.g. the React Flow graph card) instead of rendering behind it.
   return createPortal(

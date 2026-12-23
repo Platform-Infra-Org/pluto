@@ -224,6 +224,16 @@ export function QuotaLimitsFieldComponent(props: any) {
                 v > cur
                   ? v - cur
                   : undefined;
+              const currentLabel = isHebrew ? (
+                <>
+                  {t('current')}{' '}
+                  <bdi dir="ltr" translate="no">
+                    {shown} {r.unit}
+                  </bdi>
+                </>
+              ) : (
+                `${t('current')} ${shown}`
+              );
               return (
                 <div key={r.key} className="sc-field">
                   <label className="sc-label" htmlFor={`${id}_${r.key}`}>
@@ -241,18 +251,7 @@ export function QuotaLimitsFieldComponent(props: any) {
                   </label>
                   <div className="sc-quota-limit-row">
                     <span className="sc-muted sc-quota-limit-current">
-                      {shown === undefined || error ? (
-                        ''
-                      ) : isHebrew ? (
-                        <>
-                          {t('current')}{' '}
-                          <bdi dir="ltr" translate="no">
-                            {shown} {r.unit}
-                          </bdi>
-                        </>
-                      ) : (
-                        `${t('current')} ${shown}`
-                      )}
+                      {shown !== undefined && !error && currentLabel}
                     </span>
                     <input
                       id={`${id}_${r.key}`}

@@ -27,7 +27,7 @@ function OAuthRequestItem({
   request,
   busy,
   active,
-  autoFocus,
+  initialFocus,
   appTitle,
   onStart,
   onFinish,
@@ -35,7 +35,7 @@ function OAuthRequestItem({
   request: PendingOAuthRequest;
   busy: boolean;
   active: boolean;
-  autoFocus: boolean;
+  initialFocus: boolean;
   appTitle: string;
   onStart: () => void;
   onFinish: () => void;
@@ -82,7 +82,7 @@ function OAuthRequestItem({
           variant="primary"
           disabled={busy}
           onClick={handleContinue}
-          data-autofocus={autoFocus ? '' : undefined}
+          data-autofocus={initialFocus ? '' : undefined}
         >
           {active ? t('Logging in…') : t('Log in')}
         </Button>
@@ -156,7 +156,7 @@ export function PlutoOAuthRequestDialog() {
               request={request}
               busy={busy}
               active={activeKey === itemKey}
-              autoFocus={index === 0}
+              initialFocus={index === 0}
               appTitle={appTitle}
               onStart={() => setActiveKey(itemKey)}
               onFinish={() =>

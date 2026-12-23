@@ -86,16 +86,9 @@ export function CatalogIdentityField(props: any & { kind: IdentityKind }) {
   const hasRawErrors = Array.isArray(rawErrors) && rawErrors.length > 0;
   const { isHebrew, t } = usePlutoLanguage();
   const catalog = useApi(catalogApiRef);
-  const kindMany = isHebrew
-    ? kind === 'User'
-      ? 'משתמשים'
-      : 'קבוצות'
-    : `${kind.toLowerCase()}s`;
-  const kindOne = isHebrew
-    ? kind === 'User'
-      ? 'משתמש'
-      : 'קבוצה'
-    : kind.toLowerCase();
+  const kindName = kind.toLowerCase();
+  const [kindOne, kindMany] =
+    kind === 'User' ? ['משתמש', 'משתמשים'] : ['קבוצה', 'קבוצות'];
   const options = (uiSchema?.['ui:options'] ?? {}) as UiOptions;
   const displayField = options.displayField;
   const namespace = 'default';
@@ -104,11 +97,15 @@ export function CatalogIdentityField(props: any & { kind: IdentityKind }) {
   const [rawError, setRawError] = useState<string>();
   const [catalogOnly, setCatalogOnly] = useState(true);
   const id = idSchema?.$id ?? `catalog-${kind.toLowerCase()}`;
-  const error = rawError
-    ? isHebrew
-      ? `טעינת ${kindMany} מהקטלוג נכשלה: ${rawError}`
-      : `Could not load catalog ${kind.toLowerCase()}s: ${rawError}`
-    : undefined;
+  const errorLabel = isHebrew
+    ? `טעינת ${kindMany} מהקטלוג נכשלה`
+    : `Could not load catalog ${kindName}s`;
+  const error = rawError ? `${errorLabel}: ${rawError}` : undefined;
+  const catalogErrorId = error ? `${id}-error` : `${id}__error`;
+  const loadingLabel = isHebrew
+    ? `טעינת ${kindMany}…`
+    : `Loading ${kindName}s…`;
+  const selectLabel = isHebrew ? `בחירת ${kindOne}…` : `Select a ${kindName}…`;
 
   const toggleCatalogOnly = () => {
     const nextCatalogOnly = !catalogOnly;
@@ -195,21 +192,14 @@ export function CatalogIdentityField(props: any & { kind: IdentityKind }) {
           aria-describedby={
             [
               schema?.description ? `${id}-description` : undefined,
-              error ? `${id}-error` : hasRawErrors ? `${id}__error` : undefined,
+              error || hasRawErrors ? catalogErrorId : undefined,
             ]
               .filter(Boolean)
               .join(' ') || undefined
           }
         >
           <option value="">
-            {loading
-              ? isHebrew
-                ? `טעינת ${kindMany}…`
-                : `Loading ${kind.toLowerCase()}s…`
-              : options.placeholder ??
-                (isHebrew
-                  ? `בחירת ${kindOne}…`
-                  : `Select a ${kind.toLowerCase()}…`)}
+            {loading ? loadingLabel : options.placeholder ?? selectLabel}
           </option>
           {choices.map(choice => (
             <option key={choice.value} value={choice.value}>

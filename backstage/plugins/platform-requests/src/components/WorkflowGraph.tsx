@@ -174,14 +174,18 @@ function toFlow(
     const actions = actionsFor(n);
     const status =
       phase === 'Suspended' && compact ? t('Awaiting approval') : phaseLabel;
+    const workflowName =
+      n.name === 'Main workflow' ? t('Main workflow') : n.name;
+    const logsLabel = isHebrew
+      ? `צפייה ב־Pod Logs עבור ${n.name}`
+      : `View pod logs for ${n.name}`;
+    const actionsLabel = isHebrew
+      ? `פעולות עבור ${n.name}`
+      : `Actions for ${n.name}`;
     const label = (
       <>
         <span style={LINE}>
-          {n.type === 'Workflow'
-            ? n.name === 'Main workflow'
-              ? t('Main workflow')
-              : n.name
-            : nodeLabel(n.name)}
+          {n.type === 'Workflow' ? workflowName : nodeLabel(n.name)}
         </span>
         <span style={{ ...LINE, opacity: 0.75 }}>
           {n.type === 'Workflow' && !compact
@@ -219,12 +223,8 @@ function toFlow(
               className="nodrag nopan sc-workflow-node-log-button"
               aria-label={
                 actions.length === 1 && actions[0] === 'logs'
-                  ? isHebrew
-                    ? `צפייה ב־Pod Logs עבור ${n.name}`
-                    : `View pod logs for ${n.name}`
-                  : isHebrew
-                    ? `פעולות עבור ${n.name}`
-                    : `Actions for ${n.name}`
+                  ? logsLabel
+                  : actionsLabel
               }
               onClick={event => onNodeClick(n, event.currentTarget)}
             >

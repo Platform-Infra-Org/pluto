@@ -65,8 +65,11 @@ export function PlatformPageLayout({
 
   if (noHeader) return <>{children}</>;
 
-  const tabHrefs = resolvedTabs?.map(t => t.href) ?? [];
+  const tabHrefs = resolvedTabs?.map(tab => tab.href) ?? [];
   const current = activeTab(pathname, tabHrefs);
+  let sectionsLabel = t('Sections');
+  if (title)
+    sectionsLabel = isHebrew ? `מדורי ${t(title)}` : `${title} sections`;
   // A template form titles itself and has its own way back
   // (AppLayoutContent), so the hidden h1 and the back crumb would repeat them.
   const templateForm = isTemplateForm(pathname);
@@ -94,16 +97,7 @@ export function PlatformPageLayout({
             </Link>
           )}
           {resolvedTabs?.length ? (
-            <nav
-              className="sc-tabs"
-              aria-label={
-                title
-                  ? isHebrew
-                    ? `מדורי ${t(title)}`
-                    : `${title} sections`
-                  : t('Sections')
-              }
-            >
+            <nav className="sc-tabs" aria-label={sectionsLabel}>
               {resolvedTabs.map(tab => (
                 <Link
                   key={tab.id}

@@ -78,6 +78,17 @@ export function QuotaRing({
       ? `שימוש של ${fmt(used)} מתוך ${fmt(limit)} ${unit}`
       : `${fmt(used)} of ${fmt(limit)} ${unit} used`;
   }
+  const unknownLimitLabel = isHebrew ? (
+    <>
+      מכסה (
+      <bdi dir="ltr" translate="no">
+        {unit}
+      </bdi>
+      )
+    </>
+  ) : (
+    `${unit} ${t('Limit').toLowerCase()}`
+  );
   return (
     <figure className="sc-quota-ring">
       <figcaption className="sc-quota-ring-label">{labelText}</figcaption>
@@ -120,12 +131,8 @@ export function QuotaRing({
                   {fmt(limit)} {unit}
                 </bdi>
               </>
-            ) : isHebrew ? (
-              <>
-                מכסה (<bdi dir="ltr" translate="no">{unit}</bdi>)
-              </>
             ) : (
-              `${unit} ${t('Limit').toLowerCase()}`
+              unknownLimitLabel
             )}
           </span>
         </div>

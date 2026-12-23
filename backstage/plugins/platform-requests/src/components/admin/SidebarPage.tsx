@@ -119,8 +119,8 @@ export function SidebarPage() {
 
   useEffect(() => {
     if (state !== 'saved') return undefined;
-    const t = setTimeout(() => setState('idle'), 2000);
-    return () => clearTimeout(t);
+    const timeout = setTimeout(() => setState('idle'), 2000);
+    return () => clearTimeout(timeout);
   }, [state]);
 
   useEffect(() => {
@@ -220,7 +220,7 @@ export function SidebarPage() {
   // Moves `href` to where `target` is, in the full order (hidden pages
   // included, so they come back where they were).
   const move = (href: string, target: string) => {
-    setTouched(t => new Set(t).add(href));
+    setTouched(current => new Set(current).add(href));
     edit(d => {
       const hrefs = orderNavItems(offered, d.order)
         .map(e => e.href)
