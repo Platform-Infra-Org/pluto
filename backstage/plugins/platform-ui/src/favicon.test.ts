@@ -26,11 +26,15 @@ const hrefsOf = (selector: string) =>
 
 /** Colour stops handed to the tile gradient during the last applyScheme(). */
 let stops: string[] = [];
+let drawnSources: string[] = [];
+let blends: string[] = [];
 
 describe('generated tab icon', () => {
   beforeEach(() => {
     document.head.innerHTML = INDEX_HTML_ICONS;
     stops = [];
+    drawnSources = [];
+    blends = [];
     // jsdom ships no canvas backend, so getContext returns null and the real
     // code bails before publishing. No roundRect here on purpose — that is the
     // branch jsdom and pre-16.4 Safari actually take.
@@ -42,7 +46,11 @@ describe('generated tab icon', () => {
       restore: () => {},
       translate: () => {},
       scale: () => {},
-      drawImage: () => {},
+      globalCompositeOperation: 'source-over',
+      drawImage(this: CanvasRenderingContext2D, img: HTMLImageElement) {
+        drawnSources.push(img.src);
+        blends.push(this.globalCompositeOperation);
+      },
       stroke: () => {},
       createLinearGradient: () => ({
         addColorStop: (_: number, colour: string) => stops.push(colour),
@@ -52,21 +60,22 @@ describe('generated tab icon', () => {
     jest
       .spyOn(HTMLCanvasElement.prototype, 'toDataURL')
       .mockReturnValue(GENERATED);
-    // The default icon draws the Pluto photo, so it waits for the image to
-    // load. jsdom never loads images: load them at once, and give it the
-    // Path2D the bident is drawn with.
+    // jsdom does not load images; simulate the local artwork loading.
     (global as any).Image = class {
       onload?: () => void;
-      set src(_: string) {
+      source = '';
+      get src() {
+        return this.source;
+      }
+      set src(value: string) {
+        this.source = value;
         this.onload?.();
       }
     };
-    (global as any).Path2D = class {};
   });
 
   afterEach(() => {
     jest.restoreAllMocks();
-    delete (global as any).Path2D;
     global.Image = RealImage;
   });
 
@@ -104,6 +113,12 @@ describe('generated tab icon', () => {
     applyScheme('foudre');
     const blue = SCHEMES.find(s => s.id === 'foudre')!.hsl;
     expect(stops).toEqual([`hsl(${blue})`, `hsl(${blue} / .6)`]);
+  });
+
+  it('uses the sculpted artwork with the same luminosity blend as the UI', () => {
+    applyScheme('foudre');
+    expect(drawnSources).toEqual(['/branding/sculpted-pluto.png']);
+    expect(blends).toEqual(['luminosity']);
   });
 
   it('repaints the tile when the scheme changes', () => {

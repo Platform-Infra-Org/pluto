@@ -20,12 +20,10 @@ const renderMark = (config: object) =>
 describe('PlatformMark', () => {
   it('draws the Pluto icon when no mark is configured', () => {
     const { container } = renderMark({});
-    const svg = container.querySelector('svg.sc-pluto-icon');
-    expect(svg).not.toBeNull();
-    // The planet photo and the bident, which the picked colour fills (CSS).
-    expect(svg!.querySelector('image')).not.toBeNull();
-    expect(svg!.querySelector('path')?.getAttribute('d')).toBeTruthy();
-    expect(container.querySelector('img')).toBeNull();
+    const img = container.querySelector('img.sc-pluto-icon');
+    expect(img).toHaveAttribute('src', '/branding/sculpted-pluto.png');
+    expect(img).toHaveAttribute('alt', '');
+    expect(img).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('renders the configured mark as a decorative image', () => {

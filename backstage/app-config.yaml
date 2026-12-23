@@ -2,12 +2,12 @@ app:
   title: Platform
   # Logo + tab icon. Files live in packages/app/public/branding/ and are
   # referenced by path — same-origin only (the CSP is `img-src 'self' data:`).
-  # Drop `mark` and the built-in temple glyph is used instead, in the sidebar
+  # Drop `mark` and the built-in sculpted Pluto artwork is used instead, in the sidebar
   # and the generated tab icon alike. See TechDocs → How-to → Change the logo,
   # favicon and title.
   branding:
-    # The app icon (sidebar, tab, sign-in, assistant) defaults to Pluto with
-    # Hades' bident. Set `mark` to use your own image in the accent tile instead.
+    # The app icon (sidebar, tab, sign-in, assistant) defaults to the sculpted Pluto artwork,
+    # tinted by the selected colour palette. Set `mark` to use your own image in the accent tile instead.
     # mark: /branding/mark.svg
     # favicon: /branding/tab.png # optional: pins the tab icon instead of generating it from `mark`
     # Software-template card headers. Drop images into
