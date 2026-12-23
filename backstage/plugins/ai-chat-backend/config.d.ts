@@ -23,6 +23,12 @@ export interface Config {
        * Must be above 0. Defaults to 30.
        */
       retentionDays?: number;
+      /**
+       * Newest conversations kept per user; starting one more deletes that
+       * user's oldest. With a fixed size cap per conversation (256 KB) this
+       * bounds what one user can store. Defaults to 50.
+       */
+      maxConversationsPerUser?: number;
     };
     /** The chat's read-only tools (registered as Backstage actions). */
     tools?: {

@@ -266,6 +266,9 @@ aiChat:
   # any replica continue any conversation.
   history:
     retentionDays: 30
+    # Newest conversations kept per user; starting one more deletes their
+    # oldest. Each is capped at 256 KB, so this bounds one user's storage.
+    maxConversationsPerUser: 50
 
 # The chat's read-only tools are Backstage actions, served to outside MCP
 # clients (Claude, IDEs) at <baseUrl>/api/mcp-actions/v1 by the same backend.

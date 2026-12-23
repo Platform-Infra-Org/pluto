@@ -607,7 +607,8 @@ export interface TicketStore {
   clearSession(owner: string, session: string): Promise<void>;
   clearAll(): Promise<void>;
   prune(now: number): Promise<void>;
-  count(): Promise<number>;
+  /** Pending tickets of one user. */
+  count(owner: string): Promise<number>;
 }
 
 export class MemoryTicketStore implements TicketStore {
@@ -632,8 +633,8 @@ export class MemoryTicketStore implements TicketStore {
     for (const [id, t] of this.tickets)
       if (t.expires <= now) this.tickets.delete(id);
   }
-  async count() {
-    return this.tickets.size;
+  async count(owner: string) {
+    return [...this.tickets.values()].filter(t => t.owner === owner).length;
   }
 }
 
@@ -683,17 +684,19 @@ export async function createDbTicketStore(db: Knex): Promise<TicketStore> {
     async prune(now) {
       await db(TICKETS).where('expires', '<=', now).delete();
     },
-    async count() {
-      const row = await db(TICKETS).count({ n: '*' }).first();
+    async count(owner) {
+      const row = await db(TICKETS).where({ owner }).count({ n: '*' }).first();
       return Number(row?.n ?? 0);
     },
   };
 }
 
 export class ActionManager {
-  // ponytail: per-replica. A ticket runs once across replicas (TicketStore.take);
-  // this only stops two different tickets writing the same target at once on
-  // one replica. Pluto's own state checks catch the cross-replica case.
+  // ponytail: per-replica. A ticket runs once across replicas (TicketStore.take),
+  // but two DIFFERENT tickets for the same target on two replicas are not
+  // stopped here, and Pluto's approve/reject is not atomic either (it reads,
+  // checks, then writes), so that pair can both write. Fix it in Pluto's
+  // decide route (a conditional state transition), not with a lock here.
   private readonly locks = new Set<string>();
   constructor(
     private readonly now = () => Date.now(),
@@ -710,7 +713,11 @@ export class ActionManager {
     const input = validated(raw);
     const p = await build(io, input);
     await this.clear(io.principal, io.sessionId);
-    if ((await this.tickets.count()) >= 500) fail('too_many_pending_actions');
+    // Per user, so one person cannot use up a shared cap and block everyone
+    // else's confirmations. prepare() clears the session's own ticket first,
+    // so this only bites someone preparing across many conversations.
+    if ((await this.tickets.count(io.principal)) >= 20)
+      fail('too_many_pending_actions');
     const challengeId = randomUUID(),
       expires = this.now() + 5 * 60_000;
     const preview: ActionPreview = {

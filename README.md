@@ -115,7 +115,9 @@ Tool settings live under `aiChat.tools`.
 Conversations are saved in the database, per user: the chat's History tab
 lists your own, and nobody else's are reachable, admins included. That also
 lets any backend replica continue any conversation. They are deleted
-`aiChat.history.retentionDays` days (default 30) after their last use.
+`aiChat.history.retentionDays` days (default 30) after their last use, and
+each user keeps at most `aiChat.history.maxConversationsPerUser` (default 50),
+each capped at 256 KB, so nobody can fill the database by spamming the chat.
 
 For Cloudflare Workers AI, put this in `backstage/.env` (gitignored):
 

@@ -44,6 +44,35 @@ const LEASE_MS = 10 * 60_000;
 const TITLE_MAX = 80;
 /** The display transcript is capped; the model's own messages cap themselves. */
 export const TRANSCRIPT_MAX = 200;
+/**
+ * Most a conversation may take in the database. With the per-user count cap
+ * this bounds what one user can store, however fast they send messages:
+ * maxPerUser x STATE_MAX_BYTES. The model's messages are already capped
+ * (24 x 2,300 chars), so the transcript is what gets trimmed.
+ */
+export const STATE_MAX_BYTES = 256 * 1024;
+
+/**
+ * The state as it will be stored: oldest transcript turns dropped until it
+ * fits, and if the newest turn alone is still too big, its cards dropped.
+ */
+export function fitState(
+  state: ConversationState,
+  maxBytes = STATE_MAX_BYTES,
+): string {
+  let transcript = (state.transcript ?? []).slice(-TRANSCRIPT_MAX);
+  const size = () =>
+    Buffer.byteLength(JSON.stringify({ ...state, transcript }), 'utf8');
+  while (size() > maxBytes && transcript.length > 2)
+    transcript = transcript.slice(2);
+  if (size() > maxBytes)
+    transcript = transcript.map(({ view, choices, ...rest }) => rest);
+  return JSON.stringify({ ...state, transcript });
+}
+
+/** Nothing worth keeping: no reply was ever recorded and there is no draft. */
+const isEmpty = (state: ConversationState) =>
+  !state.transcript?.length && !state.draft;
 
 const num = (v: unknown) => Number(v ?? 0);
 
@@ -77,6 +106,8 @@ export class Sessions {
   constructor(
     private readonly db: Knex,
     private readonly now = () => Date.now(),
+    /** Newest conversations kept per user; making one more drops the oldest. */
+    private readonly maxPerUser = 50,
   ) {}
 
   /**
@@ -100,6 +131,7 @@ export class Sessions {
         lease_until: now + LEASE_MS,
         lease_token: token,
       });
+      await this.trim(principal, now);
       return { id: fresh, principal, state, token };
     }
     const taken = await this.db(TABLE)
@@ -118,24 +150,57 @@ export class Sessions {
     return { id, principal, state: JSON.parse(row.state), token };
   }
 
+  /** Save the state now, keeping the lease (finish still releases it). */
+  async save(s: Session): Promise<void> {
+    const saved = await this.db(TABLE)
+      .where({ id: s.id, lease_token: s.token })
+      .update({ state: fitState(s.state), updated_at: this.now() });
+    // Lost the lease: someone else holds the conversation, so do not go on
+    // to act as if this state were recorded.
+    if (saved === 0) throw new Error('SESSION_BUSY');
+  }
+
   /** Save the state (the one passed, else the session's) and release it. */
   async finish(s: Session, next?: ConversationState): Promise<void> {
     if (s.done) return;
     s.done = true;
     if (next) s.state = next;
-    if (s.state.transcript && s.state.transcript.length > TRANSCRIPT_MAX)
-      s.state.transcript = s.state.transcript.slice(-TRANSCRIPT_MAX);
     // Only under our own lease: if it expired and another request took the
     // conversation, that request's state wins and this write is dropped.
+    const mine = this.db(TABLE).where({ id: s.id, lease_token: s.token });
+    // A conversation that never got a reply (a failed first turn, or junk
+    // sent to fill the table) is not kept.
+    if (isEmpty(s.state)) {
+      await mine.delete();
+      return;
+    }
+    await mine.update({
+      state: fitState(s.state),
+      title: titleOf(s.state),
+      updated_at: this.now(),
+      lease_until: null,
+      lease_token: null,
+    });
+  }
+
+  /** Keep the user's newest `maxPerUser`; anything older (and not in use) goes. */
+  private async trim(principal: string, now: number) {
+    const stale = await this.db(TABLE)
+      .where({ principal })
+      .orderBy('updated_at', 'desc')
+      .offset(this.maxPerUser)
+      .limit(1000)
+      .select('id');
+    if (!stale.length) return;
     await this.db(TABLE)
-      .where({ id: s.id, lease_token: s.token })
-      .update({
-        state: JSON.stringify(s.state),
-        title: titleOf(s.state),
-        updated_at: this.now(),
-        lease_until: null,
-        lease_token: null,
-      });
+      .whereIn(
+        'id',
+        stale.map(r => r.id),
+      )
+      .andWhere(q =>
+        q.whereNull('lease_until').orWhere('lease_until', '<', now),
+      )
+      .delete();
   }
 
   /** Delete one of the caller's conversations. False if it was not theirs or not there. */

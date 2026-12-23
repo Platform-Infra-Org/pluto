@@ -1,5 +1,5 @@
 import { TestDatabases } from '@backstage/backend-test-utils';
-import { ensureConversationTable, Sessions } from './sessions';
+import { ensureConversationTable, fitState, Sessions } from './sessions';
 import { createDbTicketStore } from './action-intelligence';
 
 const databases = TestDatabases.create({ disableDocker: true });
@@ -43,7 +43,7 @@ describe('Sessions across replicas', () => {
     const { a, b } = await setup(now);
     const s = await a.acquire(ALICE);
     await expect(b.acquire(ALICE, s.id)).rejects.toThrow('SESSION_BUSY');
-    await a.finish(s);
+    await a.finish(s, turn('hello'));
     await expect(b.acquire(ALICE, s.id)).resolves.toBeTruthy();
   });
 
@@ -108,7 +108,7 @@ describe('Sessions across replicas', () => {
     const { a } = await setup(now);
     const s = await a.acquire(ALICE);
     await expect(a.clear(ALICE, s.id)).rejects.toThrow('SESSION_BUSY');
-    await a.finish(s);
+    await a.finish(s, turn('hello'));
     expect(await a.clear(ALICE, s.id)).toBe(true);
   });
 });
@@ -143,6 +143,94 @@ describe('the database ticket store', () => {
     await store.put({ ...t, id: 'old', expires: 1_000 });
     await store.put({ ...t, id: 'new', expires: 9_000 });
     await store.prune(5_000);
-    expect(await store.count()).toBe(1);
+    expect(await store.count(ALICE)).toBe(1);
+    expect(await store.count(BOB)).toBe(0);
+  });
+});
+
+describe('Sessions.save', () => {
+  it('records state mid-request and refuses once the lease is lost', async () => {
+    const now = { t: 1_000 };
+    const { a, b } = await setup(now);
+    const s = await a.acquire(ALICE);
+    s.state = { ...s.state, submissionAttempted: true };
+    await a.save(s);
+    expect((await a.read(ALICE, s.id))?.submissionAttempted).toBe(true);
+    // Still held: another replica cannot take it.
+    await expect(b.acquire(ALICE, s.id)).rejects.toThrow('SESSION_BUSY');
+
+    now.t += 11 * 60_000;
+    await b.acquire(ALICE, s.id);
+    await expect(a.save(s)).rejects.toThrow('SESSION_BUSY');
+  });
+});
+
+describe('limits against filling the database', () => {
+  it('keeps only the newest conversations per user', async () => {
+    const now = { t: 1_000 };
+    const db = await databases.init('SQLITE_3');
+    await ensureConversationTable(db);
+    const capped = new Sessions(db, () => now.t, 3);
+    for (const title of ['one', 'two', 'three', 'four', 'five']) {
+      now.t += 1000;
+      const s = await capped.acquire(ALICE);
+      await capped.finish(s, turn(title));
+    }
+    expect((await capped.list(ALICE)).map(c => c.title)).toEqual([
+      'five',
+      'four',
+      'three',
+    ]);
+    // Bob's are counted separately.
+    const bob = await capped.acquire(BOB);
+    await capped.finish(bob, turn('bob'));
+    expect(await capped.list(ALICE)).toHaveLength(3);
+  });
+
+  it('does not keep a conversation that never got a reply', async () => {
+    const now = { t: 1_000 };
+    const { a, db } = await setup(now);
+    for (let i = 0; i < 5; i++) await a.finish(await a.acquire(ALICE));
+    expect(await db('ai_chat_conversations').count({ n: '*' })).toEqual([
+      { n: 0 },
+    ]);
+  });
+
+  it('trims a conversation to the size cap, oldest turns first', () => {
+    const big = 'x'.repeat(1000);
+    const transcript = Array.from({ length: 100 }, (_, i) => ({
+      role: (i % 2 ? 'assistant' : 'user') as 'user' | 'assistant',
+      content: `${i} ${big}`,
+      at: 'x',
+    }));
+    const stored = JSON.parse(
+      fitState({ messages: [], turns: 50, transcript }, 20_000),
+    );
+    expect(JSON.stringify(stored).length).toBeLessThanOrEqual(20_000);
+    expect(stored.transcript.at(-1).content.startsWith('99 ')).toBe(true);
+    expect(stored.transcript[0].content.startsWith('0 ')).toBe(false);
+  });
+
+  it('drops cards from a single turn too big to keep whole', () => {
+    const stored = JSON.parse(
+      fitState(
+        {
+          messages: [],
+          turns: 1,
+          transcript: [
+            { role: 'user', content: 'hi', at: 'x' },
+            {
+              role: 'assistant',
+              content: 'ok',
+              at: 'x',
+              view: { huge: 'y'.repeat(50_000) },
+            },
+          ],
+        },
+        10_000,
+      ),
+    );
+    expect(stored.transcript[1].view).toBeUndefined();
+    expect(stored.transcript[1].content).toBe('ok');
   });
 });

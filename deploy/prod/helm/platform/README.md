@@ -27,6 +27,7 @@ Full guide, including the credential keys and the two production traps:
 | `platform.*` | RBAC groups, per-request secrets, retention, home page |
 | `aiChat.model.*` | the AI chat's model endpoint; empty keeps the chat off |
 | `aiChat.history.retentionDays` | days a saved chat conversation is kept after its last use (default 30) |
+| `aiChat.history.maxConversationsPerUser` | newest conversations kept per user, each capped at 256 KB (default 50) |
 | `mcp.*` | MCP server name, and OAuth for outside MCP clients |
 | `extraAppConfig` | merged over the generated config, last-wins |
 

@@ -128,7 +128,12 @@ export const aiChatPlugin = createBackendPlugin({
         const db = await database.getClient();
         await ensureConversationTable(db);
         // Both in the database, so any replica can serve any request.
-        const sessions = new Sessions(db);
+        const sessions = new Sessions(
+          db,
+          undefined,
+          config.getOptionalNumber('aiChat.history.maxConversationsPerUser') ??
+            50,
+        );
         const tickets = await createDbTicketStore(db);
         const actions = new ActionManager(undefined, tickets);
         // Saved conversations are kept this many days after they were last
@@ -1228,6 +1233,10 @@ export const aiChatPlugin = createBackendPlugin({
             // Fail closed on retries after any ambiguous upstream outcome.
             session.state.submissionAttempted = true;
             session.state.submissionChallenge = undefined;
+            // Saved now, not at finish: if this replica dies during the call,
+            // the guard must already be in the database when the lease runs
+            // out, or the user could submit the same draft twice.
+            await sessions.save(session);
             const taskId = await createScaffolderTask({
               baseUrl,
               token,

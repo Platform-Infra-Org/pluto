@@ -2036,6 +2036,7 @@
   border-inline-start: 1px solid var(--ai-border);
   background: transparent;
   color: var(--ai-muted);
+  font-size: var(--sc-type-support-size);
   cursor: pointer;
 }
 .platform-ai-history-delete:hover {
