@@ -134,7 +134,13 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
           : {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(body),
+              // Draft routes answer in the chosen language; the other
+              // operations routes take their body as is.
+              body: JSON.stringify(
+                path.startsWith('/draft/')
+                  ? { ...(body as object), language: copy('en', 'he') }
+                  : body,
+              ),
             },
       );
       const data = await response.json();
@@ -152,7 +158,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
         );
       return data;
     },
-    [api, discovery],
+    [api, discovery, copy],
   );
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [locationPath, setLocationPath] = useState(() =>
@@ -235,7 +241,10 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
       try {
         const base = await discovery.getBaseUrl('ai-chat');
         const r = await api.fetch(
-          `${base}/conversations/${encodeURIComponent(id)}`,
+          `${base}/conversations/${encodeURIComponent(id)}?language=${copy(
+            'en',
+            'he',
+          )}`,
         );
         if (r.status === 404) {
           remember(undefined);
@@ -312,7 +321,11 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message, sessionId: session.current }),
+          body: JSON.stringify({
+            message,
+            sessionId: session.current,
+            language: copy('en', 'he'),
+          }),
         },
       );
       if (!response.ok)
@@ -608,6 +621,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
                                       challengeId,
                                       values,
                                       cancel: cancel ? true : undefined,
+                                      language: copy('en', 'he'),
                                     }),
                                   },
                                 );
@@ -669,6 +683,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
                                         challengeId,
                                         values,
                                         cancel: cancel ? true : undefined,
+                                        language: copy('en', 'he'),
                                       }),
                                     },
                                   );

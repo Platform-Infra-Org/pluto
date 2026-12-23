@@ -52,6 +52,8 @@ export type TranscriptEntry = {
 };
 export type ConversationState = {
   messages: ModelMessage[];
+  /** The last language the client chose, for requests that send none. */
+  language?: 'en' | 'he';
   turns: number;
   transcript?: TranscriptEntry[];
   draft?: RequestDraft;

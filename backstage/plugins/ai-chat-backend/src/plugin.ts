@@ -20,6 +20,7 @@ import { createActionsToolClientFactory } from './actionsClient';
 import { registerToolActions } from './tools/actions';
 import { createOptionCache } from './fields/optionCache';
 import { routeSelfServiceIntent } from './self-service-chat';
+import { type ProgressKey, progressText } from './progressText';
 import { type ModelConfig, withTurn } from './agent';
 import { runSmartAgentTurn } from './smart-agent';
 import { ensureConversationTable, Session, Sessions } from './sessions';
@@ -75,8 +76,12 @@ const authError = (e: unknown) =>
 const denied = (e: unknown) =>
   e instanceof Error &&
   /Template unavailable for the current user/.test(e.message);
-/** The language the client chose; English when it sent none. */
-const languageOf = (v: unknown): Language => (v === 'he' ? 'he' : 'en');
+/** The language the client chose, else the conversation's, else English. */
+const languageOf = (v: unknown, stored?: Language): Language =>
+  v === 'he' || v === 'en' ? v : stored ?? 'en';
+/** languageOf, remembered on the conversation. */
+const speak = (session: Session, v: unknown): Language =>
+  (session.state.language = languageOf(v, session.state.language));
 const safeSessionError = (error: unknown) => {
   const code = error instanceof Error ? error.message : '';
   return {
@@ -384,6 +389,7 @@ export const aiChatPlugin = createBackendPlugin({
         function actionIO(
           ctx: Awaited<ReturnType<typeof context>>,
           sessionId: string,
+          language?: Language,
         ): ActionIO {
           const transport = createPlutoActionTransport(
             service => discovery.getBaseUrl(service),
@@ -393,6 +399,7 @@ export const aiChatPlugin = createBackendPlugin({
             ...transport,
             principal: ctx.principal,
             sessionId,
+            language,
             groups: [...ctx.groups],
             isAdmin: async () => {
               try {
@@ -466,7 +473,13 @@ export const aiChatPlugin = createBackendPlugin({
               body.sessionId.length > 80 ||
               Object.keys(body).some(
                 k =>
-                  !['sessionId', 'challengeId', 'values', 'cancel'].includes(k),
+                  ![
+                    'sessionId',
+                    'challengeId',
+                    'values',
+                    'cancel',
+                    'language',
+                  ].includes(k),
               ) ||
               (body.cancel !== undefined && body.cancel !== true)
             ) {
@@ -480,7 +493,7 @@ export const aiChatPlugin = createBackendPlugin({
               res.status(x.status).json({ error: 'action_unavailable' });
               return;
             }
-            const io = actionIO(ctx, session.id);
+            const io = actionIO(ctx, session.id, speak(session, body.language));
             if (body.cancel === true) {
               await actions.cancel(io, body.challengeId);
               res.json({ cancelled: true });
@@ -586,7 +599,7 @@ export const aiChatPlugin = createBackendPlugin({
             let draft: RequestDraft | null = state.draft ?? null;
             if (draft && !Array.isArray(draft.pages) && !submitted)
               draft = await updateDraft({
-                ...ctx.drafts(languageOf(req.query.language)),
+                ...ctx.drafts(languageOf(req.query.language, state.language)),
                 current: draft,
                 templateRef: draft.templateRef,
               }).catch(() => null);
@@ -621,6 +634,7 @@ export const aiChatPlugin = createBackendPlugin({
 
         router.post('/chat/diagnose-stream', async (req, res) => {
           let session: Session | undefined;
+          let language = languageOf(req.body?.language);
           try {
             const ctx = await context(req);
             const { principal, mcp } = ctx;
@@ -661,6 +675,7 @@ export const aiChatPlugin = createBackendPlugin({
               });
               return;
             }
+            language = speak(session, req.body?.language);
             await actions.clear(principal, session.id);
             res.status(200).set({
               'Content-Type': 'application/x-ndjson; charset=utf-8',
@@ -669,12 +684,13 @@ export const aiChatPlugin = createBackendPlugin({
               'X-Accel-Buffering': 'no',
             });
             res.flushHeaders();
-            const progress = (label: string) => {
+            const progress = (key: ProgressKey) => {
+              const label = progressText(key, language);
               if (!res.destroyed && !res.writableEnded)
                 res.write(JSON.stringify({ type: 'progress', label }) + '\n');
             };
-            progress('זהות המשתמש אומתה');
-            progress('בודק את הבקשה והראיות הזמינות ב־Pluto…');
+            progress('identity');
+            progress('checking');
             // v1.6.1 configured-model auto agent; no results sent to public LLM
             {
               if (!modelConfig) throw new Error('AI provider not configured');
@@ -685,12 +701,12 @@ export const aiChatPlugin = createBackendPlugin({
                 state: session.state,
                 userMessage: message,
                 quotaEnabled,
-                drafts: ctx.drafts(languageOf(req.body?.language)),
-                language: languageOf(req.body?.language),
+                drafts: ctx.drafts(language),
+                language,
                 onTool: name => {
                   if (name.startsWith('agent_degraded_'))
                     logger.warn('AI response degraded: ' + name);
-                  else progress('בודק מידע ב־Pluto…');
+                  else progress('reading');
                 },
               });
               const id = session.id;
@@ -699,7 +715,7 @@ export const aiChatPlugin = createBackendPlugin({
                 withTurn(session.state, message, out),
               );
               session = undefined;
-              progress('הבדיקה הסתיימה; מציג תשובה ומקורות');
+              progress('done');
               res.write(
                 JSON.stringify({
                   type: 'result',
@@ -727,7 +743,7 @@ export const aiChatPlugin = createBackendPlugin({
               res.write(
                 JSON.stringify({
                   type: 'error',
-                  message: 'אבחון לא זמין כרגע',
+                  message: progressText('diagnoseError', language),
                 }) + '\n',
               );
               res.end();
@@ -737,6 +753,7 @@ export const aiChatPlugin = createBackendPlugin({
 
         router.post('/chat/stream', async (req, res) => {
           let session: Session | undefined;
+          let language = languageOf(req.body?.language);
           try {
             const ctx = await context(req);
             const { principal, mcp } = ctx;
@@ -770,6 +787,7 @@ export const aiChatPlugin = createBackendPlugin({
               });
               return;
             }
+            language = speak(session, req.body?.language);
             await actions.clear(principal, session.id);
             res.status(200).set({
               'Content-Type': 'application/x-ndjson; charset=utf-8',
@@ -778,12 +796,13 @@ export const aiChatPlugin = createBackendPlugin({
               'X-Accel-Buffering': 'no',
             });
             res.flushHeaders();
-            const progress = (label: string) => {
+            const progress = (key: ProgressKey) => {
+              const label = progressText(key, language);
               if (!res.destroyed && !res.writableEnded)
                 res.write(JSON.stringify({ type: 'progress', label }) + '\n');
             };
-            progress('זהות המשתמש אומתה');
-            progress('מעבד את השאלה…');
+            progress('identity');
+            progress('processing');
             // v1.6.1 configured-model auto agent; no results sent to public LLM
             {
               if (!modelConfig) throw new Error('AI provider not configured');
@@ -794,16 +813,16 @@ export const aiChatPlugin = createBackendPlugin({
                 state: session.state,
                 userMessage: message,
                 quotaEnabled,
-                drafts: ctx.drafts(languageOf(req.body?.language)),
-                language: languageOf(req.body?.language),
-                operationalIO: actionIO(ctx, ''),
+                drafts: ctx.drafts(language),
+                language,
+                operationalIO: actionIO(ctx, '', language),
                 prepareAction: input =>
-                  actions.prepare(actionIO(ctx, session!.id), input),
-                onModelProgress: () => progress('המודל מעבד את התשובה…'),
+                  actions.prepare(actionIO(ctx, session!.id, language), input),
+                onModelProgress: () => progress('model'),
                 onTool: name => {
                   if (name.startsWith('agent_degraded_'))
                     logger.warn('AI response degraded: ' + name);
-                  else progress('בודק מידע ב־Pluto…');
+                  else progress('reading');
                 },
               });
               const id = session.id;
@@ -812,7 +831,7 @@ export const aiChatPlugin = createBackendPlugin({
                 withTurn(session.state, message, out),
               );
               session = undefined;
-              progress('הבדיקה הסתיימה; מציג תשובה ומקורות');
+              progress('done');
               res.write(
                 JSON.stringify({
                   type: 'result',
@@ -842,7 +861,7 @@ export const aiChatPlugin = createBackendPlugin({
               res.write(
                 JSON.stringify({
                   type: 'error',
-                  message: 'הצ’אט לא זמין כרגע',
+                  message: progressText('chatError', language),
                 }) + '\n',
               );
               res.end();
@@ -894,16 +913,18 @@ export const aiChatPlugin = createBackendPlugin({
             }
             const id = session.id;
             await actions.clear(principal, id);
+            const language = speak(session, req.body?.language);
             const out = await runSmartAgentTurn({
               mcp,
               config,
               state: session.state,
               userMessage: message,
               quotaEnabled,
-              drafts: ctx.drafts(languageOf(req.body?.language)),
-              language: languageOf(req.body?.language),
-              operationalIO: actionIO(ctx, ''),
-              prepareAction: input => actions.prepare(actionIO(ctx, id), input),
+              drafts: ctx.drafts(language),
+              language,
+              operationalIO: actionIO(ctx, '', language),
+              prepareAction: input =>
+                actions.prepare(actionIO(ctx, id, language), input),
               onTool: name => {
                 if (name.startsWith('agent_degraded_'))
                   logger.warn('AI response degraded: ' + name);
@@ -985,7 +1006,7 @@ export const aiChatPlugin = createBackendPlugin({
               }
               const clearFields = fromForm ? [] : body.clearFields ?? [];
               const next = await updateDraft({
-                ...ctx.drafts(languageOf(body.language)),
+                ...ctx.drafts(speak(session, body.language)),
                 current,
                 templateRef: current.templateRef,
                 values: asRecord(fromForm ? body.formData : body.values),
@@ -1053,11 +1074,12 @@ export const aiChatPlugin = createBackendPlugin({
               (typeof search !== 'string' || search.length > 200))
           )
             return { error: 400, message: 'sessionId and field required' };
-          const stored = upgradeStoredDraft(
-            (await sessions.read(ctx.principal, sessionId))?.draft,
-          );
+          const state = await sessions.read(ctx.principal, sessionId);
+          const stored = upgradeStoredDraft(state?.draft);
           if (!stored) return { error: 409, message: 'No draft available' };
-          const access = ctx.drafts(languageOf(req.query.language));
+          const access = ctx.drafts(
+            languageOf(req.query.language, state?.language),
+          );
           // Parents chosen in a form but not saved yet; '' clears one. Read
           // only: nothing here is stored.
           const values = {
@@ -1134,7 +1156,7 @@ export const aiChatPlugin = createBackendPlugin({
               return;
             }
             const { draft, review } = await confirmDraftReview(
-              ctx.drafts(languageOf(req.body.language)),
+              ctx.drafts(speak(session, req.body.language)),
               session.state.draft,
             );
             session.state = {
@@ -1198,7 +1220,7 @@ export const aiChatPlugin = createBackendPlugin({
             if (session.state.submissionAttempted || session.state.submission)
               throw new Error('Already attempted');
             const verified = await validateSubmissionDraft(
-              ctx.drafts(languageOf(req.body.language)),
+              ctx.drafts(speak(session, req.body.language)),
               session.state.draft,
               session.state.review,
             );
@@ -1229,7 +1251,9 @@ export const aiChatPlugin = createBackendPlugin({
                 templateRef: verified.draft.templateRef,
                 values: verified.values,
                 warning:
-                  'This will start the selected Scaffolder template. Pluto applies its configured approval and execution policy.',
+                  session.state.language === 'he'
+                    ? 'פעולה זו תפעיל את תבנית ה־Scaffolder שנבחרה. Pluto מחיל את מדיניות האישור וההרצה שהוגדרה לה.'
+                    : 'This will start the selected Scaffolder template. Pluto applies its configured approval and execution policy.',
               },
             });
           } catch (e) {
@@ -1300,7 +1324,7 @@ export const aiChatPlugin = createBackendPlugin({
               throw new Error('Confirmation expired or draft changed');
             }
             const verified = await validateSubmissionDraft(
-              ctx.drafts(languageOf(req.body.language)),
+              ctx.drafts(speak(session, req.body.language)),
               session.state.draft,
               session.state.review,
             );
@@ -1429,7 +1453,7 @@ export const aiChatPlugin = createBackendPlugin({
             // Decided on the re-checked draft: one saved in the old shape has
             // no flag of its own.
             const draft = await updateDraft({
-              ...ctx.drafts(languageOf(req.body.language)),
+              ...ctx.drafts(speak(session, req.body.language)),
               current,
               templateRef: current.templateRef,
             });

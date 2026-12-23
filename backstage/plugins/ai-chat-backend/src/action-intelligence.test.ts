@@ -171,3 +171,19 @@ describe('quota actions with quotas off', () => {
     expect(io.write).not.toHaveBeenCalled();
   });
 });
+
+it('writes the confirmation card and its result in the chosen language', async () => {
+  const HEBREW = /[\u0590-\u05FF]/;
+  for (const language of ['en', 'he'] as const) {
+    const { io } = fixture();
+    const manager = new ActionManager(undefined, undefined, false);
+    const chosen = { ...io, language };
+    const preview = await manager.prepare(chosen, {
+      action: 'approve',
+      requestIds: [1],
+    });
+    const result = await manager.confirm(chosen, preview.challengeId, {});
+    for (const text of [preview.title, result.outcomes[0].detail])
+      expect(HEBREW.test(text)).toBe(language === 'he');
+  }
+});

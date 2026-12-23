@@ -33,12 +33,17 @@ function plainSchema() {
   return schema;
 }
 
-async function setup(backend: Backend = {}, values: object = {}) {
+async function setup(
+  backend: Backend = {},
+  values: object = {},
+  model?: () => Response,
+) {
   const knex = await databases.init('SQLITE_3');
   const fake = { respond: linuxBackend(backend) };
   const tasks: unknown[] = [];
   jest.spyOn(global, 'fetch').mockImplementation(async (input, init) => {
     const url = new URL(String(input));
+    if (model && url.pathname.endsWith('/chat/completions')) return model();
     if (init?.method === 'POST' && url.pathname.endsWith('/v2/tasks')) {
       tasks.push(JSON.parse(String(init.body)));
       return new Response(JSON.stringify({ id: 'task-0001' }), { status: 201 });
@@ -52,6 +57,11 @@ async function setup(backend: Backend = {}, values: object = {}) {
     features: [
       aiChatPlugin,
       mockServices.database.factory({ knex }),
+      mockServices.rootConfig.factory({
+        data: model
+          ? { aiChat: { model: { url: 'http://localhost:9/v1', name: 'm' } } }
+          : {},
+      }),
       catalogServiceMock.factory({
         entities: [linuxEntity(backend.schema) as any],
       }),
@@ -306,5 +316,57 @@ describe('draft endpoints', () => {
       values: { space: 's1', cpu: 2 },
       notes: ['zone was dropped: the template no longer has this field'],
     });
+  });
+});
+
+const HEBREW = /[\u0590-\u05FF]/;
+
+describe('the chosen language', () => {
+  const answer = () =>
+    new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }));
+
+  async function progressOf(
+    post: Awaited<ReturnType<typeof setup>>['post'],
+    body: object,
+  ) {
+    const res = await post('/chat/stream', body);
+    expect(res.status).toBe(200);
+    const events = res.text
+      .trim()
+      .split('\n')
+      .map(line => JSON.parse(line));
+    expect(events.at(-1).type).toBe('result');
+    return events.filter(e => e.type === 'progress').map(e => e.label);
+  }
+
+  it.each([
+    ['en', 'אני רוצה מכונה'],
+    ['he', 'a linux vm please'],
+  ])('writes every progress line in %s', async (language, message) => {
+    const { post, stored } = await setup({}, {}, answer);
+    const lines = await progressOf(post, { message, language });
+    expect(lines.length).toBeGreaterThan(2);
+    for (const line of lines) expect(HEBREW.test(line)).toBe(language === 'he');
+    expect((await stored()).language).toBe(language);
+    // A later message without a language keeps the conversation's.
+    const later = await progressOf(post, { message: 'and?' });
+    expect(HEBREW.test(later.join(''))).toBe(language === 'he');
+  });
+
+  it('gives field reasons in the request language, else the stored one', async () => {
+    const { post, get } = await setup();
+    const region = async (body: object) => {
+      const res = await post('/draft/edit', {
+        values: { ...filled, region: 'r9' },
+        ...body,
+      });
+      return res.body.draft.fields.find((f: any) => f.path === 'region').reason;
+    };
+    expect(await region({ language: 'he' })).toMatch(HEBREW);
+    expect(await region({})).toMatch(HEBREW);
+    expect(await region({ language: 'en' })).not.toMatch(HEBREW);
+    await region({ language: 'he' });
+    const reopened = await get('/draft/choices', { field: 'network' });
+    expect(reopened.status).toBe(200);
   });
 });

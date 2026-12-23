@@ -2011,14 +2011,17 @@ function expandReply(
   reply: string,
   mem: V2Memory,
   verified: Set<string>,
+  language: Language,
 ): string {
+  const he = language === 'he';
   const sanitized = cut(reply, 3500)
     .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '')
     .trim();
   return sanitized.replace(/\b([RSTPGU]\d{1,6})\b/g, alias => {
     const e = mem.entries[alias];
-    if (!e) return 'פריט שלא זוהה';
-    if (!verified.has(alias)) return 'פריט שלא אומת מחדש';
+    if (!e) return he ? 'פריט שלא זוהה' : 'unrecognized item';
+    if (!verified.has(alias))
+      return he ? 'פריט שלא אומת מחדש' : 'item not re-verified';
     return e.kind === 'request'
       ? `#${e.value}`
       : e.kind === 'group' || e.kind === 'user'
@@ -2077,9 +2080,9 @@ export async function runSmartAgentTurn({
   )
     throw Error('Invalid message or conversation limit');
   // Fallback text below is written here, not by the model, so it follows the
-  // user's language the same way the system prompt asks the model to.
+  // chosen language, as the system prompt asks the model to.
   const say = (english: string, hebrew: string) =>
-    /[\u0590-\u05FF]/.test(userMessage) ? hebrew : english;
+    language === 'he' ? hebrew : english;
   const safe = maskQuestion(userMessage),
     mem = memFrom(state as ExtendedState),
     deadline = Date.now() + TURN_MS;
@@ -2977,8 +2980,10 @@ export async function runSmartAgentTurn({
       });
     }
     if (actionPreview) {
-      finalText =
-        'הכנתי את הפעולה לבדיקה. שום שינוי לא בוצע עדיין — יש לבדוק את הכרטיס ולאשר בו.';
+      finalText = say(
+        'I prepared the action for review. Nothing has changed yet: check the card and confirm there.',
+        'הכנתי את הפעולה לבדיקה. שום שינוי לא בוצע עדיין — יש לבדוק את הכרטיס ולאשר בו.',
+      );
       break;
     }
     stalled = progress ? 0 : stalled + 1;
@@ -3050,9 +3055,10 @@ export async function runSmartAgentTurn({
             x.kind === 'request_list' ||
             x.kind === 'resource_list'
           )
-            return `התקבלו ${arr(x.items).length} פריטים מ-${String(
-              x.source,
-            )}.`;
+            return say(
+              `Received ${arr(x.items).length} items from ${String(x.source)}.`,
+              `התקבלו ${arr(x.items).length} פריטים מ-${String(x.source)}.`,
+            );
           if (x.kind === 'diagnosis' || x.kind === 'request_status')
             return `${say('Request', 'בקשה')} ${String(
               x.alias ?? '',
@@ -3094,7 +3100,7 @@ export async function runSmartAgentTurn({
   }
   // Current authorization remains required for expanding identifiers, including
   // follow-ups. Never expand stale aliases merely because they were in history.
-  const reply = expandReply(finalText, mem, verified);
+  const reply = expandReply(finalText, mem, verified, language);
   const restrictedEvidence = (e: { tool: string; summary: Obj }) =>
     e.summary.scope === 'admin' ||
     e.summary.scope === 'visible' ||
