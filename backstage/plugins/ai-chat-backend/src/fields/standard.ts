@@ -41,23 +41,34 @@ function validator(schema: Json): ValidateFunction | null {
   return fn;
 }
 
-/** The declaration, its array items and its nested properties. */
-function nodes([name, raw]: [string, Json], depth = 0): [string, Json][] {
-  if (depth > 8) return [];
-  const children: [string, unknown][] = [
-    ...Object.entries(asObject(raw.properties)),
-    ...[raw.items].flat().map((i): [string, unknown] => [name, i]),
-  ];
-  return [
-    [name, raw],
-    ...children
-      .filter(([, c]) => c)
-      .flatMap(([k, c]) => nodes([`${name}.${k}`, asObject(c)], depth + 1)),
-  ];
+// Counted in raw JSON levels: one conditional object in an array costs about six.
+const MAX_SCHEMA_DEPTH = 32;
+const NAMED = new Set(['properties', 'patternProperties']);
+
+/**
+ * Every object in a declaration with the field path it describes. All keys are
+ * walked, so no conditional keyword can hide a secret. What can't be followed
+ * (too deep, `$ref`) is reported as a secret.
+ */
+function nodes(name: string, value: unknown, depth = 0): [string, Json][] {
+  if (!value || typeof value !== 'object') return [];
+  const opaque: [string, Json] = [name, { writeOnly: true }];
+  if (depth > MAX_SCHEMA_DEPTH) return [opaque];
+  if (Array.isArray(value))
+    return value.flatMap(v => nodes(name, v, depth + 1));
+  const raw = value as Json;
+  const out = Object.entries(raw).flatMap(([key, child]) =>
+    NAMED.has(key)
+      ? Object.entries(asObject(child)).flatMap(([property, schema]) =>
+          nodes(`${name}.${property}`, schema, depth + 1),
+        )
+      : nodes(name, child, depth + 1),
+  );
+  return [[name, raw], ...(raw.$ref === undefined ? [] : [opaque]), ...out];
 }
 
 function hidden(spec: FieldSpec): 'file' | 'secret' | undefined {
-  const all = spec.declarations.flatMap(raw => nodes([spec.path, raw]));
+  const all = spec.declarations.flatMap(raw => nodes(spec.path, raw));
   if (
     spec.uiField === 'PlatformFile' ||
     all.some(

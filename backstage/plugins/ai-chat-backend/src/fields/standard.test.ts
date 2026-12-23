@@ -133,7 +133,34 @@ describe('standard field handlers', () => {
     expect(await handlerFor(s).validate(s, 'b', ctx())).toBeUndefined();
   });
 
+  const password = {
+    properties: {
+      password: { type: 'string', 'ui:field': 'PlatformSecret' },
+    },
+  };
+  const items = (schema: Record<string, unknown>) => ({
+    type: 'array',
+    items: { type: 'object', ...schema },
+  });
+  const nest = (depth: number): Record<string, unknown> =>
+    depth ? items({ properties: { a: nest(depth - 1) } }) : { type: 'string' };
+
   it.each([
+    ['secret', items({ dependencies: { kind: { oneOf: [password] } } })],
+    ['secret', items({ dependentSchemas: { kind: password } })],
+    ['secret', items({ anyOf: [password] })],
+    ['secret', { type: 'object', allOf: [password] }],
+    ['secret', items({ if: {}, then: password })],
+    ['secret', items({ if: {}, else: password })],
+    ['secret', { type: 'object', additionalProperties: password }],
+    ['secret', { type: 'object', patternProperties: { '^x': password } }],
+    ['secret', { type: 'array', additionalItems: password }],
+    ['secret', items({ $ref: '#/definitions/login' })],
+    ['secret', nest(20)],
+    [
+      'file',
+      items({ oneOf: [{ properties: { doc: { format: 'data-url' } } }] }),
+    ],
     ['secret', { type: 'string', 'ui:field': 'PlatformSecret', enum: ['a'] }],
     ['secret', { type: 'string', 'ui:field': 'SecretInput' }],
     ['secret', { type: 'string', 'ui:widget': 'password' }],
