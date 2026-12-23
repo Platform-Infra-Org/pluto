@@ -2,6 +2,7 @@ import {
   ActionManager,
   type ActionIO,
   UpstreamError,
+  MemoryTicketStore,
 } from './action-intelligence';
 
 function fixture() {
@@ -120,5 +121,50 @@ describe('human-confirmed AI actions', () => {
       outcomes: [{ status: 'unknown' }, { status: 'rejected' }],
     });
     expect(io.write).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('quota actions with quotas off', () => {
+  const input = {
+    action: 'set_cpu' as const,
+    project: 'team-a',
+    value: 4,
+  };
+
+  it.each(['set_cpu', 'set_memory', 'set_storage'] as const)(
+    'refuses %s without reading anything',
+    async action => {
+      const { io } = fixture();
+      await expect(
+        new ActionManager().prepare(io, { ...input, action }),
+      ).rejects.toThrow('quota_disabled');
+      expect(io.get).not.toHaveBeenCalled();
+    },
+  );
+
+  it('refuses a card prepared while quotas were on', async () => {
+    const { io } = fixture();
+    jest.mocked(io.get).mockResolvedValue({
+      project: 'team-a',
+      quotas: [
+        {
+          location: 'site-a',
+          limits: { cpuCores: 2, memoryGib: 2, storageGib: 2 },
+        },
+      ],
+    });
+    const tickets = new MemoryTicketStore();
+    const preview = await new ActionManager(undefined, tickets, true).prepare(
+      io,
+      input,
+    );
+    await expect(
+      new ActionManager(undefined, tickets).confirm(
+        io,
+        preview.challengeId,
+        {},
+      ),
+    ).rejects.toThrow('quota_disabled');
+    expect(io.write).not.toHaveBeenCalled();
   });
 });

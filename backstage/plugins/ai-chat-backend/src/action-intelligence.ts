@@ -700,7 +700,11 @@ export class ActionManager {
   constructor(
     private readonly now = () => Date.now(),
     private readonly tickets: TicketStore = new MemoryTicketStore(),
+    private readonly quotaEnabled = false,
   ) {}
+  private allow(kind: ActionKind) {
+    if (quotaAction(kind) && !this.quotaEnabled) fail('quota_disabled');
+  }
   async clear(principal: string, session: string) {
     await this.tickets.clearSession(principal, session);
   }
@@ -710,6 +714,7 @@ export class ActionManager {
   async prepare(io: ActionIO, raw: ActionInput): Promise<ActionPreview> {
     await this.tickets.prune(this.now());
     const input = validated(raw);
+    this.allow(input.action);
     const p = await build(io, input);
     await this.clear(io.principal, io.sessionId);
     // Per user, so one person cannot use up a shared cap and block everyone
@@ -754,6 +759,8 @@ export class ActionManager {
     const t = await this.tickets.get(id);
     if (!t || t.owner !== io.principal || t.session !== io.sessionId)
       fail('action_unavailable');
+    // A stored ticket can outlive the restart that switched quotas off.
+    this.allow(t.prepared.input.action);
     // Validation does not consume on correctable input error. Once valid,
     // consume before any write; only the caller whose delete removed the row
     // goes on, so two clicks (or two replicas) never both run it, and network

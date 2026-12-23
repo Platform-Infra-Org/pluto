@@ -452,16 +452,21 @@ function operatorCard(
             )
           : ['לא זמין'],
       },
-      {
-        label: 'מכסות',
-        details: d.quota
-          ? [
-              'רשומות: ' + fmt(q.matched),
-              'קרובות למכסה או מעבר לה: ' + fmt(rec(q.summary).nearOrFull),
-              'מדידות חסרות: ' + fmt(rec(q.summary).missing),
-            ]
-          : ['לא זמין'],
-      },
+      ...(d.quota === undefined
+        ? []
+        : [
+            {
+              label: 'מכסות',
+              details: d.quota
+                ? [
+                    'רשומות: ' + fmt(q.matched),
+                    'קרובות למכסה או מעבר לה: ' +
+                      fmt(rec(q.summary).nearOrFull),
+                    'מדידות חסרות: ' + fmt(rec(q.summary).missing),
+                  ]
+                : ['לא זמין'],
+            },
+          ]),
     ];
     return {
       ...base,
@@ -478,7 +483,11 @@ function operatorCard(
         },
       ],
       rows,
-      note: 'כל מקור נבדק בנפרד; היעדר נתון אינו אפס. מכסות אינן מדידה חיה. אפשר לבקש פירוט מכסות בנפרד.',
+      note:
+        'כל מקור נבדק בנפרד; היעדר נתון אינו אפס.' +
+        (d.quota === undefined
+          ? ''
+          : ' מכסות אינן מדידה חיה. אפשר לבקש פירוט מכסות בנפרד.'),
       href: '/catalog',
     };
   }

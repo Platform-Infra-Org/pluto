@@ -115,7 +115,10 @@ export const aiChatPlugin = createBackendPlugin({
       }) {
         // The chat's read-only tools, also published to outside MCP clients
         // through Backstage's MCP server. See tools/actions.ts.
+        const quotaEnabled =
+          config.getOptionalBoolean('platform.quota.enabled') ?? false;
         registerToolActions({
+          quotaEnabled,
           actionsRegistry,
           auth,
           discovery,
@@ -140,7 +143,7 @@ export const aiChatPlugin = createBackendPlugin({
             50,
         );
         const tickets = await createDbTicketStore(db);
-        const actions = new ActionManager(undefined, tickets);
+        const actions = new ActionManager(undefined, tickets, quotaEnabled);
         // Saved conversations are kept this many days after they were last
         // used. A scheduled task is cluster-wide: one replica runs each pass.
         const retentionDays =
@@ -321,6 +324,7 @@ export const aiChatPlugin = createBackendPlugin({
           const mcp = permissionScopedMcp(
             toolClient({ credentials, mayReadTemplate }),
             mayReadTemplate,
+            quotaEnabled,
           );
           return {
             principal,
@@ -622,6 +626,7 @@ export const aiChatPlugin = createBackendPlugin({
                 config,
                 state: session.state,
                 userMessage: message,
+                quotaEnabled,
                 onTool: name => {
                   if (name.startsWith('agent_degraded_'))
                     logger.warn('AI response degraded: ' + name);
@@ -728,6 +733,7 @@ export const aiChatPlugin = createBackendPlugin({
                 config,
                 state: session.state,
                 userMessage: message,
+                quotaEnabled,
                 operationalIO: actionIO(ctx, ''),
                 prepareAction: input =>
                   actions.prepare(actionIO(ctx, session!.id), input),
@@ -831,6 +837,7 @@ export const aiChatPlugin = createBackendPlugin({
               config,
               state: session.state,
               userMessage: message,
+              quotaEnabled,
               operationalIO: actionIO(ctx, ''),
               prepareAction: input => actions.prepare(actionIO(ctx, id), input),
               onTool: name => {

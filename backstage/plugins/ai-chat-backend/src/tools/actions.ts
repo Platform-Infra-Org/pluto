@@ -97,10 +97,13 @@ const operatorPage = (z: Zod) => ({
 });
 const empty = (z: Zod) => z.object({});
 
+export const QUOTA_TOOLS = ['list_quota_projects', 'get_quota_summary'];
+
 export function toolDefinitions(opts: {
   diagnosticsDeepRead: boolean;
+  quotaEnabled: boolean;
 }): Tool[] {
-  return [
+  const tools: Tool[] = [
     {
       name: 'discover_templates',
       title: 'Discover templates',
@@ -241,14 +244,15 @@ export function toolDefinitions(opts: {
     {
       name: 'get_team_overview',
       title: 'Get team overview',
-      description:
-        'READ ONLY. Verified group, visible members/resources/requests and project quota when authorized; each partial source is marked unavailable.',
+      description: opts.quotaEnabled
+        ? 'READ ONLY. Verified group, visible members/resources/requests and project quota when authorized; each partial source is marked unavailable.'
+        : 'READ ONLY. Verified group, visible members/resources/requests; each partial source is marked unavailable.',
       input: z =>
         z.object({
           groupRef: z.string().max(190),
           scope: z.enum(['visible', 'admin']).optional(),
         }),
-      run: getTeamOverview,
+      run: (c, i) => getTeamOverview(c, i, opts),
     },
     {
       name: 'list_my_requests',
@@ -326,6 +330,9 @@ export function toolDefinitions(opts: {
       run: (c, i) => getResourceSummary(c, i.resourceRef),
     },
   ];
+  return opts.quotaEnabled
+    ? tools
+    : tools.filter(t => !QUOTA_TOOLS.includes(t.name));
 }
 
 export function registerToolActions(opts: {
@@ -335,6 +342,7 @@ export function registerToolActions(opts: {
   userInfo: UserInfoService;
   proxyAllowlist: string[];
   diagnosticsDeepRead: boolean;
+  quotaEnabled: boolean;
 }) {
   const { actionsRegistry, auth, discovery, userInfo, proxyAllowlist } = opts;
   const clientFor = (credentials: BackstageCredentials) =>
