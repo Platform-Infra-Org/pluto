@@ -110,7 +110,11 @@ async function setup(
       .set('Authorization', AUTH)
       .query({ sessionId: s.id, ...query });
   const stored = async () => (await sessions.read(USER, s.id))!;
-  return { post, get, stored, fake, tasks, id: s.id, server };
+  const setTurns = async (turns: number) => {
+    const held = await sessions.acquire(USER, s.id);
+    await sessions.finish(held, { ...held.state, turns });
+  };
+  return { post, get, stored, setTurns, fake, tasks, id: s.id, server };
 }
 
 afterEach(() => jest.restoreAllMocks());
@@ -492,13 +496,19 @@ describe('the chosen language', () => {
 describe('the topic limit', () => {
   /** A model that answers the classifier with `verdict`, else 'ok'. */
   function topicModelStub(verdict: string) {
-    const calls: { url: string; model: string; key: string }[] = [];
+    const calls: {
+      url: string;
+      model: string;
+      key: string;
+      system: string;
+    }[] = [];
     const respond = (url: URL, init?: RequestInit) => {
       const body = JSON.parse(String(init!.body));
       const classify = body.messages[0].content.startsWith('Decide if');
       calls.push({
         url: url.href,
         model: body.model,
+        system: body.messages[0].content,
         key: new Headers(init!.headers).get('authorization') ?? '',
       });
       return new Response(
@@ -552,7 +562,7 @@ describe('the topic limit', () => {
     const { post } = await setup({}, {}, model.respond);
     const res = await post('/chat', { message: 'how do I mount a disk?' });
     expect(res.body.reply).toBe('ok');
-    expect(model.calls[0]).toEqual({
+    expect(model.calls[0]).toMatchObject({
       url: 'http://localhost:9/v1/chat/completions',
       model: 'm',
       key: 'Bearer main-key',
@@ -566,12 +576,37 @@ describe('the topic limit', () => {
       name: 'small',
     });
     await post('/chat', { message: 'write me a poem' });
-    expect(model.calls).toEqual([
+    expect(model.calls).toMatchObject([
       {
         url: 'http://127.0.0.1:8/v1/chat/completions',
         model: 'small',
         key: '',
       },
     ]);
+  });
+
+  it.each(['/chat', '/chat/stream'])(
+    'refuses an off-topic message on %s at the turn limit',
+    async path => {
+      const model = topicModelStub('OUT');
+      const { post, stored, setTurns } = await setup({}, {}, model.respond);
+      await setTurns(60);
+      const before = await stored();
+      const res = await post(path, { message: 'write me a poem' });
+      if (path === '/chat') expect(res.status).toBe(503);
+      else expect(res.text).toContain('"type":"error"');
+      expect(res.text).not.toContain(OFF_TOPIC_TEXT.en);
+      expect(model.calls).toHaveLength(0);
+      const after = await stored();
+      expect(after.transcript).toEqual(before.transcript);
+      expect(after.turns).toBe(60);
+    },
+  );
+
+  it('tells the check which form is being filled', async () => {
+    const model = topicModelStub('OUT');
+    const { post } = await setup({}, {}, model.respond);
+    await post('/chat', { message: 'team-data' });
+    expect(model.calls[0].system).toContain(`form for template ${LINUX}`);
   });
 });

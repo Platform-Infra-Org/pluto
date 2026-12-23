@@ -22,7 +22,7 @@ import { createOptionCache } from './fields/optionCache';
 import { routeSelfServiceIntent } from './self-service-chat';
 import { type ProgressKey, progressText } from './progressText';
 import { type ModelConfig, withTurn } from './agent';
-import { runSmartAgentTurn } from './smart-agent';
+import { MAX_TURNS, runSmartAgentTurn } from './smart-agent';
 import { checkTopic, OFF_TOPIC_TEXT } from './topicCheck';
 import { ensureConversationTable, Session, Sessions } from './sessions';
 import { overview, track, simulate } from './operations';
@@ -419,6 +419,8 @@ export const aiChatPlugin = createBackendPlugin({
           message: string,
           language: Language,
         ) {
+          // At the limit the agent refuses every message alike.
+          if (state.turns >= MAX_TURNS) return undefined;
           const verdict = await checkTopic({
             message,
             recent: (state.transcript ?? [])
@@ -426,6 +428,7 @@ export const aiChatPlugin = createBackendPlugin({
               .map(t => t.content),
             draftTemplate: state.draft?.templateRef,
             model: topicConfig!,
+            warn: line => logger.warn(line),
           });
           if (verdict === 'in') return undefined;
           const draft = await shownDraft(ctx, state.draft, language);

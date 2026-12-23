@@ -12,6 +12,14 @@ Answer with exactly one word: IN or OUT.`;
 /** Masked as for the main model; throws on anything that looks like a secret. */
 const safe = (text: string) => maskQuestion(text).question.slice(0, 500);
 
+let warnedAt = 0;
+/** At most one a minute per process; never anything the user or provider wrote. */
+function failed(warn: ((line: string) => void) | undefined, what: string) {
+  if (!warn || Date.now() - warnedAt < 60_000) return;
+  warnedAt = Date.now();
+  warn(`AI topic check failed, message let through: ${what}`);
+}
+
 export async function checkTopic({
   message,
   recent,
@@ -19,6 +27,7 @@ export async function checkTopic({
   model,
   fetchImpl = fetch,
   timeoutMs = 3000,
+  warn,
 }: {
   message: string;
   /** Earlier user messages; the last two are sent. */
@@ -28,10 +37,18 @@ export async function checkTopic({
   model: ModelConfig;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
+  warn?: (line: string) => void;
 }): Promise<'in' | 'out'> {
+  let earlier: string[];
+  let question: string;
+  try {
+    earlier = recent.slice(-2).map(safe);
+    question = safe(message);
+  } catch {
+    return 'in'; // a credential: not sent, and the agent refuses it
+  }
   try {
     endpoint(model);
-    const earlier = recent.slice(-2).map(safe);
     const { content } = await completion(
       model,
       [
@@ -48,17 +65,26 @@ export async function checkTopic({
           content:
             (earlier.length
               ? `Earlier messages, for context only:\n${earlier.join('\n')}\n\n`
-              : '') + `Message to decide on:\n${safe(message)}`,
+              : '') + `Message to decide on:\n${question}`,
         },
       ],
       [],
       fetchImpl,
       timeoutMs,
       false,
+      undefined,
+      // Room for a model that thinks first, not for an essay.
+      { maxTokens: 400, temperature: 0 },
     );
-    return /^\W*OUT\b/i.test(content) ? 'out' : 'in';
-  } catch {
+    const verdict = content
+      .replace(/<think>[\s\S]*?<\/think>/gi, '')
+      .replace(/^\W*answer\s*:/i, '');
+    if (!verdict.trim()) failed(warn, 'EmptyVerdict');
+    return /^\W*OUT\b/i.test(verdict) ? 'out' : 'in';
+  } catch (e) {
     // ponytail: fails open — the system-prompt rule is the second layer
+    const { name, status } = e as { name?: string; status?: number };
+    failed(warn, `${name ?? 'Error'}${status ? ` HTTP ${status}` : ''}`);
     return 'in';
   }
 }

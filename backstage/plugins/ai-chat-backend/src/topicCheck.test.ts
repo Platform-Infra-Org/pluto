@@ -90,3 +90,53 @@ describe('checkTopic', () => {
     expect(OFF_TOPIC_TEXT.he).toMatch(/[\u0590-\u05FF]/);
   });
 });
+
+describe('checkTopic, round 2', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('asks for a short, deterministic answer', async () => {
+    const f = says('IN');
+    await check(f);
+    expect(JSON.parse(String(f.mock.calls[0][1]!.body))).toMatchObject({
+      max_tokens: 400,
+      temperature: 0,
+    });
+  });
+
+  it.each(['<think>maybe IN</think>\nOUT', 'Answer: OUT'])(
+    'reads %j as out',
+    async answer => {
+      expect(await check(says(answer))).toBe('out');
+    },
+  );
+
+  it('warns at most once a minute, with no content', async () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1e13);
+    const warn = jest.fn();
+    const denied = async () =>
+      new Response('secret provider detail', { status: 401 });
+    const extra = {
+      warn,
+      message: 'write me a poem',
+      model: { ...model, apiKey: 'the-key' },
+    };
+    expect(await check(denied, extra)).toBe('in');
+    now.mockReturnValue(1e13 + 59_000);
+    await check(denied, extra);
+    expect(warn.mock.calls).toEqual([
+      ['AI topic check failed, message let through: Error HTTP 401'],
+    ]);
+    now.mockReturnValue(1e13 + 61_000);
+    await check(says(''), extra);
+    expect(warn).toHaveBeenLastCalledWith(
+      'AI topic check failed, message let through: EmptyVerdict',
+    );
+  });
+
+  it('does not warn when it holds back a credential', async () => {
+    jest.spyOn(Date, 'now').mockReturnValue(2e13);
+    const warn = jest.fn();
+    await check(says('OUT'), { warn, message: 'password: hunter2' });
+    expect(warn).not.toHaveBeenCalled();
+  });
+});

@@ -396,7 +396,7 @@ const ACTION_NAME = 'prepare_platform_action';
 const READ_DRAFT_NAME = 'get_current_draft';
 const ASK_NAME = 'ask_for_fields';
 const MAX_ASK_FIELDS = 6;
-const MAX_TURNS = 60;
+export const MAX_TURNS = 60;
 const QUOTA_ACTIONS: ActionKind[] = ['set_cpu', 'set_memory', 'set_storage'];
 const systemPrompt = (quotaEnabled: boolean, language: Language) =>
   `You are Platform Assistant, a helpful Backstage colleague. Answer in ${
@@ -1590,6 +1590,7 @@ export async function completion(
   timeoutMs: number,
   finalOnly: boolean,
   onModelProgress?: () => void,
+  limits: { maxTokens?: number; temperature?: number } = {},
 ): Promise<ReturnType<typeof parseReply>> {
   const start = Date.now();
   const finalMessages = () => {
@@ -1631,9 +1632,9 @@ export async function completion(
       model: config.model,
       messages: providerMessages(finalOnly ? finalMessages() : messages),
       ...(!finalOnly && tools.length ? { tools, tool_choice: 'auto' } : {}),
-      temperature: 0.3,
+      temperature: limits.temperature ?? 0.3,
       stream: !!onModelProgress,
-      max_tokens: finalOnly ? 4096 : 3072,
+      max_tokens: limits.maxTokens ?? (finalOnly ? 4096 : 3072),
     }),
     signal: AbortSignal.timeout(timeoutMs),
   });
@@ -1646,6 +1647,8 @@ export async function completion(
       fetchImpl,
       Math.max(1, timeoutMs - (Date.now() - start)),
       finalOnly,
+      undefined,
+      limits,
     );
   }
   if (!response.ok) {
