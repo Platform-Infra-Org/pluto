@@ -1,4 +1,5 @@
 import { applyScheme, SCHEMES } from './SchemeRoot';
+import { PLUTO_ICON_SRC } from './PlutoMark';
 
 /**
  * The icon links Backstage's own packages/app/public/index.html declares,
@@ -117,7 +118,7 @@ describe('generated tab icon', () => {
 
   it('uses the sculpted artwork with the same luminosity blend as the UI', () => {
     applyScheme('foudre');
-    expect(drawnSources).toEqual(['/branding/sculpted-pluto.png']);
+    expect(drawnSources).toEqual([PLUTO_ICON_SRC]);
     expect(blends).toEqual(['luminosity']);
   });
 

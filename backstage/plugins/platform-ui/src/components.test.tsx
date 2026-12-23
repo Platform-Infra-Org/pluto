@@ -21,7 +21,7 @@ describe('PlatformMark', () => {
   it('draws the Pluto icon when no mark is configured', () => {
     const { container } = renderMark({});
     const img = container.querySelector('img.sc-pluto-icon');
-    expect(img).toHaveAttribute('src', '/branding/sculpted-pluto.png');
+    expect(img?.getAttribute('src')).toMatch(/^data:image\/png;base64,/);
     expect(img).toHaveAttribute('alt', '');
     expect(img).toHaveAttribute('aria-hidden', 'true');
   });

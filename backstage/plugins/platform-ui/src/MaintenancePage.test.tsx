@@ -52,7 +52,7 @@ describe('MaintenancePage', () => {
   it('shows the shared theme-aware Pluto artwork', () => {
     const { container } = render(<MaintenancePage />);
     const img = container.querySelector('img.sc-pluto-disc.sc-pluto-icon');
-    expect(img).toHaveAttribute('src', '/branding/sculpted-pluto.png');
+    expect(img?.getAttribute('src')).toMatch(/^data:image\/png;base64,/);
   });
 
   it('carries no colour of its own', () => {

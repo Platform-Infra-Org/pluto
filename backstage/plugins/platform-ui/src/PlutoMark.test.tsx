@@ -3,10 +3,11 @@ import { render } from '@testing-library/react';
 import { PLUTO_ICON_SRC, PlutoMark } from './PlutoMark';
 
 describe('PlutoMark', () => {
-  it('uses the locally served sculpted artwork and the shared theme class', () => {
+  it('embeds the sculpted artwork and uses the shared theme class', () => {
     const { container } = render(<PlutoMark />);
     const img = container.querySelector('img.sc-pluto-disc.sc-pluto-icon');
     expect(img).toHaveAttribute('src', PLUTO_ICON_SRC);
+    expect(PLUTO_ICON_SRC).toMatch(/^data:image\/png;base64,/);
   });
 
   it('carries no colour of its own', () => {
@@ -18,9 +19,7 @@ describe('PlutoMark', () => {
   });
 
   it('is announced where it illustrates, and silent where it decorates', () => {
-    // On the maintenance page it is the illustration for the message beside
-    // it; in the home page's spare cell it says nothing a screen reader
-    // needs, and an "image: Pluto" announcement there is pure noise.
+    // Keep the larger brand illustration accessible when it has meaning.
     const named = render(<PlutoMark />).container.querySelector('img');
     expect(named).toHaveAttribute('alt', 'Pluto');
     expect(named).not.toHaveAttribute('aria-hidden');

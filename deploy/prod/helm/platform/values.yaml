@@ -192,6 +192,7 @@ platform:
       - standingRequests
       - pendingApprovals
       - favouriteTemplates
+      - pluto
     maxItems: 8
   # Existing Grafana dashboard, embedded on /dashboard and on request pages
   # (scoped to that request's own time window). Empty by default — with no

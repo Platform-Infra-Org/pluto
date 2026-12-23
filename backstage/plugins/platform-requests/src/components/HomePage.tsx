@@ -13,7 +13,7 @@ import { Request, isTerminal } from '@internal/plugin-platform-common';
 import {
   Page,
   Card,
-  PlutoMark,
+  PlutoHomeIllustration,
   PixelStar,
   usePlutoLanguage,
   usePlatformDataRevision,
@@ -490,7 +490,7 @@ function PendingApprovals({
 function PlutoBlock() {
   return (
     <div className="sc-pluto-block">
-      <PlutoMark decorative />
+      <PlutoHomeIllustration />
     </div>
   );
 }
