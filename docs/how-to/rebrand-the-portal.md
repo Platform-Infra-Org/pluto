@@ -21,10 +21,9 @@ app:
 That's it. The mark appears in the sidebar header, on the sign-in card, and —
 composited over the accent colour — as the browser tab icon.
 
-This repo ships one: `/branding/trident.svg`, Poseidon's trident, wired up in
-`app-config.yaml`. It's a useful worked example — white fill, transparent
+This repo ships an optional example: `/branding/trident.svg`, Poseidon's trident. It's a useful worked example — white fill, transparent
 background, `width`/`height` on the root, heavy strokes so it survives 16px.
-Remove the key and you fall back to the built-in app icon: Pluto with Hades' bident.
+Remove the key to use the built-in sculpted Pluto artwork. Its luminance is preserved while the selected palette supplies its hue.
 
 ## What the tile does to your logo
 
@@ -52,7 +51,7 @@ mark can be anything from Ancient Greek's deep terracotta through Rimefast's
 orpiment yellow to Nightshade's witch green.
 
 - A **white or light monochrome** logo reads well against all of them. This is
-  what the built-in glyph does, and what most portal logos already are.
+  the approach most portal logos use.
 - A **mid-tone colour** logo is a gamble — an amber mark nearly disappears on
   the yellow-accented modes, and a navy mark goes muddy on the blue ones.
 - If the brand colours are non-negotiable and clash, set `favicon` explicitly and
@@ -66,7 +65,7 @@ seconds, and the picker's tray shows the whole shelf at once.
 The tab icon is **generated**, always: a 64×64 rounded tile in the picked accent
 colour with the logo drawn on it, redrawn every time the user changes swatch, so
 the tab matches the sidebar. With no config at all that logo is the built-in
-Pluto icon (the planet with Hades' bident, the bident in the picked colour); set
+sculpted Pluto icon (tinted by the picked colour); set
 `branding.mark` and it becomes your logo instead.
 
 To pin a fixed icon and opt out of the theming:
@@ -181,7 +180,7 @@ to mush there. Simple marks win.
 
 | | Where |
 |---|---|
-| The built-in app icon (fallback when `branding.mark` is unset) | `backstage/plugins/platform-ui/src/PlutoMark.tsx` → `PlutoIcon` (the photo in `plutoPhoto.ts`, the bident in `BIDENT_PATH`) |
+| The built-in app icon (fallback when `branding.mark` is unset) | `backstage/plugins/platform-ui/src/PlutoMark.tsx` → `PlutoIcon` (the local image at `packages/app/public/branding/sculpted-pluto.png`) |
 | Tile size, radius, and the accent gradient | `platform-ui/src/styles.ts` (`.sc-nav-mark`, `.sc-login-mark`) |
 | The colour palette itself | `platform-ui/src/SchemeRoot.tsx` → `SCHEMES` |
 | Tab icon generation | `platform-ui/src/SchemeRoot.tsx` → `updateFavicon` |
