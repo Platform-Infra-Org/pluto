@@ -42,15 +42,31 @@ export type AskField = {
   waitingFor?: string[];
 };
 export type FieldAsk = { templateRef: string; fields: AskField[] };
-/** The parts of the server's draft the mini form reads. */
+export type DraftFieldView = {
+  path: string;
+  page: number;
+  title: string;
+  kind: FieldKind;
+  state: FieldState;
+  value?: unknown;
+  reason?: string;
+  waitingFor?: string[];
+};
 export type RequestDraft = {
   templateRef: string;
+  title: string;
   values: Record<string, unknown>;
-  fields: {
-    path: string;
-    title: string;
-    state: FieldState;
-    reason?: string;
-    waitingFor?: string[];
-  }[];
+  pages: { index: number; title: string; filled: number; total: number }[];
+  fields: DraftFieldView[];
+  readyForReview: boolean;
+  needsBrowserSubmit: boolean;
+  firstIncompletePage: number | null;
+  notes: string[];
+  checkedAt: string;
+};
+export type DraftReview = { fingerprint: string; confirmedAt: string };
+export type SubmissionReceipt = {
+  taskId: string;
+  templateRef: string;
+  submittedAt: string;
 };

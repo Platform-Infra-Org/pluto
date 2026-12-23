@@ -11,6 +11,7 @@ import type {
   Choice,
   ChoiceResult,
   FieldAsk,
+  FieldKind,
   RequestDraft,
 } from './types';
 
@@ -24,6 +25,15 @@ const isSet = (v: unknown) =>
 const same = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
 
+/** What a control holds, in the shape the draft saves. */
+export const asSaved = (kind: FieldKind, v: unknown) =>
+  // Not a number: sent as typed, so the server can say why.
+  kind === 'number' && Number.isFinite(Number(v)) ? Number(v) : v;
+
+/** Secrets, files and nested objects have no control in the chat. */
+export const formOnly = (kind: FieldKind) =>
+  ['secret', 'file', 'object'].includes(kind);
+
 /** One field's real control. Reused by the draft checklist. */
 export function FieldControl({
   field,
@@ -34,7 +44,16 @@ export function FieldControl({
   disabled,
   onChange,
 }: {
-  field: AskField;
+  field: Pick<
+    AskField,
+    | 'path'
+    | 'title'
+    | 'kind'
+    | 'required'
+    | 'choices'
+    | 'hasChoices'
+    | 'truncated'
+  >;
   sessionId: string;
   value: unknown;
   /** Parent values not saved in the draft yet; '' means cleared. */
@@ -42,7 +61,8 @@ export function FieldControl({
   /** Titles of the parents still to choose. */
   blockedBy: string[];
   disabled?: boolean;
-  onChange: (value: unknown) => void;
+  /** `label` is the picked choice's, when there is one. */
+  onChange: (value: unknown, label?: string) => void;
 }) {
   const { copy } = useAiLanguage();
   const discovery = useApi(discoveryApiRef),
@@ -148,13 +168,19 @@ export function FieldControl({
               type="checkbox"
               checked={picked.some(v => same(v, c.value))}
               disabled={off}
-              onChange={e =>
+              onChange={e => {
+                const next = e.target.checked
+                  ? [...picked, c.value]
+                  : picked.filter(v => !same(v, c.value));
                 onChange(
-                  e.target.checked
-                    ? [...picked, c.value]
-                    : picked.filter(v => !same(v, c.value)),
-                )
-              }
+                  next,
+                  next
+                    .map(
+                      v => choices.find(o => same(o.value, v))?.label ?? `${v}`,
+                    )
+                    .join(', '),
+                );
+              }}
             />
             <bdi dir="auto">{c.label}</bdi>
           </label>
@@ -175,7 +201,9 @@ export function FieldControl({
         inputId={id}
         value={isSet(value) ? JSON.stringify(value) : ''}
         disabled={off}
-        onChange={v => onChange(JSON.parse(v))}
+        onChange={v =>
+          onChange(JSON.parse(v), options.find(o => o.value === v)?.label)
+        }
       />
     );
   } else
@@ -227,7 +255,7 @@ export function FieldAskForm({
   draft?: RequestDraft;
   disabled?: boolean;
   onDraft: (draft: RequestDraft) => void;
-  onOpenForm: () => void;
+  onOpenForm: (path?: string) => void;
 }) {
   const { copy } = useAiLanguage();
   const discovery = useApi(discoveryApiRef),
@@ -241,8 +269,7 @@ export function FieldAskForm({
   const stateOf = (f: AskField) =>
     f.state === 'needs-form' ? f.state : viewOf(f.path)?.state ?? f.state;
   const needsForm = (f: AskField) =>
-    stateOf(f) === 'needs-form' ||
-    ['secret', 'file', 'object'].includes(f.kind);
+    stateOf(f) === 'needs-form' || formOnly(f.kind);
   const titleOf = (path: string) =>
     ask.fields.find(f => f.path === path)?.title ?? viewOf(path)?.title ?? path;
 
@@ -288,9 +315,7 @@ export function FieldAskForm({
       }
       const v = local[f.path];
       if (v === '') continue;
-      // Not a number: sent as typed, so the server can say why.
-      values[f.path] =
-        f.kind === 'number' && Number.isFinite(Number(v)) ? Number(v) : v;
+      values[f.path] = asSaved(f.kind, v);
     }
     if (!Object.keys(values).length) return;
     setBusy(true);
@@ -350,8 +375,7 @@ export function FieldAskForm({
                   type="button"
                   variant="outline"
                   size="sm"
-                  // ponytail: opens the draft panel; Task 13 scrolls to the field in the real form
-                  onClick={onOpenForm}
+                  onClick={() => onOpenForm(f.path)}
                 >
                   {copy('Fill this in the full form', 'מילוי בטופס המלא')}
                 </Button>

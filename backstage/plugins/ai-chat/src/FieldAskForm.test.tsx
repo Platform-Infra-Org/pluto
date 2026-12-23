@@ -40,10 +40,19 @@ const network = field('network', {
   waitingFor: ['space'],
 });
 
-const draft = (fields: RequestDraft['fields'] = []): RequestDraft => ({
+const draft = (
+  fields: Partial<RequestDraft['fields'][number]>[] = [],
+): RequestDraft => ({
   templateRef: 'template:default/linux-machine',
+  title: 'Linux machine',
   values: {},
-  fields,
+  pages: [],
+  fields: fields as RequestDraft['fields'],
+  readyForReview: false,
+  needsBrowserSubmit: false,
+  firstIncompletePage: null,
+  notes: [],
+  checkedAt: '',
 });
 
 function setup(

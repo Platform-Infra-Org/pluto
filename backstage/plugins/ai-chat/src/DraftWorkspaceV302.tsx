@@ -1,20 +1,13 @@
 import { useAiLanguage } from './language';
 import { useEffect, useRef, useState } from 'react';
 import { RequestTracker, type OperationRequest } from './OperationsV300';
-type Scalar = string | number | boolean;
-type Field = {
-  path: string;
-  title: string;
-  type: string;
-  required: boolean;
-  uiField?: string;
-  dependsOn?: string[];
-  enum?: Scalar[];
-  state: string;
-};
-type Draft = { templateRef: string; title: string; readyForReview: boolean };
-type Review = { fingerprint: string; confirmedAt: string };
-type Receipt = { taskId: string; templateRef: string; submittedAt: string };
+import { asSaved, FieldControl, formOnly } from './FieldAskForm';
+import type {
+  DraftFieldView,
+  DraftReview,
+  RequestDraft,
+  SubmissionReceipt as Receipt,
+} from './types';
 type Preview = {
   confirmationToken: string;
   expiresInSeconds: number;
@@ -25,35 +18,29 @@ type Preview = {
     values: Record<string, unknown>;
   };
 };
-type Data = Draft & {
-  fields: Field[];
-  values: Record<string, Scalar>;
-  issues: string[];
-  missingFields: string[];
-  checkedAt?: string;
-};
-type Option = { value: Scalar; label: string };
 const object = (v: unknown): Record<string, unknown> =>
   v && typeof v === 'object' && !Array.isArray(v)
     ? (v as Record<string, unknown>)
     : {};
-const scalar = (v: unknown): v is Scalar =>
-  typeof v === 'string' ||
-  typeof v === 'boolean' ||
-  (typeof v === 'number' && Number.isFinite(v));
 const own = (o: object, k: string) =>
   Object.prototype.hasOwnProperty.call(o, k);
-const display = (v: Scalar, copy: (en: string, he: string) => string) =>
-  typeof v === 'boolean'
-    ? v
-      ? copy('Yes', 'כן')
-      : copy('No', 'לא')
-    : String(v);
-const formLink = (ref: string) =>
+const isSet = (v: unknown) =>
+  v !== undefined && v !== '' && !(Array.isArray(v) && !v.length);
+export const formLink = (ref: string) =>
   /^template:[a-z0-9._-]+\/[a-z0-9._-]+$/i.test(ref) && !ref.includes('..')
     ? '/create/templates/' + ref.slice(9)
     : '/create';
-export function matchesPreview(draft: Data, preview: Preview): boolean {
+/** JSON with sorted keys: equal values give equal strings. */
+const canonical = (v: unknown): string => {
+  if (Array.isArray(v)) return `[${v.map(canonical).join(',')}]`;
+  if (!v || typeof v !== 'object') return JSON.stringify(v) ?? 'undefined';
+  return `{${Object.keys(v)
+    .sort()
+    .map(k => `${JSON.stringify(k)}:${canonical(object(v)[k])}`)
+    .join(',')}}`;
+};
+/** The server previews exactly the draft's values, nested by dotted path. */
+export function matchesPreview(draft: RequestDraft, preview: Preview): boolean {
   if (
     !preview?.summary ||
     preview.summary.templateRef !== draft.templateRef ||
@@ -61,41 +48,16 @@ export function matchesPreview(draft: Data, preview: Preview): boolean {
     typeof preview.summary.values !== 'object'
   )
     return false;
-  const flat: Record<string, Scalar> = Object.create(null);
-  let good = true;
-  function walk(v: unknown, path: string, depth: number) {
-    if (depth > 20) {
-      good = false;
-      return;
-    }
-    if (scalar(v)) {
-      if (!path || own(flat, path)) good = false;
-      else flat[path] = v;
-      return;
-    }
-    if (!v || typeof v !== 'object' || Array.isArray(v)) {
-      good = false;
-      return;
-    }
-    for (const [k, value] of Object.entries(v)) {
-      if (
-        !/^[A-Za-z_][A-Za-z0-9_-]*$/.test(k) ||
-        ['__proto__', 'constructor', 'prototype'].includes(k)
-      ) {
-        good = false;
-        continue;
-      }
-      walk(value, path ? path + '.' + k : k, depth + 1);
-    }
+  const nested: Record<string, unknown> = Object.create(null);
+  for (const [path, value] of Object.entries(draft.values)) {
+    const keys = path.split('.');
+    const last = keys.pop()!;
+    let target = nested;
+    for (const key of keys)
+      target = (target[key] ??= Object.create(null)) as typeof nested;
+    target[last] = value;
   }
-  walk(preview.summary.values, '', 0);
-  return (
-    good &&
-    Object.keys(flat).length === Object.keys(draft.values).length &&
-    Object.entries(draft.values).every(
-      ([k, v]) => own(flat, k) && flat[k] === v,
-    )
-  );
+  return canonical(nested) === canonical(preview.summary.values);
 }
 function TaskStatus({
   request,
@@ -213,9 +175,9 @@ function TaskStatus({
     </div>
   );
 }
-export function DraftWorkspaceV302<D extends Draft, R extends Review>({
+export function DraftWorkspaceV302({
   request,
-  draft: base,
+  draft,
   review,
   sessionId,
   enabled,
@@ -224,32 +186,35 @@ export function DraftWorkspaceV302<D extends Draft, R extends Review>({
   onSubmission,
   onChange,
   onBusy,
+  onOpenForm,
 }: {
   request: OperationRequest;
-  draft: D;
-  review: R | null;
+  draft: RequestDraft;
+  review: DraftReview | null;
   sessionId?: string;
   enabled: boolean;
   disabled: boolean;
   receipt: Receipt | null;
   onSubmission: (r: Receipt) => void;
-  onChange: (draft: D, review: R | null) => void;
+  onChange: (draft: RequestDraft, review: DraftReview | null) => void;
   onBusy?: (busy: boolean) => void;
+  /** The template's real form; `review` opens it at its last step. */
+  onOpenForm: (path?: string, review?: boolean) => void;
 }) {
   const { copy } = useAiLanguage();
-  const draft = base as D & Data;
   const [editing, setEditing] = useState<string | null>(null),
-    [input, setInput] = useState(''),
-    [options, setOptions] = useState<Option[]>([]),
-    [loading, setLoading] = useState(false),
+    [local, setLocal] = useState<Record<string, unknown>>({}),
     [pending, setPending] = useState(false),
     [error, setError] = useState(''),
+    // Outlives the new draft it arrived with, unlike `error`.
+    [changed, setChanged] = useState(false),
     [preview, setPreview] = useState<Preview | null>(null),
     [expiry, setExpiry] = useState(0),
     [native, setNative] = useState(false),
     [uncertain, setUncertain] = useState(false);
   const guard = useRef(false),
-    active = useRef(true);
+    active = useRef(true),
+    labels = useRef(new Map<string, string>());
   useEffect(() => {
     active.current = true;
     return () => {
@@ -281,73 +246,23 @@ export function DraftWorkspaceV302<D extends Draft, R extends Review>({
     }, Math.max(0, expiry - Date.now()));
     return () => window.clearTimeout(timer);
   }, [preview, expiry]);
-  const field = draft.fields?.find(f => f.path === editing);
-  useEffect(() => {
-    if (!field || field.uiField !== 'DynamicSelect' || !sessionId) return;
-    let live = true;
-    setLoading(true);
-    setOptions([]);
-    const query = new URLSearchParams({ sessionId, fieldName: field.path });
-    void request('/draft/options?' + query.toString())
-      .then(v => {
-        if (!live) return;
-        const o = object(v);
-        const list = Array.isArray(o.options) ? o.options : [];
-        setOptions(
-          list.flatMap(x => {
-            const y = object(x);
-            return scalar(y.value)
-              ? [
-                  {
-                    value: y.value,
-                    label:
-                      typeof y.label === 'string' ? y.label : String(y.value),
-                  },
-                ]
-              : [];
-          }),
-        );
-        if (o.needsInput)
-          setError(
-            copy(
-              'Complete dependent fields first.',
-              'יש להשלים תחילה את השדות שבהם הבחירה תלויה.',
-            ),
-          );
-      })
-      .catch(() => {
-        if (live)
-          setError(
-            copy(
-              'Options are unavailable.',
-              'לא ניתן לטעון את האפשרויות כרגע.',
-            ),
-          );
-      })
-      .finally(() => {
-        if (live) setLoading(false);
-      });
-    return () => {
-      live = false;
-    };
-  }, [
-    editing,
-    sessionId,
-    draft.checkedAt,
-    request,
-    field?.uiField,
-    field?.path,
-  ]);
   async function run(fn: () => Promise<void>, fallback: string) {
     if (guard.current || disabled || !sessionId || uncertain) return;
     guard.current = true;
     setPending(true);
     setError('');
+    setChanged(false);
     onBusy?.(true);
     try {
       await fn();
     } catch (e) {
-      if (active.current)
+      const next = (e as { draft?: RequestDraft })?.draft;
+      if (active.current && next && (e as Error).message === 'draft_changed') {
+        // The server re-checked the draft: its states and notes say why.
+        onChange(next, null);
+        setPreview(null);
+        setChanged(true);
+      } else if (active.current)
         setError(
           e instanceof Error && e.message === 'official_form_required'
             ? copy('The original form is required.', 'נדרש הטופס המקורי.')
@@ -373,66 +288,29 @@ export function DraftWorkspaceV302<D extends Draft, R extends Review>({
     )
       throw Error('invalid_draft');
     if (active.current) {
-      onChange(next as unknown as D, expectReview ? (r as unknown as R) : null);
+      onChange(
+        next as unknown as RequestDraft,
+        expectReview ? (r as unknown as DraftReview) : null,
+      );
       setEditing(null);
       setPreview(null);
     }
   }
-  function startEdit(f: Field) {
-    setError('');
-    setPreview(null);
-    setOptions([]);
-    setLoading(f.uiField === 'DynamicSelect');
-    setInput(own(draft.values, f.path) ? String(draft.values[f.path]) : '');
-    setEditing(f.path);
-  }
-  const choiceOptions =
-    field?.uiField === 'DynamicSelect'
-      ? options
-      : field?.enum?.map(v => ({ value: v, label: display(v, copy) })) ??
-        (field?.type === 'boolean'
-          ? [
-              { value: true, label: copy('Yes', 'כן') },
-              { value: false, label: copy('No', 'לא') },
-            ]
-          : null);
-  function save(clear = false) {
-    if (!field) return;
-    let value: Scalar = input;
-    if (!clear && choiceOptions) {
-      const item = choiceOptions.find(o => String(o.value) === input);
-      if (!item) {
-        setError(copy('Choose a value from the list.', 'בחר ערך מהרשימה.'));
-        return;
-      }
-      value = item.value;
-    } else if (!clear && ['integer', 'number'].includes(field.type)) {
-      if (
-        !input.trim() ||
-        !Number.isFinite(Number(input)) ||
-        (field.type === 'integer' && !Number.isInteger(Number(input)))
-      ) {
-        setError(copy('Enter a valid number.', 'הזן מספר תקין.'));
-        return;
-      }
-      value = Number(input);
-    }
-    void run(
-      async () =>
-        applyResult(
-          await request('/draft/edit', {
-            sessionId,
-            ...(clear
-              ? { clearFields: [field.path] }
-              : { values: { [field.path]: value } }),
-          }),
-          false,
-        ),
-      copy(
-        'Could not save the field. Check its value and permissions.',
-        'לא ניתן לשמור את השדה. בדוק את הערך וההרשאות.',
-      ),
-    );
+  const forget = (path: string) => setLocal(({ [path]: _, ...rest }) => rest);
+  function save(f: DraftFieldView, value: unknown, clear = false) {
+    void run(async () => {
+      applyResult(
+        await request('/draft/edit', {
+          sessionId,
+          ...(clear
+            ? { clearFields: [f.path] }
+            : { values: { [f.path]: asSaved(f.kind, value) } }),
+          language: copy('en', 'he'),
+        }),
+        false,
+      );
+      forget(f.path);
+    }, copy('Could not save the field. Check its value and permissions.', 'לא ניתן לשמור את השדה. בדוק את הערך וההרשאות.'));
   }
   function approveReview() {
     void run(
@@ -498,6 +376,7 @@ export function DraftWorkspaceV302<D extends Draft, R extends Review>({
           window.dispatchEvent(new Event('pluto:platform-data-changed'));
         }
       } catch (e) {
+        if (e instanceof Error && e.message === 'draft_changed') throw e;
         if (active.current) {
           setPreview(null);
           if (e instanceof Error && e.message === 'submission_blocked') {
@@ -521,9 +400,12 @@ export function DraftWorkspaceV302<D extends Draft, R extends Review>({
     }, copy('Submission outcome is unavailable.', 'לא ניתן לאמת את תוצאת ההגשה.'));
   }
   const locked = disabled || pending || !!receipt || uncertain;
-  const fields = Array.isArray(draft.fields) ? draft.fields : [];
-  const facts = object(draft.values);
-  const missing = fields.filter(f => f.required && f.state !== 'filled').length;
+  // A submitted draft saved in the old shape has no pages.
+  const fields = draft.fields ?? [],
+    pages = draft.pages ?? [];
+  const missing = fields.filter(
+    f => f.state !== 'filled' && f.state !== 'optional',
+  ).length;
   const state = receipt
     ? copy('Task created', 'משימה נוצרה')
     : preview
@@ -533,8 +415,154 @@ export function DraftWorkspaceV302<D extends Draft, R extends Review>({
     : draft.readyForReview
     ? copy('Ready for review', 'מוכנה לסקירה')
     : missing
-    ? copy('Missing', 'חסרים') + missing + copy('Fields', 'שדות')
+    ? copy(`Missing fields: ${missing}`, `שדות חסרים: ${missing}`)
     : copy('Incomplete', 'דורשת השלמה');
+  const titleOf = (path: string) =>
+    fields.find(f => f.path === path)?.title ?? path;
+  const editable = !receipt && !preview && !uncertain;
+
+  function shown(f: DraftFieldView) {
+    if (f.state === 'needs-form') return '';
+    if (!isSet(f.value))
+      return f.state === 'optional'
+        ? copy('Empty (optional)', 'לא מולא (אופציונלי)')
+        : copy('Empty', 'לא מולא');
+    // Never the value of a secret or a file, not even its marker.
+    if (f.kind === 'secret' || f.kind === 'file')
+      return copy('entered', 'הוזן');
+    const label = labels.current.get(f.path + JSON.stringify(f.value));
+    if (label) return label;
+    if (typeof f.value === 'boolean')
+      return f.value ? copy('Yes', 'כן') : copy('No', 'לא');
+    if (Array.isArray(f.value)) return f.value.map(String).join(', ');
+    return typeof f.value === 'object'
+      ? copy('entered', 'הוזן')
+      : String(f.value);
+  }
+
+  function row(f: DraftFieldView) {
+    const inForm = f.state === 'needs-form' || formOnly(f.kind);
+    const open =
+      editable &&
+      !inForm &&
+      !!sessionId &&
+      (editing === f.path || f.state === 'missing' || f.state === 'waiting');
+    const value = own(local, f.path) ? local[f.path] : f.value;
+    const boolean = f.kind === 'boolean';
+    return (
+      <div key={f.path} className="pa302-field">
+        <div className="pa302-row">
+          <div className="pa302-label">
+            <bdi>{f.title}</bdi>
+          </div>
+          <span className="pa302-value" dir="auto">
+            {shown(f)}
+          </span>
+          {editable && inForm && f.state !== 'filled' && (
+            <button
+              type="button"
+              className="pa302-button pa302-edit"
+              disabled={locked}
+              aria-label={`${copy('Fill in the form', 'מילוי בטופס')} ${
+                f.title
+              }`}
+              onClick={() => onOpenForm(f.path)}
+            >
+              {copy('Fill in the form', 'מילוי בטופס')}
+            </button>
+          )}
+          {editable && !inForm && !open && (
+            <button
+              type="button"
+              className="pa302-button pa302-edit"
+              disabled={locked || !sessionId}
+              aria-label={`${copy('Edit', 'ערוך')} ${f.title}`}
+              onClick={() => {
+                forget(f.path);
+                setError('');
+                setEditing(f.path);
+              }}
+            >
+              {copy('Edit', 'ערוך')}
+            </button>
+          )}
+        </div>
+        {/* "Waiting" is said by the control itself. */}
+        {f.reason && !inForm && f.state !== 'waiting' && (
+          <p
+            className={
+              'pa302-reason' + (f.state === 'invalid' ? ' pa302-bad' : '')
+            }
+          >
+            {f.reason}
+          </p>
+        )}
+        {open && (
+          <div className="pa302-editor">
+            <FieldControl
+              // Saved values changed: a parent may have, so fetch again.
+              key={JSON.stringify(draft.values)}
+              field={{
+                path: f.path,
+                title: f.title,
+                kind: f.kind,
+                required: f.state === 'missing' || f.state === 'waiting',
+              }}
+              sessionId={sessionId!}
+              value={value}
+              parents={{}}
+              blockedBy={
+                f.state === 'waiting' ? (f.waitingFor ?? []).map(titleOf) : []
+              }
+              disabled={locked}
+              onChange={(v, label) => {
+                if (label)
+                  labels.current.set(f.path + JSON.stringify(v), label);
+                setLocal(old => ({ ...old, [f.path]: v }));
+              }}
+            />
+            <div className="pa302-actions">
+              <button
+                type="button"
+                className="pa302-button pa302-primary"
+                // An untouched required switch reads "off", and saves so.
+                disabled={
+                  locked || f.state === 'waiting' || (!boolean && !isSet(value))
+                }
+                aria-label={`${copy('Save', 'שמור')} ${f.title}`}
+                onClick={() => save(f, boolean ? value === true : value)}
+              >
+                {copy('Save', 'שמור')}
+              </button>
+              {editing === f.path && (
+                <button
+                  type="button"
+                  className="pa302-button pa302-secondary"
+                  disabled={locked}
+                  onClick={() => {
+                    forget(f.path);
+                    setEditing(null);
+                  }}
+                >
+                  {copy('Cancel', 'ביטול')}
+                </button>
+              )}
+              {f.state !== 'missing' && isSet(f.value) && (
+                <button
+                  type="button"
+                  className="pa302-button pa302-link"
+                  disabled={locked}
+                  onClick={() => save(f, undefined, true)}
+                >
+                  {copy('Clear', 'נקה')}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
   return (
     <section
       className="pa302-draft"
@@ -559,104 +587,42 @@ export function DraftWorkspaceV302<D extends Draft, R extends Review>({
         )}
       </header>
       <div className="pa302-fields">
-        {fields.map(f => (
-          <div key={f.path} className="pa302-field">
-            <div className="pa302-row">
-              <div className="pa302-label">
-                <span dir="auto">{f.title || f.path}</span>
-                {f.required && f.state !== 'filled' && (
-                  <small>{copy('Required', 'חובה')}</small>
-                )}
-              </div>
-              <span className="pa302-value" dir="auto">
-                {f.state === 'unsupported'
-                  ? copy('In the original form', 'בטופס המקורי')
-                  : own(facts, f.path) && scalar(facts[f.path])
-                  ? display(facts[f.path] as Scalar, copy)
-                  : f.required
-                  ? copy('Empty', 'לא מולא')
-                  : copy('Empty (optional)', 'לא מולא (אופציונלי)')}
-              </span>
-              {f.state !== 'unsupported' &&
-                !receipt &&
-                !preview &&
-                !uncertain && (
-                  <button
-                    className="pa302-button pa302-edit"
-                    type="button"
-                    disabled={locked}
-                    aria-label={copy('Edit', 'ערוך') + f.title}
-                    onClick={() => startEdit(f)}
-                  >
-                    {copy('Edit', 'ערוך')}
-                  </button>
-                )}
+        {pages.map(page => {
+          const rows = fields.filter(f => f.page === page.index);
+          if (!rows.length) return null;
+          return (
+            <div key={page.index} className="pa302-page">
+              <h4 dir="auto">
+                {page.title +
+                  (page.total > 0
+                    ? copy(
+                        ` · ${page.filled} of ${page.total}`,
+                        ` · ${page.filled} מתוך ${page.total}`,
+                      )
+                    : '')}
+              </h4>
+              {rows.map(row)}
             </div>
-            {editing === f.path && !receipt && (
-              <div className="pa302-editor">
-                {choiceOptions ? (
-                  <select
-                    aria-label={f.title}
-                    value={input}
-                    disabled={locked || loading}
-                    onChange={e => setInput(e.target.value)}
-                  >
-                    <option value="" disabled>
-                      {loading
-                        ? copy('Loading…', 'טוען…')
-                        : copy('Select an option', 'בחר אפשרות')}
-                    </option>
-                    {choiceOptions.map(o => (
-                      <option key={String(o.value)} value={String(o.value)}>
-                        {o.label}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <input
-                    aria-label={f.title}
-                    type={
-                      ['integer', 'number'].includes(f.type) ? 'number' : 'text'
-                    }
-                    value={input}
-                    maxLength={500}
-                    disabled={locked}
-                    onChange={e => setInput(e.target.value)}
-                  />
-                )}
-                <div className="pa302-actions">
-                  <button
-                    className="pa302-button pa302-primary"
-                    type="button"
-                    disabled={locked || loading || input === ''}
-                    onClick={() => save()}
-                  >
-                    {copy('Save', 'שמור')}
-                  </button>
-                  <button
-                    className="pa302-button pa302-secondary"
-                    type="button"
-                    disabled={locked}
-                    onClick={() => setEditing(null)}
-                  >
-                    {copy('Cancel', 'ביטול')}
-                  </button>
-                  {!f.required && own(facts, f.path) && (
-                    <button
-                      className="pa302-button pa302-link"
-                      type="button"
-                      disabled={locked}
-                      onClick={() => save(true)}
-                    >
-                      {copy('Clear', 'נקה')}
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        ))}
+          );
+        })}
       </div>
+      {draft.notes?.length > 0 && (
+        <ul className="pa302-notes">
+          {draft.notes.map(note => (
+            <li key={note} dir="auto">
+              {note}
+            </li>
+          ))}
+        </ul>
+      )}
+      {changed && (
+        <p role="alert" className="pa302-alert">
+          {copy(
+            'The draft changed since you reviewed it. Check the marked fields and review it again.',
+            'הטיוטה השתנתה מאז שבדקת אותה. בדוק את השדות המסומנים וסקור אותה שוב.',
+          )}
+        </p>
+      )}
       {error && (
         <p role="alert" className="pa302-alert">
           {error}
@@ -723,6 +689,30 @@ export function DraftWorkspaceV302<D extends Draft, R extends Review>({
                 </button>
               </div>
             </>
+          ) : draft.needsBrowserSubmit ? (
+            <>
+              <p>
+                {enabled
+                  ? copy(
+                      'Secrets and files are entered and submitted in the form, not in chat.',
+                      'סודות וקבצים מוזנים ונשלחים בטופס, לא בצ׳אט.',
+                    )
+                  : copy(
+                      'Chat submission is unavailable for this user.',
+                      'הגשה דרך הצ׳אט אינה זמינה למשתמש זה.',
+                    )}
+              </p>
+              {enabled && (
+                <button
+                  type="button"
+                  className="pa302-button pa302-primary pa302-wide"
+                  disabled={locked || !draft.readyForReview || !!editing}
+                  onClick={() => onOpenForm(undefined, true)}
+                >
+                  {copy('Review and submit in the form', 'סקירה והגשה בטופס')}
+                </button>
+              )}
+            </>
           ) : !review ? (
             <>
               <p>
@@ -772,9 +762,13 @@ export function DraftWorkspaceV302<D extends Draft, R extends Review>({
             </button>
           )}
           {!preview && !uncertain && (
-            <a className="pa302-native" href={formLink(draft.templateRef)}>
-              {copy('Open original form', 'פתח טופס מקורי')}
-            </a>
+            <button
+              type="button"
+              className="pa302-button pa302-link"
+              onClick={() => onOpenForm()}
+            >
+              {copy('Open the full form', 'פתיחת הטופס המלא')}
+            </button>
           )}
         </div>
       )}

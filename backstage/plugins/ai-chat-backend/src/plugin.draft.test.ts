@@ -141,19 +141,6 @@ describe('draft endpoints', () => {
     ).toBe(400);
   });
 
-  it('keeps /draft/options answering in its old shape', async () => {
-    const { get } = await setup({}, { space: 's1' });
-    const res = await get('/draft/options', { fieldName: 'network' });
-    expect(res.body).toEqual({
-      options: [
-        { value: 'n1', label: 'n1' },
-        { value: 'n2', label: 'n2' },
-      ],
-      needsInput: false,
-      dependsOn: ['space'],
-    });
-  });
-
   it('syncs the form: a secret mask becomes a marker, never the value', async () => {
     const { post, stored } = await setup();
     const res = await post('/draft/sync', {

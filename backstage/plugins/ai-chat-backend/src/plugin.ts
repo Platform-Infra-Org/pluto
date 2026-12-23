@@ -42,7 +42,7 @@ import {
 } from './draft';
 import { describeTemplate } from './fields/form';
 import { type ChoiceResult, handlerFor } from './fields/handlers';
-import type { FieldSpec, Language } from './fields/types';
+import type { Language } from './fields/types';
 import { BackstageClient } from './tools/backstageClient';
 import { createToolTransport } from './tools/transport';
 import { confirmDraftReview, fingerprint } from './review';
@@ -1037,13 +1037,11 @@ export const aiChatPlugin = createBackendPlugin({
         // A read, not a lease: the checklist asks for several fields at once.
         async function draftChoices(
           req: Request,
-          field: unknown,
         ): Promise<
-          | { error: number; message: string }
-          | { result: ChoiceResult; spec: FieldSpec }
+          { error: number; message: string } | { result: ChoiceResult }
         > {
           const ctx = await context(req);
-          const { sessionId, search } = req.query;
+          const { sessionId, field, search } = req.query;
           const unsaved = jsonObject(req.query.values);
           if (
             !unsaved ||
@@ -1086,7 +1084,7 @@ export const aiChatPlugin = createBackendPlugin({
             { ...access.ctx, values },
             search as string | undefined,
           );
-          return { result, spec };
+          return { result };
         }
         const choicesFailed = (res: Response, e: unknown) => {
           logger.warn(
@@ -1101,7 +1099,7 @@ export const aiChatPlugin = createBackendPlugin({
         router.get('/draft/choices', async (req, res) => {
           res.setHeader('Cache-Control', 'no-store');
           try {
-            const out = await draftChoices(req, req.query.field);
+            const out = await draftChoices(req);
             if ('error' in out)
               res.status(out.error).json({ error: out.message });
             else res.json(out.result);
@@ -1109,30 +1107,6 @@ export const aiChatPlugin = createBackendPlugin({
             choicesFailed(res, e);
           }
         });
-        // ponytail: alias until the checklist (Task 12) moves to /draft/choices
-        router.get('/draft/options', async (req, res) => {
-          res.setHeader('Cache-Control', 'no-store');
-          try {
-            const out = await draftChoices(req, req.query.fieldName);
-            if ('error' in out) {
-              res.status(out.error).json({ error: out.message });
-              return;
-            }
-            const { result, spec } = out;
-            if (result.status === 'unavailable') {
-              res.status(503).json({ error: 'Dynamic options unavailable' });
-              return;
-            }
-            res.json({
-              options: result.status === 'ok' ? result.choices : [],
-              needsInput: result.status === 'waiting',
-              dependsOn: spec.dependsOn,
-            });
-          } catch (e) {
-            choicesFailed(res, e);
-          }
-        });
-
         router.post('/draft/review', async (req, res) => {
           let session: Session | undefined;
           try {

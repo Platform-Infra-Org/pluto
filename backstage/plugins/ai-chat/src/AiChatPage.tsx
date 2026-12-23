@@ -1,5 +1,5 @@
 import { useAiLanguage } from './language';
-import { DraftWorkspaceV302 } from './DraftWorkspaceV302';
+import { DraftWorkspaceV302, formLink } from './DraftWorkspaceV302';
 import './DraftWorkspaceV302.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -14,12 +14,12 @@ import {
 } from './PlatformEvidenceCardV260';
 import { ChatMessageContent, VerifiedSource } from './ChatMessageContent';
 import { FieldAskForm } from './FieldAskForm';
-import type { FieldAsk, RequestDraft as AskDraft } from './types';
 import type {
-  RequestDraft,
   DraftReview,
+  FieldAsk,
+  RequestDraft,
   SubmissionReceipt,
-} from './DraftControls';
+} from './types';
 import { GuidedNextStep } from './GuidedNextStep';
 import { PlatformBrandTile } from './PlatformBrandTile';
 import { ChatHistory } from './ChatHistory';
@@ -137,6 +137,8 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
             },
       );
       const data = await response.json();
+      if (!response.ok && data?.error === 'draft_changed')
+        throw Object.assign(Error('draft_changed'), { draft: data.draft });
       if (!response.ok)
         throw Error(
           data?.error === 'official_form_required'
@@ -405,6 +407,12 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
     setActivePanel('chat');
     setDraft(value);
     window.requestAnimationFrame(() => composer.current?.focus());
+  };
+  // ponytail: leaves for the template's own page; Task 13 mounts the real form
+  // here, at the field or the review step.
+  const openForm = () => {
+    if (requestDraft)
+      window.location.assign(formLink(requestDraft.templateRef));
   };
   const lastAsk = messages[messages.length - 1]?.ask;
   const activeAsk =
@@ -688,14 +696,13 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
                       key={`${session.current}:${index}`}
                       ask={activeAsk}
                       sessionId={session.current}
-                      // ponytail: the panel's draft type is still the old shape; Task 12 unifies them
-                      draft={requestDraft as unknown as AskDraft}
+                      draft={requestDraft!}
                       disabled={busy}
                       onDraft={next => {
-                        setRequestDraft(next as unknown as RequestDraft);
+                        setRequestDraft(next);
                         setReview(null);
                       }}
-                      onOpenForm={() => setActivePanel('draft')}
+                      onOpenForm={openForm}
                     />
                   )}
               </div>
@@ -715,6 +722,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
           {requestDraft &&
             session.current &&
             !submission &&
+            !closed &&
             !busy &&
             !activeAsk && (
               <GuidedNextStep
@@ -722,9 +730,10 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
                 sessionId={session.current}
                 disabled={busy}
                 onOpenDraft={() => setActivePanel('draft')}
-                onChange={(next, nextReview) => {
+                onOpenForm={openForm}
+                onChange={next => {
                   setRequestDraft(next);
-                  setReview(nextReview);
+                  setReview(null);
                 }}
               />
             )}
@@ -783,6 +792,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
                   setReview(nextReview);
                 }}
                 onSubmission={setSubmission}
+                onOpenForm={openForm}
                 request={operationRequestV300}
                 enabled={submissionEnabled}
                 receipt={submission}
