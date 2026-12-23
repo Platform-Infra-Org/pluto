@@ -11,18 +11,5 @@ export function validDraftRef(ref: unknown): ref is string {
 export function draftRefAllowed(ref: unknown): ref is string {
   return validDraftRef(ref);
 }
-export function sensitiveField(
-  path: string,
-  raw: Record<string, unknown>,
-): boolean {
-  return (
-    /password|passwd|secret|token|credential|api[_-]?key|private[_-]?key|authorization/i.test(
-      path,
-    ) ||
-    raw['x-ai-sensitive'] === true ||
-    raw.writeOnly === true ||
-    raw['ui:field'] === 'PlatformSecret' ||
-    raw['ui:widget'] === 'password' ||
-    raw.format === 'password'
-  );
-}
+// One copy of the rule, shared with the embedded form in the browser.
+export { sensitiveField } from '@internal/plugin-platform-common';

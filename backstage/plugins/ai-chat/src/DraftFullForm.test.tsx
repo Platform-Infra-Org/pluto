@@ -59,6 +59,8 @@ const manifest = {
   ],
 };
 
+let mockValues: Record<string, unknown> = formValues;
+
 /** Stands in for the real form: types the secret into context, then creates. */
 function FakeWorkflow(props: any) {
   const { setSecrets } = useTemplateSecrets();
@@ -68,7 +70,7 @@ function FakeWorkflow(props: any) {
         {JSON.stringify(props.initialState)}
       </output>
       <button onClick={() => setSecrets({ password: SECRET })}>type</button>
-      <button onClick={() => props.onCreate(formValues)}>create</button>
+      <button onClick={() => props.onCreate(mockValues)}>create</button>
     </>
   );
 }
@@ -109,7 +111,11 @@ const draft = (extra: Partial<RequestDraft> = {}): RequestDraft => ({
 
 function setup(
   mode: 'edit' | 'submit',
-  { prepare = { ok: true, challenge: 'chal-1' } as unknown } = {},
+  {
+    prepare = { ok: true, challenge: 'chal-1' } as unknown,
+    schema = async (): Promise<unknown> => manifest,
+    recordStatus = 200,
+  } = {},
 ) {
   const calls: string[] = [];
   const synced = draft({ readyForReview: true });
@@ -120,13 +126,17 @@ function setup(
       return new Response(JSON.stringify({ draft: synced, review: null }));
     if (path === '/draft/browser-submit/prepare')
       return new Response(JSON.stringify(prepare));
+    if (path === '/draft/browser-submit/record')
+      return new Response(JSON.stringify({ error: 'not_prepared' }), {
+        status: recordStatus,
+      });
     return new Response(JSON.stringify({ ok: true }));
   });
   const scaffold = jest.fn(async () => {
     calls.push('scaffold');
     return { taskId: 'task-0001-abcd' };
   });
-  const getTemplateParameterSchema = jest.fn(async () => manifest);
+  const getTemplateParameterSchema = jest.fn(schema);
   const onDraft = jest.fn();
   const onClose = jest.fn();
   const onSubmitted = jest.fn();
@@ -138,7 +148,7 @@ function setup(
           discoveryApiRef,
           { getBaseUrl: async () => 'http://localhost/api/ai-chat' },
         ],
-        [scaffolderApiRef, { scaffold, getTemplateParameterSchema }],
+        [scaffolderApiRef, { scaffold, getTemplateParameterSchema } as any],
         [formFieldsApiRef, { loadFormFields: async () => [] }],
       ]}
     >
@@ -169,6 +179,7 @@ function setup(
 }
 
 beforeEach(() => {
+  mockValues = formValues;
   mockWorkflow.mockReset();
   mockWorkflow.mockImplementation(FakeWorkflow);
 });
@@ -267,6 +278,95 @@ describe('DraftFullForm', () => {
     expect(t.calls).not.toContain('/draft/browser-submit/record');
     expect(t.onDraft).toHaveBeenLastCalledWith(refused);
     expect(t.onSubmitted).not.toHaveBeenCalled();
+  });
+
+  it('strips secrets and files inside lists of objects, at any depth', async () => {
+    mockValues = {
+      name: 'db-1',
+      disks: [
+        {
+          label: 'data',
+          password: 'list-secret-1',
+          key: 's3://uploads/disk.pem',
+          more: [{ token: 'deep-token-9', note: 'ok' }],
+        },
+      ],
+    };
+    const listManifest = {
+      steps: [
+        {
+          schema: {
+            properties: {
+              name: { type: 'string' },
+              disks: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    label: { type: 'string' },
+                    password: { type: 'string' },
+                    key: { type: 'string', 'ui:field': 'PlatformFile' },
+                    more: {
+                      type: 'array',
+                      items: { properties: { token: { type: 'string' } } },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      ],
+    };
+    const t = setup('edit', { schema: async () => listManifest });
+    fireEvent.click(await screen.findByText('create'));
+    await waitFor(() => expect(t.onClose).toHaveBeenCalled());
+    const sent = JSON.stringify(t.fetch.mock.calls);
+    for (const secret of ['list-secret-1', 's3://uploads', 'deep-token-9'])
+      expect(sent).not.toContain(secret);
+    expect(t.bodyOf('/draft/sync').formData.disks).toEqual([
+      { label: 'data', more: [{ note: 'ok' }] },
+    ]);
+  });
+
+  it('refuses to sync or submit when the schema uses $ref', async () => {
+    const refManifest = {
+      steps: [
+        {
+          schema: {
+            definitions: { creds: { type: 'string' } },
+            properties: { name: { $ref: '#/definitions/creds' } },
+          },
+        },
+      ],
+    };
+    const t = setup('submit', { schema: async () => refManifest });
+    fireEvent.click(await screen.findByText('create'));
+    await screen.findByRole('link', { name: /Open on the template page/ });
+    expect(t.calls).toEqual([]);
+    expect(t.scaffold).not.toHaveBeenCalled();
+  });
+
+  it('fails closed when the template schema cannot be read', async () => {
+    const t = setup('submit', {
+      schema: async () => {
+        throw new Error('503');
+      },
+    });
+    fireEvent.click(await screen.findByText('create'));
+    await screen.findByRole('alert');
+    expect(t.calls).toEqual([]);
+    expect(t.scaffold).not.toHaveBeenCalled();
+    expect(t.onSubmitted).not.toHaveBeenCalled();
+  });
+
+  it('a submission the server could not record is still shown, marked unrecorded', async () => {
+    const t = setup('submit', { recordStatus: 409 });
+    fireEvent.click(await screen.findByText('create'));
+    await waitFor(() => expect(t.onSubmitted).toHaveBeenCalled());
+    expect(t.onSubmitted).toHaveBeenCalledWith(
+      expect.objectContaining({ taskId: 'task-0001-abcd', unrecorded: true }),
+    );
   });
 
   it('falls back to the template page when the form throws', async () => {

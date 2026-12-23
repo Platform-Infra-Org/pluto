@@ -5737,6 +5737,7 @@ __metadata:
     "@backstage/frontend-plugin-api": "npm:*"
     "@backstage/plugin-scaffolder-react": "npm:^2.0.2"
     "@backstage/test-utils": "npm:*"
+    "@internal/plugin-platform-common": "workspace:^"
     "@internal/plugin-platform-ui": "workspace:^"
     "@material-ui/icons": "npm:^4.9.1"
     "@testing-library/react": "npm:*"

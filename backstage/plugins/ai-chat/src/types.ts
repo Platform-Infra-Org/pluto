@@ -71,4 +71,6 @@ export type SubmissionReceipt = {
   taskId: string;
   templateRef: string;
   submittedAt: string;
+  /** Submitted from the form, but the assistant's server never recorded it. */
+  unrecorded?: boolean;
 };

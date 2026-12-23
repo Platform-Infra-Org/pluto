@@ -24,6 +24,7 @@ import {
   Workflow,
   type WorkflowProps,
 } from '@backstage/plugin-scaffolder-react/alpha';
+import { hiddenKind, sensitiveField } from '@internal/plugin-platform-common';
 import { useAiLanguage } from './language';
 import { formLink } from './DraftWorkspaceV302';
 import type { RequestDraft, SubmissionReceipt } from './types';
@@ -61,62 +62,87 @@ export function nest(flat: Record<string, unknown>): Values {
   return out;
 }
 
-/**
- * What `/draft/sync` may see: the form's data with every secret and file
- * taken out, and the marker in its place when the form holds one.
- */
-export function forSync(values: Values, hidden: string[]): Values {
-  const out = JSON.parse(JSON.stringify(values)) as Values;
-  for (const path of hidden) {
-    const keys = path.split('.');
-    const last = keys.pop()!;
-    let at: unknown = out;
-    for (const key of keys) at = isObject(at) ? at[key] : undefined;
-    if (!isObject(at)) continue;
-    const entered = isSet(at[last]);
-    delete at[last];
-    if (entered) out[path] = SECRET_ENTERED;
-  }
+type Json = Record<string, unknown>;
+const MAX_DEPTH = 40;
+/** Thrown when what may be a secret can't be told apart: nothing is sent. */
+class Unsafe extends Error {}
+// Keys that name the data one level down; every other key (oneOf, allOf,
+// dependencies, if/then/else, items) describes the same place in the data,
+// as the backend's own walk reads it (fields/standard.ts).
+const NAMED = new Set([
+  'properties',
+  'patternProperties',
+  'additionalProperties',
+]);
+
+/** Every schema node that describes one place in the data. */
+function level(schemas: unknown[]): Json[] {
+  const out: Json[] = [];
+  const add = (n: unknown, depth: number) => {
+    if (depth > MAX_DEPTH) throw new Unsafe();
+    if (Array.isArray(n)) n.forEach(x => add(x, depth + 1));
+    if (!isObject(n)) return;
+    out.push(n);
+    for (const [k, v] of Object.entries(n))
+      if (!NAMED.has(k)) add(v, depth + 1);
+  };
+  schemas.forEach(s => add(s, 0));
   return out;
 }
 
-// The server's rule for a secret or file (ai-chat-backend draft-policy.ts and
-// fields/standard.ts): what matches it never goes to /draft/sync.
-const SECRET_FIELDS = new Set(['PlatformSecret', 'SecretInput', 'Secret']);
-const SENSITIVE_NAME =
-  /password|passwd|secret|token|credential|api[_-]?key|private[_-]?key|authorization/i;
-const hiddenProp = (path: string, p: Record<string, unknown>) =>
-  p['ui:field'] === 'PlatformFile' ||
-  SECRET_FIELDS.has(p['ui:field'] as string) ||
-  p['ui:widget'] === 'password' ||
-  p.format === 'password' ||
-  p.writeOnly === true ||
-  p['x-ai-sensitive'] === true ||
-  SENSITIVE_NAME.test(path);
+/** The schemas for `key` under these nodes; pattern and extra ones too. */
+const childOf = (nodes: Json[], key: string) =>
+  nodes.flatMap(n => [
+    isObject(n.properties) ? n.properties[key] : undefined,
+    n.additionalProperties,
+    ...Object.values(isObject(n.patternProperties) ? n.patternProperties : {}),
+  ]);
 
 /**
- * Every secret or file path the template declares, in any branch: the draft
- * lists only the active ones, and the form can switch a branch on.
+ * What `/draft/sync` may see: the form's data with every secret and file
+ * taken out at any depth, lists included, by the rule the backend uses. Where
+ * a field (not a list item) held one, its dotted path gets the marker.
+ * `forced` are the draft's own secret and file fields.
  */
-export function hiddenPaths(schemas: unknown[]): string[] {
-  const out = new Set<string>();
-  const walk = (node: unknown, prefix: string, depth: number) => {
-    if (depth > 30) return;
-    if (Array.isArray(node)) node.forEach(n => walk(n, prefix, depth + 1));
-    if (!isObject(node)) return;
-    for (const [key, value] of Object.entries(node)) {
-      if (key === 'properties' && isObject(value))
-        for (const [name, prop] of Object.entries(value)) {
-          const path = prefix + name;
-          if (isObject(prop) && hiddenProp(path, prop)) out.add(path);
-          walk(prop, `${path}.`, depth + 1);
-        }
-      // oneOf, allOf, dependencies, if/then/else: same level of the data.
-      else walk(value, prefix, depth + 1);
+export function forSync(
+  values: Values,
+  schemas: unknown[],
+  forced: string[],
+): Values {
+  // ponytail: a `$ref` would hide where a secret lives; refuse rather than guess.
+  if (JSON.stringify(schemas).includes('"$ref"')) throw new Unsafe();
+  const always = new Set(forced);
+  const markers: string[] = [];
+  const walk = (
+    v: unknown,
+    nodes: Json[],
+    path: string,
+    inList: boolean,
+    depth: number,
+  ): unknown => {
+    if (depth > MAX_DEPTH) throw new Unsafe();
+    if (Array.isArray(v))
+      return v.map(item => walk(item, nodes, path, true, depth + 1));
+    if (!isObject(v)) return v;
+    const out: Json = {};
+    for (const [key, child] of Object.entries(v)) {
+      const at = path ? `${path}.${key}` : key;
+      const below = level(childOf(nodes, key));
+      if (
+        always.has(at) ||
+        sensitiveField(at, {}) ||
+        below.some(n => hiddenKind(at, n))
+      ) {
+        if (!inList && isSet(child)) markers.push(at);
+        continue;
+      }
+      out[key] = walk(child, below, at, inList, depth + 1);
     }
+    return out;
   };
-  schemas.forEach(s => walk(s, '', 0));
-  return [...out];
+  const out = walk(values, level(schemas), '', false, 0) as Values;
+  for (const at of markers) out[at] = SECRET_ENTERED;
+  return out;
 }
 
 /** The alpha API may change under us: any failure falls back to the page. */
@@ -223,15 +249,16 @@ function Form({
       const { steps } = await scaffolderApi.getTemplateParameterSchema(
         draft.templateRef,
       );
-      const hidden = [
-        ...draft.fields
+      const formData = forSync(
+        values,
+        steps.map(step => step.schema),
+        draft.fields
           .filter(f => f.kind === 'secret' || f.kind === 'file')
           .map(f => f.path),
-        ...hiddenPaths(steps.map(step => step.schema)),
-      ];
+      );
       const synced = await post('/draft/sync', {
         sessionId,
-        formData: forSync(values, hidden),
+        formData,
         language,
       });
       onDraft(synced.draft);
@@ -276,16 +303,23 @@ function Form({
         templateRef: draft.templateRef,
         submittedAt: new Date().toISOString(),
       };
-      // ponytail: a failed record still shows the receipt, so the draft
-      // can't be sent twice from here; the server just won't track it.
-      await post('/draft/browser-submit/record', {
+      // The task exists either way: an unrecorded one is still shown (and
+      // kept by the page), so the draft isn't sent twice.
+      const recorded = await post('/draft/browser-submit/record', {
         sessionId,
         challenge: prep.challenge,
         taskId,
-      }).catch(() => undefined);
-      onSubmitted(receipt);
+      }).then(
+        () => true,
+        () => false,
+      );
+      onSubmitted(recorded ? receipt : { ...receipt, unrecorded: true });
       window.dispatchEvent(new Event('pluto:platform-data-changed'));
-    } catch {
+    } catch (e) {
+      if (e instanceof Unsafe) {
+        onFail();
+        return;
+      }
       setError(
         mode === 'edit'
           ? copy(
@@ -312,8 +346,8 @@ function Form({
           {error}
           {reasons.length > 0 && (
             <ul>
-              {reasons.map(r => (
-                <li key={r}>
+              {reasons.map((r, i) => (
+                <li key={i}>
                   <bdi>{r}</bdi>
                 </li>
               ))}

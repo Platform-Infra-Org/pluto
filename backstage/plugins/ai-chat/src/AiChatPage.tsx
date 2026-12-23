@@ -47,6 +47,29 @@ const remember = (id?: string) => {
     /* storage blocked: the chat still works, it just will not resume */
   }
 };
+/**
+ * A form submission the assistant's server could not record. Kept in this
+ * browser so a reload still shows it and the draft isn't submitted again.
+ * Holds only the task id and template ref, never a value.
+ */
+const unrecordedKey = (id: string) => `platform-ai-unrecorded:${id}`;
+const keepUnrecorded = (id: string, receipt: SubmissionReceipt) => {
+  try {
+    localStorage.setItem(unrecordedKey(id), JSON.stringify(receipt));
+  } catch {
+    /* storage blocked: shown until the page reloads */
+  }
+};
+const readUnrecorded = (id: string): SubmissionReceipt | null => {
+  try {
+    const r = JSON.parse(localStorage.getItem(unrecordedKey(id)) ?? 'null');
+    return typeof r?.taskId === 'string' && typeof r.templateRef === 'string'
+      ? { ...r, unrecorded: true }
+      : null;
+  } catch {
+    return null;
+  }
+};
 type Reply = {
   ask?: FieldAsk;
   reply: string;
@@ -177,6 +200,9 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
   const [submissionEnabled, setSubmissionEnabled] = useState(false);
   const [submission, setSubmission] = useState<SubmissionReceipt | null>(null);
   const [formMode, setFormMode] = useState<'edit' | 'submit' | null>(null);
+  // Between prepare and record nothing else may change the draft: the chat
+  // and its controls wait while the form submits.
+  const formSubmitting = formMode === 'submit';
   const [draft, setDraft] = useState(''),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
@@ -274,7 +300,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
         );
         setRequestDraft(data.draft ?? null);
         setReview(data.review ?? null);
-        setSubmission(data.submission ?? null);
+        setSubmission(data.submission ?? readUnrecorded(id));
         setFormMode(null);
         setClosed(data.submitted === true);
         setError('');
@@ -301,7 +327,14 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
   }, []);
   const send = useCallback(async () => {
     const message = draft.trim();
-    if (!message || busy || submission || closed || message.length > 2000)
+    if (
+      !message ||
+      busy ||
+      submission ||
+      closed ||
+      formSubmitting ||
+      message.length > 2000
+    )
       return;
     setBusy(true);
     setPendingQuestion(
@@ -419,7 +452,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
       setBusy(false);
       setPendingQuestion('');
     }
-  }, [draft, busy, submission, closed, discovery, api, copy]);
+  }, [draft, busy, submission, closed, formSubmitting, discovery, api, copy]);
   const chooseSuggestion = (value: string) => {
     setActivePanel('chat');
     setDraft(value);
@@ -600,7 +633,9 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
                       operationRequest={operationRequestV300}
                       view={item.view}
                       onAction={
-                        index === messages.length - 1 && !busy
+                        index === messages.length - 1 &&
+                        !busy &&
+                        !formSubmitting
                           ? async (challengeId, values, cancel) => {
                               const sessionId = session.current;
                               if (!sessionId) throw Error('action_unavailable');
@@ -661,7 +696,9 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
                         operationRequest={operationRequestV300}
                         view={item.view}
                         onAction={
-                          index === messages.length - 1 && !busy
+                          index === messages.length - 1 &&
+                          !busy &&
+                          !formSubmitting
                             ? async (challengeId, values, cancel) => {
                                 const sessionId = session.current;
                                 if (!sessionId)
@@ -717,7 +754,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
                       ask={activeAsk}
                       sessionId={session.current}
                       draft={requestDraft!}
-                      disabled={busy}
+                      disabled={busy || formSubmitting}
                       onDraft={next => {
                         setRequestDraft(next);
                         setReview(null);
@@ -748,7 +785,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
               <GuidedNextStep
                 draft={requestDraft}
                 sessionId={session.current}
-                disabled={busy}
+                disabled={busy || formSubmitting}
                 onOpenDraft={() => setActivePanel('draft')}
                 onOpenForm={openForm}
                 onChange={next => {
@@ -811,6 +848,8 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
               }}
               onClose={() => setFormMode(null)}
               onSubmitted={receipt => {
+                if (receipt.unrecorded && session.current)
+                  keepUnrecorded(session.current, receipt);
                 setSubmission(receipt);
                 setFormMode(null);
               }}
@@ -890,7 +929,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
               )}
               aria-label={copy('Write a message', 'כתוב הודעה')}
               value={draft}
-              disabled={busy || !!submission || closed}
+              disabled={busy || !!submission || closed || formSubmitting}
               onChange={e => setDraft(e.target.value)}
               onKeyDown={e => {
                 if (
@@ -907,7 +946,13 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
               type="submit"
               className="platform-ai-submit"
               aria-label={copy('Send message', 'שלח הודעה')}
-              disabled={busy || !!submission || closed || !draft.trim()}
+              disabled={
+                busy ||
+                !!submission ||
+                closed ||
+                formSubmitting ||
+                !draft.trim()
+              }
             >
               <svg
                 width="20"

@@ -3,7 +3,11 @@
  * controls, secrets and files, and the fallback for unknown `ui:field`s.
  */
 import Ajv, { type ValidateFunction } from 'ajv';
-import { sensitiveField } from '../draft-policy';
+import {
+  fileField,
+  SECRET_FIELDS,
+  sensitiveField,
+} from '@internal/plugin-platform-common';
 import { type FieldHandler, MAX_CHOICES } from './handlers';
 import { reason } from './reasons';
 import type { DraftValue, FieldKind, FieldSpec } from './types';
@@ -12,7 +16,6 @@ type Json = Record<string, unknown>;
 const asObject = (v: unknown): Json =>
   v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : {};
 
-const SECRET_FIELDS = new Set(['PlatformSecret', 'SecretInput', 'Secret']);
 const UNEVALUABLE = '__unevaluable__';
 
 // ponytail: `format` is not checked here; the scaffolder checks it on submit.
@@ -69,15 +72,7 @@ function nodes(name: string, value: unknown, depth = 0): [string, Json][] {
 
 function hidden(spec: FieldSpec): 'file' | 'secret' | undefined {
   const all = spec.declarations.flatMap(raw => nodes(spec.path, raw));
-  if (
-    spec.uiField === 'PlatformFile' ||
-    all.some(
-      ([, r]) =>
-        r['ui:field'] === 'PlatformFile' ||
-        r['ui:widget'] === 'file' ||
-        r.format === 'data-url',
-    )
-  )
+  if (spec.uiField === 'PlatformFile' || all.some(([, r]) => fileField(r)))
     return 'file';
   if (
     SECRET_FIELDS.has(spec.uiField ?? '') ||

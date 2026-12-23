@@ -653,7 +653,21 @@ export function DraftWorkspaceV302({
         </p>
       )}
       {receipt ? (
-        <TaskStatus request={request} sessionId={sessionId} receipt={receipt} />
+        <>
+          {receipt.unrecorded && (
+            <p role="alert" className="pa302-alert">
+              {copy(
+                'Submitted from the form, but the assistant could not record it. Check My requests before submitting again.',
+                'הבקשה הוגשה מהטופס, אבל העוזר לא הצליח לתעד אותה. יש לבדוק ב״הבקשות שלי״ לפני הגשה נוספת.',
+              )}
+            </p>
+          )}
+          <TaskStatus
+            request={request}
+            sessionId={sessionId}
+            receipt={receipt}
+          />
+        </>
       ) : (
         <div className="pa302-footer">
           {uncertain ? (

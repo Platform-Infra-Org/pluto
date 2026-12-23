@@ -165,6 +165,47 @@ describe('draft endpoints', () => {
     expect(state).not.toContain('****');
   });
 
+  it('never stores a secret or file inside a list, at any depth', async () => {
+    const schema = linuxSchema();
+    (schema.steps[1].schema as Record<string, any>).properties.disks = {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          label: { type: 'string' },
+          password: { type: 'string' },
+          pin: { type: 'string', 'ui:widget': 'password' },
+          key: { type: 'string', 'ui:field': 'PlatformFile' },
+          nested: {
+            type: 'array',
+            items: { properties: { token: { type: 'string' } } },
+          },
+        },
+      },
+    };
+    const { post, stored } = await setup({ schema });
+    const disks = [
+      {
+        label: 'data',
+        password: 'hunter2',
+        pin: '9911',
+        key: 's3://uploads/k.pem',
+        nested: [{ token: 'tok-abc' }],
+      },
+    ];
+    for (const [path, body] of [
+      ['/draft/sync', { formData: { ...filled, disks } }],
+      ['/draft/edit', { values: { disks } }],
+    ] as const) {
+      const res = await post(path, body);
+      expect(res.status).toBe(200);
+      const state = JSON.stringify(await stored());
+      for (const secret of ['hunter2', '9911', 's3://uploads', 'tok-abc'])
+        expect(state).not.toContain(secret);
+      expect(JSON.stringify(res.body)).not.toContain('hunter2');
+    }
+  });
+
   it('sends a secret draft to the browser instead of submitting it here', async () => {
     const { post, tasks } = await setup();
     await post('/draft/sync', {
