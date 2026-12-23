@@ -124,7 +124,9 @@ export function CustomNav({ navItems }: { navItems: any }) {
   };
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (dragging) {
-      setWidth(clampNavWidth(isHebrew ? window.innerWidth - e.clientX : e.clientX));
+      setWidth(
+        clampNavWidth(isHebrew ? window.innerWidth - e.clientX : e.clientX),
+      );
     }
   };
   const endDrag = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -135,8 +137,10 @@ export function CustomNav({ navItems }: { navItems: any }) {
   // Keyboard equivalent: the separator is focusable and moves by arrow key.
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const step = e.shiftKey ? 32 : 8;
-    if (e.key === 'ArrowLeft') setWidth(w => clampNavWidth(w + (isHebrew ? step : -step)));
-    else if (e.key === 'ArrowRight') setWidth(w => clampNavWidth(w + (isHebrew ? -step : step)));
+    if (e.key === 'ArrowLeft')
+      setWidth(w => clampNavWidth(w + (isHebrew ? step : -step)));
+    else if (e.key === 'ArrowRight')
+      setWidth(w => clampNavWidth(w + (isHebrew ? -step : step)));
     else if (e.key === 'Home') setWidth(NAV_MIN);
     else if (e.key === 'End') setWidth(NAV_MAX);
     else return;
@@ -254,10 +258,15 @@ export function CustomNav({ navItems }: { navItems: any }) {
     >
       <div className="sc-nav-top">
         <Link to="/" className="sc-nav-brand" aria-label={t('Platform home')}>
-          <span className="sc-nav-mark" title={t('Developed by the Platform team')}>
+          <span
+            className="sc-nav-mark"
+            title={t('Developed by the Platform team')}
+          >
             <PlatformMark />
           </span>
-          <bdi className="sc-nav-word" dir="ltr" translate="no">Platform</bdi>
+          <bdi className="sc-nav-word" dir="ltr" translate="no">
+            Platform
+          </bdi>
         </Link>
         <button
           type="button"
@@ -268,7 +277,9 @@ export function CustomNav({ navItems }: { navItems: any }) {
           title={t('Toggle sidebar')}
           onClick={() => setCollapsed(c => !c)}
         >
-          <span className="sc-nav-toggle-icon" dir="ltr" aria-hidden="true">{collapsed ? '»' : '«'}</span>
+          <span className="sc-nav-toggle-icon" dir="ltr" aria-hidden="true">
+            {collapsed ? '»' : '«'}
+          </span>
         </button>
       </div>
       <nav
