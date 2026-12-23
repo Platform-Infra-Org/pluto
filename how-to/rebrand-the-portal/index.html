@@ -1639,10 +1639,9 @@ glyph) is code.</p>
 </code></pre></div></td></tr></table></div>
 <p>That's it. The mark appears in the sidebar header, on the sign-in card, and —
 composited over the accent colour — as the browser tab icon.</p>
-<p>This repo ships one: <code>/branding/trident.svg</code>, Poseidon's trident, wired up in
-<code>app-config.yaml</code>. It's a useful worked example — white fill, transparent
+<p>This repo ships an optional example: <code>/branding/trident.svg</code>, Poseidon's trident. It's a useful worked example — white fill, transparent
 background, <code>width</code>/<code>height</code> on the root, heavy strokes so it survives 16px.
-Remove the key and you fall back to the built-in app icon: Pluto with Hades' bident.</p>
+Remove the key to use the built-in sculpted Pluto artwork. Its luminance is preserved while the selected palette supplies its hue.</p>
 <h2 id="what-the-tile-does-to-your-logo">What the tile does to your logo<a class="headerlink" href="#what-the-tile-does-to-your-logo" title="Permanent link">&para;</a></h2>
 <p>The mark sits inside a rounded tile whose background is the <strong>accent colour the
 user picked</strong> in the colour picker. Your image is drawn on top of it:</p>
@@ -1665,7 +1664,7 @@ mark can be anything from Ancient Greek's deep terracotta through Rimefast's
 orpiment yellow to Nightshade's witch green.</p>
 <ul>
 <li>A <strong>white or light monochrome</strong> logo reads well against all of them. This is
-  what the built-in glyph does, and what most portal logos already are.</li>
+  the approach most portal logos use.</li>
 <li>A <strong>mid-tone colour</strong> logo is a gamble — an amber mark nearly disappears on
   the yellow-accented modes, and a navy mark goes muddy on the blue ones.</li>
 <li>If the brand colours are non-negotiable and clash, set <code>favicon</code> explicitly and
@@ -1677,7 +1676,7 @@ seconds, and the picker's tray shows the whole shelf at once.</p>
 <p>The tab icon is <strong>generated</strong>, always: a 64×64 rounded tile in the picked accent
 colour with the logo drawn on it, redrawn every time the user changes swatch, so
 the tab matches the sidebar. With no config at all that logo is the built-in
-Pluto icon (the planet with Hades' bident, the bident in the picked colour); set
+sculpted Pluto icon (tinted by the picked colour); set
 <code>branding.mark</code> and it becomes your logo instead.</p>
 <p>To pin a fixed icon and opt out of the theming:</p>
 <div class="language-yaml highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1</span>
@@ -1820,7 +1819,7 @@ to mush there. Simple marks win.</p>
 <tbody>
 <tr>
 <td>The built-in app icon (fallback when <code>branding.mark</code> is unset)</td>
-<td><code>backstage/plugins/platform-ui/src/PlutoMark.tsx</code> → <code>PlutoIcon</code> (the photo in <code>plutoPhoto.ts</code>, the bident in <code>BIDENT_PATH</code>)</td>
+<td><code>backstage/plugins/platform-ui/src/PlutoMark.tsx</code> → <code>PlutoIcon</code> (the local image at <code>packages/app/public/branding/sculpted-pluto.png</code>)</td>
 </tr>
 <tr>
 <td>Tile size, radius, and the accent gradient</td>
