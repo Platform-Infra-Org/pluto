@@ -3047,16 +3047,20 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .sc-nav-toggle:focus-visible {
   outline: 2px solid hsl(var(--sc-ring)); outline-offset: 2px; }
 .sc-nav-list { display: flex; flex-direction: column; gap: 2px; }
-.sc-nav-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 12px; border-top: 1px solid hsl(var(--sc-border) / .45); }
-.sc-nav-credit { display: flex; flex: 0 0 100%; justify-content: center; padding: 10px 0 6px; color: hsl(var(--sc-muted-fg)); }
-.sc-ofek-mark { width: 64px; height: auto; }
-.sc-nav.collapsed .sc-ofek-mark { width: 40px; }
+.sc-nav-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px; margin-top: auto; padding-top: 12px; border-top: 1px solid hsl(var(--sc-border) / .45); }
+/* Open, the owl ends the button row, away from the screen edge; closed, it is the bottom of the column. */
+.sc-nav-credit { display: flex; flex: 0 1 auto; min-width: 0; align-items: center; color: hsl(var(--sc-muted-fg)); }
+.sc-ofek-mark { display: block; width: 44px; max-width: 100%; height: auto; }
+/* One row at every open width: at the narrowest, the owl gives way instead of wrapping. */
+.sc-nav:not(.collapsed) .sc-nav-footer { flex-wrap: nowrap; }
+.sc-nav:not(.collapsed) .sc-nav-language, .sc-nav:not(.collapsed) .sc-nav-sign-out { flex-shrink: 0; }
+.sc-nav:not(.collapsed) .sc-nav-credit { margin-inline-start: auto; }
+.sc-nav.collapsed .sc-ofek-mark { width: var(--sc-button-height); }
 .sc-nav-language { display: inline-flex; align-items: center; gap: var(--sc-button-gap); min-height: var(--sc-button-height); padding: 4px 8px; border: var(--sc-border-w) solid hsl(var(--sc-border)); border-radius: var(--sc-radius-sm); background: hsl(var(--sc-card)); color: hsl(var(--sc-fg)); font: inherit; font-size: var(--sc-type-control-size); line-height: var(--sc-type-control-line); font-weight: var(--sc-font-weight-semibold); cursor: pointer; box-shadow: var(--sc-button-secondary-shadow); }
 .sc-nav-language:hover { border-color: hsl(var(--sc-primary) / .7); background: hsl(var(--sc-accent)); }
 .sc-nav-language:focus-visible { outline: 2px solid hsl(var(--sc-ring)); outline-offset: 2px; }
 .sc-nav.collapsed .sc-nav-footer { flex-direction: column; align-items: center; }
-/* A column: a 100% basis would be read as height. */
-.sc-nav.collapsed .sc-nav-credit { flex-basis: auto; }
+.sc-nav.collapsed .sc-nav-credit { padding-top: 4px; }
 .sc-nav.collapsed .sc-nav-language { justify-content: center; width: 100%; padding-inline: 4px; font-size: var(--sc-type-control-size); }
 .sc-nav-sign-out { display: inline-flex; align-items: center; justify-content: center;
   width: var(--sc-button-height); height: var(--sc-button-height); padding: 0; border: var(--sc-border-w) solid hsl(var(--sc-border)); border-radius: var(--sc-radius-sm);
@@ -3160,7 +3164,19 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
   cursor: grab; touch-action: none;
   max-width: calc(var(--sc-nav-w) - 16px);
   flex-wrap: wrap; justify-content: center; }
-.sc-picker-docked { left: auto; inset-inline-start: 8px; cursor: default; touch-action: manipulation; }
+.sc-picker-docked { left: auto; inset-inline-start: 12px; bottom: 76px; cursor: default; touch-action: manipulation;
+  /* Framed like the footer buttons below it: same size, border, radius and shadow,
+     sitting 8px above the footer rule (open footer = 68px from the bottom). */
+  box-sizing: border-box; width: var(--sc-button-height); height: var(--sc-button-height); padding: 0;
+  align-items: center; justify-content: center;
+  border: var(--sc-border-w) solid hsl(var(--sc-border)); border-radius: var(--sc-radius-sm);
+  box-shadow: var(--sc-button-secondary-shadow); }
+.sc-picker-docked .sc-potion { width: 100%; height: 100%; padding: 5px; }
+/* Framed in a button, the equipped bottle's shelf lift would push it off centre;
+   2px down centres the drawn bottle (its sprite has empty bottom rows), and the
+   stars, which live inside the button, come down with it. Hover still lifts 2px. */
+.sc-picker-docked .sc-potion[aria-pressed="true"] { transform: translateY(2px); }
+.sc-picker-docked .sc-potion[aria-pressed="true"]:hover { transform: none; }
 
 /* MUI overlays use the same shared slots as Pluto layers. The theme receives
    the matching numeric constants; these variables also cover BUI surfaces
@@ -3180,9 +3196,9 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 [class*="MuiPopover-root"], [class*="MuiPopper-root"],
 [class*="bui-Popover"] { z-index: var(--sc-z-popover) !important; }
 [class*="MuiTooltip-popper"], [class*="bui-Tooltip"] { z-index: var(--sc-z-tooltip) !important; }
-/* Collapsed, the footer stacks owl, language and sign-out and grows to ~146px,
-   so the 135px dock above would sit on the owl. */
-:root[data-nav-collapsed='true'] .sc-picker-docked { bottom: 157px; }
+/* Collapsed, the footer stacks language, sign-out and owl and grows to ~151px;
+   the dock keeps the same 8px above its rule. */
+:root[data-nav-collapsed='true'] .sc-picker-docked { bottom: 159px; inset-inline-start: 14px; }
 /* A movable floating picker drops its corner anchors after a drag, or it would
    be pinned by both edges and stretch instead of move. The docked sidebar
    picker never receives this attribute and stays above its footer. */

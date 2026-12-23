@@ -241,6 +241,35 @@ export function CustomNav({ navItems }: { navItems: any }) {
     );
   };
 
+  // Closed, "English" overflows the 68px rail; "Eng" fits. Hebrew already does.
+  let languageLabel = collapsed ? 'Eng' : 'English';
+  if (isHebrew) languageLabel = 'עברית';
+  const languageButton = (
+    <button
+      type="button"
+      className="sc-nav-language"
+      aria-label={t('Switch language')}
+      aria-pressed={isHebrew}
+      title={t(
+        isHebrew ? 'Switch language to English' : 'Switch language to Hebrew',
+      )}
+      onClick={() => setLanguage(isHebrew ? 'en' : 'he')}
+    >
+      <span className="sc-nav-language-label">{languageLabel}</span>
+    </button>
+  );
+  const signOutButton = (
+    <button
+      type="button"
+      className="sc-nav-sign-out"
+      aria-label={t('Sign out')}
+      title={t('Sign out')}
+      onClick={() => void signOut()}
+    >
+      <ExitToAppIcon aria-hidden="true" />
+    </button>
+  );
+
   return (
     <aside
       aria-label={t('Main')}
@@ -282,34 +311,22 @@ export function CustomNav({ navItems }: { navItems: any }) {
         {items.map(renderItem)}
       </nav>
       <div className="sc-nav-footer">
+        {/* Open: sign out at the screen edge, the owl at the far end. Closed: a
+            column of language, sign out, owl. Markup order = Tab order. */}
+        {collapsed ? (
+          <>
+            {languageButton}
+            {signOutButton}
+          </>
+        ) : (
+          <>
+            {signOutButton}
+            {languageButton}
+          </>
+        )}
         <div className="sc-nav-credit">
           <OfekMark label={t('Developed by Ofek 324')} />
         </div>
-        <button
-          type="button"
-          className="sc-nav-language"
-          aria-label={t('Switch language')}
-          aria-pressed={isHebrew}
-          title={t(
-            isHebrew
-              ? 'Switch language to English'
-              : 'Switch language to Hebrew',
-          )}
-          onClick={() => setLanguage(isHebrew ? 'en' : 'he')}
-        >
-          <span className="sc-nav-language-label">
-            {isHebrew ? 'עברית' : 'English'}
-          </span>
-        </button>
-        <button
-          type="button"
-          className="sc-nav-sign-out"
-          aria-label={t('Sign out')}
-          title={t('Sign out')}
-          onClick={() => void signOut()}
-        >
-          <ExitToAppIcon aria-hidden="true" />
-        </button>
       </div>
       {!collapsed && (
         <div
