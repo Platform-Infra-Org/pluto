@@ -1,6 +1,8 @@
+import { mockServices } from '@backstage/backend-test-utils';
 import { status } from '../tools/testTransport';
 import { catalogPickersHandler as handler } from './catalogPickers';
 import { handlerFor } from './handlers';
+import { createOptionCache } from './optionCache';
 import { context, spec } from './testContext';
 
 const group = (name: string, extra: Record<string, unknown> = {}) => ({
@@ -91,6 +93,24 @@ describe('MyGroupsPicker', () => {
     });
     await handler.choices!(my, ctx);
     expect(keys[0]).toMatch(/^user:ops\/dana \/api\/catalog\/.*hasMember/);
+  });
+
+  it('reads the catalog every time without a signed-in user', async () => {
+    const store = new Map<string, unknown>();
+    const cache = mockServices.cache.mock({
+      get: async (key: string) => store.get(key) as any,
+      set: async (key, value) => {
+        store.set(key, value);
+      },
+    });
+    const { ctx, calls } = context(respond([teamA]), {
+      userEntityRef: '',
+      options: createOptionCache(cache),
+    });
+    await handler.choices!(spec('EntityPicker'), ctx);
+    await handler.choices!(spec('EntityPicker'), ctx);
+    expect(calls).toHaveLength(2);
+    expect(store.size).toBe(0);
   });
 
   it('says unavailable when the catalog fails', async () => {

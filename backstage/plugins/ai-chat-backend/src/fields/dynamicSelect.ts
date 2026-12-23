@@ -106,10 +106,7 @@ export async function allChoices(
         ),
       );
     };
-    // No user, nothing safe to key an entry by.
-    data = ctx.userEntityRef
-      ? await ctx.options.get(ctx.userEntityRef, url, load)
-      : await load();
+    data = await ctx.options.get(ctx.userEntityRef, url, load);
   } catch {
     return unavailable;
   }

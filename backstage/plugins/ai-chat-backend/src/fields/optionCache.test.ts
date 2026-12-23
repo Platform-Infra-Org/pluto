@@ -51,6 +51,16 @@ describe('createOptionCache', () => {
     await expect(options.get('user:default/b', url, a)).resolves.toBe('for b');
   });
 
+  it('neither stores nor shares a read without a user', async () => {
+    const store = memoryCache();
+    const options = createOptionCache(store);
+    const load = jest.fn().mockResolvedValue(['a']);
+    await Promise.all([options.get('', url, load), options.get('', url, load)]);
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(store.get).not.toHaveBeenCalled();
+    expect(store.set).not.toHaveBeenCalled();
+  });
+
   it('expires after 30 seconds', async () => {
     const options = createOptionCache(memoryCache());
     const load = jest.fn().mockResolvedValue(['a']);

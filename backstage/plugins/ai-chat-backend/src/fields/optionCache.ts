@@ -14,7 +14,8 @@ export type OptionCache = {
 
 /**
  * Per-user cache for live field options. `load` must resolve to JSON: the store
- * is shared between replicas. Single flight is per process.
+ * is shared between replicas. Single flight is per process. Without a user there
+ * is nothing safe to key an entry by, so the read is neither stored nor shared.
  */
 export function createOptionCache(
   cache: CacheService,
@@ -34,6 +35,7 @@ export function createOptionCache(
 
   return {
     get(userRef, url, load) {
+      if (!userRef) return load();
       const key = `ai-chat:opt:${createHash('sha256')
         .update(`${userRef}\n${url}`)
         .digest('hex')}`;
