@@ -771,7 +771,7 @@ export function PlutoArrayFieldTemplate(props: ArrayFieldTemplateProps) {
                     className="sc-rjsf-item-body"
                     hidden={!open}
                   >
-                    <DirectArrayItemContext.Provider value={true}>
+                    <DirectArrayItemContext.Provider value>
                       {item.children}
                     </DirectArrayItemContext.Provider>
                   </div>

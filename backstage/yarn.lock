@@ -5795,6 +5795,7 @@ __metadata:
     "@backstage/plugin-scaffolder-react": "npm:^2.0.2"
     "@backstage/test-utils": "npm:*"
     "@backstage/theme": "npm:*"
+    "@backstage/types": "npm:*"
     "@dagrejs/dagre": "npm:^1.1.8"
     "@internal/plugin-platform-common": "workspace:^"
     "@material-ui/icons": "npm:^4.9.1"

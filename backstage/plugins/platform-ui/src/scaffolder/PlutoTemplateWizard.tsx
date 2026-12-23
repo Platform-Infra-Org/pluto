@@ -204,7 +204,6 @@ function PlutoTemplateWizardInner({
       }
     },
     [
-      apiHolder,
       contextSecrets,
       decoratorRunner,
       isCreating,
