@@ -57,7 +57,11 @@ const draft = (
 
 function setup(
   fields: AskField[],
-  { saved = draft(), choices = {} as Record<string, unknown> } = {},
+  {
+    saved = draft(),
+    current = undefined as RequestDraft | undefined,
+    choices = {} as Record<string, unknown>,
+  } = {},
 ) {
   const fetch = jest.fn(async (input: string, _init?: RequestInit) => {
     const url = new URL(input);
@@ -70,13 +74,14 @@ function setup(
         };
     return new Response(JSON.stringify(body));
   });
-  const onDraft = jest.fn();
+  // Like the page: the edited draft comes back in as the prop.
+  const onDraft = jest.fn((d: RequestDraft) => redraft(d));
   const onOpenForm = jest.fn();
   const ask: FieldAsk = {
     templateRef: 'template:default/linux-machine',
     fields,
   };
-  render(
+  const form = (d?: RequestDraft) => (
     <TestApiProvider
       apis={[
         [discoveryApiRef, { getBaseUrl: async () => 'http://x/api/ai-chat' }],
@@ -86,13 +91,18 @@ function setup(
       <FieldAskForm
         ask={ask}
         sessionId="s-1"
+        draft={d}
         onDraft={onDraft}
         onOpenForm={onOpenForm}
       />
-    </TestApiProvider>,
+    </TestApiProvider>
   );
+  const { rerender } = render(form(current));
+  function redraft(d: RequestDraft) {
+    rerender(form(d));
+  }
   const urls = () => fetch.mock.calls.map(c => new URL(c[0]));
-  return { fetch, onDraft, onOpenForm, urls };
+  return { fetch, onDraft, onOpenForm, urls, redraft };
 }
 const select = (name: string) =>
   screen.getByRole('combobox', { name }) as HTMLSelectElement;
@@ -100,6 +110,11 @@ const pick = (name: string, label: string) => {
   const box = select(name);
   const option = [...box.options].find(o => o.text === label)!;
   fireEvent.change(box, { target: { value: option.value } });
+};
+const type = (name: string, tag: string) => {
+  const input = screen.getByRole('combobox', { name });
+  fireEvent.change(input, { target: { value: tag } });
+  fireEvent.keyDown(input, { key: 'Enter' });
 };
 const add = () =>
   fireEvent.click(screen.getByRole('button', { name: 'Add to draft' }));
@@ -181,7 +196,7 @@ it('sends typed values in the shape each control saves', async () => {
   fireEvent.change(screen.getByRole('textbox', { name: 'CPU' }), {
     target: { value: '4' },
   });
-  fireEvent.click(screen.getByRole('checkbox', { name: 'web' }));
+  type('Tags', 'web');
   add();
   await waitFor(() => expect(fetch).toHaveBeenCalled());
   expect(JSON.parse(String(fetch.mock.calls[0][1]!.body)).values).toEqual({
@@ -232,4 +247,97 @@ it('speaks Hebrew and leaves option labels as written', () => {
   expect(screen.getByRole('button', { name: 'הוספה לטיוטה' })).toBeTruthy();
   expect(screen.getByText('יש לבחור קודם: Space')).toBeTruthy();
   expect([...select('Groups').options].map(o => o.text)).toContain('team-data');
+});
+
+it('fetches a child’s choices again after its parent is changed and saved', async () => {
+  const saved = { ...draft(), values: { space: 'prod-eu' } };
+  const { urls, fetch } = setup(
+    [
+      field('space', {
+        title: 'Space',
+        state: 'filled',
+        choices: ['prod-il', 'prod-eu'].map(v => ({ value: v, label: v })),
+      }),
+      // The reply built these under prod-il.
+      field('network', {
+        title: 'Network',
+        dependsOn: ['space'],
+        choices: [{ value: 'il-1', label: 'il-1' }],
+      }),
+    ],
+    {
+      current: { ...draft(), values: { space: 'prod-il' } },
+      saved,
+      choices: { network: [{ value: 'eu-1', label: 'eu-1' }] },
+    },
+  );
+  const labels = () => [...select('Network').options].map(o => o.text);
+  expect(labels()).toContain('il-1');
+  expect(fetch).not.toHaveBeenCalled();
+  pick('Space', 'prod-eu');
+  add();
+  await waitFor(() =>
+    expect(urls().some(u => u.pathname.endsWith('/draft/edit'))).toBe(true),
+  );
+  await waitFor(() => expect(labels()).toContain('eu-1'));
+  expect(labels()).not.toContain('il-1');
+});
+
+it('drops the reply’s choices when the draft’s parent has moved on', async () => {
+  const space = field('space', { title: 'Space', state: 'filled' });
+  const child = field('network', {
+    title: 'Network',
+    dependsOn: ['space'],
+    choices: [{ value: 'il-1', label: 'il-1' }],
+  });
+  const { redraft, urls } = setup([space, child], {
+    current: { ...draft(), values: { space: 'prod-il' } },
+    choices: { network: [{ value: 'eu-1', label: 'eu-1' }] },
+  });
+  redraft({ ...draft(), values: { space: 'prod-eu' } });
+  await waitFor(() =>
+    expect([...select('Network').options].map(o => o.text)).toContain('eu-1'),
+  );
+  const asked = urls().find(u => u.searchParams.get('field') === 'network')!;
+  expect(JSON.parse(asked.searchParams.get('values')!)).toEqual({
+    space: 'prod-eu',
+  });
+});
+
+it('clears an emptied optional text field in the draft', async () => {
+  const { fetch } = setup(
+    [field('notes', { title: 'Notes', kind: 'text', required: false })],
+    { current: { ...draft(), values: { notes: 'old' } } },
+  );
+  fireEvent.change(screen.getByRole('textbox', { name: 'Notes' }), {
+    target: { value: '' },
+  });
+  add();
+  await waitFor(() => expect(fetch).toHaveBeenCalled());
+  expect(JSON.parse(String(fetch.mock.calls[0][1]!.body))).toEqual({
+    sessionId: 's-1',
+    values: {},
+    clearFields: ['notes'],
+    language: 'en',
+  });
+});
+
+it('takes typed tags as removable chips and saves them as a list', async () => {
+  const { fetch } = setup([field('tags', { title: 'Tags', kind: 'tags' })]);
+  type('Tags', 'db');
+  type('Tags', 'linux');
+  type('Tags', 'typo');
+  fireEvent.click(screen.getByRole('button', { name: 'Remove typo' }));
+  add();
+  await waitFor(() =>
+    expect(
+      fetch.mock.calls.some(c => String(c[0]).endsWith('/draft/edit')),
+    ).toBe(true),
+  );
+  const edit = fetch.mock.calls.find(c =>
+    String(c[0]).endsWith('/draft/edit'),
+  )!;
+  expect(JSON.parse(String(edit[1]!.body)).values).toEqual({
+    tags: ['db', 'linux'],
+  });
 });

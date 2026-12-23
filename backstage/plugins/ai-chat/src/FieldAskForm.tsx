@@ -56,7 +56,7 @@ export function FieldControl({
   >;
   sessionId: string;
   value: unknown;
-  /** Parent values not saved in the draft yet; '' means cleared. */
+  /** What the choices depend on: unsaved values, else saved; '' is cleared. */
   parents: Record<string, unknown>;
   /** Titles of the parents still to choose. */
   blockedBy: string[];
@@ -79,9 +79,13 @@ export function FieldControl({
   const [long, setLong] = useState(
     !!field.truncated || (field.choices?.length ?? 0) > SEARCH_OVER,
   );
-  const query = JSON.stringify([parents, search]);
-  // What came with the reply holds until a parent or the search changes.
-  const given = field.choices && !search && !Object.keys(parents).length;
+  const under = JSON.stringify(parents);
+  const query = JSON.stringify([under, search]);
+  // The reply's choices were built under the parents as first seen here: they
+  // hold only while those stay the same and nothing is searched.
+  const [builtUnder] = useState(under);
+  const given = field.choices && !search && under === builtUnder;
+  const [typed, setTyped] = useState('');
 
   useEffect(() => {
     if (!hasChoices || blocked || given) return undefined;
@@ -96,8 +100,7 @@ export function FieldControl({
           language: copy('en', 'he'),
         });
         if (search) params.set('search', search);
-        if (Object.keys(parents).length)
-          params.set('values', JSON.stringify(parents));
+        if (under !== '{}') params.set('values', under);
         const response = await api.fetch(`${base}/draft/choices?${params}`);
         if (!response.ok) throw new Error(String(response.status));
         result = await response.json();
@@ -133,12 +136,72 @@ export function FieldControl({
         `Choose ${blockedBy.join(', ')} first`,
         `יש לבחור קודם: ${blockedBy.join(', ')}`,
       )
-    : result?.status === 'unavailable' && result.reason;
+    : // Tags are typed freely: no list of suggestions is no problem.
+      field.kind !== 'tags' &&
+      result?.status === 'unavailable' &&
+      result.reason;
   const picked = Array.isArray(value) ? value : [];
   const known = choices.find(c => same(c.value, value));
 
+  const addTags = () => {
+    const added = typed
+      .split(',')
+      .map(t => t.trim())
+      .filter((t, i, all) => t && all.indexOf(t) === i && !picked.includes(t));
+    setTyped('');
+    setSearch('');
+    if (added.length)
+      onChange([...picked, ...added], [...picked, ...added].join(', '));
+  };
+
   let control;
-  if (field.kind === 'boolean')
+  if (field.kind === 'tags')
+    control = (
+      <>
+        {picked.length > 0 && (
+          <div className="platform-ai-choice-row">
+            {picked.map(tag => (
+              <button
+                key={String(tag)}
+                type="button"
+                aria-label={copy(`Remove ${tag}`, `הסרת ${tag}`)}
+                disabled={off}
+                onClick={() => {
+                  const next = picked.filter(v => v !== tag);
+                  onChange(next, next.join(', '));
+                }}
+              >
+                <bdi dir="auto">{String(tag)}</bdi> ×
+              </button>
+            ))}
+          </div>
+        )}
+        <Input
+          id={id}
+          dir="auto"
+          list={`${id}-tags`}
+          placeholder={copy('Type a tag, then Enter', 'הקלידו תגית ואז Enter')}
+          value={typed}
+          disabled={off}
+          onChange={e => {
+            setTyped(e.target.value);
+            if (long) setSearch(e.target.value.trim());
+          }}
+          onKeyDown={e => {
+            if (e.key !== 'Enter' && e.key !== ',') return;
+            e.preventDefault();
+            addTags();
+          }}
+          onBlur={addTags}
+        />
+        <datalist id={`${id}-tags`}>
+          {choices.map(c => (
+            <option key={String(c.value)} value={String(c.value)} />
+          ))}
+        </datalist>
+      </>
+    );
+  else if (field.kind === 'boolean')
     control = (
       <input
         id={id}
@@ -224,7 +287,7 @@ export function FieldControl({
         <bdi>{field.title}</bdi>
         {field.required && <span aria-hidden="true"> *</span>}
       </label>
-      {long && hasChoices && (
+      {long && hasChoices && field.kind !== 'tags' && (
         <Input
           type="search"
           aria-label={copy(`Search ${field.title}`, `חיפוש ${field.title}`)}
@@ -305,6 +368,7 @@ export function FieldAskForm({
 
   const save = async () => {
     const values: Record<string, unknown> = {};
+    const clearFields: string[] = [];
     for (const f of ask.fields) {
       if (needsForm(f)) continue;
       // An untouched required switch reads "off", so that is what is saved.
@@ -314,10 +378,18 @@ export function FieldAskForm({
         continue;
       }
       const v = local[f.path];
-      if (v === '') continue;
+      if (v === '') {
+        // Emptied by hand. A changed parent's children are the server's to void.
+        if (
+          isSet(current?.values[f.path]) &&
+          !f.dependsOn.some(dep => dep in local)
+        )
+          clearFields.push(f.path);
+        continue;
+      }
       values[f.path] = asSaved(f.kind, v);
     }
-    if (!Object.keys(values).length) return;
+    if (!Object.keys(values).length && !clearFields.length) return;
     setBusy(true);
     setError('');
     try {
@@ -328,6 +400,7 @@ export function FieldAskForm({
         body: JSON.stringify({
           sessionId,
           values,
+          ...(clearFields.length ? { clearFields } : {}),
           language: copy('en', 'he'),
         }),
       });
@@ -388,9 +461,10 @@ export function FieldAskForm({
                   f.path in local ? local[f.path] : current?.values[f.path]
                 }
                 parents={Object.fromEntries(
-                  f.dependsOn
-                    .filter(dep => dep in local)
-                    .map(dep => [dep, local[dep]]),
+                  f.dependsOn.map(dep => [
+                    dep,
+                    dep in local ? local[dep] : current?.values[dep],
+                  ]),
                 )}
                 blockedBy={blocked}
                 disabled={disabled || busy}
