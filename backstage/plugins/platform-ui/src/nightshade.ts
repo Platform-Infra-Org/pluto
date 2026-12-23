@@ -368,15 +368,19 @@ export function nightshadeCss(): string {
   }
 }
 
-/* ===== The moon =====/* ===== The moon =====
+/* ===== The moon =====
    SchemeRoot mounts .sc-mode-art once for every mode; this claims the moon.
+   Low on the inline-end side, like the Aten and for its reason (egyptian.ts):
+   the top corner belongs to the page's header actions in English and to the
+   sidebar in Hebrew, so a moon there was never seen. 96px clears the
+   assistant launcher (its top edge is 70px up, 82px on a phone).
    The still frame comes FIRST and is a designed picture: frame one of the
    strip, one crescent, at full opacity. Someone who asked for less motion gets
    a moon, not a blank corner. */
 :root.sc-nightshade .sc-moon {
   display: block;
-  top: 24px;
-  right: 24px;
+  bottom: 96px;
+  inset-inline-end: 24px;
   width: 32px;
   height: 32px;
   opacity: 1;

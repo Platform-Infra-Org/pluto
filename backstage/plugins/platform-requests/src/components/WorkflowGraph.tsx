@@ -16,6 +16,7 @@ import {
   STARFIELD,
   STAR_WIDE,
   type Direction,
+  usePlutoLanguage,
 } from '@internal/plugin-platform-ui';
 import { IconButton, Tab, Tabs, Tooltip, Typography } from '@material-ui/core';
 import CloseIcon from '@material-ui/icons/Close';
@@ -276,6 +277,7 @@ export function WorkflowGraph({
   /** Owned by the page, so its control can sit in the card header. */
   direction: Direction;
 }) {
+  const { t } = usePlutoLanguage();
   const api = useApi(requestsApiRef);
   const [wf, setWf] = useState<WorkflowInfo>();
   const [loadFailed, setLoadFailed] = useState(false);
@@ -396,11 +398,11 @@ export function WorkflowGraph({
   const summary = wf && requestWorkflowSummary(wf, id);
   const graph = summary ?? (wf ? workflowGraphNodes(wf) : []);
   if (graph.length === 0) {
-    const emptyMessage = wf ? 'No workflow nodes yet.' : 'Loading…';
+    const emptyMessage = wf ? t('No workflow nodes yet.') : t('Loading…');
     return (
       <Typography variant="body2" color="textSecondary">
         {loadFailed || wf?.childWorkflowsUnavailable
-          ? 'Could not load the workflow graph from Argo.'
+          ? t('Could not load the workflow graph from Argo.')
           : emptyMessage}
       </Typography>
     );
@@ -457,7 +459,9 @@ export function WorkflowGraph({
           anchorEl={menu.anchor}
           // The main node is the real workflow; a step node names only itself.
           workflow={
-            menu.actions.includes('retry-main') ? main.name ?? '' : menu.node.name
+            menu.actions.includes('retry-main')
+              ? main.name ?? ''
+              : menu.node.name
           }
           actions={menu.actions}
           onLogs={() => {
@@ -465,10 +469,7 @@ export function WorkflowGraph({
             setMenu(undefined);
           }}
           onRetry={kind =>
-            retry(
-              kind,
-              kind === 'main' ? main.name ?? '' : menu.node.name,
-            )
+            retry(kind, kind === 'main' ? main.name ?? '' : menu.node.name)
           }
           onClose={() => setMenu(undefined)}
         />

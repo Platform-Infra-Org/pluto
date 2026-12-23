@@ -13,6 +13,7 @@ const L_REQUEST_ID = 'platform.io/request-id';
 const L_MANAGED = 'platform.io/managed-by';
 const L_KEEP = 'platform.io/keep'; // resource-owned secrets opt out of the sweep
 const A_CREATED_AT = 'platform.io/created-at';
+const ORPHAN_GRACE_MS = 5 * 60_000;
 const MANAGED_BY = 'platform-requests';
 
 /** The Argo Workflow that owns a request's Secret (for the ownerReference). */
@@ -166,7 +167,13 @@ export class KubernetesSecretStore implements SecretStore {
       );
       const tooOld =
         Number.isFinite(createdAt) && this.now() - createdAt > maxAgeMs;
-      const orphaned = Number.isFinite(reqId) && !activeRequestIds.has(reqId);
+      // A Secret made in the last few minutes is never an orphan: its request
+      // may have moved on since the sweep read the active ids (or the other
+      // replica is still between creating it and recording the workflow).
+      const fresh =
+        Number.isFinite(createdAt) && this.now() - createdAt < ORPHAN_GRACE_MS;
+      const orphaned =
+        Number.isFinite(reqId) && !activeRequestIds.has(reqId) && !fresh;
       if (tooOld || orphaned) {
         await this.delete(name);
         deleted++;

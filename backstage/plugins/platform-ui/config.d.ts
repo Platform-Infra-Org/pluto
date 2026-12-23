@@ -2,8 +2,8 @@ export interface Config {
   app?: {
     /**
      * Branding for the platform mark (sidebar + sign-in tile) and the browser
-     * tab icon. Both are optional; without them the built-in temple glyph and
-     * the static favicons in `packages/app/public` are used.
+     * tab icon. Both are optional; without them the app icon is Pluto with
+     * Hades' bident (`PlutoIcon`), and the tab icon is generated from it.
      *
      * See TechDocs → How-to → *Change the logo, favicon and title*.
      */

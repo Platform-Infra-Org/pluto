@@ -3,6 +3,7 @@ import {
   resolvePackagePath,
 } from '@backstage/backend-plugin-api';
 import { Knex } from 'knex';
+import { NotFoundError } from '@backstage/errors';
 import {
   Approval,
   CleanupTarget,
@@ -471,6 +472,49 @@ export class RequestsStore {
     return rows.map(row => assemble(row, []));
   }
 
+  /**
+   * Record an approve/reject atomically. The request row is locked (FOR
+   * UPDATE) and `decide` runs on the state and approvals read under that
+   * lock, so two decisions at once (two replicas, a double click, the UI and
+   * the AI chat) are applied one after the other: the second sees the first
+   * and, if the request is no longer pending, `decide` refuses it. Without
+   * this both read PENDING_APPROVAL and both submitted a workflow, and two
+   * N_OF_M approvals arriving together each counted only themselves.
+   */
+  async recordDecision<
+    T extends { nextState: RequestState; approval: Approval },
+  >(
+    id: number,
+    decide: (current: Pick<Request, 'state' | 'approvals'>) => T,
+  ): Promise<T> {
+    return this.db.transaction(async tx => {
+      const row = await tx<RequestRow>('platform_requests')
+        .where({ id })
+        .forUpdate()
+        .first();
+      if (!row) throw new NotFoundError(`No request ${id}`);
+      const approvals = await tx<ApprovalRow>('platform_approvals')
+        .where({ request_id: id })
+        .orderBy('id', 'asc');
+      const current = assemble(row, approvals);
+      const out = decide({
+        state: current.state,
+        approvals: current.approvals,
+      });
+      await tx('platform_approvals').insert({
+        request_id: id,
+        approver: out.approval.approver,
+        decision: out.approval.decision,
+        note: out.approval.note ?? null,
+        created_at: out.approval.at,
+      });
+      await tx('platform_requests')
+        .where({ id })
+        .update({ state: out.nextState, updated_at: new Date().toISOString() });
+      return out;
+    });
+  }
+
   async addApproval(id: number, approval: Approval): Promise<void> {
     await this.db('platform_approvals').insert({
       request_id: id,
@@ -502,6 +546,19 @@ export class RequestsStore {
   }
 
   async setState(id: number, state: RequestState): Promise<void> {
+    await this.setStateFrom(id, undefined, state);
+  }
+
+  /**
+   * Move to `state` only if the request is still in `from` (any state when
+   * undefined). Returns whether it moved, so a caller that notifies does so
+   * once even when two replicas reconcile the same request at the same time.
+   */
+  async setStateFrom(
+    id: number,
+    from: RequestState | undefined,
+    state: RequestState,
+  ): Promise<boolean> {
     const update: Record<string, unknown> = {
       state,
       updated_at: new Date().toISOString(),
@@ -512,7 +569,10 @@ export class RequestsStore {
     // method. null (not '') so `assemble`'s `row.error ?? undefined` actually
     // drops the field, rather than leaving a falsy-but-present empty string.
     if (state === 'SUCCEEDED') update.error = null;
-    await this.db('platform_requests').where({ id }).update(update);
+    const moved = await this.db('platform_requests')
+      .where(from ? { id, state: from } : { id })
+      .update(update);
+    return moved > 0;
   }
 
   async setWorkflow(

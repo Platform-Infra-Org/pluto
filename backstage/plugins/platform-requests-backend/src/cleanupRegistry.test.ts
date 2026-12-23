@@ -123,6 +123,33 @@ describe('parentResourceId', () => {
 });
 
 describe('cleanup registry synchronization', () => {
+  it('shows the last scan to every replica, not only the one that ran it', async () => {
+    const { sync, store } = await setup();
+    await sync.sync();
+    // Another replica: same database, never ran the scheduled scan.
+    const other = createCleanupRegistrySync({
+      config: {
+        namespace: 'argo-workflows',
+        configMap: 'cleanup-registry',
+        resourceIdPath: 'resource_id',
+      },
+      source: 'x',
+      read: async () => ({}),
+      catalog: {} as CatalogService,
+      auth: mockServices.auth(),
+      logger: mockServices.logger.mock(),
+      catalogNamespace: 'default',
+      store,
+      ownerResolver: async () => undefined,
+      verbConfigResolver: async () => undefined,
+      provenanceResolver: async () => ({}),
+    });
+    expect(other.status().entries).toHaveLength(0);
+    const shared = await other.sharedStatus();
+    expect(shared.lastSync).toBeDefined();
+    expect(shared.entries).toEqual(sync.status().entries);
+  });
+
   it('links CREATE history that becomes available after first discovery, without duplicating the request', async () => {
     const { sync, store, provenanceResolver, onCreated } = await setup();
     provenanceResolver.mockResolvedValueOnce({});

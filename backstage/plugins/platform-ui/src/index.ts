@@ -1,6 +1,10 @@
 export { SHADCN_CSS } from './styles';
 export { SCHEMES, SchemePicker, setBrandingImages } from './SchemeRoot';
-export { ENGLISH_INFO_TERMS, scaffolderStepperTranslations, usePlutoLanguage } from './language';
+export {
+  ENGLISH_INFO_TERMS,
+  scaffolderStepperTranslations,
+  usePlutoLanguage,
+} from './language';
 export type { PlutoLanguage } from './language';
 export { platformUiModule } from './theme';
 export {
@@ -28,9 +32,9 @@ export {
 export { STATE_SPRITES, TEMPLE, SCROLL, HOURGLASS, LAUREL } from './sprites';
 export type { Sprite } from './sprites';
 export { MaintenancePage } from './MaintenancePage';
-export { PlutoMark } from './PlutoMark';
+export { PlutoMark, PlutoIcon, BIDENT_PATH } from './PlutoMark';
 export { MaintenanceGate } from './MaintenanceGate';
-export { useMaintenance } from './useMaintenance';
+export { useMaintenance, usePlatformDataRevision } from './useMaintenance';
 export { useIsAdmin } from './useIsAdmin';
 export { useTabActivity } from './tabActivity';
 export { useVisits, useRecordVisit } from './useVisits';
@@ -83,3 +87,4 @@ export {
   useNavEntries,
 } from './navSettings';
 export type { NavEntry, NavSettings } from './navSettings';
+// platform-ai-v291-live-ui-sync

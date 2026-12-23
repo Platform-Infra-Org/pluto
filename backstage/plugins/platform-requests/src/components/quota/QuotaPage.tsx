@@ -7,6 +7,7 @@ import {
   CardBody,
   Page,
   usePlutoLanguage,
+  usePlatformDataRevision,
 } from '@internal/plugin-platform-ui';
 import { platformConfigApiRef, QuotaView } from '../../platformConfigApi';
 import { QuotaRing } from './QuotaRing';
@@ -32,6 +33,7 @@ export const syncedAgo = (iso: string, now = Date.now(), locale = 'en-US') => {
 export function QuotaPage() {
   const api = useApi(platformConfigApiRef);
   const { locale, t } = usePlutoLanguage();
+  const dataRevision = usePlatformDataRevision();
   const [projects, setProjects] = useState<string[]>();
   const [locations, setLocations] = useState<Location[]>([]);
   const [project, setProject] = useState('');
@@ -63,7 +65,7 @@ export function QuotaPage() {
     return () => {
       live = false;
     };
-  }, [api, project]);
+  }, [api, project, dataRevision]);
 
   const quota = quotas?.find(q => q.location === location);
 
@@ -196,3 +198,4 @@ export function QuotaPage() {
     </>
   );
 }
+// platform-ai-v291-live-ui-sync

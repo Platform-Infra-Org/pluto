@@ -36,7 +36,8 @@ import { createQuotaSetAction, QuotaBody, QuotaLimits } from './quotaSetAction';
 import { newGates } from './suspend';
 
 /**
- * States whose workflow may still need the request's Secret: running,
+ * States whose workflow may still need the request's Secret: approved and
+ * being submitted (the Secret is created just before the workflow), running,
  * suspended at a review gate, or failed and still retryable by an operator
  * (the workflow lives until its ttlStrategy, and a retry mounts the same
  * Secret). Anything else is terminal for the workflow, so its Secret is
@@ -45,6 +46,7 @@ import { newGates } from './suspend';
  * @public
  */
 export const SECRET_ACTIVE_STATES: RequestState[] = [
+  'APPROVED',
   'IN_PROGRESS',
   'AWAITING_INPUT',
   'FAILED',
@@ -535,11 +537,17 @@ export const platformRequestsPlugin = createBackendPlugin({
             };
           }
           let movedToInProgress = false;
+          // The state this reconcile saw; the terminal moves below apply only
+          // from it, so of two overlapping reconciles (two replicas, or the
+          // poll and a Refresh click) only one finishes the request and
+          // sends the notification.
+          let seen = r.state;
           if (suspendedNodes.length === 0 && r.state !== 'IN_PROGRESS') {
             // Resumed here or in the Argo UI, or an operator retried a failed
             // workflow; either way it is moving again.
             await store.setState(r.id, 'IN_PROGRESS');
             movedToInProgress = true;
+            seen = 'IN_PROGRESS';
             logger.info(`request ${r.id}: running, back in progress`);
           }
 
@@ -549,8 +557,8 @@ export const platformRequestsPlugin = createBackendPlugin({
             // Read the configured output → the created resource ref/URL.
             const resultRef = await readResult(r);
             if (resultRef) await store.setResult(r.id, resultRef);
-            await store.setState(r.id, 'SUCCEEDED');
-            await notify.finished(r, true, resultRef);
+            if (await store.setStateFrom(r.id, seen, 'SUCCEEDED'))
+              await notify.finished(r, true, resultRef);
             logger.info(
               `request ${r.id}: workflow succeeded${
                 resultRef ? ` → ${resultRef}` : ''
@@ -565,8 +573,8 @@ export const platformRequestsPlugin = createBackendPlugin({
           if (phase === 'Failed' || phase === 'Error') {
             // Refresh the message: a second failure may differ from the first.
             await store.setWorkflow(r.id, { error: message });
-            await store.setState(r.id, 'FAILED');
-            await notify.finished(r, false);
+            if (await store.setStateFrom(r.id, seen, 'FAILED'))
+              await notify.finished(r, false);
             logger.info(`request ${r.id}: workflow ${phase}`);
             return {
               state: 'FAILED',
@@ -734,7 +742,7 @@ export const platformRequestsPlugin = createBackendPlugin({
           id: 'platform-requests-argo-poll',
           frequency: { seconds: 5 },
           timeout: { seconds: 30 },
-          fn: async () => {
+          fn: async signal => {
             // AWAITING_INPUT is polled alongside IN_PROGRESS: its workflow is
             // still running, and someone may have resumed the node from the
             // Argo UI, which has to bring the request back by itself.
@@ -745,6 +753,9 @@ export const platformRequestsPlugin = createBackendPlugin({
             // A grouped cleanup reconciles its own children, so do not poll
             // those rows again and send duplicate completion notifications.
             for (const r of inProgress.filter(row => !row.parentCleanupId)) {
+              // Past the timeout another replica may take the task over;
+              // stop here instead of racing it on the rest of the list.
+              if (signal.aborted) return;
               try {
                 await reconcileRequest(r);
               } catch (e) {

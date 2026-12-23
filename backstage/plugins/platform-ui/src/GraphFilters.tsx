@@ -1,4 +1,5 @@
 import { Card, CardHeader, CardBody, Field, Input, Select } from './components';
+import { usePlutoLanguage } from './language';
 
 export type GraphFiltersProps = {
   maxDepth: number;
@@ -12,7 +13,10 @@ export type GraphFiltersProps = {
   availableRelations: string[];
   onChange: (
     patch: Partial<
-      Omit<GraphFiltersProps, 'availableKinds' | 'availableRelations' | 'onChange'>
+      Omit<
+        GraphFiltersProps,
+        'availableKinds' | 'availableRelations' | 'onChange'
+      >
     >,
   ) => void;
 };
@@ -38,6 +42,7 @@ function CheckboxList({
   selected: string[];
   onToggle: (value: string) => void;
 }) {
+  const { t } = usePlutoLanguage();
   return (
     <div
       style={{
@@ -45,10 +50,12 @@ function CheckboxList({
         overflowY: 'auto',
         border: '1px solid hsl(var(--sc-border))',
         borderRadius: 'var(--sc-radius)',
-        padding: 8,
+        padding: 'var(--sc-space-2)',
       }}
     >
-      {options.length === 0 && <div className="sc-muted">None available</div>}
+      {options.length === 0 && (
+        <div className="sc-muted">{t('None available')}</div>
+      )}
       {options.map(option => (
         <label key={option} className="sc-row" style={{ padding: '2px 0' }}>
           <input
@@ -75,15 +82,16 @@ export function GraphFilters({
   availableRelations,
   onChange,
 }: GraphFiltersProps) {
+  const { t } = usePlutoLanguage();
   return (
     <Card>
-      <CardHeader title="Filters" />
+      <CardHeader title={t('Filters')} />
       <CardBody>
-        <Field label="Max depth">
+        <Field label={t('Max depth')}>
           <Input
             type="number"
             min={0}
-            placeholder="∞ Infinite"
+            placeholder={`∞ ${t('Infinite')}`}
             value={Number.isFinite(maxDepth) ? maxDepth : ''}
             onChange={e => {
               const raw = e.target.value;
@@ -92,7 +100,7 @@ export function GraphFilters({
           />
         </Field>
 
-        <Field label="Kinds">
+        <Field label={t('Kinds')}>
           <CheckboxList
             options={availableKinds}
             selected={kinds}
@@ -100,7 +108,7 @@ export function GraphFilters({
           />
         </Field>
 
-        <Field label="Relations">
+        <Field label={t('Relations')}>
           <CheckboxList
             options={availableRelations}
             selected={relations}
@@ -110,7 +118,7 @@ export function GraphFilters({
           />
         </Field>
 
-        <Field label="Direction">
+        <Field label={t('Direction')}>
           <Select
             value={direction}
             onChange={e =>
@@ -119,34 +127,34 @@ export function GraphFilters({
               })
             }
           >
-            <option value="LR">Left to right</option>
-            <option value="RL">Right to left</option>
-            <option value="TB">Top to bottom</option>
-            <option value="BT">Bottom to top</option>
+            <option value="LR">{t('Left to right')}</option>
+            <option value="RL">{t('Right to left')}</option>
+            <option value="TB">{t('Top to bottom')}</option>
+            <option value="BT">{t('Bottom to top')}</option>
           </Select>
         </Field>
 
-        <Field label="Edge style">
+        <Field label={t('Edge style')}>
           <Select
             value={curve}
             onChange={e =>
               onChange({ curve: e.target.value as GraphFiltersProps['curve'] })
             }
           >
-            <option value="bezier">Curved</option>
-            <option value="smoothstep">Smooth step</option>
-            <option value="step">Step</option>
-            <option value="straight">Straight</option>
+            <option value="bezier">{t('Curved')}</option>
+            <option value="smoothstep">{t('Smooth step')}</option>
+            <option value="step">{t('Step')}</option>
+            <option value="straight">{t('Straight')}</option>
           </Select>
         </Field>
 
-        <label className="sc-row" style={{ marginBottom: 14 }}>
+        <label className="sc-row" style={{ marginBottom: 'var(--sc-space-4)' }}>
           <input
             type="checkbox"
             checked={unidirectional}
             onChange={e => onChange({ unidirectional: e.target.checked })}
           />
-          Simplified
+          {t('Simplified')}
         </label>
 
         <label className="sc-row">
@@ -155,7 +163,7 @@ export function GraphFilters({
             checked={mergeRelations}
             onChange={e => onChange({ mergeRelations: e.target.checked })}
           />
-          Merge relations
+          {t('Merge relations')}
         </label>
       </CardBody>
     </Card>

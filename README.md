@@ -103,6 +103,38 @@ yarn start
 Frontend on **:3000**, backend on **:7007**. The frontend is what you open; the
 backend serves the API and, in production, the built frontend too.
 
+The AI chat is off until the backend has a model, configured under
+`aiChat.model` (`url`, `name` and, if the endpoint needs one, `apiKey`).
+`app-config.yaml` fills them from `AI_CHAT_MODEL_URL`, `AI_CHAT_MODEL` and
+`AI_CHAT_API_KEY`. Any OpenAI-compatible chat-completions endpoint that supports
+tool calls works. Its read-only tools are Backstage actions
+(`plugins/ai-chat-backend/src/tools`) and run with the signed-in user's own
+permissions; outside MCP clients reach the same tools at `/api/mcp-actions/v1`.
+Tool settings live under `aiChat.tools`.
+
+Once a model is configured, admins turn the chat on or off for everyone in
+**Admin settings › AI assistant**, next to Maintenance mode. Every user's
+**Settings › AI Chat** tab shows the MCP address for connecting their own AI
+client.
+
+Conversations are saved in the database, per user: the chat's History tab
+lists your own, and nobody else's are reachable, admins included. That also
+lets any backend replica continue any conversation. They are deleted
+`aiChat.history.retentionDays` days (default 30) after their last use, and
+each user keeps at most `aiChat.history.maxConversationsPerUser` (default 50),
+each capped at 256 KB, so nobody can fill the database by spamming the chat.
+
+For Cloudflare Workers AI, put this in `backstage/.env` (gitignored):
+
+```bash
+AI_CHAT_MODEL_URL=https://api.cloudflare.com/client/v4/accounts/<account-id>/ai/v1/chat/completions
+AI_CHAT_MODEL=@cf/qwen/qwen3.8-27b
+AI_CHAT_API_KEY=<api-token>   # a Cloudflare API token with Workers AI read access
+```
+
+and start with `set -a; source .env; set +a; yarn start`. In production the
+Helm chart sets these from `aiChat.*` values and a key in the chart's Secret.
+
 To run the **production image** instead of the dev build — same dev stack, one
 container on :7007, minified bundle — use `bash scripts/prod-image-up.sh`. See
 [Run the production image locally](docs/how-to/run-the-production-image.md).

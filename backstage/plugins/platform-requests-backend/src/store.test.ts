@@ -4,6 +4,7 @@ import {
   TestDatabases,
 } from '@backstage/backend-test-utils';
 import { RequestsStore } from './store';
+import { applyDecision } from './stateMachine';
 
 jest.setTimeout(60_000);
 
@@ -239,6 +240,52 @@ describe('RequestsStore', () => {
     const database = mockServices.database({ knex });
     return RequestsStore.create(database);
   }
+
+  it.each(databases.eachSupportedId())(
+    'applies concurrent decisions one after the other, %p',
+    async databaseId => {
+      const store = await createStore(databaseId);
+      const decide = async (id: number, who: string) => {
+        const base = (await store.get(id))!;
+        return store.recordDecision(id, current =>
+          applyDecision({ ...base, ...current }, who, 'approve', {
+            isAdmin: true,
+            approverInGroup: () => false,
+          }),
+        );
+      };
+      let request = await store.create({
+        kind: 'CREATE',
+        resourceType: 'vm',
+        resourceName: 'single',
+        requester: 'alice',
+      });
+      // Two approvals at once: exactly one wins, the other sees APPROVED.
+      const single = await Promise.allSettled([
+        decide(request.id, 'bob'),
+        decide(request.id, 'carol'),
+      ]);
+      expect(single.map(r => r.status).sort()).toEqual([
+        'fulfilled',
+        'rejected',
+      ]);
+      expect((await store.get(request.id))?.approvals).toHaveLength(1);
+
+      // Two of two at once: each sees the other's approval, so it completes.
+      request = await store.create({
+        kind: 'CREATE',
+        resourceType: 'vm',
+        resourceName: 'two',
+        requester: 'alice',
+        policy: { mode: 'N_OF_M', n: 2 },
+      });
+      await Promise.all([
+        decide(request.id, 'bob'),
+        decide(request.id, 'carol'),
+      ]);
+      expect((await store.get(request.id))?.state).toBe('APPROVED');
+    },
+  );
 
   it.each(databases.eachSupportedId())(
     'round-trips an internal action result, %p',

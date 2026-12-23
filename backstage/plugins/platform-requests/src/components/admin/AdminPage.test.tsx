@@ -123,14 +123,14 @@ describe('AdminPage hub', () => {
 describe('Admin sub-pages', () => {
   beforeEach(() => setQuota.mockClear());
 
-  it('puts a breadcrumb back to the hub on every sub-page', async () => {
+  it('links back to the hub and titles each sub-page with one visible h1', async () => {
     renderAt('/admin/coordinates');
     expect(
-      screen.getByRole('link', { name: 'Admin settings' }),
+      screen.getByRole('link', { name: 'Back to admin settings' }),
     ).toHaveAttribute('href', '/admin');
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-      'Admin settings',
-    );
+    const titles = screen.getAllByRole('heading', { level: 1 });
+    expect(titles).toHaveLength(1);
+    expect(titles[0]).toHaveTextContent('Coordinates');
   });
 
   it('opens on the first environment and follows the tree', async () => {

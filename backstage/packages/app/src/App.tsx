@@ -1,3 +1,4 @@
+import { aiChatUiModule } from '@internal/plugin-ai-chat';
 import { createApp } from '@backstage/frontend-defaults';
 import catalogPlugin from '@backstage/plugin-catalog/alpha';
 import techdocsPlugin from '@backstage/plugin-techdocs/alpha';
@@ -25,6 +26,7 @@ setBrandingImages(BRANDING_IMAGES);
 export default createApp({
   features: [
     catalogPlugin,
+    aiChatUiModule,
     catalogTranslationsModule,
     // Docs-like-code: renders each entity's Markdown docs (Docs tab + /docs).
     techdocsPlugin,

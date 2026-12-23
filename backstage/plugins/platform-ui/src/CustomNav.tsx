@@ -74,7 +74,7 @@ const clampNavWidth = (px: number) =>
  * the layout's reserved gutter (content padding forced to match in styles.ts).
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function CustomNav({ navItems }: { navItems: any }) {
+export function CustomNav({ navItems }: { navItems: any }) {
   const pathname = useCurrentPath();
   const { isHebrew, t, setLanguage } = usePlutoLanguage();
   const [collapsed, setCollapsed] = useState(

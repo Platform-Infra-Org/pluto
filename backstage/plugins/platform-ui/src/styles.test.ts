@@ -10,6 +10,10 @@ import { STARFIELD } from './starfield';
  * this is the guard.
  */
 describe('SHADCN_CSS', () => {
+  it('contains no obsolete global topbar styles', () => {
+    expect(SHADCN_CSS).not.toMatch(/\.sc-(?:app-)?topbar/);
+  });
+
   it('is not truncated', () => {
     expect(SHADCN_CSS.length).toBeGreaterThan(5000);
   });
@@ -278,7 +282,9 @@ describe('SHADCN_CSS', () => {
       /#platform-page-content :is\(\.sc-h1, \.bui-HeaderTitle, \.bui-PluginHeaderToolbarName\),\s*#platform-page-content ([^{]+)\{([^}]+)\}/,
     );
     expect(titleRule?.[1]).toContain('.sc-h1 > bdi');
-    expect(titleRule?.[1]).toContain('.bui-PluginHeaderToolbarName > :is(.bui-Text, .bui-Link)');
+    expect(titleRule?.[1]).toContain(
+      '.bui-PluginHeaderToolbarName > :is(.bui-Text, .bui-Link)',
+    );
     expect(titleRule?.[2]).toContain('font-size: var(--sc-type-page-size)');
     expect(titleRule?.[2]).toContain('font-weight: var(--sc-font-weight-bold)');
   });

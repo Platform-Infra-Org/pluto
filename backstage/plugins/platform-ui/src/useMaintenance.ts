@@ -5,6 +5,18 @@ import {
   useApi,
 } from '@backstage/core-plugin-api';
 
+/* A generic, payload-free UI invalidation signal. */
+export function usePlatformDataRevision(): number {
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    const refresh = () => setRevision(r => r + 1);
+    window.addEventListener('pluto:platform-data-changed', refresh);
+    return () =>
+      window.removeEventListener('pluto:platform-data-changed', refresh);
+  }, []);
+  return revision;
+}
+
 /**
  * Is the platform in maintenance mode?
  *
@@ -18,6 +30,7 @@ import {
  * the backend would have accepted just because the frontend couldn't reach it.
  */
 export function useMaintenance(): boolean | undefined {
+  const dataRevision = usePlatformDataRevision();
   const discovery = useApi(discoveryApiRef);
   const fetchApi = useApi(fetchApiRef);
   const [enabled, setEnabled] = useState<boolean | undefined>();
@@ -36,7 +49,8 @@ export function useMaintenance(): boolean | undefined {
     return () => {
       live = false;
     };
-  }, [discovery, fetchApi]);
+  }, [discovery, fetchApi, dataRevision]);
 
   return enabled;
 }
+// platform-ai-v291-live-ui-sync

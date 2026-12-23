@@ -10,8 +10,10 @@ import {
   Card,
   CardBody,
   CardHeader,
+  usePlutoLanguage,
   useIsAdmin,
   useMaintenance,
+  usePlatformDataRevision,
 } from '@internal/plugin-platform-ui';
 import { AdminChrome } from './AdminChrome';
 
@@ -25,19 +27,25 @@ import { AdminChrome } from './AdminChrome';
  * (router.ts), so hiding the button here can't be the real gate.
  */
 export function MaintenancePage() {
+  const { t } = usePlutoLanguage();
   const isAdmin = useIsAdmin();
   const maintenance = useMaintenance();
+  const dataRevision = usePlatformDataRevision();
   const discovery = useApi(discoveryApiRef);
   const fetchApi = useApi(fetchApiRef);
   // Overrides what useMaintenance() last reported once we have a fresher
   // answer from our own PUT's response body.
-  const [override, setOverride] = useState<boolean>();
+  const [override, setOverride] = useState<{
+    enabled: boolean;
+    revision: number;
+  }>();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
 
-  const known = override ?? maintenance;
-  let statusLabel = 'Loading…';
-  if (known !== undefined) statusLabel = known ? 'On' : 'Off';
+  const known =
+    override?.revision === dataRevision ? override.enabled : maintenance;
+  let statusLabel = t('Loading…');
+  if (known !== undefined) statusLabel = known ? t('On') : t('Off');
 
   const toggle = async () => {
     setSaving(true);
@@ -51,7 +59,7 @@ export function MaintenancePage() {
       });
       if (!res.ok) throw new Error(`${res.status}`);
       const body = (await res.json()) as { enabled: boolean };
-      setOverride(body.enabled);
+      setOverride({ enabled: body.enabled, revision: dataRevision });
     } catch {
       setError(true);
     } finally {
@@ -63,15 +71,15 @@ export function MaintenancePage() {
     <AdminChrome title="Maintenance">
       <Card>
         <CardHeader
-          title="Maintenance mode"
-          description="Pauses new requests for everyone but admins."
+          title={t('Maintenance mode')}
+          description={t('Pauses new requests for everyone but admins.')}
         />
         <CardBody>
           {/* Same rule ResourceActionsCard uses: undefined (still loading)
               behaves like non-admin, so this can only flash the note, never
               the toggle, for someone who turns out not to be one. */}
           {!isAdmin ? (
-            <p className="sc-muted">Platform admins only.</p>
+            <p className="sc-muted">{t('Platform admins only.')}</p>
           ) : (
             <>
               <div className="sc-row" style={{ marginBottom: 12 }}>
@@ -80,11 +88,11 @@ export function MaintenancePage() {
                 </Badge>
               </div>
               <Button onClick={toggle} disabled={saving || known === undefined}>
-                {known ? 'Turn off maintenance' : 'Turn on maintenance'}
+                {known ? t('Turn off maintenance') : t('Turn on maintenance')}
               </Button>
               {error && (
                 <p className="sc-muted" style={{ marginTop: 12 }}>
-                  Could not update maintenance mode. Try again.
+                  {t('Could not update maintenance mode. Try again.')}
                 </p>
               )}
             </>
@@ -94,3 +102,4 @@ export function MaintenancePage() {
     </AdminChrome>
   );
 }
+// platform-ai-v291-live-ui-sync

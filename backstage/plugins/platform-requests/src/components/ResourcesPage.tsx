@@ -197,7 +197,7 @@ export function OwnedResources({
       <div className="sc-card-h sc-home-queue-heading">
         <h2 className="sc-card-title">
           {t('Your resources')}
-          {rows && ` (${rows.length.toLocaleString()})`}
+          {rows && ` (${rows.length.toLocaleString(locale)})`}
         </h2>
         {!standalone && (
           <Link to="/catalog?filters%5Bkind%5D=resource" className="sc-link">
@@ -295,15 +295,25 @@ export function OwnedResources({
               <li key={path}>
                 <h3>
                   <Link to={path} className="sc-link" title={r.name}>
-                    <bdi dir="auto" translate="no">{r.title ?? r.name}</bdi>
+                    <bdi dir="auto" translate="no">
+                      {r.title ?? r.name}
+                    </bdi>
                   </Link>
-                  <span className="sc-badge sc-badge-muted"><bdi dir="ltr" translate="no">{r.type}</bdi></span>
+                  <span className="sc-badge sc-badge-muted">
+                    <bdi dir="ltr" translate="no">
+                      {r.type}
+                    </bdi>
+                  </span>
                 </h3>
                 {r.description && <p>{r.description}</p>}
                 <div className="sc-resource-foot">
                   <dl>
                     <dt>{t('Owner')}</dt>
-                    <dd><bdi dir="auto" translate="no">{displayEntityRef(r.owner)}</bdi></dd>
+                    <dd>
+                      <bdi dir="auto" translate="no">
+                        {displayEntityRef(r.owner)}
+                      </bdi>
+                    </dd>
                     <dt>{t('Created')}</dt>
                     <dd>{formatResourceDate(r.createdAt, locale)}</dd>
                   </dl>
@@ -339,10 +349,12 @@ export function OwnedResources({
             ‹
           </button>
           <span role="status" dir="ltr">
-            {`${(page * PAGE_SIZE + 1).toLocaleString()}–${Math.min(
+            {`${(page * PAGE_SIZE + 1).toLocaleString(locale)}–${Math.min(
               (page + 1) * PAGE_SIZE,
               shown?.length ?? 0,
-            ).toLocaleString()} / ${(shown?.length ?? 0).toLocaleString()}`}
+            ).toLocaleString(locale)} / ${(shown?.length ?? 0).toLocaleString(
+              locale,
+            )}`}
           </span>
           <button
             type="button"

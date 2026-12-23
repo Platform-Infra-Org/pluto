@@ -14,6 +14,21 @@ describe('importOnce', () => {
     return ConfigStore.create(mockServices.database({ knex }));
   }
 
+  it.each(databases.eachSupportedId())(
+    'imports once when two replicas start together, %p',
+    async id => {
+      const knex = await databases.init(id);
+      const a = await ConfigStore.create(mockServices.database({ knex }));
+      const b = await ConfigStore.create(mockServices.database({ knex }));
+      const results = await Promise.all([
+        importOnce(a, dir),
+        importOnce(b, dir),
+      ]);
+      expect(results.filter(Boolean)).toHaveLength(1);
+      expect(await a.loadNodes()).toHaveLength(7);
+    },
+  );
+
   it('imports the export files into empty tables', async () => {
     const s = await store();
     expect(await importOnce(s, dir)).toEqual({ nodes: 7, naming: 7 });

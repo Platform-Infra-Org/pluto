@@ -16,6 +16,7 @@ import {
   PlutoMark,
   PixelStar,
   usePlutoLanguage,
+  usePlatformDataRevision,
 } from '@internal/plugin-platform-ui';
 import { requestsApiRef } from '../api';
 import { OwnedResources } from './ResourcesPage';
@@ -354,6 +355,7 @@ function StandingRequests({
   const { t } = usePlutoLanguage();
   const requests = useApi(requestsApiRef);
   const [rows, setRows] = useState<Request[]>();
+  const dataRevision = usePlatformDataRevision();
 
   const [failed, setFailed] = useState(false);
 
@@ -371,7 +373,7 @@ function StandingRequests({
     return () => {
       live = false;
     };
-  }, [requests]);
+  }, [requests, dataRevision]);
 
   // One call per card, over the rows this card actually shows.
   const shown = cap(rows ?? [], max);
@@ -426,6 +428,7 @@ function PendingApprovals({
   const { t } = usePlutoLanguage();
   const requests = useApi(requestsApiRef);
   const [rows, setRows] = useState<Request[]>();
+  const dataRevision = usePlatformDataRevision();
 
   const [failed, setFailed] = useState(false);
 
@@ -442,7 +445,7 @@ function PendingApprovals({
     return () => {
       live = false;
     };
-  }, [requests]);
+  }, [requests, dataRevision]);
 
   // One call per card, over the rows this card actually shows.
   const shown = cap(rows ?? [], max);
@@ -650,3 +653,4 @@ export function HomePage() {
     </Page>
   );
 }
+// platform-ai-v291-live-ui-sync

@@ -66,4 +66,23 @@ describe('needsFlip', () => {
       ),
     ).toBe(false);
   });
+
+  // The assistant launcher sits in the dialogue's own corner, 22px up.
+  const launcher = (left: number) => ({
+    top: 830,
+    left,
+    width: 139,
+    height: 48,
+  });
+
+  it('flips off the assistant launcher in the bottom-right corner', () => {
+    expect(needsFlip(launcher(1277), { w: 1440, h: 900 }, 290, 18)).toBe(true);
+  });
+
+  it('flips off it in Hebrew, where both sit bottom-left', () => {
+    const view = { w: 1440, h: 900 };
+    expect(needsFlip(launcher(24), view, 290, 18, 18)).toBe(true);
+    // Assuming the right-hand corner is what missed it.
+    expect(needsFlip(launcher(24), view, 290, 18)).toBe(false);
+  });
 });

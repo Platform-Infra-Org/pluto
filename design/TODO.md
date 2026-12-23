@@ -48,7 +48,7 @@
 - [ ] **2.2** Add `<bdi dir="ltr">` / `<bdi dir="auto" translate="no">` isolation for `#{id}`, paths, URLs (`HomeVisits.tsx`), entity names, usernames, and workflow/param keys across `HomePage`, `RequestsPage`, `RequestPage`, `ResourcesPage`, `RequestCatalogPage`, and `SuspendPanel`, and finalize per-surface alignment rules for English values in RTL.
 - [ ] **2.3** Build the reusable, accessible `TermWithInfo` / `InfoTooltip` component in `backstage/plugins/platform-ui/src/components.tsx` and apply it to all glossary terms marked **English under info icon**.
 - [ ] **2.4** Register Hebrew `TranslationResource` modules via `TranslationBlueprint` in `backstage/packages/app/src/modules/` (starting with `scaffolderTranslationRef` and `coreComponentsTranslationRef`) and enable MUI RTL support in `theme.tsx` (fixing hardcoded `left: 0` / `translate(14px, -7px)` on `MuiInputLabel`).
-- [ ] **2.5** Localize remaining user-facing surfaces (`auth.tsx`, `ResourceActionsCard`, `ResourceDataTab`, `WorkflowGraph`/`WorkflowLogsPanel`/`WorkflowNodeMenu`, `QuotaPage`, `DynamicSelect`, `SecretField`, `FileField`, `CatalogIdentityField`, `SchemeRoot` ARIA labels) and pass explicit `locale` to all date/number formatters.
+- [x] **2.5** Localize remaining user-facing surfaces: `ResourceActionsCard`, `ResourceDataTab`, `WorkflowLogsPanel`, `WorkflowNodeMenu`, `DynamicSelect`, `SecretField`, `FileField`, `CatalogIdentityField`, the relations card and catalog graph page are translated (`auth.tsx`, `QuotaPage` and the `SchemeRoot` labels already were), and every number/date formatter passes the language's locale. Verified rendered in Hebrew on a resource page, its data tab, a request and two template forms. Template-author text (field titles, descriptions) and catalog data stay in their source language and set their own direction (`dir="auto"` / `unicode-bidi: plaintext`); the browser's native file-picker text follows the browser's language.
 
 ---
 
@@ -65,7 +65,7 @@
   - [x] Define reusable title, body, label, caption, and monospace tokens, including `--sc-font-mono`, and apply the documented 48/56, 32/40, 24/32, 16/24, 14/24, and 12/16px typography scale.
   - [x] Define the shared `--sc-z-*` layering tokens and use them for shared overlays and fixed controls; keep Backstage/MUI portal layers on the same scale.
 - [x] **3.2** Remove broad global bare `h1`–`h6` styling, consolidate repeated `.sc-card-title` / `.sc-badge` and switch/shortcut declarations, and align headings and body text with the documented type scale. Sentence case and normal Hebrew tracking are applied to shared controls and the RTL page typography rule.
-- [ ] **3.3** Complete the shared Button API and its call sites. Shared styles now define the 8px radius, 16px padding, 8px icon gap, 16px icons, 40/32px desktop heights, 48px coarse-pointer height, light and dark shadows, and shared focus/press states. Remaining work includes consistent destructive states, a shared link-button primitive, and replacing raw `<button className="sc-btn">` and BUI `<ButtonLink>` outliers.
+- [x] **3.3** Complete the shared Button API and its call sites. Verified rendered on 15 routes (home, requests, request details, quota, admin, settings, catalog graph, request catalog and its steps, a template form, resources and a resource page) in English/Hebrew, light/dark, wide/narrow: every button, tab and icon control measures 24/32/40/48px, the destructive variant has a visible boundary, and keyboard focus uses the 2px ring. Card links and Backstage's icon-over-label links are navigation, not buttons.
 - [x] **3.4** Record the shared typography, spacing, layout, and button decisions in [design/decisions/shared-ui-foundations.md](decisions/shared-ui-foundations.md), with before-and-after evidence linked from the record.
 - [x] **3.5** Align authored UI typography declarations across Pluto plugins, shared theme styles, graph labels, and the standalone style guide to the design-system roles; keep decorative palette effects and remove mode-specific font and hierarchy drift.
 - [x] **3.6** Add implementation and review skills for future AI-assisted UI work, document their source-of-truth and review workflows, and point `AGENTS.md` to them.
@@ -75,6 +75,8 @@
 - [x] **3.8** Define the Atomic Design review model across the design system, working agreement, and implementation/review skills; map Pluto's shared atoms, molecules, organisms, templates, and page families without imposing a folder migration.
 - [x] **3.9** Align shared page/card spacing to the 8 px scale, standardize field/button/badge geometry, make card headings semantic, and prevent shared Input/Select primitives from losing their base class when consumers add a class.
 - [x] **3.10** Show an accessible loading status in Quota instead of a blank page body while project or quota data is pending.
+- [x] **3.11** Align the floating AI chat with the shared type roles, fonts, radii, 8px spacing, button heights, focus ring, stepped motion, logical direction, and Hebrew copy. Verified rendered at 390px and 1440px in both languages and themes, including a conversation with a verified result table. See [ai-chat-design-alignment.md](decisions/ai-chat-design-alignment.md).
+- [x] **3.12** Show request states in AI chat result tables and request tracking with the shared state badge, move the chat's colours onto theme tokens, and verify the draft review, submit confirmation and post-submit tracking states in both languages. See [ai-chat-design-alignment.md](decisions/ai-chat-design-alignment.md).
 
 ---
 
@@ -92,8 +94,9 @@
 
 - [ ] **4.1** Standardize page anatomy (consistent back/breadcrumb bar → `<PageHeader>` → status/tabs strip → responsive primary content → cards with semantic `CardHeader` `as?: 'h2' | 'h3'`).
 - [x] **4.2** Add `noHeader: true` to `RequestPage` and `DashboardPage` blueprints in `plugin.tsx`.
-- [ ] **4.3** Align remaining `RequestPage` spacing with the design tokens and review cleanup `Approve`/`Reject` action grouping on narrow screens.
-- [ ] **4.4** Align per-page hierarchy on `HomePage`, `RequestCatalogPage`, `ResourcesPage`, `QuotaPage`, and `Admin` subpages.
+- [x] **4.3** Group cleanup `Approve DELETE`/`Reject cleanup` in the approvals card, as on any request (verified rendered at 390px and 1440px, English and Hebrew; cleanup is off by default, `platform.cleanup.enabled`).
+- [x] **4.4** Align per-page hierarchy: verified rendered on Home, Request catalog, Resources, Quota, Admin subpages and the catalog graph (one visible page title on the type scale). The resource page keeps Backstage's visible `h2` header under the layout's hidden `h1`.
+- [x] **4.5** Give the Scaffolder template form a visible page title: the template's title is the page's one h1 (32/40px, 24/32px on phones) above the tabs, its card title is hidden, and the page layout drops its hidden h1 and duplicate `‹ Templates` link there so "Back to previous page" is the one way back.
 
 ---
 

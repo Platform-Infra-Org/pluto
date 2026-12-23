@@ -6,7 +6,9 @@ app:
   # and the generated tab icon alike. See TechDocs → How-to → Change the logo,
   # favicon and title.
   branding:
-    mark: /branding/hades.png # drawn in the accent tile; transparency shows the picked color
+    # The app icon (sidebar, tab, sign-in, assistant) defaults to Pluto with
+    # Hades' bident. Set `mark` to use your own image in the accent tile instead.
+    # mark: /branding/mark.svg
     # favicon: /branding/tab.png # optional: pins the tab icon instead of generating it from `mark`
     # Software-template card headers. Drop images into
     # packages/app/src/branding/<dir>/ and they are used in filename order,
@@ -251,10 +253,13 @@ backend:
       password: backstage
   # see https://backstage.io/docs/ai/mcp-actions#actions-configuration for more details
   actions:
+    # What /api/mcp-actions/v1 offers to MCP clients (Claude, IDEs). Only
+    # read-only tools: the catalog and scaffolder sources would hand any
+    # signed-in user's client register/unregister-entity and execute-template,
+    # i.e. writes with no human confirmation. Writes go through Pluto's UI.
     pluginSources:
-      - auth
-      - catalog
-      - scaffolder
+      - auth # who-am-i
+      - ai-chat # the AI chat's read-only tools (plugins/ai-chat-backend/src/tools)
   # workingDirectory: /tmp # Use this to configure a working directory for the scaffolder, defaults to the OS temp-dir
 
 integrations:
@@ -411,10 +416,11 @@ platform:
   oidcSignIn:
     claim: sAMAccountName
     match: entityName
-  # Cleanup UI is on for local development. The production Helm overlay sets
-  # this from platform.cleanup.enabled so its true/false value reaches the UI.
+  # Cleanup (registry polling, the Cleanup tab and its actions) is off by
+  # default; set true to turn it on. The production Helm overlay sets this from
+  # platform.cleanup.enabled so its true/false value reaches the UI.
   cleanup:
-    enabled: true
+    enabled: false
   # Which groups are platform admins / read-only auditors. Multiple groups may
   # map to each. Admins approve anything and see all requests.
   rbac:
@@ -495,6 +501,14 @@ platform:
     # Production: set proxyPath to a proxy.endpoints entry (above) so Argo calls
     # go through the proxy, which injects the argo-server auth server-side.
     # proxyPath: /argo-workflows
+
+# The AI chat's model (plugins/ai-chat-backend/config.d.ts). Unset variables
+# leave the chat off; see README "AI chat" for a local setup.
+aiChat:
+  model:
+    url: ${AI_CHAT_MODEL_URL}
+    name: ${AI_CHAT_MODEL}
+    apiKey: ${AI_CHAT_API_KEY}
 
 # see https://backstage.io/docs/ai/mcp-actions for more details
 mcpActions:

@@ -118,7 +118,7 @@ function LocalizedSettingsLayout({
   };
   const localizedTabs = tabs.map(tab => ({
     ...tab,
-    label: isHebrew ? (tabLabels[tab.id] ?? tab.label) : tab.label,
+    label: isHebrew ? (tabLabels[tab.id] ?? (tab.id === 'ai-chat' ? 'עוזר AI' : tab.label)) : tab.label,
   }));
   const firstTab = tabs[0];
 

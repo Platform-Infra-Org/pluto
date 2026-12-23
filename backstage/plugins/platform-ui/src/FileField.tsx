@@ -8,6 +8,7 @@ import {
   createFormField,
   FormFieldBlueprint,
 } from '@backstage/plugin-scaffolder-react/alpha';
+import { usePlutoLanguage } from './language';
 
 interface UiOptions {
   /** Forwarded to the input's accept attribute, e.g. `.yaml,.json`. */
@@ -45,6 +46,7 @@ export function FileFieldComponent(props: any) {
   const opts = (uiSchema?.['ui:options'] ?? {}) as UiOptions;
   const fetchApi = useApi(fetchApiRef);
   const discovery = useApi(discoveryApiRef);
+  const { t } = usePlutoLanguage();
 
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string>();
@@ -95,7 +97,7 @@ export function FileFieldComponent(props: any) {
       onChange(`s3://${signed.bucket}/${signed.key}`);
     } catch (e) {
       if ((e as { name?: string })?.name === 'AbortError') return;
-      setErr(`Upload failed: ${(e as Error)?.message ?? e}`);
+      setErr(`${t('Upload failed')}: ${(e as Error)?.message ?? e}`);
       onChange(undefined);
     } finally {
       setBusy(false);
@@ -119,10 +121,22 @@ export function FileFieldComponent(props: any) {
           if (file) upload(file);
         }}
       />
-      {busy && <div className="sc-muted">Uploading {name}…</div>}
+      {busy && (
+        <div className="sc-muted">
+          {t('Uploading')} <bdi dir="ltr">{name}</bdi>…
+        </div>
+      )}
       {!busy && formData && (
-        <div className="sc-muted" style={{ fontSize: 'var(--sc-type-support-size)', lineHeight: 'var(--sc-type-support-line)', marginTop: 'var(--sc-space-1)' }}>
-          {name ?? 'Uploaded'} — {String(formData)}{' '}
+        <div
+          className="sc-muted"
+          style={{
+            fontSize: 'var(--sc-type-support-size)',
+            lineHeight: 'var(--sc-type-support-line)',
+            marginTop: 'var(--sc-space-1)',
+          }}
+        >
+          {name ? <bdi dir="ltr">{name}</bdi> : t('Uploaded')} —{' '}
+          <bdi dir="ltr">{String(formData)}</bdi>{' '}
           <button
             type="button"
             className="sc-btn sc-btn-outline sc-btn-sm"
@@ -131,17 +145,31 @@ export function FileFieldComponent(props: any) {
               onChange(undefined);
             }}
           >
-            Clear
+            {t('Clear')}
           </button>
         </div>
       )}
       {err && (
-        <div style={{ color: 'hsl(var(--sc-destructive))', fontSize: 'var(--sc-type-support-size)', lineHeight: 'var(--sc-type-support-line)' }}>
+        <div
+          style={{
+            color: 'hsl(var(--sc-destructive))',
+            fontSize: 'var(--sc-type-support-size)',
+            lineHeight: 'var(--sc-type-support-line)',
+          }}
+        >
           {err}
         </div>
       )}
       {schema?.description && (
-        <div className="sc-muted" style={{ fontSize: 'var(--sc-type-support-size)', lineHeight: 'var(--sc-type-support-line)', marginTop: 'var(--sc-space-1)' }}>
+        <div
+          dir="auto"
+          className="sc-muted"
+          style={{
+            fontSize: 'var(--sc-type-support-size)',
+            lineHeight: 'var(--sc-type-support-line)',
+            marginTop: 'var(--sc-space-1)',
+          }}
+        >
           {schema.description}
         </div>
       )}

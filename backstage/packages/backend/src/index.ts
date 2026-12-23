@@ -68,6 +68,10 @@ backend.add(import('@backstage/plugin-kubernetes-backend'));
 backend.add(import('@backstage/plugin-user-settings-backend'));
 
 // notifications and signals plugins
+// The events backend gives every replica one database-backed event bus, so a
+// notification sent on one replica reaches a browser connected to the other.
+// Without it signals stay inside the replica that sent them.
+backend.add(import('@backstage/plugin-events-backend'));
 backend.add(import('@backstage/plugin-notifications-backend'));
 backend.add(import('@backstage/plugin-signals-backend'));
 
@@ -81,4 +85,5 @@ backend.add(
     '@internal/backstage-plugin-scaffolder-backend-module-platform-actions'
   ),
 );
+backend.add(import('@internal/backstage-plugin-ai-chat-backend'));
 backend.start();
