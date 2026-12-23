@@ -48,6 +48,8 @@ The tour includes the assistant only while it is on.
   happens until the user clicks Confirm on that card; typing "yes" does
   nothing. The card works once, for 5 minutes, and Pluto checks the user's
   rights again before acting. Admin-only actions are refused for everyone else.
+  Quota changes apply only with
+  [`platform.quota.enabled: true`](../reference/configuration.md#platformquota).
 - **History.** Conversations are saved, and the History tab lists the user's
   own. Opening one restores its half-finished request draft. Nobody can open
   another user's conversation, admins included.

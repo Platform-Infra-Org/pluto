@@ -172,6 +172,30 @@ gitignored `app-config.local.yaml` that `scripts/backstage-up.sh` writes. With
 it off the route answers 404 naming this key, so an example that goes quiet
 explains itself.
 
+## `platform.quota`
+
+```yaml
+platform:
+  quota:
+    enabled: false   # default
+```
+
+Frontend-visible. Read once at startup, so restart after changing it. `true`
+turns quotas on: the Quota page, sidebar item, admin tab, request-page quota
+panel, `QuotaLimits` form field, tour step, the
+[quota routes](config-api.md#quota-routes), the usage sync, the `quota:set`
+internal action and the assistant's quota tools and actions.
+
+With it off:
+
+- `/quota` redirects to the home page and `/admin/quotas` to `/admin`.
+- The `QuotaLimits` field shows "Quotas are turned off".
+- The quota routes answer `404` and usage is not synced.
+- New `quota:set` requests are refused. Approving one that is still pending
+  fails, with an error naming this key.
+- The assistant and MCP have no `list_quota_projects` or `get_quota_summary`
+  tools, and the assistant offers no quota changes or links.
+
 ## `platform.config`
 
 ```yaml

@@ -126,8 +126,10 @@ the action in-process and the request goes straight to `SUCCEEDED` or `FAILED`.
 Whatever the action returns on success is stored on the request as
 `internalResult` — `quota:set` returns `{ before: { cpuCores, memoryGib,
 storageGib } }`, the limits it replaced, which the request page shows as
-before → after. `quota:set` only raises limits: a value below the quota at
-approval time fails the request.
+before → after. `quota:set` and the `QuotaLimits` form field work only with
+`platform.quota.enabled: true` (see
+[Configuration](../reference/configuration.md#platformquota)). `quota:set` only
+raises limits: a value below the quota at approval time fails the request.
 
 Two templating layers meet here — keep them straight:
 `${{ parameters.x }}` is **Scaffolder** (form input); `<< token >>` is resolved by

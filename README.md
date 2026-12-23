@@ -158,8 +158,8 @@ request as `admin` → watch the workflow suspend at its review gate → read th
 plan → resume it. That exercises the whole product: template, request,
 approval, Argo, the mid-run gate, and completion gating.
 
-Quotas (the Quota page, quota admin and the quota form field) are **off** by
-default. To see them, set `platform.quota.enabled: true` in your own
+Quotas (the Quota page, quota admin, the quota form field and the assistant's
+quota tools) are **off** by default. To see them, set `platform.quota.enabled: true` in your own
 `backstage/app-config.local.yaml`.
 
 ### Tearing it down
