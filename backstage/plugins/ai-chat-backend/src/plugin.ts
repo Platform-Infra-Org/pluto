@@ -93,6 +93,7 @@ export const aiChatPlugin = createBackendPlugin({
         discovery: coreServices.discovery,
         database: coreServices.database,
         scheduler: coreServices.scheduler,
+        cache: coreServices.cache,
         permissions: coreServices.permissions,
         config: coreServices.rootConfig,
         actionsRegistry: actionsRegistryServiceRef,
