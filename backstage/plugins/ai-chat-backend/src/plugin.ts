@@ -685,6 +685,7 @@ export const aiChatPlugin = createBackendPlugin({
                 userMessage: message,
                 quotaEnabled,
                 drafts: ctx.drafts(languageOf(req.body?.language)),
+                language: languageOf(req.body?.language),
                 onTool: name => {
                   if (name.startsWith('agent_degraded_'))
                     logger.warn('AI response degraded: ' + name);
@@ -707,6 +708,7 @@ export const aiChatPlugin = createBackendPlugin({
                     toolsUsed: out.toolsUsed,
                     view: out.view,
                     choices: out.choices,
+                    ask: out.ask,
                     degraded: out.degraded,
                     draft: out.state.draft ?? null,
                     review: null,
@@ -793,6 +795,7 @@ export const aiChatPlugin = createBackendPlugin({
                 userMessage: message,
                 quotaEnabled,
                 drafts: ctx.drafts(languageOf(req.body?.language)),
+                language: languageOf(req.body?.language),
                 operationalIO: actionIO(ctx, ''),
                 prepareAction: input =>
                   actions.prepare(actionIO(ctx, session!.id), input),
@@ -819,6 +822,7 @@ export const aiChatPlugin = createBackendPlugin({
                     toolsUsed: out.toolsUsed,
                     view: out.view,
                     choices: out.choices,
+                    ask: out.ask,
                     degraded: out.degraded,
                     draft: out.state.draft ?? null,
                     review: null,
@@ -898,6 +902,7 @@ export const aiChatPlugin = createBackendPlugin({
               userMessage: message,
               quotaEnabled,
               drafts: ctx.drafts(languageOf(req.body?.language)),
+              language: languageOf(req.body?.language),
               operationalIO: actionIO(ctx, ''),
               prepareAction: input => actions.prepare(actionIO(ctx, id), input),
               onTool: name => {
@@ -916,6 +921,7 @@ export const aiChatPlugin = createBackendPlugin({
               toolsUsed: out.toolsUsed,
               view: out.view,
               choices: out.choices,
+              ask: out.ask,
               degraded: out.degraded,
               draft: out.state.draft ?? null,
               review: null,
