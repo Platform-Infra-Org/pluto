@@ -1586,7 +1586,7 @@ composited over the accent colour — as the browser tab icon.</p>
 <p>This repo ships one: <code>/branding/trident.svg</code>, Poseidon's trident, wired up in
 <code>app-config.yaml</code>. It's a useful worked example — white fill, transparent
 background, <code>width</code>/<code>height</code> on the root, heavy strokes so it survives 16px.
-Remove the key and you fall back to the built-in temple glyph.</p>
+Remove the key and you fall back to the built-in app icon: Pluto with Hades' bident.</p>
 <h2 id="what-the-tile-does-to-your-logo">What the tile does to your logo<a class="headerlink" href="#what-the-tile-does-to-your-logo" title="Permanent link">&para;</a></h2>
 <p>The mark sits inside a rounded tile whose background is the <strong>accent colour the
 user picked</strong> in the colour picker. Your image is drawn on top of it:</p>
@@ -1621,7 +1621,8 @@ seconds, and the picker's tray shows the whole shelf at once.</p>
 <p>The tab icon is <strong>generated</strong>, always: a 64×64 rounded tile in the picked accent
 colour with the logo drawn on it, redrawn every time the user changes swatch, so
 the tab matches the sidebar. With no config at all that logo is the built-in
-temple glyph; set <code>branding.mark</code> and it becomes your logo instead.</p>
+Pluto icon (the planet with Hades' bident, the bident in the picked colour); set
+<code>branding.mark</code> and it becomes your logo instead.</p>
 <p>To pin a fixed icon and opt out of the theming:</p>
 <div class="language-yaml highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1</span>
 <span class="normal">2</span>
@@ -1632,9 +1633,10 @@ temple glyph; set <code>branding.mark</code> and it becomes your logo instead.</
 <span class="w">    </span><span class="nt">favicon</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/branding/tab.png</span><span class="w">    </span><span class="c1"># used as-is; ignores the colour picker</span>
 </code></pre></div></td></tr></table></div>
 <p>The static files in <code>packages/app/public</code> (<code>favicon.ico</code>, <code>favicon-32x32.png</code>, …)
-are still what the browser shows for the split second before JavaScript runs, and
-they're the fallback if icon generation fails. Replace them too if that first
-paint matters to you.</p>
+are still what the browser shows for the split second before JavaScript runs, on
+phone home screens, and if icon generation fails. They are the Pluto icon in the
+default colour. Replace them too if you rebrand and that first paint matters to
+you.</p>
 <h2 id="template-card-headers">Template card headers<a class="headerlink" href="#template-card-headers" title="Permanent link">&para;</a></h2>
 <p>The software-template cards on <code>/create</code> carry a header image. With none
 supplied they show built-in pixel art — a Greek meander keyed to the accent
@@ -1761,8 +1763,8 @@ to mush there. Simple marks win.</p>
 </thead>
 <tbody>
 <tr>
-<td>The built-in glyph (fallback when <code>branding.mark</code> is unset)</td>
-<td><code>backstage/plugins/platform-ui/src/sprites.ts</code> → <code>TEMPLE</code>, a 16×16 character grid rendered by <code>PixelSprite</code></td>
+<td>The built-in app icon (fallback when <code>branding.mark</code> is unset)</td>
+<td><code>backstage/plugins/platform-ui/src/PlutoMark.tsx</code> → <code>PlutoIcon</code> (the photo in <code>plutoPhoto.ts</code>, the bident in <code>BIDENT_PATH</code>)</td>
 </tr>
 <tr>
 <td>Tile size, radius, and the accent gradient</td>

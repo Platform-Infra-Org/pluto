@@ -1529,7 +1529,9 @@ a team that owns a type owns everything done to instances of it.</p>
 <p>There are no elaborate roles. Two configurable group lists
 (<code>platform.rbac.adminGroups</code> / <code>auditorGroups</code>) decide:</p>
 <ul>
-<li><strong>admin</strong> → bypasses the gate, sees all requests;</li>
+<li><strong>admin</strong> → bypasses the gate, sees all requests, and is the only one who
+  may write to the catalog directly (register or unregister a location, create
+  or delete an entity);</li>
 <li><strong>auditor</strong> → read-only (the permission policy denies create/approve/delete);</li>
 <li>everyone else → scoped to their own + their teams' requests.</li>
 </ul>
@@ -1569,6 +1571,14 @@ admin test is the same group membership the backend policy uses.</p>
 typed into the address bar, and it is meant to: what may actually be done on a
 page is decided by the permission policy on the backend, which is the only
 check a URL cannot walk around. Hiding a link declutters; it never protects.</p>
+<p>That is why <strong>Register Existing Component</strong> is also closed on the backend: the
+policy denies catalog writes (<code>catalog.entity.create</code>/<code>delete</code>,
+<code>catalog.location.create</code>/<code>delete</code>) to anyone who is not an admin. In Pluto the
+catalog is written by the git-ops workflow, so a person writing to it directly
+is an operator fixing something by hand. The same rule keeps those writes out
+of reach of MCP clients, which act with the signed-in user's permissions; and
+<code>/api/mcp-actions/v1</code> exposes only read-only tools in the first place
+(<code>backend.actions.pluginSources</code>: <code>auth</code> and <code>ai-chat</code>).</p>
 <h2 id="where-it-could-go-further">Where it could go further<a class="headerlink" href="#where-it-could-go-further" title="Permanent link">&para;</a></h2>
 <p>Service-owner scope is currently flat per type — any owning-team member can
 approve any request for that type. The <em>designed</em> <code>COMPOSITE</code> policy (in the graph

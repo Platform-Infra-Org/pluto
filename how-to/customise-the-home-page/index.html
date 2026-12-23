@@ -1598,6 +1598,11 @@ again, exactly once, without a migration.</p>
 <p>A step whose <code>selector</code> matches nothing is <strong>skipped</strong> rather than shown
 framing empty space, with a warning in development. If you restyle something a
 step points at, that is where you will hear about it.</p>
+<p>That also makes a step safe to point at something only some people have: the
+assistant step targets <code>.platform-ai-launcher</code>, which exists only when
+<code>aiChat.model</code> is configured, and everyone else simply does not see it. Give
+each new <code>title</code> and <code>body</code> a Hebrew entry in
+<code>plugins/platform-ui/src/language.tsx</code>, or Hebrew users get the English.</p>
 <h2 id="change-what-the-catalog-opens-on">Change what the catalog opens on<a class="headerlink" href="#change-what-the-catalog-opens-on" title="Permanent link">&para;</a></h2>
 <p>Not home, but the same kind of change — the catalog defaults to Component and
 this platform is mostly Resources:</p>
