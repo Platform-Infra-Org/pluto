@@ -129,6 +129,25 @@ describe('updateDraft', () => {
     expect(masked.readyForReview).toBe(true);
   });
 
+  it('never takes a file content from the form, only its marker', async () => {
+    const schema = linuxSchema();
+    Object.assign((schema.steps[1].schema as any).properties, {
+      sshKey: { type: 'string', title: 'SSH key', 'ui:field': 'PlatformFile' },
+    });
+    const { edit } = setup({ schema });
+    const dataUrl = 'data:text/plain;base64,c2VjcmV0';
+    const sent = await edit({ values: { sshKey: dataUrl }, fromForm: true });
+    expect(sent.values).not.toHaveProperty('sshKey');
+    expect(JSON.stringify(sent)).not.toContain('c2VjcmV0');
+    expect(field(sent, 'sshKey')).toMatchObject({ kind: 'file' });
+    const marked = await edit({
+      values: { sshKey: SECRET_ENTERED },
+      fromForm: true,
+    });
+    expect(marked.values.sshKey).toBe(SECRET_ENTERED);
+    expect(field(marked, 'sshKey').state).toBe('filled');
+  });
+
   it('drops what the form no longer holds and keys it does not declare', async () => {
     const { edit } = setup();
     const first = await edit({ values: { ...filled, notes: 'hi' } });

@@ -2955,7 +2955,9 @@ export async function runSmartAgentTurn({
             ) {
               // Same field whitelist as the previous draft agent; no raw schema,
               // executable steps, credentials, or private infrastructure payloads.
-              const fields = modelSafeToolData(actualName, data);
+              const fields = modelSafeToolData(actualName, data, {
+                quotaEnabled,
+              });
               delete fields.templateRef;
               delete fields.title;
               summary.templateAlias = aliasOf(

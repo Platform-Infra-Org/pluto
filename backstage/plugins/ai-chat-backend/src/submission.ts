@@ -45,6 +45,12 @@ export class OfficialFormRequired extends Error {
 const native = (): never => {
   throw new OfficialFormRequired();
 };
+/** Re-checked against the live schema, the draft is no longer what was reviewed. */
+export class DraftChanged extends Error {
+  constructor(readonly draft: RequestDraft) {
+    super('draft_changed');
+  }
+}
 /** A draft with a secret or file field is submitted by the embedded form. */
 export class BrowserSubmitRequired extends Error {
   constructor() {
@@ -82,6 +88,7 @@ export function nestedValues(values: DraftValues): Obj {
 export function assertSubmissionTemplate(
   entity: unknown,
   draft: RequestDraft,
+  { quotaEnabled = false }: { quotaEnabled?: boolean } = {},
 ): {
   kind: string;
   resourceType: string;
@@ -145,7 +152,7 @@ export function assertSubmissionTemplate(
         f =>
           !f.active &&
           !f.path.includes('.') &&
-          handlerFor(f).kind(f) === 'secret',
+          handlerFor(f, { quotaEnabled }).kind(f) === 'secret',
       )
       .map(f => f.path),
   );
@@ -260,8 +267,9 @@ export async function validateSubmissionDraft(
     templateRef: current.templateRef,
   });
   if (draft.needsBrowserSubmit) throw new BrowserSubmitRequired();
+  // The re-checked draft carries the reason (a note, a field state).
   if (!draft.readyForReview || fingerprint(draft) !== review.fingerprint)
-    throw Error('Draft is not valid or current');
+    throw new DraftChanged(draft);
   return { draft, values: nestedValues(draft.values) };
 }
 export async function createScaffolderTask({

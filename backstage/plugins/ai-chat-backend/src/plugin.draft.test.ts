@@ -247,6 +247,54 @@ describe('draft endpoints', () => {
     ]);
   });
 
+  describe('when the template drops a field after review', () => {
+    const NOTE = 'region was dropped: the template no longer has this field';
+    async function reviewedThenChanged() {
+      const t = await setup({ schema: plainSchema() });
+      await t.post('/draft/edit', { values: filled });
+      expect((await t.post('/draft/review', {})).status).toBe(200);
+      const prepared = await t.post('/draft/submit/prepare', {});
+      const changed = plainSchema();
+      const metadata = changed.steps[0].schema as Record<string, any>;
+      delete metadata.properties.region;
+      metadata.required = ['project', 'space', 'network'];
+      t.fake.respond = linuxBackend({ schema: changed });
+      return { ...t, token: prepared.body.confirmationToken };
+    }
+
+    it('prepare names the field and saves the re-checked draft', async () => {
+      const { post, stored, tasks } = await reviewedThenChanged();
+      const res = await post('/draft/submit/prepare', {});
+      expect(res.status).toBe(409);
+      expect(res.body).toMatchObject({
+        error: 'draft_changed',
+        draft: { notes: [NOTE] },
+      });
+      const state = await stored();
+      expect(state.draft?.values).not.toHaveProperty('region');
+      expect(state.review).toBeUndefined();
+      expect(tasks).toEqual([]);
+    });
+
+    it('submit names the field and submits nothing', async () => {
+      const { post, tasks, token } = await reviewedThenChanged();
+      const res = await post('/draft/submit', { confirmationToken: token });
+      expect(res.status).toBe(409);
+      expect(res.body).toMatchObject({
+        error: 'draft_changed',
+        draft: { notes: [NOTE] },
+      });
+      expect(tasks).toEqual([]);
+    });
+  });
+
+  it('prepares a browser submit for a secret draft saved in the old shape', async () => {
+    const { post } = await setup({}, { ...filled, console: 'c-1' });
+    const res = await post('/draft/browser-submit/prepare', {});
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ ok: true, challenge: expect.any(String) });
+  });
+
   it('reopens a conversation saved with the old draft shape', async () => {
     const { server, id } = await setup({}, { space: 's1', zone: 'z' });
     const res = await request(server)

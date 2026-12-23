@@ -285,12 +285,13 @@ export async function updateDraft({
   for (const [path, value] of input) {
     if (value === null || value === undefined) cleared.add(path);
     else if (isHidden(kindOf(path))) {
-      // Never stored: only the form's mask (or a file it holds) counts.
+      // Never stored: only the form's secret mask, or the marker the form
+      // puts in place of a file, counts. A file's content never comes here.
       const entered =
         fromForm &&
         typeof value === 'string' &&
         (value === SECRET_ENTERED ||
-          (kindOf(path) === 'secret' ? /^\*+$/.test(value) : value !== ''));
+          (kindOf(path) === 'secret' && /^\*+$/.test(value)));
       if (entered) next[path] = SECRET_ENTERED;
       else {
         cleared.add(path);

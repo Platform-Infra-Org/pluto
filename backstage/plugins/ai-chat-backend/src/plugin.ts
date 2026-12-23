@@ -53,6 +53,7 @@ import {
 } from './availability';
 import {
   BrowserSubmitRequired,
+  DraftChanged,
   OfficialFormRequired,
   validateSubmissionDraft,
   assertSubmissionTemplate,
@@ -1016,6 +1017,9 @@ export const aiChatPlugin = createBackendPlugin({
             }
           };
         router.post('/draft/edit', draftWrite(false));
+        // Secrets and files never come here: the form sends a secret's mask
+        // and, in place of a file, `__secret_entered__`; anything else in
+        // those fields is dropped, never stored.
         router.post('/draft/sync', draftWrite(true));
 
         // Live choices for one field of the caller's draft, read as the caller.
@@ -1163,6 +1167,19 @@ export const aiChatPlugin = createBackendPlugin({
             });
           }
         });
+        /** Saves the re-checked draft, so its notes and states show what changed. */
+        const keepChecked = (
+          session: Session | undefined,
+          draft: RequestDraft,
+        ) => {
+          if (session)
+            session.state = {
+              ...session.state,
+              draft,
+              review: undefined,
+              submissionChallenge: undefined,
+            };
+        };
         // Two explicit browser actions. The model/MCP have NO submit tool.
         // Prepare issues a short-lived, session-bound one-time challenge after
         // live validation and a user-scoped Catalog read.
@@ -1195,7 +1212,9 @@ export const aiChatPlugin = createBackendPlugin({
                 credentials,
               },
             );
-            const target = assertSubmissionTemplate(entity, verified.draft);
+            const target = assertSubmissionTemplate(entity, verified.draft, {
+              quotaEnabled,
+            });
             const token = randomUUID();
             session.state.submissionChallenge = {
               token,
@@ -1224,6 +1243,11 @@ export const aiChatPlugin = createBackendPlugin({
             }
             if (e instanceof BrowserSubmitRequired) {
               res.status(409).json({ error: 'browser_submit_required' });
+              return;
+            }
+            if (e instanceof DraftChanged) {
+              keepChecked(session, e.draft);
+              res.status(409).json({ error: 'draft_changed', draft: e.draft });
               return;
             }
             logger.warn(
@@ -1290,7 +1314,9 @@ export const aiChatPlugin = createBackendPlugin({
                 credentials,
               },
             );
-            const target = assertSubmissionTemplate(entity, verified.draft);
+            const target = assertSubmissionTemplate(entity, verified.draft, {
+              quotaEnabled,
+            });
             if (challenge.templateRevision !== templateRevision(entity))
               throw new Error(
                 'Catalog template changed after user confirmation',
@@ -1350,6 +1376,11 @@ export const aiChatPlugin = createBackendPlugin({
               res.status(409).json({ error: 'browser_submit_required' });
               return;
             }
+            if (e instanceof DraftChanged) {
+              keepChecked(session, e.draft);
+              res.status(409).json({ error: 'draft_changed', draft: e.draft });
+              return;
+            }
             logger.warn(
               `AI Scaffolder submit blocked/failed: ${
                 e instanceof Error
@@ -1395,19 +1426,24 @@ export const aiChatPlugin = createBackendPlugin({
             if (session.state.submissionAttempted || session.state.submission)
               throw new Error('Already attempted');
             const current = session.state.draft;
-            if (!current?.needsBrowserSubmit) {
+            if (!current) {
               res.status(409).json({ error: 'browser_submit_not_needed' });
               return;
             }
+            // Decided on the re-checked draft: one saved in the old shape has
+            // no flag of its own.
             const draft = await updateDraft({
               ...ctx.drafts(languageOf(req.body.language)),
               current,
               templateRef: current.templateRef,
             });
+            if (!draft.needsBrowserSubmit) {
+              res.status(409).json({ error: 'browser_submit_not_needed' });
+              return;
+            }
             // Changed values (a field the template dropped, a parent's new
             // tree) need another look; the form checks secrets and files.
             const ready =
-              draft.needsBrowserSubmit &&
               fingerprint(draft) === fingerprint(current) &&
               draft.fields.every(
                 f =>

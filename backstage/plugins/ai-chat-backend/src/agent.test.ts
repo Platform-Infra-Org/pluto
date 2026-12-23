@@ -24,4 +24,27 @@ describe('modelSafeToolData', () => {
     });
     expect(by('console')).toMatchObject({ requiresAdapter: true });
   });
+  it('knows QuotaLimits only when quotas are on', () => {
+    const schema = {
+      templateRef: LINUX,
+      steps: [
+        {
+          title: 'Quota',
+          schema: {
+            properties: {
+              limits: { type: 'object', 'ui:field': 'QuotaLimits' },
+            },
+          },
+        },
+      ],
+    };
+    const limits = (quotaEnabled: boolean) =>
+      (
+        modelSafeToolData('get_template_schema', schema, { quotaEnabled }) as {
+          fields: Record<string, unknown>[];
+        }
+      ).fields[0];
+    expect(limits(true).requiresAdapter).toBe(false);
+    expect(limits(false).requiresAdapter).toBe(true);
+  });
 });

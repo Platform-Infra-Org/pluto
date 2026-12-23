@@ -134,6 +134,7 @@ function safeField(raw: unknown) {
 export function modelSafeToolData(
   name: string,
   payload: Record<string, unknown>,
+  { quotaEnabled = false }: { quotaEnabled?: boolean } = {},
 ): Record<string, unknown> {
   if (name === 'discover_templates')
     return {
@@ -160,7 +161,7 @@ export function modelSafeToolData(
         .fields.filter(f => f.active)
         .map(f => {
           const raw = obj(f.declarations[0]);
-          const kind = handlerFor(f).kind(f);
+          const kind = handlerFor(f, { quotaEnabled }).kind(f);
           return safeField({
             path: f.path,
             title: f.title,
