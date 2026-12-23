@@ -86,6 +86,22 @@ const REASONS = {
     he: `יש להסיר את הערכים המוסתרים: ${p}`,
   }),
   waiting: p => ({ en: `choose ${p} first`, he: `יש לבחור קודם: ${p}` }),
+  useForm: () => ({
+    en: 'fill this in the form',
+    he: 'יש למלא את השדה בטופס',
+  }),
+  tooLarge: () => ({
+    en: 'is too large to save (16 KB at most)',
+    he: 'הערך גדול מדי לשמירה (עד 16KB)',
+  }),
+  removed: p => ({
+    en: `${p} was dropped: the template no longer has this field`,
+    he: `הערך של ${p} הוסר: השדה כבר לא קיים בתבנית`,
+  }),
+  inactive: p => ({
+    en: `${p} was dropped: it doesn't apply to the current choices`,
+    he: `הערך של ${p} הוסר: השדה לא רלוונטי לבחירות הנוכחיות`,
+  }),
 } satisfies Record<string, Text>;
 
 export type ReasonKey = keyof typeof REASONS;

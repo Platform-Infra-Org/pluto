@@ -1,430 +1,320 @@
-/** Deterministic, read-only request draft. The model proposes edits; the server validates them. */
-import type { McpClient } from './agent';
+/**
+ * A request draft: every field of the template with its state. A user's
+ * mistake (a bad or missing value) is a field state, never a throw; only real
+ * faults throw: the template isn't visible, its schema is invalid, or a path
+ * the template doesn't declare. The model proposes values; the handlers judge.
+ */
 import { draftRefAllowed, sensitiveField } from './draft-policy';
-import { assertPath, MAX_DEPTH, MAX_FIELDS, MAX_STEPS } from './fields/form';
+import {
+  assertPath,
+  describeTemplate,
+  MAX_DEPTH,
+  MAX_FIELDS,
+} from './fields/form';
+import { type FieldContext, handlerFor } from './fields/handlers';
+import { reason } from './fields/reasons';
+import type {
+  DraftValue,
+  DraftValues,
+  FieldKind,
+  FieldSpec,
+  FieldState,
+  TemplateForm,
+} from './fields/types';
+import type { BackstageClient } from './tools/backstageClient';
 
-export type DraftValue = string | number | boolean;
-export type DraftValues = Record<string, DraftValue>;
-export type DraftField = {
+export type { DraftValue, DraftValues };
+export type DraftFieldView = {
   path: string;
+  page: number;
   title: string;
-  type: string;
-  required: boolean;
-  uiField?: string;
-  dependsOn?: string[];
-  enum?: DraftValue[];
-  state: 'filled' | 'missing' | 'optional' | 'unsupported';
+  kind: FieldKind;
+  state: FieldState;
+  value?: DraftValue;
+  reason?: string;
+  waitingFor?: string[];
 };
 export type RequestDraft = {
   templateRef: string;
   title: string;
   values: DraftValues;
-  fields: DraftField[];
-  missingFields: string[];
-  issues: string[];
+  pages: { index: number; title: string; filled: number; total: number }[];
+  fields: DraftFieldView[];
   readyForReview: boolean;
+  needsBrowserSubmit: boolean;
+  firstIncompletePage: number | null;
+  notes: string[];
   checkedAt: string;
 };
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  !!value && typeof value === 'object' && !Array.isArray(value);
-const asObject = (value: unknown): Record<string, unknown> =>
-  isObject(value) ? value : {};
-const asArray = (value: unknown): unknown[] =>
-  Array.isArray(value) ? value : [];
-const isScalar = (v: unknown): v is DraftValue =>
-  typeof v === 'string' ||
-  typeof v === 'boolean' ||
-  (typeof v === 'number' && Number.isFinite(v));
-const hasOwn = (value: Record<string, unknown>, key: string) =>
-  Object.prototype.hasOwnProperty.call(value, key);
+/** What a secret or file entered in the embedded form is stored as. */
+export const SECRET_ENTERED = '__secret_entered__';
+const MAX_VALUE_BYTES = 16 * 1024;
+// ponytail: a schema whose defaults keep toggling its own branches stops here.
+const MAX_SETTLE_ROUNDS = 5;
+const DANGEROUS_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
 
-export type FieldDescriptor = {
-  path: string;
-  title: string;
-  type: string;
-  required: boolean;
-  requiredInParent: boolean;
-  raw: Record<string, unknown>;
-  uiField?: string;
-  dependsOn: string[];
-  supported: boolean;
+type Json = Record<string, unknown>;
+const isObject = (v: unknown): v is Json =>
+  !!v && typeof v === 'object' && !Array.isArray(v);
+const has = (o: object, k: string) =>
+  Object.prototype.hasOwnProperty.call(o, k);
+const isHidden = (kind: FieldKind) => kind === 'secret' || kind === 'file';
+
+function isDraftValue(v: unknown, depth = 0): v is DraftValue {
+  if (typeof v === 'string' || typeof v === 'boolean') return true;
+  if (typeof v === 'number') return Number.isFinite(v);
+  if (depth >= MAX_DEPTH || !v || typeof v !== 'object') return false;
+  if (Array.isArray(v)) return v.every(x => isDraftValue(x, depth + 1));
+  return Object.entries(v).every(
+    ([k, x]) => !DANGEROUS_KEYS.has(k) && isDraftValue(x, depth + 1),
+  );
+}
+
+const safePath = (path: string) => {
+  try {
+    assertPath(path);
+    return true;
+  } catch {
+    return false;
+  }
 };
 
-function unsupportedConstraint(raw: Record<string, unknown>): boolean {
-  return [
-    'oneOf',
-    'anyOf',
-    'allOf',
-    'not',
-    'if',
-    'then',
-    'else',
-    '$ref',
-    '$dynamicRef',
-    'dependencies',
-    'dependentSchemas',
-    'dependentRequired',
-    'patternProperties',
-    'propertyNames',
-    'minProperties',
-    'maxProperties',
-    'unevaluatedProperties',
-    'pattern',
-    'format',
-    'contains',
-    'prefixItems',
-    'items',
-    'multipleOf',
-    'exclusiveMinimum',
-    'exclusiveMaximum',
-  ].some(k => raw[k] !== undefined);
-}
-export function describeFields(
-  schema: Record<string, unknown>,
-): FieldDescriptor[] {
-  const steps = asArray(schema.steps);
-  if (!steps.length || steps.length > MAX_STEPS)
-    throw new Error('Invalid template schema');
-  const fields: FieldDescriptor[] = [];
-  const visited = new Set<string>();
-  const visit = (
-    properties: Record<string, unknown>,
-    required: Set<string>,
-    prefix: string,
-    parentRequired: boolean,
-    depth: number,
-  ) => {
-    if (depth > MAX_DEPTH || fields.length >= MAX_FIELDS)
-      throw new Error('Form is too complex for draft preview');
-    for (const [name, untrusted] of Object.entries(properties)) {
-      if (fields.length >= MAX_FIELDS)
-        throw new Error('Form contains too many fields');
-      const path = prefix ? `${prefix}.${name}` : name;
-      assertPath(path);
-      if (visited.has(path)) throw new Error(`Duplicate form field: ${path}`);
-      visited.add(path);
-      const raw = asObject(untrusted);
-      const type =
-        typeof raw.type === 'string'
-          ? raw.type
-          : isObject(raw.properties)
-          ? 'object'
-          : 'unknown';
-      const uiField =
-        typeof raw['ui:field'] === 'string' ? raw['ui:field'] : undefined;
-      const uiOptions = asObject(raw['ui:options']);
-      const dependsOn =
-        uiField === 'DynamicSelect'
-          ? asArray(uiOptions.dependsOn).map(dep => {
-              if (typeof dep !== 'string')
-                throw new Error('Invalid field dependency');
-              const absolute = dep.includes('.')
-                ? dep
-                : prefix
-                ? `${prefix}.${dep}`
-                : dep;
-              assertPath(absolute);
-              return absolute;
-            })
-          : [];
-      const sensitive = sensitiveField(path, raw);
-      const complex = unsupportedConstraint(raw);
-      const supported =
-        !complex &&
-        !sensitive &&
-        (!uiField || uiField === 'DynamicSelect') &&
-        ['string', 'number', 'integer', 'boolean'].includes(type);
-      fields.push({
-        path,
-        title:
-          !sensitive && typeof raw.title === 'string'
-            ? raw.title.slice(0, 120)
-            : name,
-        type,
-        required: parentRequired && required.has(name),
-        requiredInParent: required.has(name),
-        raw,
-        uiField,
-        dependsOn,
-        supported,
-      });
-      if (type === 'object' && isObject(raw.properties)) {
-        if (
-          complex ||
-          sensitive ||
-          uiField ||
-          raw.enum !== undefined ||
-          raw.const !== undefined
-        )
-          throw new Error(`${path}: object requires official Backstage form`);
-        for (const key of asArray(raw.required))
-          if (typeof key !== 'string' || !hasOwn(asObject(raw.properties), key))
-            throw new Error('Unresolved required child field');
-        visit(
-          raw.properties,
-          new Set(
-            asArray(raw.required).filter(
-              (x): x is string => typeof x === 'string',
-            ),
-          ),
-          path,
-          parentRequired && required.has(name),
-          depth + 1,
-        );
-      }
-    }
-  };
-  for (const step of steps) {
-    const stepSchema = asObject(asObject(step).schema);
-    if (!isObject(stepSchema.properties))
-      throw new Error('Template section requires official Backstage form');
-    if (
-      unsupportedConstraint(stepSchema) ||
-      stepSchema.enum !== undefined ||
-      stepSchema.const !== undefined
-    )
-      throw new Error(
-        'Conditional or advanced section requires official Backstage form',
-      );
-    for (const key of asArray(stepSchema.required))
-      if (
-        typeof key !== 'string' ||
-        !hasOwn(asObject(stepSchema.properties), key)
-      )
-        throw new Error('Unresolved required field in template');
-    visit(
-      asObject(stepSchema.properties),
-      new Set(
-        asArray(stepSchema.required).filter(
-          (x): x is string => typeof x === 'string',
-        ),
-      ),
-      '',
-      true,
-      0,
-    );
-  }
-  const byPath = new Map(fields.map(f => [f.path, f]));
-  const complete = new Set<string>(),
-    active = new Set<string>();
-  function check(f: FieldDescriptor) {
-    if (complete.has(f.path)) return;
-    if (active.has(f.path))
-      throw new Error('Circular DynamicSelect dependency');
-    active.add(f.path);
-    for (const dep of f.dependsOn) {
-      const parent = byPath.get(dep);
-      if (
-        !parent ||
-        !parent.supported ||
-        !['string', 'number', 'integer'].includes(parent.type)
-      )
-        throw new Error('Unsupported DynamicSelect dependency');
-      check(parent);
-    }
-    active.delete(f.path);
-    complete.add(f.path);
-  }
-  for (const f of fields) check(f);
-  return fields;
+/** The template ref and values of a stored draft of any shape, old or new. */
+export function upgradeStoredDraft(
+  raw: unknown,
+): { templateRef: string; values: DraftValues } | undefined {
+  if (!isObject(raw) || !draftRefAllowed(raw.templateRef)) return undefined;
+  const values: DraftValues = {};
+  for (const [path, v] of Object.entries(
+    isObject(raw.values) ? raw.values : {},
+  ))
+    if (safePath(path) && isDraftValue(v)) values[path] = v;
+  return { templateRef: raw.templateRef, values };
 }
 
-function validateBasic(
-  field: FieldDescriptor,
-  value: DraftValue,
-): string | undefined {
-  const { raw, type, path } = field;
-  if (!field.supported)
-    return `${path}: שדה דורש ממשק ייעודי או Validator מתקדם`;
-  if (type === 'string' && typeof value !== 'string')
-    return `${path}: expected string`;
-  if (type === 'boolean' && typeof value !== 'boolean')
-    return `${path}: expected boolean`;
-  if (
-    type === 'number' &&
-    (typeof value !== 'number' || !Number.isFinite(value))
-  )
-    return `${path}: expected number`;
-  if (
-    type === 'integer' &&
-    (typeof value !== 'number' || !Number.isSafeInteger(value))
-  )
-    return `${path}: expected integer`;
-  if (typeof value === 'string') {
-    if (value.length > 500) return `${path}: value too long`;
-    if (typeof raw.minLength === 'number' && value.length < raw.minLength)
-      return `${path}: too short`;
-    if (typeof raw.maxLength === 'number' && value.length > raw.maxLength)
-      return `${path}: too long`;
-    if (raw.pattern !== undefined || raw.format !== undefined)
-      return `${path}: pattern/format requires a full validator (not supported in preview)`;
-    if (value.trim() === '') return `${path}: cannot be empty`;
-  }
-  if (typeof value === 'number') {
-    if (typeof raw.minimum === 'number' && value < raw.minimum)
-      return `${path}: below minimum`;
-    if (typeof raw.maximum === 'number' && value > raw.maximum)
-      return `${path}: above maximum`;
-    if (
-      typeof raw.multipleOf === 'number' ||
-      raw.exclusiveMaximum !== undefined ||
-      raw.exclusiveMinimum !== undefined
-    ) {
-      return `${path}: advanced numeric constraint requires a full validator`;
-    }
-  }
-  if (Array.isArray(raw.enum) && !raw.enum.some(item => item === value))
-    return `${path}: value is not in the allowed enum`;
-  if (raw.const !== undefined && raw.const !== value)
-    return `${path}: value differs from required constant`;
-  return undefined;
-}
-
-function publicDraft(
+export async function readTemplateSchema(
+  client: BackstageClient,
   templateRef: string,
-  title: string,
-  fields: FieldDescriptor[],
-  values: DraftValues,
-  issues: string[],
-): RequestDraft {
-  // An optional object becomes active when any descendant is entered. Its required
-  // children then become required; do not mark a partial nested object ready.
-  const effective = new Map<string, boolean>();
-  for (const f of fields) {
-    const parent = f.path.includes('.')
-      ? f.path.slice(0, f.path.lastIndexOf('.'))
-      : null;
-    const activeParent =
-      !parent ||
-      effective.get(parent) === true ||
-      Object.keys(values).some(k => k.startsWith(parent + '.'));
-    effective.set(f.path, activeParent && f.requiredInParent);
+) {
+  let schema: Json;
+  try {
+    schema = await client.getTemplateSchema(templateRef);
+  } catch (e) {
+    const message = e instanceof Error ? `${e.name} ${e.message}` : '';
+    if (/NotAllowed|not available|returned (401|403)|HTTP 404/.test(message))
+      throw new Error('Template unavailable for the current user');
+    throw e;
   }
-  const required = (f: FieldDescriptor) => effective.get(f.path) === true;
-  const missingFields = fields
-    .filter(f => required(f) && f.supported && !hasOwn(values, f.path))
-    .map(f => f.path);
-  const unsupportedRequired = fields.filter(
-    f =>
-      required(f) &&
-      !f.supported &&
-      (f.type !== 'object' || !isObject(f.raw.properties)),
-  );
-  // A required object with no required leaf cannot be represented by the scalar editor.
-  for (const f of fields.filter(x => x.type === 'object' && required(x))) {
-    if (
-      !fields.some(
-        x =>
-          x.path.startsWith(f.path + '.') &&
-          ((required(x) && x.type !== 'object') || hasOwn(values, x.path)),
-      )
-    )
-      issues.push(`${f.path}: צריך ממשק ייעודי`);
-  }
-  for (const f of unsupportedRequired)
-    issues.push(`${f.path}: צריך ממשק ייעודי`);
-  const uiFields: DraftField[] = fields
-    .filter(f => f.type !== 'object')
-    .map(f => ({
-      path: f.path,
-      title: f.title,
-      type: f.type,
-      required: required(f),
-      ...(f.uiField ? { uiField: f.uiField } : {}),
-      ...(f.dependsOn.length ? { dependsOn: f.dependsOn } : {}),
-      ...(f.supported &&
-      Array.isArray(f.raw.enum) &&
-      f.raw.enum.length <= 30 &&
-      f.raw.enum.every(isScalar)
-        ? { enum: f.raw.enum as DraftValue[] }
-        : {}),
-      state: !f.supported
-        ? 'unsupported'
-        : hasOwn(values, f.path)
-        ? 'filled'
-        : required(f)
-        ? 'missing'
-        : 'optional',
-    }));
-  return {
-    templateRef,
-    title,
-    values: { ...values },
-    fields: uiFields,
-    missingFields,
-    issues: [...new Set(issues)],
-    readyForReview: missingFields.length === 0 && issues.length === 0,
-    checkedAt: new Date().toISOString(),
-  };
+  if (schema.templateRef !== templateRef)
+    throw new Error('Backstage returned a different template');
+  return schema;
 }
 
-/** The model can propose only scalar field values, not raw Scaffolder steps/actions. */
+/**
+ * Input keyed by dotted path or nested as the form holds it, keyed by declared
+ * field. An undeclared key throws, or is dropped when it comes from the form.
+ */
+function byField(
+  input: Json,
+  declared: Map<string, FieldSpec>,
+  fromForm: boolean,
+): Map<string, unknown> {
+  const out = new Map<string, unknown>();
+  const walk = (o: Json, prefix: string, depth: number) => {
+    for (const [key, value] of Object.entries(o)) {
+      const path = prefix + key;
+      assertPath(path);
+      if (declared.has(path)) out.set(path, value);
+      else if (isObject(value) && depth < MAX_DEPTH)
+        walk(value, `${path}.`, depth + 1);
+      // ponytail: the form's own leftovers (other branches, RJSF extras) are dropped silently.
+      else if (!fromForm) throw new Error(`Undeclared form field: ${path}`);
+    }
+  };
+  walk(input, '', 0);
+  return out;
+}
+
+const firstDefault = (spec: FieldSpec) =>
+  spec.declarations.map(d => d.default).find(d => isDraftValue(d));
+
+/** Only `type: string` (or none) and labels: nothing to choose or check here. */
+const TRIVIAL = new Set(['type', 'title', 'description', 'default']);
+const needsForm = (spec: FieldSpec, kind: FieldKind) =>
+  spec.uiField === '__unevaluable__' ||
+  (kind === 'unknown' &&
+    spec.declarations.every(
+      d =>
+        [undefined, 'string', 'object', 'array'].includes(d.type as string) &&
+        Object.keys(d).every(k => TRIVIAL.has(k) || k.startsWith('ui:')),
+    ));
+
+async function view(
+  spec: FieldSpec,
+  ctx: FieldContext,
+  quotaEnabled: boolean,
+  refused?: string,
+): Promise<DraftFieldView> {
+  const { language: lang, values } = ctx;
+  const handler = handlerFor(spec, { quotaEnabled });
+  const kind = handler.kind(spec);
+  const present = has(values, spec.path);
+  const sensitive = spec.declarations.some(d => sensitiveField(spec.path, d));
+  const base = {
+    path: spec.path,
+    page: spec.page,
+    title: sensitive
+      ? spec.path.slice(spec.path.lastIndexOf('.') + 1)
+      : spec.title,
+    kind,
+    ...(present ? { value: values[spec.path] } : {}),
+  };
+  const as = (state: FieldState, extra: Partial<DraftFieldView> = {}) => ({
+    ...base,
+    state,
+    ...extra,
+  });
+  const waiting = (waitingFor: string[]) =>
+    as('waiting', {
+      waitingFor,
+      reason: reason(lang, 'waiting', waitingFor.join(', ')),
+    });
+
+  if (refused) return as('invalid', { reason: refused });
+  const unset = spec.dependsOn.filter(d => !has(values, d) || values[d] === '');
+  if (unset.length && (present || spec.required)) return waiting(unset);
+  if (!present) {
+    if (!spec.required) return as('optional');
+    if (isHidden(kind) || needsForm(spec, kind))
+      return as('needs-form', { reason: reason(lang, 'useForm') });
+    // ponytail: only these say why they can't be chosen; probing every
+    // catalog picker would page through the catalog on each edit.
+    if (spec.uiField === 'MyGroupsPicker' || spec.uiField === 'DynamicSelect') {
+      const result = await handler.choices!(spec, ctx).catch(() => undefined);
+      if (result?.status === 'waiting') return waiting(result.waitingFor);
+      if (result?.status === 'unavailable')
+        return as('missing', { reason: result.reason });
+      if (
+        result?.status === 'ok' &&
+        !result.choices.length &&
+        spec.uiField === 'MyGroupsPicker'
+      )
+        return as('missing', { reason: reason(lang, 'noGroups') });
+    }
+    return as('missing');
+  }
+  // Only the marker is ever stored for these; the form checks the real thing.
+  if (isHidden(kind)) return as('filled');
+  const problem = await handler
+    .validate(spec, values[spec.path], ctx)
+    .catch(() => reason(lang, 'unavailable'));
+  return problem ? as('invalid', { reason: problem }) : as('filled');
+}
+
+/** Who drafts: the user's own client and field context. */
+export type DraftAccess = {
+  client: BackstageClient;
+  ctx: FieldContext;
+  /** `platform.quota.enabled`; off, QuotaLimits has no handler. */
+  quotaEnabled?: boolean;
+};
+
 export async function updateDraft({
-  mcp,
+  client,
+  ctx,
   current,
   templateRef,
   values = {},
   clearFields = [],
-}: {
-  mcp: McpClient;
+  fromForm = false,
+  quotaEnabled = false,
+}: DraftAccess & {
   current?: RequestDraft;
   templateRef: string;
   values?: Record<string, unknown>;
-  clearFields?: unknown[];
+  clearFields?: string[];
+  /** The embedded form's whole data: replaces the values, masks become markers. */
+  fromForm?: boolean;
 }): Promise<RequestDraft> {
   if (!draftRefAllowed(templateRef))
     throw new Error('Template is not enabled for chat drafting');
   if (
     !isObject(values) ||
-    Object.keys(values).length > 25 ||
+    Object.keys(values).length > MAX_FIELDS ||
     !Array.isArray(clearFields) ||
-    clearFields.length > 25
-  ) {
+    clearFields.length > MAX_FIELDS
+  )
     throw new Error('Invalid draft edit');
-  }
-  const schema = await mcp.callTool('get_template_schema', { templateRef });
-  if (schema.templateRef !== undefined && schema.templateRef !== templateRef)
-    throw new Error('MCP returned a different template');
-  const fields = describeFields(schema);
-  const byPath = new Map(fields.map(f => [f.path, f]));
-  const next: DraftValues =
-    current?.templateRef === templateRef ? { ...current.values } : {};
-  for (const key of Object.keys(next))
-    if (!byPath.has(key))
-      throw new Error('Template schema changed; start a new draft');
-  const editPaths = Object.keys(values);
-  for (const path of [...editPaths, ...clearFields]) {
-    if (typeof path !== 'string') throw new Error('Invalid field name');
-    assertPath(path);
-    if (!byPath.has(path)) throw new Error(`Undeclared form field: ${path}`);
-  }
-  for (const path of clearFields) delete next[path as string];
-  for (const path of editPaths) {
-    const value = values[path];
-    if (!isScalar(value))
-      throw new Error(
-        `${path}: only scalar fields are supported in this version`,
-      );
-    const error = validateBasic(byPath.get(path)!, value);
-    if (error) throw new Error(error);
-    next[path] = value;
+  const lang = ctx.language;
+  const schema = await readTemplateSchema(client, templateRef);
+  const stored = upgradeStoredDraft(current);
+  const before = stored?.templateRef === templateRef ? stored.values : {};
+  const describe = (v: DraftValues): TemplateForm =>
+    describeTemplate(templateRef, schema, v);
+
+  let form = describe(before);
+  const specs = new Map(form.fields.map(f => [f.path, f]));
+  const kindOf = (path: string) =>
+    handlerFor(specs.get(path)!, { quotaEnabled }).kind(specs.get(path)!);
+  const notes: string[] = [];
+  const next: DraftValues = {};
+  for (const [path, v] of Object.entries(before)) {
+    if (specs.has(path)) next[path] = v;
+    else notes.push(reason(lang, 'removed', path));
   }
 
-  // If a parent value changes, previously selected descendants may be invalid.
-  // Drop only descendants that were not re-entered in this same atomic update.
+  const input = byField(values, specs, fromForm);
+  for (const path of clearFields) {
+    if (typeof path !== 'string') throw new Error('Invalid field name');
+    assertPath(path);
+    if (!specs.has(path)) throw new Error(`Undeclared form field: ${path}`);
+  }
+  const cleared = new Set<string>(clearFields);
+  if (fromForm)
+    for (const path of Object.keys(next))
+      if (!input.has(path)) cleared.add(path);
+  const refused = new Map<string, string>();
+  for (const [path, value] of input) {
+    if (value === null || value === undefined) cleared.add(path);
+    else if (isHidden(kindOf(path))) {
+      // Never stored: only the form's mask (or a file it holds) counts.
+      const entered =
+        fromForm &&
+        typeof value === 'string' &&
+        (value === SECRET_ENTERED ||
+          (kindOf(path) === 'secret' ? /^\*+$/.test(value) : value !== ''));
+      if (entered) next[path] = SECRET_ENTERED;
+      else {
+        cleared.add(path);
+        if (!fromForm) refused.set(path, reason(lang, 'useForm'));
+      }
+    } else if (!fromForm && needsForm(specs.get(path)!, kindOf(path))) {
+      // Its own control decides what a valid value is; the chat would guess.
+      cleared.add(path);
+      refused.set(path, reason(lang, 'useForm'));
+    } else if (!isDraftValue(value)) {
+      cleared.add(path);
+      refused.set(path, reason(lang, 'invalid'));
+    } else if (Buffer.byteLength(JSON.stringify(value)) > MAX_VALUE_BYTES) {
+      cleared.add(path);
+      refused.set(path, reason(lang, 'tooLarge'));
+    } else next[path] = value;
+  }
+  for (const path of cleared) delete next[path];
+
+  // A changed parent invalidates its dependants unless they changed with it.
   const changed = new Set([
-    ...editPaths.filter(
-      p =>
-        current?.templateRef !== templateRef || current.values[p] !== next[p],
+    ...[...input.keys()].filter(
+      p => JSON.stringify(before[p]) !== JSON.stringify(next[p]),
     ),
-    ...clearFields,
+    ...cleared,
   ]);
   let modified: boolean;
   do {
     modified = false;
-    for (const f of fields) {
-      if (!f.dependsOn.length || !hasOwn(next, f.path) || changed.has(f.path))
+    for (const f of form.fields) {
+      if (!f.dependsOn.length || !has(next, f.path) || changed.has(f.path))
         continue;
       if (f.dependsOn.some(dep => changed.has(dep))) {
         delete next[f.path];
@@ -434,60 +324,83 @@ export async function updateDraft({
     }
   } while (modified);
 
-  const issues: string[] = [];
-  for (const field of fields) {
-    if (!hasOwn(next, field.path)) continue;
-    const basic = validateBasic(field, next[field.path]);
-    if (basic) throw new Error(basic);
-    if (field.uiField === 'DynamicSelect') {
-      const missingDeps = field.dependsOn.filter(dep => !hasOwn(next, dep));
-      if (missingDeps.length)
-        throw new Error(
-          `${field.path}: choose ${missingDeps.join(', ')} first`,
-        );
-      const optionsData = await mcp.callTool('resolve_dynamic_options', {
-        templateRef,
-        fieldName: field.path,
-        selectedValues: Object.fromEntries(
-          field.dependsOn.map(dep => [dep, next[dep]]),
-        ),
-      });
-      if (optionsData.needsInput === true)
-        throw new Error(`${field.path}: missing parent selection`);
-      if (!Array.isArray(optionsData.options))
-        throw new Error(`${field.path}: live options unavailable`);
-      const liveMatch = optionsData.options.some(option => {
-        const o = asObject(option);
-        return (
-          typeof o.value === typeof next[field.path] &&
-          o.value === next[field.path]
-        );
-      });
-      if (!liveMatch)
-        throw new Error(`${field.path}: selection is not among live options`);
+  // Defaults pre-fill as in the real form, and can switch branches on or off;
+  // a field whose branch is off loses its value. Repeat until nothing moves.
+  const settle = () => {
+    let moved = false;
+    for (const f of form.fields) {
+      const present = has(next, f.path);
+      if (!f.active && present) {
+        delete next[f.path];
+        notes.push(reason(lang, 'inactive', f.path));
+        moved = true;
+      } else if (f.active && !present && !cleared.has(f.path)) {
+        const value = firstDefault(f);
+        if (value !== undefined && !isHidden(kindOf(f.path))) {
+          next[f.path] = value;
+          moved = true;
+        }
+      }
     }
-  }
-  return publicDraft(
-    templateRef,
-    typeof schema.title === 'string' ? schema.title.slice(0, 160) : templateRef,
-    fields,
-    next,
-    issues,
+    return moved;
+  };
+  form = describe(next);
+  for (let i = 0; i < MAX_SETTLE_ROUNDS && settle(); i++) form = describe(next);
+
+  const fieldCtx = { ...ctx, values: next };
+  const fields = await Promise.all(
+    form.fields
+      .filter(f => f.active)
+      .map(f => view(f, fieldCtx, quotaEnabled, refused.get(f.path))),
   );
+  const done = (f: DraftFieldView) =>
+    f.state === 'filled' || f.state === 'optional';
+  const incomplete = fields.filter(f => !done(f)).map(f => f.page);
+  return {
+    templateRef,
+    title: form.title,
+    values: next,
+    pages: form.pages.map(({ index, title }) => {
+      const counted = fields.filter(
+        f => f.page === index && f.state !== 'optional',
+      );
+      return {
+        index,
+        title,
+        filled: counted.filter(f => f.state === 'filled').length,
+        total: counted.length,
+      };
+    }),
+    fields,
+    readyForReview: fields.every(done),
+    needsBrowserSubmit: fields.some(f => isHidden(f.kind)),
+    firstIncompletePage: incomplete.length ? Math.min(...incomplete) : null,
+    notes: [...new Set(notes)],
+    checkedAt: new Date().toISOString(),
+  };
 }
 
-/** Only allow public, structured draft information in prompts and API responses. */
-export function draftSnapshot(draft: RequestDraft | undefined) {
+/** Model-facing: states and reasons, never a secret or file field's value. */
+export function draftSnapshot(draft?: RequestDraft): Record<string, unknown> {
   if (!draft)
     return {
       status: 'no_draft',
       note: 'Select a permitted template before collecting fields',
     };
+  const hidden = new Set(
+    draft.fields.filter(f => isHidden(f.kind)).map(f => f.path),
+  );
   return {
     templateRef: draft.templateRef,
-    values: draft.values,
-    missingFields: draft.missingFields,
-    issues: draft.issues,
+    title: draft.title,
+    values: Object.fromEntries(
+      Object.entries(draft.values).filter(([path]) => !hidden.has(path)),
+    ),
+    pages: draft.pages,
+    fields: draft.fields.map(({ value, ...f }) => f),
     readyForReview: draft.readyForReview,
+    needsBrowserSubmit: draft.needsBrowserSubmit,
+    firstIncompletePage: draft.firstIncompletePage,
+    notes: draft.notes,
   };
 }
