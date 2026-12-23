@@ -28,6 +28,7 @@ spec:
           type: string
           title: Name
           description: Name of the Postgres instance to provision
+          ui:placeholder: e.g. billing-db
         size:
           type: string
           title: Size
@@ -39,8 +40,10 @@ spec:
           type: string
           title: Existing API key
           description: >
-            Optional. If set, it is stored encrypted until approval, then written
-            into the request Secret alongside the generated DB password.
+            Optional. Must start with `sk-` followed by at least 16 letters or
+            digits. Stored encrypted until approval, then written into the
+            request Secret alongside the generated DB password.
+          ui:placeholder: sk-xxxxxxxxxxxxxxxx
           # Our reveal-toggle secret field (built-in `Secret` works too but has no
           # eye). Value → ${{ secrets.apiKey }}, redacted, never in form data.
           ui:field: PlatformSecret

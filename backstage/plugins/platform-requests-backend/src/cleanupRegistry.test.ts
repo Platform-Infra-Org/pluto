@@ -4,6 +4,7 @@ import { Entity } from '@backstage/catalog-model';
 import { RequestsStore } from './store';
 import {
   createCleanupRegistrySync,
+  createConfigMapReader,
   parentResourceId,
   cleanupRootIds,
 } from './cleanupRegistry';
@@ -58,6 +59,8 @@ async function setup(
     Promise<{ sourceRequestId?: number; resourceRequester?: string }>,
     []
   >(async () => ({ sourceRequestId: 42, resourceRequester: 'alice' }));
+  const logger = mockServices.logger.mock();
+  const auth = mockServices.auth();
   const sync = createCleanupRegistrySync({
     config: {
       namespace: 'argo-workflows',
@@ -67,8 +70,8 @@ async function setup(
     source: 'test-cluster/argo-workflows/cleanup-registry',
     read,
     catalog: { getEntityByRef } as unknown as CatalogService,
-    auth: mockServices.auth(),
-    logger: mockServices.logger.mock(),
+    auth,
+    logger,
     catalogNamespace: 'default',
     store,
     ownerResolver: async () => 'group:default/vm-service',
@@ -79,6 +82,8 @@ async function setup(
   });
   return {
     sync,
+    logger,
+    auth,
     store,
     read,
     getEntityByRef,
@@ -490,4 +495,73 @@ it('blocks declared groups that conflict with known resource ownership', async (
   await sync.sync();
   expect(await store.list()).toHaveLength(0);
   expect(sync.status().entries[0]).toMatchObject({ status: 'blocked' });
+});
+
+describe('cleanup Kubernetes configuration', () => {
+  const env = process.env;
+  afterEach(() => {
+    process.env = env;
+  });
+
+  it('ignores a stale kubeconfig and local context inside a pod', () => {
+    process.env = {
+      ...env,
+      KUBERNETES_SERVICE_HOST: '172.30.0.2',
+      KUBERNETES_SERVICE_PORT: '443',
+      KUBECONFIG: '/missing/config',
+    };
+    const reader = createConfigMapReader({
+      namespace: 'argo',
+      configMap: 'registry',
+      context: 'dead',
+      resourceIdPath: 'resource_id',
+    });
+    expect(reader.source).toBe('https://172.30.0.2:443/argo/registry');
+  });
+
+  it('uses the configured kubeconfig outside a pod', () => {
+    process.env = { ...env, KUBECONFIG: '/missing/local-config' };
+    delete process.env.KUBERNETES_SERVICE_HOST;
+    expect(() =>
+      createConfigMapReader({
+        namespace: 'argo',
+        configMap: 'registry',
+        resourceIdPath: 'resource_id',
+      }),
+    ).toThrow('local-config');
+  });
+});
+
+it.each([
+  [403, { httpStatus: 403 }],
+  ['ECONNREFUSED', { errorCode: 'ECONNREFUSED' }],
+] as const)(
+  'logs ConfigMap failure %s without payloads',
+  async (code, fields) => {
+    const { sync, read, logger } = await setup();
+    read.mockRejectedValueOnce({
+      code,
+      body: 'sensitive',
+      message: 'sensitive',
+    });
+    await sync.sync();
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('Cannot read cleanup registry ConfigMap'),
+      expect.objectContaining({
+        ...fields,
+        namespace: 'argo-workflows',
+        configMap: 'cleanup-registry',
+      }),
+    );
+    expect(JSON.stringify(logger.warn.mock.calls)).not.toContain('sensitive');
+  },
+);
+
+it('distinguishes Backstage credential failures', async () => {
+  const { sync, auth } = await setup();
+  jest
+    .spyOn(auth, 'getOwnServiceCredentials')
+    .mockRejectedValueOnce(new Error('sensitive'));
+  await sync.sync();
+  expect(sync.status().error).toContain('Backstage service credentials');
 });

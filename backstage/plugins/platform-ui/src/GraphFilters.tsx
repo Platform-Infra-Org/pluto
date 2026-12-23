@@ -1,4 +1,13 @@
-import { Card, CardHeader, CardBody, Field, Input, Select } from './components';
+import {
+  Card,
+  CardHeader,
+  CardBody,
+  Checkbox,
+  Field,
+  Fieldset,
+  Input,
+  Select,
+} from './components';
 import { usePlutoLanguage } from './language';
 
 export type GraphFiltersProps = {
@@ -49,22 +58,27 @@ function CheckboxList({
         maxHeight: 160,
         overflowY: 'auto',
         border: '1px solid hsl(var(--sc-border))',
-        borderRadius: 'var(--sc-radius)',
-        padding: 'var(--sc-space-2)',
+        borderRadius: 'var(--sc-radius-sm)',
+        padding: 8,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 4,
       }}
     >
       {options.length === 0 && (
         <div className="sc-muted">{t('None available')}</div>
       )}
       {options.map(option => (
-        <label key={option} className="sc-row" style={{ padding: '2px 0' }}>
-          <input
-            type="checkbox"
-            checked={selected.includes(option)}
-            onChange={() => onToggle(option)}
-          />
-          {option}
-        </label>
+        <Checkbox
+          key={option}
+          checked={selected.includes(option)}
+          onChange={() => onToggle(option)}
+          label={
+            <bdi dir="ltr" translate="no">
+              {option}
+            </bdi>
+          }
+        />
       ))}
     </div>
   );
@@ -88,27 +102,37 @@ export function GraphFilters({
       <CardHeader title={t('Filters')} />
       <CardBody>
         <Field label={t('Max depth')}>
-          <Input
-            type="number"
-            min={0}
-            placeholder={`∞ ${t('Infinite')}`}
-            value={Number.isFinite(maxDepth) ? maxDepth : ''}
-            onChange={e => {
-              const raw = e.target.value;
-              onChange({ maxDepth: raw === '' ? Infinity : Number(raw) });
-            }}
-          />
+          {({ id }) => (
+            <Input
+              id={id}
+              type="number"
+              inputMode="numeric"
+              min={0}
+              step={1}
+              placeholder={t('∞ Infinite')}
+              value={Number.isFinite(maxDepth) ? maxDepth : ''}
+              onChange={e => {
+                const raw = e.target.value;
+                if (raw === '') {
+                  onChange({ maxDepth: Infinity });
+                  return;
+                }
+                const parsed = Math.max(0, Math.floor(Number(raw)));
+                if (Number.isFinite(parsed)) onChange({ maxDepth: parsed });
+              }}
+            />
+          )}
         </Field>
 
-        <Field label={t('Kinds')}>
+        <Fieldset legend={t('Kinds')}>
           <CheckboxList
             options={availableKinds}
             selected={kinds}
             onToggle={value => onChange({ kinds: toggle(kinds, value) })}
           />
-        </Field>
+        </Fieldset>
 
-        <Field label={t('Relations')}>
+        <Fieldset legend={t('Relations')}>
           <CheckboxList
             options={availableRelations}
             selected={relations}
@@ -116,55 +140,58 @@ export function GraphFilters({
               onChange({ relations: toggle(relations, value) })
             }
           />
-        </Field>
+        </Fieldset>
 
         <Field label={t('Direction')}>
-          <Select
-            value={direction}
-            onChange={e =>
-              onChange({
-                direction: e.target.value as GraphFiltersProps['direction'],
-              })
-            }
-          >
-            <option value="LR">{t('Left to right')}</option>
-            <option value="RL">{t('Right to left')}</option>
-            <option value="TB">{t('Top to bottom')}</option>
-            <option value="BT">{t('Bottom to top')}</option>
-          </Select>
+          {({ id }) => (
+            <Select
+              id={id}
+              value={direction}
+              onChange={e =>
+                onChange({
+                  direction: e.target.value as GraphFiltersProps['direction'],
+                })
+              }
+            >
+              <option value="LR">{t('Left to right')}</option>
+              <option value="RL">{t('Right to left')}</option>
+              <option value="TB">{t('Top to bottom')}</option>
+              <option value="BT">{t('Bottom to top')}</option>
+            </Select>
+          )}
         </Field>
 
         <Field label={t('Edge style')}>
-          <Select
-            value={curve}
-            onChange={e =>
-              onChange({ curve: e.target.value as GraphFiltersProps['curve'] })
-            }
-          >
-            <option value="bezier">{t('Curved')}</option>
-            <option value="smoothstep">{t('Smooth step')}</option>
-            <option value="step">{t('Step')}</option>
-            <option value="straight">{t('Straight')}</option>
-          </Select>
+          {({ id }) => (
+            <Select
+              id={id}
+              value={curve}
+              onChange={e =>
+                onChange({
+                  curve: e.target.value as GraphFiltersProps['curve'],
+                })
+              }
+            >
+              <option value="bezier">{t('Curved')}</option>
+              <option value="smoothstep">{t('Smooth step')}</option>
+              <option value="step">{t('Step')}</option>
+              <option value="straight">{t('Straight')}</option>
+            </Select>
+          )}
         </Field>
 
-        <label className="sc-row" style={{ marginBottom: 'var(--sc-space-4)' }}>
-          <input
-            type="checkbox"
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <Checkbox
             checked={unidirectional}
             onChange={e => onChange({ unidirectional: e.target.checked })}
+            label={t('Simplified')}
           />
-          {t('Simplified')}
-        </label>
-
-        <label className="sc-row">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={mergeRelations}
             onChange={e => onChange({ mergeRelations: e.target.checked })}
+            label={t('Merge relations')}
           />
-          {t('Merge relations')}
-        </label>
+        </div>
       </CardBody>
     </Card>
   );

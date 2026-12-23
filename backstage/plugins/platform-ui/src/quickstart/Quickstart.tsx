@@ -54,7 +54,7 @@ const RESOLVE_INTERVAL_MS = 120;
  * show people the app, and a modal hides the app.
  */
 export function Quickstart({ onClose }: { onClose: () => void }) {
-  const { t } = usePlutoLanguage();
+  const { isHebrew, t } = usePlutoLanguage();
   const appTree = useApi(appTreeApiRef);
   const discovery = useApi(discoveryApiRef);
   const fetchApi = useApi(fetchApiRef);
@@ -185,7 +185,7 @@ export function Quickstart({ onClose }: { onClose: () => void }) {
         rect.left,
       ),
     );
-  }, [box]);
+  }, [box, isHebrew]);
 
   const finish = useCallback(() => onClose(), [onClose]);
 
@@ -220,7 +220,9 @@ export function Quickstart({ onClose }: { onClose: () => void }) {
         className={`sc-qs-box${flipped ? ' sc-qs-box-top' : ''}`}
       >
         <div className="sc-qs-count">
-          {index + 1}/{count}
+          <bdi dir="ltr">
+            {index + 1}/{count}
+          </bdi>
         </div>
         <h2 className="sc-qs-title">{t(step.title)}</h2>
         <p className="sc-qs-body">{t(step.body)}</p>

@@ -1,6 +1,13 @@
 import { useState } from 'react';
 import { useApi } from '@backstage/core-plugin-api';
-import { Button, Dialog, Input, usePlutoLanguage } from '@internal/plugin-platform-ui';
+import {
+  Button,
+  Dialog,
+  Field,
+  InlineError,
+  Textarea,
+  usePlutoLanguage,
+} from '@internal/plugin-platform-ui';
 import { mayStopWorkflow } from '@internal/plugin-platform-common';
 import { requestsApiRef } from '../api';
 
@@ -12,17 +19,6 @@ import { requestsApiRef } from '../api';
  * team, or whoever filed it. Argo cannot stop a single node either way — `/stop`
  * ends the workflow — so the two controls are the same call, told apart by
  * whether a `nodeId` goes with it.
- *
- * It lives beside the workflow graph rather than inside the suspend panel,
- * because a run is worth abandoning whenever it is still running, not only
- * while something happens to be waiting on a human. It is hidden once the state
- * is terminal: there is nothing left to stop, and the backend would record a
- * rejection against a request that already has an outcome.
- *
- * Behind a confirmation, because it throws away a run that may already have
- * provisioned something, and the reason field sits where an approval note sits
- * and reaches the same audit trail — stopping is recorded as a rejection,
- * because that is what refusing a request is.
  */
 export function StopWorkflowButton({
   requestId,
@@ -62,6 +58,13 @@ export function StopWorkflowButton({
   });
   if (!gate.allowed) return null;
 
+  const close = () => {
+    if (busy) return;
+    setOpen(false);
+    setNote('');
+    setError(undefined);
+  };
+
   const stop = async () => {
     setBusy(true);
     setError(undefined);
@@ -87,38 +90,48 @@ export function StopWorkflowButton({
         size="sm"
         className="sc-btn-danger"
         disabled={busy}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setNote('');
+          setError(undefined);
+          setOpen(true);
+        }}
       >
         {t('Stop workflow')}
       </Button>
       <Dialog
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={close}
+        disableClose={busy}
         title={t('Stop this workflow?')}
         footer={
           <>
-            <Button variant="outline" onClick={() => setOpen(false)}>
+            <Button variant="outline" disabled={busy} onClick={close}>
               {t('Cancel')}
             </Button>
-            <Button className="sc-btn-danger" disabled={busy} onClick={stop}>
+            <Button variant="destructive" disabled={busy} onClick={stop}>
               {busy ? t('Working…') : t('Stop workflow')}
             </Button>
           </>
         }
       >
-        <p>
-          {t('This ends the run rather than any one step. The workflow’s own exit handlers still run, so what it already created is cleaned up, and the request lands in FAILED.')}
+        <p style={{ marginTop: 0 }}>
+          {t(
+            'This ends the run rather than any one step. The workflow’s own exit handlers still run, so what it already created is cleaned up, and the request lands in FAILED.',
+          )}
         </p>
-        <Input
-          placeholder={t('Reason (optional)')}
-          value={note}
-          onChange={e => setNote(e.target.value)}
-        />
-        {error && (
-          <div className="sc-muted" style={{ marginTop: 10 }}>
-            {error}
-          </div>
-        )}
+        <Field label={t('Reason (optional)')}>
+          {({ id }) => (
+            <Textarea
+              id={id}
+              rows={2}
+              placeholder={t('Reason (optional)')}
+              value={note}
+              disabled={busy}
+              onChange={e => setNote(e.target.value)}
+            />
+          )}
+        </Field>
+        {error && <InlineError>{error}</InlineError>}
       </Dialog>
     </>
   );

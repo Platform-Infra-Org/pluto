@@ -175,29 +175,49 @@ spec:
           ui:field: PlatformDropHidden
           items:
             type: object
+            title: VM
             required: [cpu, netmask]
+            ui:order:
+              - cpu
+              - netmask
+              - is_ip_static
+              - network_address
+              - ip_address
+              - default_gateway
+              - disks
+              - '*'
             properties:
-              cpu: { type: integer, title: CPU, default: 2 }
-              netmask: { type: integer, title: Netmask, default: 24 }
+              cpu: { type: integer, title: CPU, minimum: 1, default: 2 }
+              netmask: { type: integer, title: Netmask, minimum: 1, maximum: 32, default: 24 }
               is_ip_static: { type: boolean, title: Static IP, default: false }
               disks:
                 type: array
                 title: Disks
                 items:
                   type: object
+                  title: Disk
                   required: [size_gb]
                   properties:
-                    size_gb: { type: integer, title: Size (GB), default: 80 }
+                    size_gb: { type: integer, title: Size (GB), minimum: 1, default: 80 }
             dependencies:
               is_ip_static:
                 oneOf:
                   - properties:
                       is_ip_static: { const: false }
-                      network_address: { type: string, title: Network address }
+                      network_address:
+                        type: string
+                        title: Network address
+                        ui:placeholder: e.g. 10.0.0.0
                   - properties:
                       is_ip_static: { const: true }
-                      ip_address: { type: string, title: IP address }
-                      default_gateway: { type: string, title: Default gateway }
+                      ip_address:
+                        type: string
+                        title: IP address
+                        ui:placeholder: e.g. 10.0.0.10
+                      default_gateway:
+                        type: string
+                        title: Default gateway
+                        ui:placeholder: e.g. 10.0.0.1
         mode:
           type: string
           title: Conditional section

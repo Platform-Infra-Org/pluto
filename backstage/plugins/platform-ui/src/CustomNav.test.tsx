@@ -87,12 +87,29 @@ it('gives the Pluto mark its credit in Hebrew when the language is Hebrew', asyn
   );
 });
 
-it('shortens the English language label when the sidebar is closed', async () => {
+it('names the language it switches to', async () => {
+  // In English the button offers Hebrew; in Hebrew it offers English.
   await renderInTestApp(<CustomNav navItems={navItems} />);
-  const language = () =>
-    screen.getByRole('button', { name: 'Switch language' });
-  expect(language()).toHaveTextContent('English');
-  fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+  expect(document.querySelector('.sc-nav-language')).toHaveTextContent('עברית');
+});
+
+it('shortens "English" to "Eng" on the closed sidebar in Hebrew', async () => {
+  localStorage.clear();
+  const hebrew = {
+    getAvailableLanguages: () => ({ languages: ['en', 'he'] }),
+    getLanguage: () => ({ language: 'he' }),
+    language$: () => ({
+      subscribe: () => ({ unsubscribe: () => {} }),
+    }),
+  };
+  await renderInTestApp(
+    <TestApiProvider apis={[[appLanguageApiRef, hebrew as never]]}>
+      <CustomNav navItems={navItems} />
+    </TestApiProvider>,
+  );
+  const language = () => document.querySelector('.sc-nav-language');
+  expect(language()).toHaveTextContent(/^English$/);
+  fireEvent.click(document.querySelector('.sc-nav-toggle')!);
   expect(language()).toHaveTextContent(/^Eng$/);
 });
 

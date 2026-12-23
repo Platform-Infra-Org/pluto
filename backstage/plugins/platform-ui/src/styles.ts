@@ -106,7 +106,9 @@ export const SHADCN_CSS = `
   --sc-muted: 240 5% 96%;
   --sc-muted-fg: 240 4% 46%;
   --sc-border: 240 6% 90%;
-  --sc-input: 240 6% 90%;
+  --sc-input: 240 6% 56%;
+  --sc-input-bg: hsl(var(--sc-fg) / .02);
+  color-scheme: light;
   --sc-primary: 250 52% 55%;
   --sc-primary-fg: 0 0% 100%;
   --sc-ring: 250 52% 55%;
@@ -126,7 +128,9 @@ export const SHADCN_CSS = `
   --sc-muted: 240 3.7% 15.9%;
   --sc-muted-fg: 240 5% 64.9%;
   --sc-border: 240 3.7% 16.9%;
-  --sc-input: 240 3.7% 16.9%;
+  --sc-input: 240 5% 47%;
+  --sc-input-bg: hsl(var(--sc-fg) / .03);
+  color-scheme: dark;
   --sc-accent: 240 3.7% 15.9%;
   --sc-accent-fg: 0 0% 98%;
 }
@@ -359,22 +363,37 @@ body {
    still on MUI dialogs. */
 [class*="bui-DialogInner"], .MuiDialog-paper {
   background-color: hsl(var(--sc-card)) !important;
+  color: hsl(var(--sc-fg)) !important;
   border: var(--sc-border-w) solid hsl(var(--sc-border)) !important;
   border-radius: var(--sc-radius) !important;
   overflow: hidden; /* so the header and footer edges follow the corners */
-  /* [flare] The command window: a double rule with a gap, the way an RPG menu
-     frames a decision. Three stacked shadows — a card-coloured ring for the
-     gap, the outer rule, then the hard offset every surface already has. No
-     image, no border-image, and it composes with the rounded corner.
-     Windows only, never cards: every surface double-framed is a page of noise,
-     and the difference between a panel of content and a window demanding an
-     answer is worth keeping. */
-  box-shadow:
-    0 0 0 2px hsl(var(--sc-card)),
-    0 0 0 4px hsl(var(--sc-fg) / .85),
-    var(--sc-shadow) !important;
+  /* Valid modal shadow across every scheme: appending var(--sc-shadow) to a
+     shadow list was invalid CSS whenever a scheme set --sc-shadow: none, which
+     caused browsers to drop the entire box-shadow declaration. */
+  box-shadow: 0 16px 40px hsl(0 0% 0% / .22) !important;
+}
+:root.sc-dark :is([class*="bui-DialogInner"], .MuiDialog-paper) {
+  box-shadow: 0 20px 48px hsl(0 0% 0% / .48) !important;
 }
 [class*="MuiOutlinedInput-notchedOutline"] { border-color: hsl(var(--sc-input)) !important; }
+[class*="MuiOutlinedInput-root"]:not(.Mui-disabled) { background: var(--sc-input-bg); }
+[class*="MuiOutlinedInput-root"].Mui-disabled { opacity: .55; background: hsl(var(--sc-muted) / .5); cursor: not-allowed; }
+[class*="MuiOutlinedInput-root"].Mui-focused:not(.Mui-error) [class*="MuiOutlinedInput-notchedOutline"] { border-color: hsl(var(--sc-ring)) !important; }
+.sc-route-create [class*="MuiOutlinedInput-root"].Mui-focused:has(:focus-visible) { outline: 2px solid hsl(var(--sc-ring)); outline-offset: 2px; }
+[class*="MuiOutlinedInput-root"].Mui-error [class*="MuiOutlinedInput-notchedOutline"] { border-color: hsl(var(--sc-destructive)) !important; }
+[class*="MuiFormHelperText-root"].Mui-error,
+[class*="MuiFormLabel-root"].Mui-error,
+[class*="MuiInputLabel-root"].Mui-error,
+[class*="MuiFormLabel-asterisk"].Mui-error,
+[class*="MuiSvgIcon-colorError"] { color: hsl(var(--sc-on-destructive)) !important; }
+[class*="MuiFormLabel-asterisk"] { color: hsl(var(--sc-on-destructive)); }
+[class*="MuiCheckbox-root"]:has(input:focus-visible),
+[class*="MuiRadio-root"]:has(input:focus-visible),
+[class*="MuiSwitch-root"]:has(input:focus-visible) {
+  outline: 2px solid hsl(var(--sc-ring));
+  outline-offset: 2px;
+  border-radius: var(--sc-radius-sm);
+}
 /* [flare] Loading is a loading screen. Backstage's Progress is MUI LinearProgress,
    so this pair reaches every native page: catalog, scaffolder, search, techdocs.
    The bar is 4px cells, and MUI's own transform transition has to go or it
@@ -598,9 +617,16 @@ body, .sc-body { font-size: var(--sc-type-body-size); line-height: var(--sc-type
 code, pre, .sc-mono { font-family: var(--sc-font-mono); }
 /* Backstage card and page header roles are set in theme.tsx. */
 .MuiDialogTitle-root {
+  padding: 20px 24px 16px !important;
   font-size: var(--sc-type-section-size) !important;
   line-height: var(--sc-type-section-line) !important;
   font-weight: var(--sc-font-weight-strong) !important;
+}
+.MuiDialogTitle-root :is([class*="MuiTypography-h1"], [class*="MuiTypography-h6"]) {
+  font-size: var(--sc-type-section-size) !important;
+  line-height: var(--sc-type-section-line) !important;
+  font-weight: var(--sc-font-weight-strong) !important;
+  color: hsl(var(--sc-fg));
 }
 
 /* Native buttons get the same press as ours: the shadow collapses and the
@@ -687,6 +713,9 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 }
 [class*="bui-HeaderControls"], .MuiDialogActions-root {
   gap: var(--sc-button-gap);
+}
+.MuiDialogActions-root {
+  padding: 16px 24px !important;
 }
 .MuiDialogActions-root > :not(:first-child) {
   margin-inline-start: 0;
@@ -797,8 +826,8 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 }
 .MuiMenuItem-root { min-height: var(--sc-button-height); }
 .MuiInputBase-root:has(> .MuiSelect-select) {
-  height: var(--sc-button-height);
   min-height: var(--sc-button-height);
+  height: auto;
   box-sizing: border-box;
 }
 .MuiSelect-select { padding-block: 8px !important; padding-inline: 10px 36px !important; }
@@ -1201,7 +1230,7 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
      onto its own full-width row depends on it. */
   flex: 1 1 0;
   min-width: 0;
-  text-align: left;
+  text-align: start;
   overflow-wrap: anywhere;
 }
 /* The h3 holds ONE child, CardHeader's subtitleWrapper, and that wrapper holds
@@ -1589,20 +1618,65 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 /* The home grid follows available content width, including after a sidebar resize. */
 .sc-page:has(> .sc-home-welcome) {
   container: platform-home / inline-size;
-  --sc-home-section-gap: clamp(20px, 2.4vw, 30px);
+  --sc-home-section-gap: var(--sc-space-6);
+}
+.sc-home-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sc-home-section-gap);
+  margin-block-end: var(--sc-home-section-gap);
 }
 .sc-home-request-entry {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 18px;
-  padding: clamp(20px, 2.4vw, 30px);
+  grid-template-columns: minmax(0, 1fr) clamp(80px, 28%, 192px);
+  grid-template-areas: "copy planet" "actions planet" "guide guide";
+  align-content: start;
+  gap: var(--sc-space-4);
+  padding: clamp(16px, 4cqi, 32px);
   border: var(--sc-border-w) solid hsl(var(--sc-border));
-  border-inline-start: 4px solid hsl(var(--sc-primary));
   border-radius: var(--sc-radius);
-  background: color-mix(in srgb, hsl(var(--sc-card)) 97%, hsl(var(--sc-primary)) 3%);
+  background: linear-gradient(150deg, hsl(var(--sc-card)), hsl(var(--sc-card)) 55%,
+    color-mix(in srgb, hsl(var(--sc-card)) 92%, hsl(var(--sc-primary))));
+  box-shadow: 0 8px 24px hsl(var(--sc-fg) / .05);
 }
-.sc .sc-home-request-entry { margin-block-end: var(--sc-home-section-gap); }
-.sc-home-request-copy { min-width: 0; max-width: 68ch; overflow-wrap: anywhere; }
+.sc-dark .sc-home-request-entry {
+  background: linear-gradient(150deg, hsl(var(--sc-card)), hsl(var(--sc-card)) 45%,
+    color-mix(in srgb, hsl(var(--sc-card)) 82%, hsl(var(--sc-primary))));
+  box-shadow: 0 8px 24px hsl(var(--sc-bg) / .55);
+}
+.sc-home-request-entry:not(:has(.sc-home-planet)) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "copy" "actions" "guide";
+}
+.sc-home-request-copy {
+  grid-area: copy;
+  min-width: 0;
+  max-inline-size: 60ch;
+  overflow-wrap: anywhere;
+}
+.sc-home-planet {
+  grid-area: planet;
+  display: grid;
+  place-items: center;
+  align-self: center;
+  aspect-ratio: 1;
+  position: relative;
+  background: radial-gradient(circle, hsl(var(--sc-primary) / .2), transparent 70%);
+}
+.sc-home-planet::before,
+.sc-home-planet::after {
+  content: '';
+  position: absolute;
+  inset: 3%;
+  border: 1px solid hsl(var(--sc-primary) / .24);
+  border-radius: 50%;
+}
+.sc-home-planet::after { inset: 12%; }
+.sc-home-planet .sc-pluto-home {
+  inline-size: 64%;
+  block-size: auto;
+  aspect-ratio: 1;
+}
 .sc-home-welcome { margin-block-end: var(--sc-home-section-gap); }
 .sc-home-welcome-top { display: flex; justify-content: space-between; align-items: start; gap: 8px 16px; margin-bottom: 12px; }
 .sc-home-welcome-top .sc-tour { flex: 0 0 auto; min-height: var(--sc-button-height); }
@@ -1614,25 +1688,26 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 }
 .sc-home-request-entry h2 { margin: 0; font-size: var(--sc-type-section-size); line-height: var(--sc-type-section-line); letter-spacing: normal; font-weight: var(--sc-font-weight-strong); }
 .sc-home-request-entry .sc-sub { margin: 8px 0 0; max-inline-size: 60ch; font-size: var(--sc-type-body-size); line-height: var(--sc-type-body-line); }
-.sc-home-request-steps {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px 20px;
-  list-style: none;
-  margin: 20px 0 0;
-  padding: 0;
+.sc-home-request-guide {
+  grid-area: guide;
+  border-block-start: 1px solid hsl(var(--sc-border) / .6);
+  padding-block-start: var(--sc-space-2);
 }
-.sc-home-request-steps li {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 11px;
+.sc-home-request-guide summary {
+  cursor: pointer;
+  width: fit-content;
+  min-block-size: var(--sc-button-compact-height);
+  padding-block: var(--sc-space-1);
+  font-size: var(--sc-type-control-size);
+  line-height: var(--sc-type-control-line);
   color: hsl(var(--sc-muted-fg));
-  font-size: var(--sc-type-body-size);
-  font-weight: var(--sc-font-weight-medium);
-  line-height: var(--sc-type-body-line);
 }
-.sc-home-request-step-number {
+.sc-home-request-guide summary:hover { color: hsl(var(--sc-fg)); }
+.sc-home-request-guide summary:focus-visible {
+  outline: 2px solid hsl(var(--sc-ring));
+  outline-offset: 2px;
+}
+.sc-home-request-steps {
   display: grid;
   width: 28px;
   height: 28px;
@@ -1645,17 +1720,22 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
      4.5:1 and would vary with the picked palette. The circle keeps the accent. */
   color: hsl(var(--sc-fg));
   font-size: var(--sc-type-control-size);
-  font-weight: var(--sc-font-weight-bold);
-  font-variant-numeric: tabular-nums;
+  line-height: var(--sc-type-control-line);
+}
+.sc-home-request-steps li::marker {
+  color: hsl(var(--sc-primary));
+  font-weight: var(--sc-font-weight-semibold);
 }
 .sc-home-request-actions {
+  grid-area: actions;
   display: flex;
-  align-items: center;
-  justify-content: flex-start;
+  align-self: start;
+  align-items: stretch;
   flex-wrap: wrap;
-  gap: 10px 16px;
+  gap: var(--sc-space-2);
 }
 .sc .sc-home-create-request { min-height: var(--sc-button-height); padding-inline: 16px; gap: var(--sc-button-gap); font-size: var(--sc-type-control-size); line-height: var(--sc-type-control-line); font-weight: var(--sc-font-weight-semibold); box-shadow: var(--sc-button-shadow); }
+.sc .sc-home-create-request > svg { color: inherit !important; }
 .sc .sc-home-view-requests {
   min-height: var(--sc-button-height);
   padding-inline: 16px;
@@ -1670,10 +1750,11 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 }
 .sc .sc-home-view-requests:hover { border-color: hsl(var(--sc-primary) / .55); background: hsl(var(--sc-accent)); }
 .sc-home-request-actions :is(a, button):focus-visible { outline: 2px solid hsl(var(--sc-ring)); outline-offset: 3px; }
-.sc-home-projects { display: grid; justify-items: start; gap: 8px; }
+.sc-home-projects { display: grid; justify-items: start; gap: var(--sc-space-2); }
+.sc-home-project-card { min-inline-size: 0; }
 .sc-home-projects > [aria-live] { display: grid; gap: 6px; min-width: 0; }
 .sc-home-projects p { margin: 0; max-inline-size: 70ch; }
-.sc.sc-page .sc-home-projects h2 { margin: 0; font-size: var(--sc-type-component-size); font-weight: var(--sc-font-weight-strong); line-height: var(--sc-type-component-line); }
+.sc.sc-page .sc-home-projects h3 { margin: 0; font-size: var(--sc-type-component-size); font-weight: var(--sc-font-weight-strong); line-height: var(--sc-type-component-line); }
 .sc-home-projects > [aria-live] p { font-size: var(--sc-type-body-size); color: hsl(var(--sc-muted-fg)); }
 .sc-home-project-list, .sc-home-project-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .sc-home-project-list { list-style: none; margin: 0; padding: 0; }
@@ -1808,18 +1889,15 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 @container platform-home (min-width: 960px) {
   .sc-home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@container platform-home (min-width: 900px) {
-  .sc-home-request-entry { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 36px; }
-  .sc-home-request-actions { flex-direction: column; align-items: stretch; min-width: 180px; gap: 12px; }
-  .sc-home-view-requests { text-align: center; }
+@container platform-home (min-width: 840px) {
+  .sc-home-overview { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 }
-@media (max-width: 600px) {
-  .sc-page:has(> .sc-home-welcome) { padding: 16px; }
-  .sc-home-request-entry { gap: 16px; padding: 18px; }
-  .sc-home-request-steps { grid-template-columns: minmax(0, 1fr); gap: 9px; margin-block-start: 16px; }
-  .sc-home-request-actions { align-items: stretch; flex-direction: column; gap: 12px; }
-  .sc-home-create-request { justify-content: center; }
-  .sc-home-view-requests { text-align: center; }
+@container platform-home (max-width: 480px) {
+  .sc-home-request-entry {
+    grid-template-areas: "copy planet" "actions actions" "guide guide";
+  }
+  .sc-home-planet { align-self: start; }
+  .sc-home-request-actions > a { flex: 1 1 100%; }
 }
 .sc-action { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: var(--sc-radius);
   background: color-mix(in srgb, hsl(var(--sc-bg)) 90%, hsl(var(--sc-primary)) 10%);
@@ -1861,10 +1939,22 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
    to declare --sc-bg, which mismatched the card in 9 of the 11 modes. See the
    note on .sc-input below. */
 .sc-route-create [class*="MuiInput-root"] {
-  background: transparent;
-  border: var(--sc-border-w) solid hsl(var(--sc-border));
-  border-radius: var(--sc-radius);
-  padding: 3px var(--sc-field-x);
+  min-height: var(--sc-button-height);
+  background: var(--sc-input-bg);
+  border: var(--sc-border-w) solid hsl(var(--sc-input));
+  border-radius: var(--sc-radius-sm);
+  padding: 4px var(--sc-field-x);
+}
+.sc-route-create [class*="MuiInput-root"].Mui-error {
+  border-color: hsl(var(--sc-destructive));
+}
+.sc-route-create [class*="MuiInput-root"].Mui-disabled {
+  opacity: .55;
+  background: hsl(var(--sc-muted) / .5);
+  cursor: not-allowed;
+}
+.sc-route-create [class*="MuiInput-root"] textarea {
+  padding-block: 4px;
 }
 /* Label position, notch and outline geometry used to live here, scoped to
    .sc-route-create. They now live in theme.tsx (MuiInputLabel /
@@ -1891,27 +1981,38 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .sc-route-create [class*="MuiInputLabel-formControl"]:not([class*="MuiInputLabel-filled"]):not(.Mui-focused):not(.Mui-error) {
   color: hsl(var(--sc-fg));
 }
+.sc-route-create [class*="MuiFormLabel-root"]:not([class*="MuiInputLabel-root"]) {
+  font-size: var(--sc-type-control-size);
+  line-height: var(--sc-type-control-line);
+  font-weight: var(--sc-font-weight-semibold);
+  color: hsl(var(--sc-fg));
+  margin-bottom: var(--sc-space-2);
+}
 /* MUI hides a placeholder (opacity 0, !important) while its label is
    unshrunk, because the label would be sitting on top of it. Pinned above the
    box, it no longer is, so the placeholder shows at rest as it does on focus. */
 .sc-route-create label[data-shrink="false"] + [class*="MuiInputBase-formControl"] [class*="MuiInputBase-input"]::placeholder {
   opacity: 0.5 !important;
 }
-/* The same 2px ring as .sc-input, not a faint glow. */
-.sc-route-create [class*="MuiInput-root"].Mui-focused {
+.sc-route-create [class*="MuiInput-root"].Mui-focused:not(.Mui-error) {
   border-color: hsl(var(--sc-ring));
-  box-shadow: none;
+}
+.sc-route-create [class*="MuiInput-root"].Mui-focused {
   outline: 2px solid hsl(var(--sc-ring));
   outline-offset: 2px;
+  box-shadow: none;
+}
+.sc-route-create [class*="MuiInput-root"].Mui-error {
+  border-color: hsl(var(--sc-destructive));
 }
 
 /* Request form: keep Backstage's Scaffolder step flow, while giving its
-   fields and progress a clear Pluto surface. MUI's stable stepper class anchors
-   the adjacent form region; no plugin implementation is patched. */
+   fields and progress a clear, compact Pluto surface. MUI's stable stepper
+   class anchors the adjacent form region; no plugin implementation is patched. */
 .sc-route-create [class*="MuiStepper-root"] {
   max-width: 1040px;
-  margin: 0 auto 14px;
-  padding: 20px 12px 16px;
+  margin: 0 auto 4px;
+  padding: 16px 20px 8px;
   background: transparent;
   box-shadow: none;
 }
@@ -1923,25 +2024,206 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
   text-wrap: balance;
 }
 .sc-route-create [class*="MuiStepLabel-active"] {
-  color: hsl(var(--sc-primary)) !important;
+  color: hsl(var(--sc-fg)) !important;
   font-weight: var(--sc-font-weight-bold);
 }
 .sc-route-create [class*="MuiStepIcon-root"] {
-  color: hsl(var(--sc-border)) !important;
+  color: hsl(var(--sc-muted)) !important;
+}
+.sc-route-create [class*="MuiStepIcon-text"] {
+  fill: hsl(var(--sc-fg)) !important;
+  font-weight: var(--sc-font-weight-semibold);
 }
 .sc-route-create [class*="MuiStepIcon-root"][class*="Mui-active"],
-.sc-route-create [class*="MuiStepIcon-root"][class*="Mui-completed"] {
+.sc-route-create [class*="MuiStepIcon-root"][class*="Mui-completed"],
+.sc-route-create [class*="MuiStepIcon-root"][class*="MuiStepIcon-active"],
+.sc-route-create [class*="MuiStepIcon-root"][class*="MuiStepIcon-completed"] {
   color: hsl(var(--sc-primary)) !important;
+}
+.sc-route-create [class*="MuiStepIcon-root"]:is([class*="Mui-active"], [class*="Mui-completed"], [class*="MuiStepIcon-active"], [class*="MuiStepIcon-completed"]) [class*="MuiStepIcon-text"] {
+  fill: hsl(var(--sc-primary-fg)) !important;
 }
 .sc-route-create [class*="MuiStepper-root"] + div {
   max-inline-size: 640px;
-  margin: 0 auto 24px;
-  padding: 24px !important;
+  margin: 0 auto 16px;
+  padding: 16px 24px 24px !important;
 }
 .sc-route-create [class*="MuiStepper-root"] + div [class*="MuiFormControl-root"] {
   width: 100%;
-  margin-block: 0 20px;
+  margin-block: 0;
 }
+.sc-route-create [class*="MuiStepper-root"] + div .MuiFormControlLabel-root {
+  margin-block: 0;
+  min-height: 32px;
+}
+.sc-route-create [class*="MuiStepper-root"] + div .MuiFormHelperText-root {
+  margin-top: 4px;
+  font-size: var(--sc-type-support-size);
+  line-height: var(--sc-type-support-line);
+}
+/* Compact section headings inside forms instead of 24px h5 titles + tall dividers. */
+.sc-route-create [class*="MuiStepper-root"] + div .MuiTypography-h5 {
+  font-size: var(--sc-type-component-size) !important;
+  line-height: var(--sc-type-component-line) !important;
+  font-weight: var(--sc-font-weight-semibold) !important;
+  color: hsl(var(--sc-fg));
+  margin: 0 !important;
+}
+.sc-route-create [class*="MuiStepper-root"] + div .MuiPaper-root .MuiTypography-h5 {
+  font-size: var(--sc-type-control-size) !important;
+  line-height: var(--sc-type-control-line) !important;
+  color: hsl(var(--sc-muted-fg));
+}
+.sc-route-create [class*="MuiStepper-root"] + div .MuiBox-root:has(> .MuiTypography-h5) {
+  margin: 0 0 8px !important;
+}
+.sc-route-create [class*="MuiStepper-root"] + div .MuiDivider-root {
+  margin-top: 6px !important;
+  background-color: hsl(var(--sc-border) / .55) !important;
+}
+/* Clean 2-column field flow for ObjectFieldTemplate so short sibling inputs
+   (CPU + Netmask, IP + Gateway, Project + Location) sit side by side while
+   arrays, toggles, textareas, and complex Pluto fields span full width. */
+.sc-route-create [class*="MuiStepper-root"] + div .MuiGrid-container.MuiGrid-spacing-xs-2 {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+  width: 100% !important;
+  margin: 8px 0 0 !important;
+  align-items: start;
+}
+.sc-route-create [class*="MuiStepper-root"] + div .MuiGrid-container.MuiGrid-spacing-xs-2 > .MuiGrid-item {
+  max-width: none !important;
+  flex-basis: auto !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  min-width: 0;
+}
+.sc-route-create [class*="MuiStepper-root"] + div .MuiGrid-container.MuiGrid-spacing-xs-2 > .MuiGrid-item:is(
+  :only-child,
+  :has(.MuiPaper-root),
+  :has(.MuiGrid-container),
+  :has(textarea),
+  :has(input[type="checkbox"]),
+  :has(input[type="radio"]),
+  :has(input[type="file"]),
+  :has(.sc-quota-limits),
+  :has(.sc-catalog-picker-mode)
+) {
+  grid-column: 1 / -1;
+}
+/* Flatten RJSF's nested Paper elevation={2} array wrappers into a quiet,
+   modern hierarchy instead of heavy Russian-doll cards. */
+.sc-route-create [class*="MuiStepper-root"] + div .MuiPaper-elevation2 {
+  background: hsl(var(--sc-muted) / .24) !important;
+  border: 1px solid hsl(var(--sc-border) / .75) !important;
+  box-shadow: none !important;
+  border-radius: var(--sc-radius) !important;
+}
+.sc-route-create [class*="MuiStepper-root"] + div .MuiPaper-elevation2 > .MuiBox-root {
+  padding: 12px 14px !important;
+}
+.sc-route-create [class*="MuiStepper-root"] + div .MuiPaper-elevation2 .MuiPaper-elevation2 {
+  background: hsl(var(--sc-card)) !important;
+  border: 1px solid hsl(var(--sc-border)) !important;
+  box-shadow: 0 1px 2px hsl(var(--sc-fg) / .04) !important;
+  border-radius: var(--sc-radius-sm) !important;
+}
+.sc-route-create [class*="MuiStepper-root"] + div .MuiPaper-elevation2 .MuiBox-root:has(> .MuiPaper-elevation2) {
+  margin-bottom: 8px !important;
+}
+.sc-route-create [class*="MuiStepper-root"] + div .MuiPaper-elevation2 .MuiPaper-elevation2 .MuiPaper-elevation2 {
+  background: hsl(var(--sc-muted) / .22) !important;
+  border: 1px dashed hsl(var(--sc-border)) !important;
+  box-shadow: none !important;
+}
+.sc-route-create [class*="MuiStepper-root"] + div .MuiPaper-elevation2 .MuiPaper-elevation2 .MuiPaper-elevation2 > .MuiBox-root {
+  padding: 8px 10px !important;
+}
+.sc-route-create [class*="MuiStepper-root"] + div .MuiPaper-elevation2 .MuiPaper-elevation2 .MuiPaper-elevation2 .MuiPaper-elevation2 {
+  background: hsl(var(--sc-card)) !important;
+  border: 1px solid hsl(var(--sc-border) / .75) !important;
+}
+/* Stack array item action buttons vertically at the top-end edge so they claim
+   ~32px instead of ~140px of horizontal space beside every item card. */
+.sc-route-create [class*="MuiStepper-root"] + div .MuiGrid-container:has(> .MuiGrid-item > .MuiBox-root > .MuiPaper-elevation2) {
+  align-items: flex-start !important;
+  flex-wrap: nowrap !important;
+  gap: 6px;
+}
+.sc-route-create [class*="MuiStepper-root"] + div .MuiGrid-container:has(> .MuiGrid-item > .MuiBox-root > .MuiPaper-elevation2) > .MuiGrid-item:last-child:not(:first-child) {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 2px;
+}
+.sc-route-create [class*="MuiStepper-root"] + div .MuiGrid-container:has(> .MuiGrid-item > .MuiBox-root > .MuiPaper-elevation2) > .MuiGrid-item:last-child:not(:first-child) .MuiIconButton-root {
+  padding: 4px !important;
+  min-width: 28px;
+  min-height: 28px;
+  border-radius: var(--sc-radius-sm);
+}
+.sc-route-create [class*="MuiStepper-root"] + div .MuiBox-root:has(> .array-item-add) {
+  margin-top: 6px !important;
+}
+.sc-route-create [class*="MuiStepper-root"] + div .array-item-add {
+  min-height: var(--sc-button-compact-height);
+  padding: 4px 10px !important;
+}
+
+/* File picker (FileField.tsx) */
+.sc-file-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border-radius: var(--sc-radius-sm);
+  border: var(--sc-border-w) dashed hsl(var(--sc-input));
+  background: var(--sc-input-bg);
+}
+.sc-file-box:focus-within {
+  border-color: hsl(var(--sc-ring));
+  outline: 2px solid hsl(var(--sc-ring));
+  outline-offset: 2px;
+}
+.sc-file-box.is-invalid { border-color: hsl(var(--sc-destructive)); }
+.sc-file-trigger-disabled { opacity: .55; pointer-events: none; cursor: not-allowed; }
+.sc-file-native {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.sc-file-meta {
+  flex: 1 1 180px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--sc-type-control-size);
+  line-height: var(--sc-type-control-line);
+  color: hsl(var(--sc-fg));
+}
+.sc-json-edit-row { white-space: normal !important; }
+.sc-json-edit-row .sc-field { margin-bottom: 10px; }
+.sc-json-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  background: transparent;
+  padding: 2px 4px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border-radius: var(--sc-radius-sm);
+}
+.sc-json-toggle-btn:focus-visible { outline: 2px solid hsl(var(--sc-ring)); outline-offset: 2px; }
+.sc-navset-row { flex-wrap: wrap; }
 .sc-route-create [class*="MuiStepper-root"] + div form > div:last-child {
   align-items: center;
   justify-content: flex-end;
@@ -1962,7 +2244,7 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 @media (max-width: 640px) {
   .sc-route-create [class*="MuiStepper-root"] {
     justify-content: flex-start;
-    padding: 16px 4px 12px;
+    padding: 12px 4px 8px;
   }
   .sc-route-create [class*="MuiStep-root"] {
     min-width: 82px;
@@ -1972,8 +2254,11 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
     font-size: var(--sc-type-support-size);
   }
   .sc-route-create [class*="MuiStepper-root"] + div {
-    margin-bottom: 18px;
-    padding: 18px 8px !important;
+    margin-bottom: 14px;
+    padding: 12px 12px 16px !important;
+  }
+  .sc-route-create [class*="MuiStepper-root"] + div .MuiGrid-container.MuiGrid-spacing-xs-2 {
+    grid-template-columns: minmax(0, 1fr);
   }
   .sc-route-create [class*="MuiStepper-root"] + div form > div:last-child {
     justify-content: stretch;
@@ -2664,8 +2949,8 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 
 /* [suspend] The mid-workflow approval gate. Yellow edge, matching the node in
    the graph and the request badge: one signal, three places. */
-.sc-suspend { border-left: 3px solid hsl(var(--sc-warning));
-  padding-left: 12px; margin-bottom: 14px; }
+.sc-suspend { border-inline-start: 3px solid hsl(var(--sc-warning));
+  padding-inline-start: 12px; margin-bottom: 14px; }
 .sc-suspend-step { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .sc-suspend-msg { margin: 0 0 10px; color: hsl(var(--sc-muted-fg)); font-size: var(--sc-type-control-size); }
 .sc-suspend-inputs { margin-bottom: 12px; }
@@ -2705,7 +2990,7 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .sc-qs-actions { justify-content: flex-end; gap: 6px; }
 /* The continue marker every dialogue box in this app carries. */
 .sc-qs-box::after { content: '\\25BC' / ''; position: absolute;
-  right: 8px; bottom: 2px; font-size: var(--sc-type-support-size); color: hsl(var(--sc-primary)); }
+  inset-inline-end: 8px; bottom: 2px; font-size: var(--sc-type-support-size); color: hsl(var(--sc-primary)); }
 
 /* [xp] Workflow progress as an experience bar: a rupee, a track, and the count
    beside it. The count is the same done/total the fill is drawn from, so the
@@ -2801,8 +3086,8 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .sc-xp-creep svg { width: 8px; height: 8px; display: block; }
 /* One frame at a time; both are rendered so the swap costs nothing. */
 .sc-creep-b { display: none; }
-.sc-xp-dots { display: inline-block; width: 1.6em; text-align: left; }
-.sc-xp-banner { position: absolute; right: 0; top: -18px;
+.sc-xp-dots { display: inline-block; width: 1.6em; text-align: start; }
+.sc-xp-banner { position: absolute; inset-inline-end: 0; top: -18px;
   font-family: var(--sc-font-ui); font-size: var(--sc-type-support-size);
   color: hsl(var(--sc-primary)); }
 .sc-xp-gameover .sc-xp-banner { color: hsl(var(--sc-destructive)); }
@@ -2915,15 +3200,21 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
    wash alone. The gutter is reserved on every row whether or not the cursor is
    in it — a 12px reflow under the pointer is worse than no cursor at all. */
 .sc-table tbody td:first-child,
-.MuiTableBody-root .MuiTableCell-root:first-child { padding-left: 24px; position: relative; }
+.MuiTableBody-root .MuiTableCell-root:first-child { padding-inline-start: 24px; position: relative; }
 .sc-table tbody tr:hover td:first-child::before,
 .sc-table tbody tr:focus-within td:first-child::before,
 .MuiTableBody-root .MuiTableRow-root:hover .MuiTableCell-root:first-child::before,
 .MuiTableBody-root .MuiTableRow-root:focus-within .MuiTableCell-root:first-child::before {
   content: '\\25B6' / '';
-  position: absolute; left: 7px; top: 50%; transform: translateY(-50%);
+  position: absolute; inset-inline-start: 7px; top: 50%; transform: translateY(-50%);
   font-family: var(--sc-font-ui); font-size: var(--sc-type-support-size);
   color: hsl(var(--sc-primary));
+}
+:root[dir="rtl"] .sc-table tbody tr:hover td:first-child::before,
+:root[dir="rtl"] .sc-table tbody tr:focus-within td:first-child::before,
+:root[dir="rtl"] .MuiTableBody-root .MuiTableRow-root:hover .MuiTableCell-root:first-child::before,
+:root[dir="rtl"] .MuiTableBody-root .MuiTableRow-root:focus-within .MuiTableCell-root:first-child::before {
+  content: '\\25C0' / '';
 }
 
 /* input.
@@ -2935,35 +3226,52 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
    every mode by construction — there is no second token left to disagree — and
    it is what the catalog and search fields already do. The edge, the radius
    and the focus ring are what make it read as a field. */
-.sc-input { min-height: var(--sc-button-height); width: 100%; padding: 4px 10px; font-size: var(--sc-type-body-size);
-  border-radius: var(--sc-radius-sm); border: var(--sc-border-w) solid hsl(var(--sc-input));
-  background: transparent; color: hsl(var(--sc-fg)); outline: none; font-family: inherit; }
-.sc-select { min-height: var(--sc-button-height); width: 100%; padding: 0 10px; font-size: var(--sc-type-control-size);
+.sc-input { min-height: var(--sc-button-height); width: 100%; padding: 6px var(--sc-field-x); font-size: var(--sc-type-control-size);
   line-height: var(--sc-type-control-line); border-radius: var(--sc-radius-sm);
-  border: var(--sc-border-w) solid hsl(var(--sc-input)); background: transparent;
+  border: var(--sc-border-w) solid hsl(var(--sc-input));
+  background: var(--sc-input-bg); color: hsl(var(--sc-fg)); outline: none; font-family: inherit; }
+.sc-input.sc-input-sm { min-height: var(--sc-button-compact-height); padding: 2px 8px; }
+.sc-select { min-height: var(--sc-button-height); width: 100%; padding: 6px var(--sc-field-x); font-size: var(--sc-type-control-size);
+  line-height: var(--sc-type-control-line); border-radius: var(--sc-radius-sm);
+  border: var(--sc-border-w) solid hsl(var(--sc-input)); background: var(--sc-input-bg);
   color: hsl(var(--sc-fg)); outline: none; font-family: inherit; }
-.sc-select.sc-select-sm { min-height: var(--sc-button-compact-height); padding-inline: 8px 26px; }
-.sc-input:focus, .sc-select:focus { border-color: hsl(var(--sc-ring)); outline: 2px solid hsl(var(--sc-ring)); outline-offset: 2px; box-shadow: none; }
+.sc-select option { background: hsl(var(--sc-card)); color: hsl(var(--sc-fg)); }
+.sc-select.sc-select-sm { min-height: var(--sc-button-compact-height); padding-block: 2px; padding-inline: 8px 26px; }
+.sc-input:focus, .sc-select:focus { border-color: hsl(var(--sc-ring)); box-shadow: none; }
+.sc-input:focus-visible, .sc-select:focus-visible { border-color: hsl(var(--sc-ring)); outline: 2px solid hsl(var(--sc-ring)); outline-offset: 2px; box-shadow: none; }
+.sc-input:disabled, .sc-select:disabled { opacity: .55; cursor: not-allowed; background: hsl(var(--sc-muted) / .5); }
+.sc-input[readonly], .sc-textarea[readonly] { background: hsl(var(--sc-muted) / .45); border-style: dashed; }
+.sc-input[aria-invalid="true"], .sc-select[aria-invalid="true"] { border-color: hsl(var(--sc-destructive)); }
 .sc-secret-toggle {
   display: inline-grid;
-  width: 40px;
-  height: 40px;
-  flex: 0 0 40px;
+  width: var(--sc-button-height);
+  height: var(--sc-button-height);
+  flex: 0 0 var(--sc-button-height);
   place-items: center;
   padding: 0;
-  border: var(--sc-border-w) solid hsl(var(--sc-border));
+  border: var(--sc-border-w) solid hsl(var(--sc-input));
   border-radius: var(--sc-radius-sm);
   background: hsl(var(--sc-card));
   color: hsl(var(--sc-fg));
-  box-shadow: 0 1px 2px hsl(var(--sc-fg) / .08);
+  box-shadow: var(--sc-button-secondary-shadow);
   cursor: pointer;
 }
+.sc-secret-toggle svg { width: var(--sc-button-icon-size); height: var(--sc-button-icon-size); }
 .sc-secret-toggle:hover { border-color: hsl(var(--sc-primary) / .7); background: hsl(var(--sc-accent)); }
 .sc-secret-toggle:focus-visible { outline: 2px solid hsl(var(--sc-ring)); outline-offset: 2px; }
-.sc-textarea { height: auto; min-height: 96px; padding: 8px 10px; line-height: var(--sc-type-body-line);
-  font-family: var(--sc-font-mono, ui-monospace, monospace); resize: vertical; }
-.sc-label { font-size: var(--sc-type-control-size); font-weight: var(--sc-font-weight-medium); color: hsl(var(--sc-fg)); display: block; margin-bottom: var(--sc-space-2); }
+.sc-textarea { height: auto; min-height: 96px; padding: 8px var(--sc-field-x); line-height: var(--sc-type-body-line);
+  font-family: var(--sc-font-ui); resize: vertical; }
+.sc-textarea.sc-textarea-mono { font-family: var(--sc-font-mono, ui-monospace, monospace); }
+.sc-label { font-size: var(--sc-type-control-size); line-height: var(--sc-type-control-line); font-weight: var(--sc-font-weight-semibold); color: hsl(var(--sc-fg)); display: block; margin-bottom: var(--sc-space-2); }
+.sc-required { color: hsl(var(--sc-on-destructive)); margin-inline-start: 3px; }
 .sc-field { margin-bottom: var(--sc-space-4); }
+.sc-field-hint { font-size: var(--sc-type-support-size); line-height: var(--sc-type-support-line); color: hsl(var(--sc-muted-fg)); margin-top: 4px; }
+.sc-fieldset { border: 0; margin: 0 0 var(--sc-space-4); padding: 0; min-width: 0; }
+.sc-fieldset-hint { margin-top: -4px; margin-bottom: var(--sc-space-2); }
+.sc-checkbox { display: inline-flex; align-items: flex-start; gap: 8px; cursor: pointer; font-size: var(--sc-type-control-size); line-height: var(--sc-type-control-line); min-height: 24px; color: hsl(var(--sc-fg)); }
+.sc-checkbox input[type="checkbox"] { margin: 4px 0 0; width: 16px; height: 16px; accent-color: hsl(var(--sc-primary)); flex: 0 0 auto; cursor: pointer; }
+.sc-checkbox input[type="checkbox"]:focus-visible { outline: 2px solid hsl(var(--sc-ring)); outline-offset: 2px; }
+.sc-checkbox-copy { display: flex; flex-direction: column; min-width: 0; }
 .sc-link { color: hsl(var(--sc-primary)); text-decoration: none; font-weight: var(--sc-font-weight-medium); }
 .sc-link:hover { text-decoration: underline; }
 .sc-muted { color: hsl(var(--sc-muted-fg)); }
@@ -2973,8 +3281,11 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .sc-row-wrap { flex-wrap: wrap; }
 .sc-row-wrap > .sc-btn { flex: 0 0 auto; }
 .sc-catalog-picker-mode { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sc-space-2) 12px; margin: 0 0 var(--sc-space-2); font-size: var(--sc-type-control-size); }
-.sc-catalog-picker-mode__switch { display: inline-flex; align-items: center; gap: var(--sc-button-gap); min-height: var(--sc-button-height); padding: 4px 12px; border: var(--sc-border-w) solid transparent; border-radius: var(--sc-radius-sm); background: transparent; color: hsl(var(--sc-fg)); font-size: var(--sc-type-control-size); line-height: var(--sc-type-control-line); font-weight: var(--sc-font-weight-semibold); cursor: pointer; }
-.sc-catalog-picker-mode__switch:hover { border-color: hsl(var(--sc-border)); background: hsl(var(--sc-accent)); }
+.sc-catalog-picker-mode__switch { display: inline-flex; align-items: center; gap: var(--sc-button-gap); min-height: var(--sc-button-height); padding-block: 4px; padding-inline: 0 12px; border: var(--sc-border-w) solid transparent; border-radius: var(--sc-radius-sm); background: transparent; color: hsl(var(--sc-fg)); font-size: var(--sc-type-control-size); line-height: var(--sc-type-control-line); font-weight: var(--sc-font-weight-semibold); cursor: pointer; }
+.sc-catalog-picker-mode__switch:hover:not(:disabled) { border-color: hsl(var(--sc-border)); background: hsl(var(--sc-accent)); padding-inline-start: 8px; }
+.sc-catalog-picker-mode__switch:disabled { opacity: .5; cursor: not-allowed; }
+.sc-label-row { margin-bottom: var(--sc-space-2); }
+.sc-label-row > .sc-label { margin-bottom: 0; }
 .sc-catalog-picker-mode__switch:focus-visible { outline: 2px solid hsl(var(--sc-ring)); outline-offset: 2px; }
 .sc-catalog-picker-mode__track { display: inline-flex; align-items: center; width: 34px; height: 20px; padding: 2px; border: 1px solid hsl(var(--sc-input)); border-radius: 999px; background: hsl(var(--sc-muted)); transition: background-color 120ms ease; }
 .sc-catalog-picker-mode__switch[aria-checked="true"] .sc-catalog-picker-mode__track { background: hsl(var(--sc-primary)); border-color: hsl(var(--sc-primary)); }
@@ -3007,16 +3318,45 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 
 /* dialog */
 .sc-overlay { position: fixed; inset: 0; z-index: var(--sc-z-modal);
-  display: flex; align-items: center; justify-content: center; }
+  display: flex; align-items: center; justify-content: center; padding: 16px; }
 .sc-overlay-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0;
   border: 0; background: rgba(0,0,0,.5); cursor: default; }
 .sc-overlay-backdrop:focus-visible { outline: 2px solid hsl(var(--sc-ring)); outline-offset: -4px; }
 .sc-dialog { background: hsl(var(--sc-card)); color: hsl(var(--sc-fg));
   position: relative; z-index: var(--sc-z-elevated); border: var(--sc-border-w) solid hsl(var(--sc-border)); border-radius: var(--sc-radius);
-  width: min(480px, 92vw); max-height: 88vh; overflow: auto; box-shadow: var(--sc-shadow); }
-.sc-dialog-h { padding: 20px 22px 0; font-size: var(--sc-type-body-size); font-weight: var(--sc-font-weight-semibold); }
-.sc-dialog-b { padding: 16px 22px; }
-.sc-dialog-f { padding: 12px 22px 20px; display: flex; justify-content: flex-end; gap: 8px; }
+  width: min(520px, 92vw); max-height: 88vh; overflow: hidden; box-shadow: 0 16px 40px hsl(0 0% 0% / .22);
+  display: flex; flex-direction: column; outline: none; }
+:root.sc-dark .sc-dialog { box-shadow: 0 20px 48px hsl(0 0% 0% / .48); }
+.sc-dialog-sm { width: min(420px, 92vw); }
+.sc-dialog-lg { width: min(760px, 94vw); }
+.sc-dialog-h { padding: 20px 24px 16px; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  border-bottom: 1px solid hsl(var(--sc-border) / .7); flex: 0 0 auto; }
+.sc-dialog-title { margin: 0; font-family: var(--sc-font-title); font-size: var(--sc-type-section-size); line-height: var(--sc-type-section-line); font-weight: var(--sc-font-weight-strong); color: hsl(var(--sc-fg)); }
+.sc-dialog-close { display: inline-grid; place-items: center; width: var(--sc-button-compact-height); height: var(--sc-button-compact-height);
+  flex: 0 0 auto; padding: 0; border: var(--sc-border-w) solid transparent; border-radius: var(--sc-radius-sm);
+  background: transparent; color: hsl(var(--sc-muted-fg)); cursor: pointer; }
+.sc-dialog-close:hover:not(:disabled) { border-color: hsl(var(--sc-border)); background: hsl(var(--sc-accent)); color: hsl(var(--sc-fg)); }
+.sc-dialog-close:focus-visible { outline: 2px solid hsl(var(--sc-ring)); outline-offset: 2px; }
+.sc-dialog-close:disabled { opacity: .45; cursor: not-allowed; }
+.sc-dialog-b { padding: 20px 24px; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+.sc-dialog-f { padding: 16px 24px; border-top: 1px solid hsl(var(--sc-border) / .7); display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex: 0 0 auto; }
+
+/* OAuth re-authentication prompt (replaces Backstage OAuthRequestDialog) */
+.sc-oauth-redirect-note { margin: 0 0 16px; font-size: var(--sc-type-control-size); line-height: var(--sc-type-control-line); color: hsl(var(--sc-muted-fg)); }
+.sc-oauth-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px; }
+.sc-oauth-item { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; min-width: 0; }
+.sc-oauth-item + .sc-oauth-item { padding-block-start: 16px; border-block-start: 1px solid hsl(var(--sc-border) / .5); }
+.sc-oauth-icon { width: 40px; height: 40px; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--sc-radius-sm); background: hsl(var(--sc-muted)); border: var(--sc-border-w) solid hsl(var(--sc-border)); color: hsl(var(--sc-primary)); }
+.sc-oauth-icon:empty { display: none; }
+.sc-oauth-icon svg { width: 20px; height: 20px; }
+.sc-oauth-copy { flex: 1 1 220px; min-width: 0; text-align: start; }
+.sc-oauth-provider { font-size: var(--sc-type-component-size); line-height: var(--sc-type-component-line); font-weight: var(--sc-font-weight-strong); color: hsl(var(--sc-fg)); overflow-wrap: anywhere; }
+.sc-oauth-message { margin: 4px 0 0; font-size: var(--sc-type-control-size); line-height: var(--sc-type-control-line); color: hsl(var(--sc-muted-fg)); overflow-wrap: anywhere; }
+.sc-oauth-action { flex: 0 0 auto; display: flex; align-items: center; }
+.sc-oauth-action .sc-btn { white-space: nowrap; }
+@media (max-width: 480px) {
+  .sc-oauth-action { flex: 1 1 100%; justify-content: flex-end; }
+}
 
 /* custom shadcn nav (replaces the Backstage sidebar) */
 .sc-nav { position: fixed; inset-block: 0; inset-inline-start: 0; width: var(--sc-nav-w); z-index: var(--sc-z-sidebar);
@@ -3371,6 +3711,7 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .sc-route-import [class*="MuiStepper-root"] {
   background: transparent !important;
   padding: 8px 0 16px !important;
+  max-inline-size: 760px;
 }
 .sc-route-import [class*="MuiStepLabel-label"] {
   font-family: var(--sc-font-ui) !important;
@@ -3420,10 +3761,11 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
   border: var(--sc-border-w) solid hsl(var(--sc-border));
   border-radius: var(--sc-radius);
   box-shadow: var(--sc-shadow);
+  max-inline-size: 760px;
 }
 .sc-route-import [class*="MuiTypography-h6"],
-.sc-route-import [class*="MuiFormLabel-root"],
-.sc-route-import [class*="MuiInputLabel-root"] {
+.sc-route-import [class*="MuiFormLabel-root"]:not(.Mui-error),
+.sc-route-import [class*="MuiInputLabel-root"]:not(.Mui-error) {
   font-family: var(--sc-font-ui) !important;
   text-transform: none;
   letter-spacing: normal;
@@ -3447,9 +3789,6 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
    rather than naming --sc-bg — see the note on .sc-input. Colour only: the
    radius this rule used to repeat is already set app-wide above, and the
    label/notch geometry it might otherwise have grown lives in theme.tsx. */
-.sc-route-import [class*="MuiOutlinedInput-root"] {
-  background: transparent;
-}
 .sc-route-import [class*="MuiListItem-root"] {
   border-bottom: var(--sc-border-w) solid hsl(var(--sc-border) / .6);
 }
@@ -3744,6 +4083,7 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 .sc-template-return-wrap { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sc-space-4); padding: var(--sc-space-6) var(--sc-space-6) 0; }
 /* The page h1 now carries the template's name; its card title would repeat it. */
 #platform-page-content:has(.sc-template-title) [class*="MuiCardHeader-title"] { display: none; }
+.sc-template-return-actions { display: flex; gap: var(--sc-space-3); justify-content: space-between; inline-size: 100%; flex-wrap: wrap; }
 /* Template names and descriptions are catalog data in their own language. */
 #platform-page-content:has(.sc-template-title) :is([class*="MuiCardHeader-subheader"] p, [class*="MuiFormHelperText-root"], form p) { unicode-bidi: plaintext; }
 html[dir="rtl"] #platform-page-content:has(.sc-template-title) :is([class*="MuiCardHeader-subheader"] p, [class*="MuiFormHelperText-root"], form p, form [dir="auto"]) { text-align: right; }
@@ -3752,7 +4092,7 @@ html[dir="rtl"] #platform-page-content:has(.sc-template-title) :is([class*="MuiC
 .sc-template-return:dir(rtl) svg { transform: scaleX(-1); }
 .sc .sc-request-catalog > .sc-template-return { margin-block-end: 16px; }
 .sc .sc-request-catalog-section-title + .sc-request-catalog-grid { margin-block-start: 14px; }
-#platform-page-content:has(> .sc-template-return-wrap) > .bui-PluginHeader { display: none; }
+#platform-page-content:has(.sc-template-return-wrap) :is(.bui-PluginHeader, .sc-page-bar) { display: none; }
 
 /* The page bar (PageLayout.tsx): one row holding a nested page's way back, the
    page's tabs and its actions, on the page's own ground rather than a strip of
@@ -3812,11 +4152,11 @@ html[dir="rtl"] #platform-page-content:has(.sc-template-title) :is([class*="MuiC
 .MuiStepLabel-label.Mui-active { color: hsl(var(--sc-fg)) !important; }
 [class*="MuiTypography-colorPrimary"] { color: hsl(var(--sc-primary)) !important; }
 /* Focus rings and underlines. */
-.MuiFormLabel-root.Mui-focused { color: hsl(var(--sc-primary)) !important; }
+.MuiFormLabel-root.Mui-focused:not(.Mui-error) { color: hsl(var(--sc-primary)) !important; }
 .MuiInput-underline:after,
 .MuiFilledInput-underline:after { border-bottom-color: hsl(var(--sc-primary)) !important; }
-.MuiOutlinedInput-root.Mui-focused [class*="MuiOutlinedInput-notchedOutline"],
-.MuiAutocomplete-inputFocused ~ [class*="MuiOutlinedInput-notchedOutline"] {
+.MuiOutlinedInput-root.Mui-focused:not(.Mui-error) [class*="MuiOutlinedInput-notchedOutline"],
+.MuiOutlinedInput-root:not(.Mui-error) .MuiAutocomplete-inputFocused ~ [class*="MuiOutlinedInput-notchedOutline"] {
   border-color: hsl(var(--sc-primary)) !important; }
 /* Selection controls. MUI v4 defaults Checkbox/Radio/Switch to the SECONDARY
    palette, not the primary one — an audit of a live template form found
@@ -3878,7 +4218,7 @@ html[dir="rtl"] #platform-page-content:has(.sc-template-title) :is([class*="MuiC
 
 .sc .sc-tab.sc-tab-cleanup { color: hsl(var(--sc-destructive)); display: inline-flex; align-items: center; gap: 6px; }
 .sc .sc-tab.sc-tab-cleanup.active { border-bottom-color: hsl(var(--sc-destructive)); background: hsl(var(--sc-destructive) / .07); }
-.sc .sc-cleanup-warning { margin: 14px 0 18px; padding: 16px 18px; border: 1px solid hsl(var(--sc-destructive) / .6); border-left: 4px solid hsl(var(--sc-destructive)); border-radius: var(--sc-radius); background: hsl(var(--sc-destructive) / .07); color: hsl(var(--sc-fg)); }
+.sc .sc-cleanup-warning { margin: 14px 0 18px; padding: 16px 18px; border: 1px solid hsl(var(--sc-destructive) / .6); border-inline-start: 4px solid hsl(var(--sc-destructive)); border-radius: var(--sc-radius); background: hsl(var(--sc-destructive) / .07); color: hsl(var(--sc-fg)); }
 /* Text in ink: red text on the red tint measured 3.78:1. The border, tint and
    icons stay destructive, so the warning still reads as one. */
 .sc .sc-cleanup-warning-title, .sc .sc-cleanup-relations h3 { display: flex; align-items: center; gap: 8px; color: hsl(var(--sc-fg)); font-weight: var(--sc-font-weight-bold); }
@@ -3896,13 +4236,10 @@ html[dir="rtl"] #platform-page-content:has(.sc-template-title) :is([class*="MuiC
 .sc .sc-cleanup-relations { margin: 0 0 20px; padding: 16px 20px; border: 1px solid hsl(var(--sc-destructive) / .35); border-radius: var(--sc-radius); background: hsl(var(--sc-destructive) / .035); }
 .sc .sc-cleanup-relations h3 { margin: 0 0 10px; font-size: var(--sc-type-body-size); }
 .sc .sc-cleanup-relations p { font-size: var(--sc-type-body-size); line-height: var(--sc-type-body-line); margin: 8px 0; }
-.sc .sc-cleanup-roots { padding-left: 22px; }
+.sc .sc-cleanup-roots { padding-inline-start: 22px; }
 .sc .sc-cleanup-roots > li { margin: 12px 0; }
-.sc .sc-cleanup-roots ul { border-left: 2px solid hsl(var(--sc-destructive) / .3); margin: 8px 0; padding-left: 22px; }
+.sc .sc-cleanup-roots ul { border-inline-start: 2px solid hsl(var(--sc-destructive) / .3); margin: 8px 0; padding-inline-start: 22px; }
 .sc .sc-cleanup-roots li { overflow-wrap: anywhere; }
-.sc .sc-cleanup-warning[dir="rtl"] { border-left-width: 1px; border-right-width: 4px; }
-.sc .sc-cleanup-relations[dir="rtl"] .sc-cleanup-roots { padding-left: 0; padding-right: 22px; }
-.sc .sc-cleanup-relations[dir="rtl"] .sc-cleanup-roots ul { border-left: 0; border-right: 2px solid hsl(var(--sc-destructive) / .3); padding-left: 0; padding-right: 22px; }
 .sc .sc-cleanup-related-label { color: hsl(var(--sc-muted-fg)); }
 
 .sc .sc-cleanup-request-grid details { max-width: 100%; overflow: auto; }
@@ -3928,6 +4265,7 @@ tr[id^="cleanup-target-"] { scroll-margin-top: 24px; }
 .sc .sc-request-catalog-card:hover { transform: translateY(-2px); border-color: hsl(var(--sc-primary) / .55); box-shadow: 0 8px 24px hsl(var(--sc-fg) / .09); }
 .sc .sc-request-catalog-card:focus-visible, .sc .sc-request-catalog-template:focus-visible { outline: 3px solid hsl(var(--sc-ring)); outline-offset: 3px; }
 .sc .sc-request-catalog-icon { display: grid; width: 44px; height: 44px; flex: 0 0 44px; place-items: center; border-radius: 12px; background: hsl(var(--sc-primary) / .1); color: hsl(var(--sc-primary)); }
+.sc .sc-request-catalog-icon :is(svg, path) { color: inherit; }
 .sc .sc-request-catalog-icon svg { width: 23px; height: 23px; }
 .sc .sc-request-catalog-card-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 5px; }
 .sc .sc-request-catalog-card-title { font-size: var(--sc-type-component-size); font-weight: var(--sc-font-weight-strong); line-height: var(--sc-type-component-line); overflow-wrap: anywhere; }
@@ -3938,6 +4276,39 @@ tr[id^="cleanup-target-"] { scroll-margin-top: 24px; }
 .sc .sc-request-catalog-card.is-delete .sc-request-catalog-icon { background: hsl(var(--sc-destructive) / .1); color: hsl(var(--sc-destructive)); }
 .sc .sc-request-catalog-card.is-other { border-style: dashed; }
 .sc .sc-request-catalog-card.is-other .sc-request-catalog-icon { background: hsl(var(--sc-muted)); color: hsl(var(--sc-muted-fg)); }
+.sc .sc-request-catalog-resource {
+  display: flex; flex-direction: column; justify-content: space-between; gap: 16px;
+  min-width: 0; padding: 16px 20px;
+  border: var(--sc-border-w) solid hsl(var(--sc-border)); border-radius: var(--sc-radius);
+  background: hsl(var(--sc-card)); color: hsl(var(--sc-card-fg));
+  box-shadow: 0 1px 2px hsl(var(--sc-fg) / .04);
+}
+.sc .sc-request-catalog-resource.is-other { border-style: dashed; }
+.sc .sc-request-catalog-resource.is-other .sc-request-catalog-icon { background: hsl(var(--sc-muted)); color: hsl(var(--sc-muted-fg)); }
+.sc .sc-request-catalog-resource-head { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
+.sc .sc-request-catalog-resource-head h3 { margin: 0; }
+.sc .sc-request-catalog-resource-desc {
+  margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.sc .sc-request-catalog-resource-actions {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding-block-start: 12px; border-block-start: 1px solid hsl(var(--sc-border) / .5);
+}
+.sc a.sc-request-catalog-action-btn {
+  flex: 0 1 auto; min-height: var(--sc-button-height); padding: 4px 16px;
+  text-decoration: none !important;
+}
+.sc a.sc-request-catalog-action-btn.sc-btn-outline {
+  color: hsl(var(--sc-fg)) !important;
+}
+.sc a.sc-request-catalog-action-btn.sc-btn-danger:hover,
+.sc a.sc-request-catalog-action-btn.sc-btn-danger:focus-visible {
+  background: hsl(var(--sc-destructive) / .12) !important;
+  border-color: hsl(var(--sc-destructive)) !important;
+  color: hsl(var(--sc-on-destructive)) !important;
+}
+.sc a.sc-request-catalog-action-btn :is(span, svg, path) { color: inherit !important; }
+.sc .sc-request-catalog-action-count { font-variant-numeric: tabular-nums; opacity: .85; }
 .sc .sc-request-catalog-unclassified { margin: 0 0 14px; padding: 12px 14px; border: 1px solid hsl(var(--sc-warning) / .4); border-inline-start: 4px solid hsl(var(--sc-warning)); border-radius: var(--sc-radius-sm); background: hsl(var(--sc-warning) / .07); color: hsl(var(--sc-fg)); font-size: var(--sc-type-body-size); line-height: var(--sc-type-body-line); }
 .sc .sc-request-catalog-template-list { display: grid; gap: 10px; margin-top: 14px; }
 .sc .sc-request-catalog-template { display: flex; min-height: 68px; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid hsl(var(--sc-border)); border-radius: var(--sc-radius); background: hsl(var(--sc-card)); color: hsl(var(--sc-card-fg)); text-decoration: none; }
@@ -4034,7 +4405,7 @@ button.sc-coord-caret:hover { background: hsl(var(--sc-muted)); color: hsl(var(-
 button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); outline-offset: -2px; }
 .sc-coord-node { display: flex; align-items: center; gap: 8px; flex: 1 0 auto;
   min-height: 40px; padding: 6px 10px; border: 0; border-radius: var(--sc-radius-sm);
-  background: none; color: hsl(var(--sc-fg)); font: inherit; text-align: left; cursor: pointer;
+  background: none; color: hsl(var(--sc-fg)); font: inherit; text-align: start; cursor: pointer;
   white-space: nowrap; }
 .sc-coord-node:hover { background: hsl(var(--sc-muted)); }
 .sc-coord-node:focus-visible { outline: 2px solid hsl(var(--sc-ring)); outline-offset: -2px; }
@@ -4069,8 +4440,8 @@ button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); ou
   border-radius: var(--sc-radius-sm); background: hsl(var(--sc-muted) / .4); }
 .sc-coord-domain-label { font-size: var(--sc-type-support-size); line-height: var(--sc-type-support-line); font-weight: var(--sc-font-weight-semibold); letter-spacing: normal;
   text-transform: none; color: hsl(var(--sc-muted-fg)); }
-.sc-coord-domain-value { margin-left: 24px; font-size: var(--sc-type-body-size); font-weight: var(--sc-font-weight-semibold); }
-.sc-coord-domain-of { margin-left: auto; display: inline-flex; align-items: center; gap: 8px;
+.sc-coord-domain-value { margin-inline-start: 24px; font-size: var(--sc-type-body-size); font-weight: var(--sc-font-weight-semibold); }
+.sc-coord-domain-of { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 8px;
   font-size: var(--sc-type-control-size); white-space: nowrap; }
 .sc-coord-level { display: inline-flex; align-items: center; gap: 8px; }
 .sc-coord-over { color: #8a4b0f; }
@@ -4106,7 +4477,7 @@ button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); ou
 .sc-seg button:focus-visible { outline: 2px solid hsl(var(--sc-ring)); outline-offset: -2px; }
 /* The preview drawer, from the right. */
 .sc-drawer-backdrop { position: fixed; inset: 0; z-index: var(--sc-z-backdrop); background: hsl(0 0% 0% / .5); }
-.sc-drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: var(--sc-z-drawer); width: min(520px, 100vw); box-sizing: border-box; overflow-y: auto; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; background: hsl(var(--sc-card)); color: hsl(var(--sc-card-fg)); border-left: var(--sc-border-w) solid hsl(var(--sc-border)); box-shadow: var(--sc-shadow); }
+.sc-drawer { position: fixed; top: 0; inset-inline-end: 0; bottom: 0; z-index: var(--sc-z-drawer); width: min(520px, 100vw); box-sizing: border-box; overflow-y: auto; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; background: hsl(var(--sc-card)); color: hsl(var(--sc-card-fg)); border-inline-start: var(--sc-border-w) solid hsl(var(--sc-border)); box-shadow: var(--sc-shadow); }
 .sc-drawer-h { display: flex; justify-content: space-between; align-items: center; }
 /* One grid for both columns: the titles share a row and the lists share a
    row, so a title that wraps on one side cannot push its list down. */
@@ -4120,8 +4491,10 @@ button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); ou
 .sc-navset-pv-list svg { width: 16px; height: 16px; }
 @media (prefers-reduced-motion: no-preference) {
   .sc-drawer { animation: sc-drawer-in .2s steps(12) both; }
+  :root[dir="rtl"] .sc-drawer { animation-name: sc-drawer-in-rtl; }
 }
 @keyframes sc-drawer-in { from { transform: translateX(100%); } }
+@keyframes sc-drawer-in-rtl { from { transform: translateX(-100%); } }
 .sc-quota-caption { margin-top: 4px; font-size: var(--sc-type-control-size); white-space: nowrap; }
 .sc-quota-save { min-width: 7.5em; justify-content: center; text-align: center; }
 .sc-quota-rings { display: flex; flex-wrap: wrap; justify-content: space-around; gap: 24px; }
@@ -4141,12 +4514,13 @@ button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); ou
 .sc-quota-legend li { display: flex; align-items: center; gap: 6px; }
 .sc-quota-key { display: inline-block; width: 10px; height: 10px; background: hsl(var(--sc-border)); }
 .sc-quota-key-used { background: hsl(var(--sc-primary)); }
-.sc-quota-limits { display: flex; flex-direction: column; gap: 14px; }
-.sc-quota-limit-row { display: flex; align-items: center; gap: 10px; }
-.sc-quota-limit-current { width: 96px; flex: none; font-size: var(--sc-type-control-size); }
+.sc-quota-limits { display: flex; flex-direction: column; gap: 16px; }
+.sc-quota-limits .sc-field { margin-bottom: 0; }
+.sc-quota-limit-row { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.sc-quota-limit-current { min-width: 112px; flex: none; font-size: var(--sc-type-control-size); white-space: nowrap; }
 .sc-quota-limit-row .sc-input { width: 124px; }
-.sc-field-error { color: hsl(var(--sc-destructive)); font-size: var(--sc-type-control-size); margin-top: 4px; }
-.sc-input[aria-invalid="true"] { border-color: hsl(var(--sc-destructive)); }
+.sc-field-error { color: hsl(var(--sc-on-destructive)); font-size: var(--sc-type-support-size); line-height: var(--sc-type-support-line); font-weight: var(--sc-font-weight-medium); margin: 4px 0 0; }
+.sc-input[aria-invalid="true"], .sc-select[aria-invalid="true"] { border-color: hsl(var(--sc-destructive)); }
 .sc-quota-change { margin-top: 16px; }
 .sc-quota-change-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
 .sc-quota-change .sc-table tbody tr.sc-quota-change-row td { background: hsl(var(--sc-success) / .08); }
@@ -4170,7 +4544,15 @@ button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); ou
   color: hsl(var(--sc-fg)) !important;
 }
 .sc-nav-toggle-icon { display: inline-block; }
-:root[dir="rtl"] :is(.sc-nav-toggle-icon, .sc-request-catalog-chevron) { transform: scaleX(-1); }
+:root[dir="rtl"] :is(
+  .sc-nav-toggle-icon,
+  .sc-nav-sign-out svg,
+  .sc-request-catalog-chevron,
+  .sc-request-catalog-template > svg,
+  .sc-coord-caret[aria-expanded="false"],
+  .sc-directional-arrow,
+  .bui-PluginHeaderBreadcrumbs svg
+) { transform: scaleX(-1); }
 .sc-page :is(.sc-home-request-copy h2, .sc-request-catalog-section-title),
 .sc-dialog-h {
   font-size: var(--sc-type-section-size);
@@ -4194,17 +4576,12 @@ button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); ou
 .sc-home-welcome-top { flex-wrap: wrap; }
 .sc-header { flex-wrap: wrap; }
 .sc-toolbar { flex-wrap: wrap; }
-.sc .sc-home-request-entry {
-  grid-template-columns: minmax(0, 1fr); gap: 16px;
-  padding: var(--sc-page-inset, 24px);
-}
-.sc .sc-home-request-actions {
-  min-width: 0; flex-direction: row; flex-wrap: wrap; align-items: stretch;
-}
 .sc-home-grid > :only-child { grid-column: 1 / -1; }
 .sc .sc-request-catalog-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 24px; }
 .sc-request-catalog-grid > * { grid-column: span 4; }
-.sc .sc-btn-primary svg, .sc .sc-badge bdi { color: inherit; }
+.sc .sc-btn-primary :is(span, svg, path),
+.sc .sc-btn-danger:is(:hover, :focus-visible) :is(span, svg, path),
+.sc .sc-badge bdi { color: inherit; }
 .sc-directional-arrow { display: inline-block; }
 :dir(rtl) > .sc-directional-arrow { transform: scaleX(-1); }
 .sc-page:lang(he) :is(.sc-h1, .sc-card-title, th, .sc-label) { letter-spacing: normal; }
@@ -4227,22 +4604,27 @@ button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); ou
   color: hsl(var(--sc-fg)); box-shadow: var(--sc-button-secondary-shadow);
 }
 .sc-picker-current { margin: 0 0 8px; padding-inline: 4px; font-size: var(--sc-type-support-size); }
-.sc-request-catalog-card-term { position: relative; min-width: 0; }
-.sc .sc-request-catalog-card-term > .sc-request-catalog-card { height: 100%; padding-inline-end: 48px; }
-.sc-request-catalog-card-term > .sc-term-info { position: absolute; inset-block-start: 8px; inset-inline-end: 8px; }
-.sc-request-catalog-card-term .sc-term-tooltip { inset-inline-start: auto; inset-inline-end: 0; }
-.sc-route-create #platform-page-content [class*="MuiStepper-root"] { max-inline-size: 640px; }
-.sc-route-create #platform-page-content [class*="MuiCard-root"]:has([class*="MuiStepper-root"]) {
-  max-inline-size: 704px;
-  margin-inline-end: auto;
-}
 .sc-route-create :is([class*="MuiCardHeader-title"], [class*="MuiCardHeader-subheader"]) {
   unicode-bidi: plaintext;
   text-align: match-parent;
 }
-:root[dir="rtl"] .sc-route-create [class*="MuiStepConnector-alternativeLabel"] {
-  right: calc(-50% + 20px);
-  left: calc(50% + 20px);
+:root[dir="rtl"]:is(.sc-route-create, .sc-route-import) [class*="MuiStepConnector-alternativeLabel"] {
+  right: calc(-50% + 20px) !important;
+  left: calc(50% + 20px) !important;
+}
+:root[dir="rtl"] [class*="MuiInputLabel-outlined"]:not(.sc-route-create *) {
+  left: auto;
+  right: 0;
+  transform-origin: top right;
+}
+:root[dir="rtl"] [class*="MuiInputLabel-outlined"]:not([class*="MuiInputLabel-shrink"]):not(.sc-route-create *) {
+  transform: translate(-14px, 20px) scale(1);
+}
+:root[dir="rtl"] [class*="MuiInputLabel-outlined"][class*="MuiInputLabel-marginDense"]:not([class*="MuiInputLabel-shrink"]):not(.sc-route-create *) {
+  transform: translate(-14px, 12px) scale(1);
+}
+:root[dir="rtl"] [class*="MuiInputLabel-outlined"][class*="MuiInputLabel-shrink"]:not(.sc-route-create *) {
+  transform: translate(-14px, -7px) scale(0.75);
 }
 @container pluto-content (max-width: 1023px) {
   #platform-page-content .sc-page { --sc-page-inset: 24px; }
@@ -4251,7 +4633,9 @@ button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); ou
 @container pluto-content (max-width: 639px) {
   .sc-request-detail-grid { grid-template-columns: minmax(0, 1fr); }
   .sc .sc-request-catalog-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .sc .sc-home-request-actions { flex-direction: column; }
+  .sc-route-create [class*="MuiStepper-root"] + div .MuiGrid-container.MuiGrid-spacing-xs-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
   #platform-page-content .sc-page {
     --sc-page-inset: 16px;
     padding-block: 16px;
@@ -4272,7 +4656,6 @@ button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); ou
   :root { --sc-button-height: 48px; --sc-button-compact-height: 48px; }
   .sc-inv-list { grid-template-columns: repeat(4, 1fr); }
   .sc-picker-inv { width: min(240px, calc(100vw - 16px)); }
-  .sc .sc-request-catalog-card-term > .sc-request-catalog-card { padding-inline-end: 64px; }
   .sc .sc-term-info button, .sc-picker-toggle, .sc-inv-potion { min-width: 48px; min-height: 48px; }
 }
 `;

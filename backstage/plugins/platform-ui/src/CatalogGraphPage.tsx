@@ -47,7 +47,6 @@ const EDGE_TYPE = {
  */
 export function CatalogGraphPage() {
   const location = useLocation();
-  const { t } = usePlutoLanguage();
   const navigate = useNavigate();
   const entityRoute = useRouteRef(entityRouteRef);
   const state = useMemo(
@@ -126,6 +125,7 @@ export function CatalogGraphPage() {
     patch({ rootEntityRefs: [node.id] });
   };
 
+  const { t } = usePlutoLanguage();
   const availableKinds = useMemo(
     () =>
       [...new Set(gNodes.map(n => n.kind.toLocaleLowerCase('en-US')))].sort(),
@@ -136,7 +136,13 @@ export function CatalogGraphPage() {
     <Page>
       <PageHeader
         title={t('Catalog graph')}
-        subtitle={state.rootEntityRefs.join(', ') || undefined}
+        subtitle={
+          state.rootEntityRefs.length > 0 ? (
+            <bdi dir="ltr" translate="no">
+              {state.rootEntityRefs.join(', ')}
+            </bdi>
+          ) : undefined
+        }
       />
       <div className="sc-graph-layout">
         {/* GraphFilters is its own card; wrapping it drew a card in a card. */}
@@ -167,13 +173,16 @@ export function CatalogGraphPage() {
             mount, and with an indefinite height it initialises at zero — nodes
             still render (they are absolutely positioned) but nothing is
             interactive, so clicks and panning silently do nothing. */}
-        <div className="sc-graph-canvas" style={{ height: 620 }}>
-          {placeholder({
-            rooted: state.rootEntityRefs.length > 0,
-            error,
-            loading,
-            nodeCount: positioned.nodes.length,
-          }) ?? (
+        <div className="sc-graph-canvas" dir="ltr" style={{ height: 620 }}>
+          {placeholder(
+            {
+              rooted: state.rootEntityRefs.length > 0,
+              error,
+              loading,
+              nodeCount: positioned.nodes.length,
+            },
+            t,
+          ) ?? (
             <ReactFlow
               nodes={positioned.nodes}
               edges={positioned.edges}
@@ -229,20 +238,31 @@ function Empty({ text, detail }: { text: string; detail?: string }) {
  * Order matters: an error while unrooted is still "pick an entity", and the
  * loading line only stands in for a canvas that has nothing on it yet.
  */
-function placeholder(s: {
-  rooted: boolean;
-  error?: Error;
-  loading: boolean;
-  nodeCount: number;
-}) {
+function placeholder(
+  s: {
+    rooted: boolean;
+    error?: Error;
+    loading: boolean;
+    nodeCount: number;
+  },
+  t: (english: string, vars?: Record<string, string | number>) => string,
+) {
   if (!s.rooted)
     return (
-      <Empty text="Pick an entity to root the graph on — open one from the catalog and use Explore graph." />
+      <Empty
+        text={t(
+          'Pick an entity to root the graph on — open one from the catalog and use Explore graph.',
+        )}
+      />
     );
   if (s.error)
-    return <Empty text="Could not load the graph" detail={s.error.message} />;
-  if (s.loading && s.nodeCount === 0) return <Empty text="Loading…" />;
+    return (
+      <Empty
+        text={t('Could not load the graph: {error}', { error: s.error.message })}
+      />
+    );
+  if (s.loading && s.nodeCount === 0) return <Empty text={t('Loading…')} />;
   if (s.nodeCount === 0)
-    return <Empty text="Nothing is related to this entity." />;
+    return <Empty text={t('Nothing is related to this entity.')} />;
   return undefined;
 }

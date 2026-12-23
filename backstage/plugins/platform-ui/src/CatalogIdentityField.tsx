@@ -6,6 +6,7 @@ import {
   createFormField,
   FormFieldBlueprint,
 } from '@backstage/plugin-scaffolder-react/alpha';
+import { InlineError } from './components';
 import { usePlutoLanguage } from './language';
 
 type IdentityKind = 'User' | 'Group';
@@ -70,18 +71,41 @@ export function identityOption(
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function CatalogIdentityField(props: any & { kind: IdentityKind }) {
-  const { formData, onChange, uiSchema, schema, idSchema, kind } = props;
+  const {
+    formData,
+    onChange,
+    uiSchema,
+    schema,
+    idSchema,
+    kind,
+    disabled,
+    readonly,
+    rawErrors,
+  } = props;
+  const isLocked = Boolean(disabled || readonly);
+  const hasRawErrors = Array.isArray(rawErrors) && rawErrors.length > 0;
+  const { isHebrew, t } = usePlutoLanguage();
   const catalog = useApi(catalogApiRef);
-  const { t } = usePlutoLanguage();
-  const isUser = kind === 'User';
+  const kindName = kind.toLowerCase();
+  const [kindOne, kindMany] =
+    kind === 'User' ? ['משתמש', 'משתמשים'] : ['קבוצה', 'קבוצות'];
   const options = (uiSchema?.['ui:options'] ?? {}) as UiOptions;
   const displayField = options.displayField;
   const namespace = 'default';
   const [choices, setChoices] = useState<IdentityOption[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string>();
+  const [rawError, setRawError] = useState<string>();
   const [catalogOnly, setCatalogOnly] = useState(true);
   const id = idSchema?.$id ?? `catalog-${kind.toLowerCase()}`;
+  const errorLabel = isHebrew
+    ? `טעינת ${kindMany} מהקטלוג נכשלה`
+    : `Could not load catalog ${kindName}s`;
+  const error = rawError ? `${errorLabel}: ${rawError}` : undefined;
+  const catalogErrorId = error ? `${id}-error` : `${id}__error`;
+  const loadingLabel = isHebrew
+    ? `טעינת ${kindMany}…`
+    : `Loading ${kindName}s…`;
+  const selectLabel = isHebrew ? `בחירת ${kindOne}…` : `Select a ${kindName}…`;
 
   const toggleCatalogOnly = () => {
     const nextCatalogOnly = !catalogOnly;
@@ -94,7 +118,7 @@ export function CatalogIdentityField(props: any & { kind: IdentityKind }) {
   useEffect(() => {
     let active = true;
     setLoading(true);
-    setError(undefined);
+    setRawError(undefined);
     catalog
       .getEntities({ filter: { kind, 'metadata.namespace': namespace } })
       .then(({ items }) => {
@@ -108,7 +132,7 @@ export function CatalogIdentityField(props: any & { kind: IdentityKind }) {
       })
       .catch((e: unknown) => {
         if (active) {
-          setError(e instanceof Error ? e.message : String(e));
+          setRawError(e instanceof Error ? e.message : String(e));
         }
       })
       .finally(() => {
@@ -123,8 +147,12 @@ export function CatalogIdentityField(props: any & { kind: IdentityKind }) {
     <div className="sc">
       {schema?.title && (
         <label className="sc-label" htmlFor={id}>
-          {schema.title}
-          {props.required && <span aria-hidden="true"> *</span>}
+          <bdi dir="auto">{schema.title}</bdi>
+          {props.required && (
+            <span className="sc-required" aria-hidden="true">
+              *
+            </span>
+          )}
         </label>
       )}
       {options.showCatalogOnlyToggle && (
@@ -135,6 +163,7 @@ export function CatalogIdentityField(props: any & { kind: IdentityKind }) {
             aria-checked={catalogOnly}
             aria-label={t('Catalog-only selection')}
             className="sc-catalog-picker-mode__switch"
+            disabled={isLocked}
             onClick={toggleCatalogOnly}
           >
             <span className="sc-catalog-picker-mode__track" aria-hidden="true">
@@ -143,9 +172,11 @@ export function CatalogIdentityField(props: any & { kind: IdentityKind }) {
             <span>{t('Catalog only')}</span>
           </button>
           <span className="sc-muted">
-            {catalogOnly
-              ? t('Free text is disabled; choose a catalog entry.')
-              : t('Free-text entry is enabled.')}
+            {t(
+              catalogOnly
+                ? 'Free text is disabled; choose a catalog entry.'
+                : 'Free-text entry is enabled.',
+            )}
           </span>
         </div>
       )}
@@ -155,17 +186,20 @@ export function CatalogIdentityField(props: any & { kind: IdentityKind }) {
           className="sc-select"
           value={typeof formData === 'string' ? formData : ''}
           onChange={event => onChange(event.target.value || undefined)}
-          disabled={loading || Boolean(error) || choices.length === 0}
+          disabled={isLocked || loading || Boolean(error) || choices.length === 0}
           required={Boolean(props.required)}
+          aria-invalid={error || hasRawErrors ? true : undefined}
           aria-describedby={
-            schema?.description ? `${id}-description` : undefined
+            [
+              schema?.description ? `${id}-description` : undefined,
+              error || hasRawErrors ? catalogErrorId : undefined,
+            ]
+              .filter(Boolean)
+              .join(' ') || undefined
           }
         >
           <option value="">
-            {loading && (isUser ? t('Loading users…') : t('Loading groups…'))}
-            {!loading &&
-              (options.placeholder ??
-                (isUser ? t('Select a user…') : t('Select a group…')))}
+            {loading ? loadingLabel : options.placeholder ?? selectLabel}
           </option>
           {choices.map(choice => (
             <option key={choice.value} value={choice.value}>
@@ -180,40 +214,45 @@ export function CatalogIdentityField(props: any & { kind: IdentityKind }) {
           type="text"
           value={typeof formData === 'string' ? formData : ''}
           onChange={event => onChange(event.target.value || undefined)}
-          placeholder={isUser ? t('Enter user name…') : t('Enter group name…')}
+          placeholder={
+            isHebrew
+              ? `הזנת שם ${kindOne}…`
+              : `Enter ${kind.toLowerCase()} name…`
+          }
           required={Boolean(props.required)}
+          disabled={Boolean(disabled)}
+          readOnly={Boolean(readonly)}
+          aria-invalid={hasRawErrors ? true : undefined}
           aria-describedby={
-            schema?.description ? `${id}-description` : undefined
+            [
+              schema?.description ? `${id}-description` : undefined,
+              hasRawErrors ? `${id}__error` : undefined,
+            ]
+              .filter(Boolean)
+              .join(' ') || undefined
           }
         />
       )}
-      {error && catalogOnly && (
-        <div role="alert" style={{ color: 'hsl(var(--sc-destructive))' }}>
-          {isUser
-            ? t('Could not load catalog users')
-            : t('Could not load catalog groups')}
-          : {error}
-        </div>
-      )}
+      {error && catalogOnly && <InlineError id={`${id}-error`}>{error}</InlineError>}
       {catalogOnly && !loading && !error && choices.length === 0 && (
-        <div className="sc-muted" role="status">
-          {isUser
-            ? t('No users found in the namespace')
-            : t('No groups found in the namespace')}{' '}
-          <bdi dir="ltr">“{namespace}”</bdi>.
+        <div className="sc-field-hint" role="status">
+          {isHebrew ? (
+            <>
+              לא נמצאו {kindMany} במרחב השמות{' '}
+              <bdi dir="ltr" translate="no">
+                “{namespace}”
+              </bdi>
+              .
+            </>
+          ) : (
+            <>
+              No {kind.toLowerCase()}s found in the “{namespace}” namespace.
+            </>
+          )}
         </div>
       )}
       {schema?.description && (
-        <div
-          dir="auto"
-          id={`${id}-description`}
-          className="sc-muted"
-          style={{
-            fontSize: 'var(--sc-type-support-size)',
-            lineHeight: 'var(--sc-type-support-line)',
-            marginTop: 'var(--sc-space-1)',
-          }}
-        >
+        <div id={`${id}-description`} className="sc-field-hint" dir="auto">
           {schema.description}
         </div>
       )}

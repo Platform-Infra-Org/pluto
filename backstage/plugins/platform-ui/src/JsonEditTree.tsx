@@ -1,7 +1,7 @@
-import { usePlutoLanguage } from './language';
 import { useEffect, useRef, useState } from 'react';
-import { Field, Input } from './components';
+import { Field, Input, Select } from './components';
 import { Leaf, pathKey } from './deepEdits';
+import { formatCount, usePlutoLanguage } from './language';
 
 /**
  * The read-only JSON viewer's shape, with an input at every leaf.
@@ -27,10 +27,15 @@ interface NodeProps {
   depth: number;
   /** undefined = per-node default; true/false = force expand/collapse (all). */
   forceOpen?: boolean;
+  /** Incremented whenever an expand/collapse-all command fires. */
+  forceGen: number;
   leaves: Map<string, Leaf>;
   fields: Record<string, string>;
   errors: Record<string, string>;
   onChange: (key: string, value: string) => void;
+  isHebrew: boolean;
+  locale: string;
+  t: (english: string) => string;
 }
 
 function EditNode({
@@ -39,20 +44,31 @@ function EditNode({
   path,
   depth,
   forceOpen,
+  forceGen,
   leaves,
   fields,
   errors,
   onChange,
+  isHebrew,
+  locale,
+  t,
 }: NodeProps) {
   // Same default as the viewer: the top two levels open, deeper collapsed, so a
   // large document opens tidy rather than as a wall of inputs.
   const [open, setOpen] = useState(forceOpen ?? depth < 2);
 
+  useEffect(() => {
+    if (forceOpen !== undefined) setOpen(forceOpen);
+  }, [forceOpen, forceGen]);
+
   if (!isBranch(value)) {
     const key = pathKey(path);
     const leaf = leaves.get(key);
+    const errText = errors[key] ? t(errors[key]) : undefined;
+    const isBool = leaf?.type === 'boolean';
+    const currentVal = fields[key] ?? '';
     return (
-      <div className="sc-json-row">
+      <div className="sc-json-row sc-json-edit-row">
         <Field
           label={
             <>
@@ -62,24 +78,34 @@ function EditNode({
               )}
             </>
           }
+          error={
+            errText ? (
+              <span dir="auto">{errText}</span>
+            ) : undefined
+          }
         >
-          <Input
-            value={fields[key] ?? ''}
-            onChange={e => onChange(key, e.target.value)}
-          />
-          {errors[key] && (
-            <div
-              role="alert"
-              style={{
-                color: 'hsl(var(--sc-destructive))',
-                fontSize: 'var(--sc-type-control-size)',
-                lineHeight: 'var(--sc-type-control-line)',
-                marginTop: 4,
-              }}
-            >
-              {errors[key]}
-            </div>
-          )}
+          {({ id, describedBy, invalid }) =>
+            isBool && (currentVal === 'true' || currentVal === 'false') ? (
+              <Select
+                id={id}
+                value={currentVal}
+                aria-invalid={invalid || undefined}
+                aria-describedby={describedBy}
+                onChange={e => onChange(key, e.target.value)}
+              >
+                <option value="true">true</option>
+                <option value="false">false</option>
+              </Select>
+            ) : (
+              <Input
+                id={id}
+                value={currentVal}
+                aria-invalid={invalid || undefined}
+                aria-describedby={describedBy}
+                onChange={e => onChange(key, e.target.value)}
+              />
+            )
+          }
         </Field>
       </div>
     );
@@ -107,19 +133,20 @@ function EditNode({
     );
   }
 
-  const summary = entries.length === 1 ? '1 field' : `${entries.length} fields`;
+  const summary = formatCount(
+    entries.length,
+    isHebrew,
+    { enOne: 'field', enMany: 'fields', heOne: 'שדה אחד', heMany: 'שדות' },
+    locale,
+  );
 
   return (
     <div className="sc-json-branch">
-      <div
-        className="sc-json-row sc-json-toggle"
-        role="button"
-        tabIndex={0}
+      <button
+        type="button"
+        className="sc-json-row sc-json-toggle sc-json-toggle-btn"
         aria-expanded={open}
         onClick={() => setOpen(o => !o)}
-        onKeyDown={e =>
-          (e.key === 'Enter' || e.key === ' ') && setOpen(o => !o)
-        }
       >
         <span className="sc-json-chevron">{open ? '▾' : '▸'}</span>
         {name !== undefined && <span className="sc-json-key">{name}: </span>}
@@ -130,7 +157,7 @@ function EditNode({
             {summary} {closeTok}
           </span>
         )}
-      </div>
+      </button>
       {open && (
         <div className="sc-json-children">
           {entries.map(([k, v]) => (
@@ -141,10 +168,14 @@ function EditNode({
               path={[...path, array ? Number(k) : k]}
               depth={depth + 1}
               forceOpen={forceOpen}
+              forceGen={forceGen}
               leaves={leaves}
               fields={fields}
               errors={errors}
               onChange={onChange}
+              isHebrew={isHebrew}
+              locale={locale}
+              t={t}
             />
           ))}
         </div>
@@ -171,26 +202,27 @@ export function JsonEditTree({
   errors: Record<string, string>;
   onChange: (key: string, value: string) => void;
 }) {
-  const { t } = usePlutoLanguage();
+  const { isHebrew, locale, t } = usePlutoLanguage();
   const [gen, setGen] = useState(0);
   const [forceOpen, setForceOpen] = useState<boolean | undefined>(undefined);
   const set = (o: boolean) => {
     setForceOpen(o);
-    setGen(g => g + 1); // remount so every node re-reads the forced state
+    setGen(g => g + 1);
   };
 
-  // A validation error inside a collapsed branch is an error nobody can see:
-  // the dialog refuses to submit and points at nothing. So the first time a
-  // submit produces errors, everything opens.
-  const sig = Object.keys(errors).sort().join('|');
-  // Seeded empty, not with `sig`: errors are normally absent on the first
-  // render and appear on submit, but a dialog that mounts with errors already
-  // set would otherwise keep them hidden — the one case where hiding them is
-  // least excusable.
-  const prev = useRef('');
+  // Expand everything only when a NEW validation error key appears (not when
+  // the user fixes one of multiple errors, which shouldn't re-open branches
+  // they collapsed).
+  const errorKeys = Object.keys(errors);
+  const sig = errorKeys.slice().sort().join('|');
+  const prevKeysRef = useRef<Set<string>>(new Set());
   useEffect(() => {
-    if (sig && sig !== prev.current) set(true);
-    prev.current = sig;
+    const prev = prevKeysRef.current;
+    if (errorKeys.some(k => !prev.has(k))) {
+      set(true);
+    }
+    prevKeysRef.current = new Set(errorKeys);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sig]);
 
   const byKey = new Map(leaves.map(l => [pathKey(l.path), l]));
@@ -213,18 +245,27 @@ export function JsonEditTree({
           {t('Collapse all')}
         </button>
       </div>
+      {errorKeys.length > 0 && (
+        <p className="sc-field-error" style={{ marginBottom: 10 }}>
+          {t('Please fix the following errors')}
+        </p>
+      )}
       {/* Always left to right, as JsonTree: JSON mirrored under dir="rtl" is
           unreadable. */}
-      <div dir="ltr" key={gen}>
+      <div dir="ltr">
         <EditNode
           value={data}
           path={[]}
           depth={0}
           forceOpen={forceOpen}
+          forceGen={gen}
           leaves={byKey}
           fields={fields}
           errors={errors}
           onChange={onChange}
+          isHebrew={isHebrew}
+          locale={locale}
+          t={t}
         />
       </div>
     </div>

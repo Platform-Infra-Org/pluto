@@ -22,6 +22,8 @@ import {
   Badge,
   PixelSprite,
   STATE_SPRITES,
+  formatCount,
+  translateRequestState,
   usePlutoLanguage,
 } from '@internal/plugin-platform-ui';
 import { Request, RequestState } from '@internal/plugin-platform-common';
@@ -47,12 +49,13 @@ export const formatTs = (iso: string, locale?: string) =>
  * badge text — never instead of it, so the accessible name is unchanged. The
  * gear spins while a workflow is actually running.
  */
-export const teamName = (group?: string) =>
+export const teamName = (group?: string, isHebrew = false) =>
   group
     ?.split('/')
     .pop()
     ?.replace(/[-_]/g, ' ')
-    .replace(/\b\w/g, letter => letter.toUpperCase()) || 'Admins';
+    .replace(/\b\w/g, letter => letter.toUpperCase()) ||
+  (isHebrew ? 'מנהלי פלטפורמה' : 'Admins');
 
 export function stateBadge(
   s: RequestState,
@@ -78,8 +81,10 @@ export function stateBadge(
     EXPIRED: 'muted',
   };
   let team: string | undefined;
-  if (s === 'AWAITING_INPUT') team = teamName(inputGroup ?? ownerGroup);
-  if (s === 'PENDING_APPROVAL' && !cleanup) team = teamName(ownerGroup);
+  if (s === 'AWAITING_INPUT')
+    team = teamName(inputGroup ?? ownerGroup, isHebrew);
+  if (s === 'PENDING_APPROVAL' && !cleanup)
+    team = teamName(ownerGroup, isHebrew);
 
   let cleanupNote: string | undefined;
   if (cleanup && s === 'PENDING_APPROVAL') {
@@ -92,11 +97,12 @@ export function stateBadge(
     }
   }
   const sprite = STATE_SPRITES[s];
+  const label = translateRequestState(s, isHebrew);
   return (
     <div
       className={`sc-queue-status${cleanup ? ' sc-queue-cleanup-status' : ''}`}
     >
-      <span className="sc-state">
+      <span className="sc-state" title={isHebrew ? s : undefined}>
         {!compact && sprite && (
           <PixelSprite
             sprite={sprite}
@@ -104,9 +110,13 @@ export function stateBadge(
           />
         )}
         <Badge tone={tone[s]} dot={!cleanup}>
-          <bdi dir="ltr" translate="no">
-            {s}
-          </bdi>
+          {isHebrew ? (
+            <bdi dir="rtl">{label}</bdi>
+          ) : (
+            <bdi dir="ltr" translate="no">
+              {label}
+            </bdi>
+          )}
         </Badge>
       </span>
       {team && (
@@ -194,9 +204,11 @@ const STATES: RequestState[] = [
   'PENDING_APPROVAL',
   'APPROVED',
   'IN_PROGRESS',
+  'AWAITING_INPUT',
   'SUCCEEDED',
   'FAILED',
   'REJECTED',
+  'EXPIRED',
 ];
 
 export function startOverPath(
@@ -526,7 +538,7 @@ export function RequestsPage() {
             <option value="ALL">{t('All states')}</option>
             {STATES.map(s => (
               <option key={s} value={s}>
-                {s}
+                {translateRequestState(s, isHebrew)}
               </option>
             ))}
           </select>
@@ -553,7 +565,7 @@ export function RequestsPage() {
             <thead role="rowgroup">
               <tr role="row">
                 <th role="columnheader" scope="col">
-                  ID
+                  {t('ID')}
                 </th>
                 <th role="columnheader" scope="col">
                   {t('Resource')}
@@ -605,7 +617,17 @@ export function RequestsPage() {
                   >
                     {r.resourceNames ? (
                       <bdi dir="auto">
-                        {r.resourceNames.length} {t('resources')}
+                        {formatCount(
+                          r.resourceNames.length,
+                          isHebrew,
+                          {
+                            enOne: 'resource',
+                            enMany: 'resources',
+                            heOne: 'משאב אחד',
+                            heMany: 'משאבים',
+                          },
+                          isHebrew ? 'he-IL' : 'en-US',
+                        )}
                       </bdi>
                     ) : (
                       <bdi dir="auto" translate="no">
@@ -629,14 +651,17 @@ export function RequestsPage() {
                     className="sc-request-result-meta"
                     title={requesterOf(r)}
                   >
-                    {r.cleanupKey
-                      ? (r.cleanupRequestGroup
-                          ? teamName(r.cleanupRequestGroup)
-                          : r.resourceOwnerRefs?.map(teamName).join(', ')) ||
-                        t('Not recorded')
-                      : requesterNames.get(requesterOf(r) ?? '') ??
-                        requesterOf(r) ??
-                        t('Unknown')}
+                    <bdi dir="auto">
+                      {r.cleanupKey
+                        ? (r.cleanupRequestGroup
+                            ? teamName(r.cleanupRequestGroup, isHebrew)
+                            : r.resourceOwnerRefs
+                                ?.map(ref => teamName(ref, isHebrew))
+                                .join(', ')) || t('Not recorded')
+                        : requesterNames.get(requesterOf(r) ?? '') ??
+                          requesterOf(r) ??
+                          t('Unknown')}
+                    </bdi>
                   </td>
                   <td role="cell" className="sc-request-result-meta sc-muted">
                     <bdi dir="auto">

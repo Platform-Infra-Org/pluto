@@ -192,7 +192,7 @@ export function CustomNav({ navItems }: { navItems: any }) {
       errorApi.post(
         error instanceof Error
           ? error
-          : new Error('Sign out failed. Please retry.'),
+          : new Error(t('Sign out failed. Please retry.')),
       );
     }
   };
@@ -216,7 +216,7 @@ export function CustomNav({ navItems }: { navItems: any }) {
         !newRequestShown &&
         (isActive(pathname, '/create') ||
           isActive(pathname, '/request-catalog')));
-    const label = screenName(t(item.title), flavour);
+    const label = t(screenName(item.title, flavour));
     const current = pathname === item.href ? 'page' : 'location';
     const count = item.href === '/notifications' ? unread : 0;
     return (
@@ -241,9 +241,10 @@ export function CustomNav({ navItems }: { navItems: any }) {
     );
   };
 
-  // Closed, "English" overflows the 68px rail; "Eng" fits. Hebrew already does.
-  let languageLabel = collapsed ? 'Eng' : 'English';
-  if (isHebrew) languageLabel = 'עברית';
+  // The button names the language it switches to. Closed, "English"
+  // overflows the 68px rail, so it reads "Eng"; "עברית" already fits.
+  let languageLabel = 'עברית';
+  if (isHebrew) languageLabel = collapsed ? 'Eng' : 'English';
   const languageButton = (
     <button
       type="button"

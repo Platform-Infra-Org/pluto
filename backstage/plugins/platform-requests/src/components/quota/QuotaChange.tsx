@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useApi } from '@backstage/core-plugin-api';
 import { Request } from '@internal/plugin-platform-common';
-import { TermWithInfo, usePlutoLanguage } from '@internal/plugin-platform-ui';
+import { usePlutoLanguage } from '@internal/plugin-platform-ui';
 import { Limits, platformConfigApiRef } from '../../platformConfigApi';
 import { QUOTA_RESOURCES } from './QuotaLimitsField';
 
@@ -106,10 +106,28 @@ export function QuotaChange({ request }: { request: Request }) {
                   delta && delta > 0 ? 'sc-quota-change-row' : undefined
                 }
               >
-                <td><TermWithInfo term={r.name} /></td>
-                {left && <td><bdi dir="ltr">{before}</bdi> <TermWithInfo term={r.unit} /></td>}
-                {left && <td aria-hidden="true"><span className="sc-directional-arrow">→</span></td>}
-                <td><bdi dir="ltr">{after ?? '—'}</bdi> <TermWithInfo term={r.unit} /></td>
+                <td>{t(r.name)}</td>
+                {left && (
+                  <td>
+                    <bdi dir="ltr" translate="no">
+                      {before} {r.unit}
+                    </bdi>
+                  </td>
+                )}
+                {left && (
+                  <td aria-hidden="true">
+                    <span className="sc-directional-arrow">→</span>
+                  </td>
+                )}
+                <td>
+                  {after === undefined ? (
+                    '—'
+                  ) : (
+                    <bdi dir="ltr" translate="no">
+                      {after} {r.unit}
+                    </bdi>
+                  )}
+                </td>
                 {left && (
                   <td>
                     {delta ? (

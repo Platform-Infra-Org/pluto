@@ -28,6 +28,11 @@ export interface DynamicSelectProps {
   placeholder?: string;
   inputId?: string;
   disabled?: boolean;
+  /** External loading indicator (used by cascade mode while the tree fetches). */
+  loading?: boolean;
+  required?: boolean;
+  invalid?: boolean;
+  describedBy?: string;
   className?: string;
   /** Called whenever fresh options arrive (e.g. to keep a form's default valid). */
   onOptions?: (options: ChoiceOption[]) => void;
@@ -48,13 +53,18 @@ export function DynamicSelect({
   placeholder,
   inputId,
   disabled,
+  loading: externalLoading = false,
+  required = false,
+  invalid = false,
+  describedBy,
   className = '',
   onOptions,
 }: DynamicSelectProps) {
   const { t } = usePlutoLanguage();
   const [fetched, setFetched] = useState<ChoiceOption[]>([]);
   const options = givenOptions ?? fetched;
-  const [loading, setLoading] = useState(!givenOptions);
+  const [internalLoading, setInternalLoading] = useState(!givenOptions);
+  const loading = externalLoading || (!givenOptions && internalLoading);
   const [error, setError] = useState<string>();
 
   // Keep the latest callbacks/fetcher in refs so an inline function identity
@@ -79,13 +89,13 @@ export function DynamicSelect({
         if (cancelled) return;
         setFetched(next);
         setError(undefined);
-        setLoading(false);
+        setInternalLoading(false);
         onOptionsRef.current?.(next);
       } catch (e) {
         if (cancelled || (e as { name?: string })?.name === 'AbortError')
           return;
         setError(String((e as Error)?.message ?? e));
-        setLoading(false);
+        setInternalLoading(false);
       }
     };
 
@@ -105,15 +115,18 @@ export function DynamicSelect({
   else if (showError) placeholderText = t('Failed to load');
 
   return (
-    <div className={`sc ${className}`}>
+    <div className={`sc ${className}`.trim()}>
       <select
         className="sc-select"
         id={inputId}
         value={value ?? ''}
+        required={required}
         disabled={disabled || (loading && options.length === 0)}
+        aria-invalid={invalid || showError ? true : undefined}
+        aria-describedby={describedBy}
         onChange={e => onChange?.(e.target.value)}
       >
-        <option value="" disabled>
+        <option value="" disabled={required}>
           {placeholderText}
         </option>
         {options.map(o => (
@@ -123,19 +136,11 @@ export function DynamicSelect({
         ))}
       </select>
       {error && (
-        <div
-          className="sc-muted"
-          style={{
-            fontSize: 'var(--sc-type-support-size)',
-            lineHeight: 'var(--sc-type-support-line)',
-            marginTop: 'var(--sc-space-1)',
-            color: 'hsl(var(--sc-destructive))',
-          }}
-        >
+        <p className="sc-field-error" role="alert">
           {showError
-            ? `${t('Could not load options')}: ${error}`
+            ? t('Could not load options: {error}', { error })
             : t('Refresh failed (showing last values)')}
-        </div>
+        </p>
       )}
     </div>
   );

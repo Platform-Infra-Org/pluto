@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ConfigReader } from '@backstage/config';
 import { configApiRef, identityApiRef } from '@backstage/core-plugin-api';
 import type { Entity } from '@backstage/catalog-model';
@@ -258,10 +258,11 @@ it('shows the no-open-requests message and hides the other empty work cards', as
   expect(screen.getByRole('link', { name: 'Create a request' })).toBeVisible();
 });
 
-it('shows the request steps and sends people straight to the request catalog', () => {
+it('keeps the request links visible and expands the guide when requested', () => {
   renderHome(['group:default/platform-admins']);
 
-  expect(screen.getByLabelText('How to create a request')).toBeVisible();
+  expect(screen.getByText('Choose a category and resource')).not.toBeVisible();
+  fireEvent.click(screen.getByText('How to create a request'));
   expect(screen.getByText('Choose a category and resource')).toBeVisible();
   expect(screen.getByText('Choose Create or Delete')).toBeVisible();
   expect(screen.getByText('Submit and track it in Requests')).toBeVisible();
@@ -273,11 +274,10 @@ it('shows the request steps and sends people straight to the request catalog', (
   ).toHaveAttribute('href', '/requests');
 });
 
-
-it('keeps the original decorative Pluto photograph and bident in the home tile', async () => {
+it('keeps the original decorative Pluto photograph and bident in the request card', async () => {
   renderHome(['user:default/gaia'], true, false, false, true);
   await screen.findByRole('heading', { name: 'Hi גאיה' });
-  const tile = document.querySelector('.sc-pluto-block .sc-pluto-home');
+  const tile = document.querySelector('.sc-home-planet .sc-pluto-home');
   expect(tile).toHaveAttribute('aria-hidden', 'true');
   const photo = tile?.querySelector('img.sc-pluto-disc');
   expect(photo?.getAttribute('src')).toMatch(/^data:image\/png;base64,/);

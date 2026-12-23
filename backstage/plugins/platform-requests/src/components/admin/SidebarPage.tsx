@@ -23,6 +23,7 @@ import {
   orderNavItems,
   publishNavSettings,
   useNavEntries,
+  usePlutoLanguage,
 } from '@internal/plugin-platform-ui';
 import { AdminChrome } from './AdminChrome';
 
@@ -76,6 +77,7 @@ const LABEL: Record<NavAudience, string> = {
  * in code still reaches entries nobody has touched. The order is stored whole.
  */
 export function SidebarPage() {
+  const { isHebrew, t } = usePlutoLanguage();
   const discovery = useApi(discoveryApiRef);
   const fetchApi = useApi(fetchApiRef);
   const config = useApi(configApiRef);
@@ -85,6 +87,7 @@ export function SidebarPage() {
   };
   const entries = useNavEntries();
   const [draft, setDraft] = useState<NavSettings>();
+  const [savedSnapshot, setSavedSnapshot] = useState<NavSettings>();
   // The admin-set default, if any ("Set as new default"); else the built-in.
   const [defaults, setDefaults] = useState<NavSettings | null>(null);
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>(
@@ -105,7 +108,12 @@ export function SidebarPage() {
         defaults?: NavSettings | null;
       };
       if (!live) return;
-      setDraft({ overrides: body.overrides ?? {}, order: body.order ?? [] });
+      const loaded = {
+        overrides: body.overrides ?? {},
+        order: body.order ?? [],
+      };
+      setDraft(loaded);
+      setSavedSnapshot(loaded);
       setDefaults(body.defaults ?? null);
     })().catch(() => live && setState('error'));
     return () => {
@@ -115,19 +123,56 @@ export function SidebarPage() {
 
   useEffect(() => {
     if (state !== 'saved') return undefined;
-    const t = setTimeout(() => setState('idle'), 2000);
-    return () => clearTimeout(t);
+    const timeout = setTimeout(() => setState('idle'), 2000);
+    return () => clearTimeout(timeout);
   }, [state]);
 
   useEffect(() => {
     if (!preview) return undefined;
+    const previousFocus =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    const drawerEl = drawer.current;
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === 'Escape') setPreview(false);
+      if (e.key === 'Escape') {
+        setPreview(false);
+        return;
+      }
+      if (e.key === 'Tab' && drawerEl) {
+        const focusables = Array.from(
+          drawerEl.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ),
+        );
+        if (focusables.length === 0) {
+          e.preventDefault();
+          drawerEl.focus();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (!drawerEl.contains(document.activeElement)) {
+          e.preventDefault();
+          (e.shiftKey ? last : first).focus();
+        } else if (e.shiftKey && (document.activeElement === first || document.activeElement === drawerEl)) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
     // Move focus into the drawer, so Tab and screen readers start there.
-    drawer.current?.focus();
+    drawerEl?.focus();
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      if (previousFocus && previousFocus.isConnected) {
+        previousFocus.focus();
+      }
+    };
   }, [preview]);
 
   // Pages that cannot show whatever is picked (Dashboard without Grafana,
@@ -152,6 +197,15 @@ export function SidebarPage() {
     touched,
   );
   const atDefault = !draft || same(draft, baseline);
+  const normalizeForCompare = (s: NavSettings): NavSettings => ({
+    overrides: s.overrides,
+    order: unlocked(orderNavItems(offered, s.order)),
+  });
+  const hasUnsavedChanges = Boolean(
+    draft &&
+      savedSnapshot &&
+      !same(normalizeForCompare(draft), normalizeForCompare(savedSnapshot)),
+  );
   const shown = ordered.filter(e => audienceOf(e.href) !== 'nobody');
   const hidden = ordered.filter(e => audienceOf(e.href) === 'nobody');
 
@@ -171,7 +225,7 @@ export function SidebarPage() {
   // Moves `href` to where `target` is, in the full order (hidden pages
   // included, so they come back where they were).
   const move = (href: string, target: string) => {
-    setTouched(t => new Set(t).add(href));
+    setTouched(current => new Set(current).add(href));
     edit(d => {
       const hrefs = orderNavItems(offered, d.order)
         .map(e => e.href)
@@ -211,6 +265,7 @@ export function SidebarPage() {
       };
       const current = { overrides: body.overrides, order: body.order };
       setDraft(current);
+      setSavedSnapshot(current);
       setDefaults(body.defaults ?? null);
       publishNavSettings(current);
       setState('saved');
@@ -226,6 +281,7 @@ export function SidebarPage() {
       !locked && !!draft && audience !== defaultAudienceOf(e.href);
     const locationChanged = moved.has(e.href);
     const canMove = !locked && audience !== 'nobody';
+    const entryTitle = t(e.title);
     const dragProps = canMove
       ? {
           draggable: true,
@@ -253,8 +309,12 @@ export function SidebarPage() {
           <button
             type="button"
             className="sc-navset-grip"
-            aria-label={`Move ${e.title} (up and down arrow keys)`}
-            title="Drag to reorder"
+            aria-label={
+              isHebrew
+                ? `הזזת ${entryTitle} (מקשי חצים למעלה ולמטה)`
+                : `Move ${entryTitle} (up and down arrow keys)`
+            }
+            title={t('Drag to reorder')}
             onKeyDown={ev => onGripKey(ev, e.href)}
           >
             <GripIcon />
@@ -267,21 +327,27 @@ export function SidebarPage() {
         </span>
         <span className="sc-navset-name">
           <span className="sc-navset-title">
-            {e.title}
-            {locationChanged && <Badge tone="warning">location changed</Badge>}
+            {entryTitle}
+            {locationChanged && (
+              <Badge tone="warning">{t('location changed')}</Badge>
+            )}
             {visibilityChanged && (
-              <Badge tone="warning">visibility changed</Badge>
+              <Badge tone="warning">{t('visibility changed')}</Badge>
             )}
           </span>
           <span className="sc-navset-path">
-            {e.href}
-            {locked ? ' · always last' : ''}
+            <bdi dir="ltr" translate="no">
+              {e.href}
+            </bdi>
+            {locked ? ` · ${t('always last')}` : ''}
           </span>
         </span>
         <span
           className="sc-seg"
           role="group"
-          aria-label={`${e.title} shown to`}
+          aria-label={
+            isHebrew ? `מי רואה את ${entryTitle}` : `${entryTitle} shown to`
+          }
         >
           {NAV_AUDIENCES.map(a => (
             <button
@@ -290,10 +356,12 @@ export function SidebarPage() {
               aria-pressed={audience === a}
               className={audience === a ? `on on-${a}` : ''}
               disabled={locked}
-              title={a === defaultAudienceOf(e.href) ? 'Default' : undefined}
+              title={
+                a === defaultAudienceOf(e.href) ? t('Default') : undefined
+              }
               onClick={() => choose(e.href, a)}
             >
-              {LABEL[a]}
+              {t(LABEL[a])}
             </button>
           ))}
         </span>
@@ -304,7 +372,10 @@ export function SidebarPage() {
   const previewNav = (title: string, isAdmin: boolean) => (
     <div className="sc-navset-pv">
       <div className="sc-navset-pv-title">{title}</div>
-      <ul className="sc-navset-pv-list" aria-label={`${title} sidebar`}>
+      <ul
+        className="sc-navset-pv-list"
+        aria-label={isHebrew ? `סרגל צד: ${title}` : `${title} sidebar`}
+      >
         {ordered
           .filter(e =>
             navItemVisible(e.href, isAdmin, features, draft?.overrides),
@@ -312,7 +383,7 @@ export function SidebarPage() {
           .map(e => (
             <li key={e.href}>
               <span aria-hidden="true">{e.icon}</span>
-              {e.title}
+              {t(e.title)}
             </li>
           ))}
       </ul>
@@ -323,8 +394,10 @@ export function SidebarPage() {
     <AdminChrome title="Sidebar visibility">
       <Card>
         <CardHeader
-          title="Sidebar visibility"
-          description="Drag to reorder. Pick who sees each page. Hidden pages still open from a link."
+          title={t('Sidebar visibility')}
+          description={t(
+            'Drag to reorder. Pick who sees each page. Hidden pages still open from a link.',
+          )}
           action={
             draft && (
               <Button
@@ -333,52 +406,61 @@ export function SidebarPage() {
                 aria-controls="sc-navset-preview"
                 onClick={() => setPreview(true)}
               >
-                Preview
+                {t('Preview')}
               </Button>
             )
           }
         />
         <CardBody>
-          {!draft && state !== 'error' && <p className="sc-muted">Loading…</p>}
+          {!draft && state !== 'error' && (
+            <p className="sc-muted">{t('Loading…')}</p>
+          )}
           {draft && (
             <>
-              <div className="sc-navset-k">In the sidebar · in this order</div>
+              <div className="sc-navset-k">
+                {t('In the sidebar · in this order')}
+              </div>
               <ul className="sc-navset-list">{shown.map(row)}</ul>
               {hidden.length > 0 && (
                 <>
-                  <div className="sc-navset-k">Hidden</div>
+                  <div className="sc-navset-k">{t('Hidden')}</div>
                   <ul className="sc-navset-list">{hidden.map(row)}</ul>
                 </>
               )}
               <div className="sc-navset-actions">
+                {hasUnsavedChanges && (
+                  <Badge tone="warning">{t('Unsaved changes')}</Badge>
+                )}
                 <Button
                   variant="outline"
                   onClick={() => save(baseline)}
                   disabled={state === 'saving' || atDefault}
                 >
-                  Reset to defaults
+                  {t('Reset to defaults')}
                 </Button>
                 <Button
                   variant="outline"
                   onClick={() => save({ ...draft, defaults: draft })}
                   disabled={state === 'saving' || atDefault}
-                  title="Save this layout and make it what Reset returns to"
+                  title={t(
+                    'Save this layout and make it what Reset returns to',
+                  )}
                 >
-                  Set as new default
+                  {t('Set as new default')}
                 </Button>
                 <Button
                   className="sc-quota-save"
                   onClick={() => save(draft)}
                   disabled={state === 'saving'}
                 >
-                  {state === 'saved' ? '✓ Saved' : 'Save'}
+                  {t(state === 'saved' ? '✓ Saved' : 'Save')}
                 </Button>
               </div>
             </>
           )}
           {state === 'error' && (
             <p role="alert" className="sc-field-error">
-              Could not load or save sidebar visibility. Try again.
+              {t('Could not load or save sidebar visibility. Try again.')}
             </p>
           )}
         </CardBody>
@@ -394,27 +476,29 @@ export function SidebarPage() {
             id="sc-navset-preview"
             className="sc sc-drawer"
             role="dialog"
+            aria-modal="true"
             ref={drawer}
             tabIndex={-1}
-            aria-label="Sidebar preview"
+            aria-label={t('Sidebar preview')}
           >
             <div className="sc-drawer-h">
-              <span className="sc-card-title">Preview</span>
+              <span className="sc-card-title">{t('Preview')}</span>
               <Button
                 variant="ghost"
-                aria-label="Close preview"
+                aria-label={t('Close preview')}
                 onClick={() => setPreview(false)}
               >
                 ✕
               </Button>
             </div>
             <div className="sc-navset-pvs">
-              {previewNav('Everyone else', false)}
-              {previewNav('Admins', true)}
+              {previewNav(t('Everyone else'), false)}
+              {previewNav(t('Admins'), true)}
             </div>
             <p className="sc-muted">
-              Unsaved changes show here too. Nothing changes for anyone until
-              you save.
+              {t(
+                'Unsaved changes show here too. Nothing changes for anyone until you save.',
+              )}
             </p>
           </aside>
         </>
