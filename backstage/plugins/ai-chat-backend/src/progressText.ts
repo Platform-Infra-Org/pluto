@@ -31,3 +31,9 @@ export type ProgressKey = keyof typeof PROGRESS;
 
 export const progressText = (key: ProgressKey, language: Language): string =>
   PROGRESS[key][language];
+
+/** The whole reply to a message outside the platform's topics. */
+export const OFF_TOPIC_TEXT: Record<Language, string> = {
+  en: 'I can only help with the Pluto platform and the infrastructure it provisions.',
+  he: 'אפשר לעזור כאן רק בנושאי Pluto והתשתיות שהוא מקצה.',
+};

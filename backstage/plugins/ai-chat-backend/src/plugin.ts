@@ -23,6 +23,7 @@ import { routeSelfServiceIntent } from './self-service-chat';
 import { type ProgressKey, progressText } from './progressText';
 import { type ModelConfig, withTurn } from './agent';
 import { runSmartAgentTurn } from './smart-agent';
+import { checkTopic, OFF_TOPIC_TEXT } from './topicCheck';
 import { ensureConversationTable, Session, Sessions } from './sessions';
 import { overview, track, simulate } from './operations';
 import {
@@ -213,6 +214,15 @@ export const aiChatPlugin = createBackendPlugin({
               }
             : undefined;
         const chatConfigured = () => Boolean(modelConfig);
+        // The topic check's model: aiChat.topicModel, field by field over the
+        // main one. The main key is never sent to another URL.
+        const topic = (key: 'url' | 'name' | 'apiKey') =>
+          config.getOptionalString(`aiChat.topicModel.${key}`)?.trim();
+        const topicConfig: ModelConfig | undefined = modelConfig && {
+          apiUrl: topic('url') || modelConfig.apiUrl,
+          model: topic('name') || modelConfig.model,
+          apiKey: topic('apiKey') ?? (topic('url') ? '' : modelConfig.apiKey),
+        };
         // Same group-based authorization as platform-requests PUT /maintenance.
         // Backend enforces it independently of whether Settings renders a button.
         async function isAdmin(
@@ -384,6 +394,49 @@ export const aiChatPlugin = createBackendPlugin({
             userToken,
             groups: info.ownershipEntityRefs,
             drafts,
+          };
+        }
+        // Saved before drafts kept field states: shown re-derived, not saved.
+        async function shownDraft(
+          ctx: Awaited<ReturnType<typeof context>>,
+          draft: RequestDraft | undefined,
+          language: Language,
+        ): Promise<RequestDraft | null> {
+          if (!draft || Array.isArray(draft.pages)) return draft ?? null;
+          return updateDraft({
+            ...ctx.drafts(language),
+            current: draft,
+            templateRef: draft.templateRef,
+          }).catch(() => null);
+        }
+        /**
+         * The whole turn for a message off the platform's topics: the fixed
+         * line, no tools, no main model, the draft as it was.
+         */
+        async function offTopic(
+          ctx: Awaited<ReturnType<typeof context>>,
+          state: Session['state'],
+          message: string,
+          language: Language,
+        ) {
+          const verdict = await checkTopic({
+            message,
+            recent: (state.transcript ?? [])
+              .filter(t => t.role === 'user')
+              .map(t => t.content),
+            draftTemplate: state.draft?.templateRef,
+            model: topicConfig!,
+          });
+          if (verdict === 'in') return undefined;
+          const draft = await shownDraft(ctx, state.draft, language);
+          return {
+            reply: OFF_TOPIC_TEXT[language],
+            state: { ...state, turns: state.turns + 1 },
+            shownDraft: draft,
+            toolsUsed: [],
+            view: undefined,
+            ask: undefined,
+            degraded: undefined,
           };
         }
         function actionIO(
@@ -594,15 +647,14 @@ export const aiChatPlugin = createBackendPlugin({
             const submitted = Boolean(
               state.submission || state.submissionAttempted,
             );
-            // Saved before drafts kept field states: shown re-derived; the
-            // next edit or chat turn saves the new shape.
-            let draft: RequestDraft | null = state.draft ?? null;
-            if (draft && !Array.isArray(draft.pages) && !submitted)
-              draft = await updateDraft({
-                ...ctx.drafts(languageOf(req.query.language, state.language)),
-                current: draft,
-                templateRef: draft.templateRef,
-              }).catch(() => null);
+            // The next edit or chat turn saves the new shape.
+            const draft = submitted
+              ? state.draft ?? null
+              : await shownDraft(
+                  ctx,
+                  state.draft,
+                  languageOf(req.query.language, state.language),
+                );
             res.json({
               id,
               transcript: state.transcript ?? [],
@@ -807,24 +859,30 @@ export const aiChatPlugin = createBackendPlugin({
             {
               if (!modelConfig) throw new Error('AI provider not configured');
               const config = modelConfig;
-              const out = await runSmartAgentTurn({
-                mcp,
-                config,
-                state: session.state,
-                userMessage: message,
-                quotaEnabled,
-                drafts: ctx.drafts(language),
-                language,
-                operationalIO: actionIO(ctx, '', language),
-                prepareAction: input =>
-                  actions.prepare(actionIO(ctx, session!.id, language), input),
-                onModelProgress: () => progress('model'),
-                onTool: name => {
-                  if (name.startsWith('agent_degraded_'))
-                    logger.warn('AI response degraded: ' + name);
-                  else progress('reading');
-                },
-              });
+              const off = await offTopic(ctx, session.state, message, language);
+              const out =
+                off ??
+                (await runSmartAgentTurn({
+                  mcp,
+                  config,
+                  state: session.state,
+                  userMessage: message,
+                  quotaEnabled,
+                  drafts: ctx.drafts(language),
+                  language,
+                  operationalIO: actionIO(ctx, '', language),
+                  prepareAction: input =>
+                    actions.prepare(
+                      actionIO(ctx, session!.id, language),
+                      input,
+                    ),
+                  onModelProgress: () => progress('model'),
+                  onTool: name => {
+                    if (name.startsWith('agent_degraded_'))
+                      logger.warn('AI response degraded: ' + name);
+                    else progress('reading');
+                  },
+                }));
               const id = session.id;
               await sessions.finish(
                 session,
@@ -842,7 +900,7 @@ export const aiChatPlugin = createBackendPlugin({
                     view: out.view,
                     ask: out.ask,
                     degraded: out.degraded,
-                    draft: out.state.draft ?? null,
+                    draft: off ? off.shownDraft : out.state.draft ?? null,
                     review: null,
                     submission: null,
                   },
@@ -914,22 +972,25 @@ export const aiChatPlugin = createBackendPlugin({
             const id = session.id;
             await actions.clear(principal, id);
             const language = speak(session, req.body?.language);
-            const out = await runSmartAgentTurn({
-              mcp,
-              config,
-              state: session.state,
-              userMessage: message,
-              quotaEnabled,
-              drafts: ctx.drafts(language),
-              language,
-              operationalIO: actionIO(ctx, '', language),
-              prepareAction: input =>
-                actions.prepare(actionIO(ctx, id, language), input),
-              onTool: name => {
-                if (name.startsWith('agent_degraded_'))
-                  logger.warn('AI response degraded: ' + name);
-              },
-            });
+            const off = await offTopic(ctx, session.state, message, language);
+            const out =
+              off ??
+              (await runSmartAgentTurn({
+                mcp,
+                config,
+                state: session.state,
+                userMessage: message,
+                quotaEnabled,
+                drafts: ctx.drafts(language),
+                language,
+                operationalIO: actionIO(ctx, '', language),
+                prepareAction: input =>
+                  actions.prepare(actionIO(ctx, id, language), input),
+                onTool: name => {
+                  if (name.startsWith('agent_degraded_'))
+                    logger.warn('AI response degraded: ' + name);
+                },
+              }));
             await sessions.finish(
               session,
               withTurn(session.state, message, out),
@@ -942,7 +1003,7 @@ export const aiChatPlugin = createBackendPlugin({
               view: out.view,
               ask: out.ask,
               degraded: out.degraded,
-              draft: out.state.draft ?? null,
+              draft: off ? off.shownDraft : out.state.draft ?? null,
               review: null,
               submission: null,
             });

@@ -16,6 +16,21 @@ export interface Config {
        */
       apiKey?: string;
     };
+    /**
+     * The model that checks each chat message is about the platform. Unset
+     * fields are taken from `model`; its key is sent only to its own `url`.
+     */
+    topicModel?: {
+      /** Full chat-completions URL. */
+      url?: string;
+      /** Model id the endpoint expects. */
+      name?: string;
+      /**
+       * Bearer token for the endpoint, if it needs one.
+       * @visibility secret
+       */
+      apiKey?: string;
+    };
     /** Saved conversations (the chat's History tab). */
     history?: {
       /**
