@@ -144,6 +144,92 @@ describe('describeTemplate', () => {
       );
   });
 
+  it('selects a dependencies branch on the trigger key alone', () => {
+    const form = describePages(
+      [
+        page('A', {
+          properties: {
+            os: { type: 'string' },
+            size: { type: 'string', enum: ['s', 'm', 'l'] },
+          },
+          dependencies: {
+            os: {
+              oneOf: [
+                {
+                  properties: {
+                    os: { const: 'linux' },
+                    size: { enum: ['s', 'm'] },
+                    disk: {},
+                  },
+                  required: ['disk'],
+                },
+              ],
+            },
+          },
+        }),
+      ],
+      { os: 'linux' },
+    );
+    expect(field(form, 'disk')).toMatchObject({
+      active: true,
+      required: true,
+    });
+    expect(field(form, 'size').declarations).toHaveLength(2);
+    expect(field(form, 'os').declarations).toHaveLength(1);
+  });
+
+  it('applies a constraint-only overlay to the children of an object', () => {
+    const base = {
+      properties: {
+        os: { type: 'string' },
+        meta: { type: 'object', properties: { owner: { type: 'string' } } },
+      },
+      required: ['meta'],
+    };
+    const overlay = {
+      if: { properties: { os: { const: 'linux' } } },
+      then: { properties: { meta: { required: ['owner'] } } },
+    };
+    for (const steps of [
+      [page('A', { ...base, ...overlay })],
+      [
+        page('A', base),
+        page('B', { properties: { meta: { required: ['owner'] } } }),
+      ],
+    ]) {
+      const form = describePages(steps, { os: 'linux' });
+      expect(form.fields.map(f => f.path)).toEqual(['os', 'meta.owner']);
+      expect(field(form, 'meta.owner')).toMatchObject({
+        required: true,
+        page: 0,
+      });
+    }
+  });
+
+  it('does not skip a selector name inside a nested object', () => {
+    const form = describePages(
+      [
+        page('A', {
+          properties: { kind: { type: 'string' } },
+          oneOf: [
+            {
+              properties: {
+                kind: { const: 'db' },
+                cfg: { type: 'object', properties: { kind: {}, size: {} } },
+              },
+            },
+          ],
+        }),
+      ],
+      { kind: 'db' },
+    );
+    expect(form.fields.map(f => f.path)).toEqual([
+      'kind',
+      'cfg.kind',
+      'cfg.size',
+    ]);
+  });
+
   it('evaluates if/then/else and page-level oneOf', () => {
     const steps = [
       page('A', {

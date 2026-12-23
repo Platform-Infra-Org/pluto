@@ -36,6 +36,7 @@ const onlyKeys = (v: Json, allowed: string[]) =>
 /** One schema overlaying an object: its own, or a conditional branch of it. */
 type Layer = {
   schema: Json;
+  page: number;
   active: boolean;
   unevaluable?: boolean;
   skip?: string[]; // keys that only select the branch, not declare a field
@@ -104,6 +105,7 @@ function expand(
     if (!isObject(branch)) return;
     const next: Layer = {
       schema: branch,
+      page: layer.page,
       active: unevaluable ? layer.active : layer.active && active,
       unevaluable: layer.unevaluable || unevaluable,
       skip,
@@ -111,23 +113,24 @@ function expand(
     out.push(...expand(next, base, values, prefix, depth + 1));
   };
 
-  // oneOf/anyOf: a branch is picked by const/enum on already-declared keys.
+  // A branch is picked by const/enum on already-declared keys: every such key
+  // for oneOf/anyOf, only the trigger for `dependencies` (as RJSF does).
   const choose = (branches: unknown[], trigger?: string) => {
     const keys = branches.map(b =>
       Object.entries(asObject(asObject(b).properties))
-        .filter(([k, c]) => has(base, k) && isConstraint(c))
+        .filter(
+          ([k, c]) =>
+            (!trigger || k === trigger) && has(base, k) && isConstraint(c),
+        )
         .map(([k]) => k),
     );
     const unevaluable = keys.some(k => !k.length);
     branches.forEach((b, i) => {
       const properties = asObject(asObject(b).properties);
-      const active =
-        (!trigger || has(values, prefix + trigger)) &&
-        keys[i].every(
-          k =>
-            has(values, prefix + k) &&
-            matches(properties[k], values[prefix + k]),
-        );
+      const active = keys[i].every(
+        k =>
+          has(values, prefix + k) && matches(properties[k], values[prefix + k]),
+      );
       add(b, active, unevaluable, keys[i]);
     });
   };
@@ -181,60 +184,90 @@ export function describeTemplate(
   const required = new Set<string>();
   const unevaluable = new Set<string>();
 
+  // Every page's declarations of an object are visited together, so that a
+  // constraint-only overlay reaches the children declared elsewhere.
   const visit = (
     layers: Layer[],
     prefix: string,
     present: boolean,
-    page: number,
     depth: number,
   ) => {
     if (depth > MAX_DEPTH)
       throw new Error('Form is too complex for draft preview');
-    const base = asObject(layers[0].schema.properties);
-    const all = layers.flatMap(l => expand(l, base, values, prefix));
+    const all = layers.flatMap(layer => {
+      const base: Json = Object.assign(
+        {},
+        ...layers
+          .filter(l => l.page === layer.page)
+          .map(l => asObject(l.schema.properties)),
+      );
+      return expand(layer, base, values, prefix);
+    });
     // All `required` first: a branch can require an object declared above it.
     for (const layer of all)
       if (present && layer.active)
         for (const name of strings(layer.schema.required))
           required.add(prefix + name);
+    const named = new Map<string, { raw: Json; layer: Layer }[]>();
     for (const layer of all) {
       if (layer.unevaluable)
         for (const name of strings(layer.schema.required))
           unevaluable.add(prefix + name);
-      for (const [name, untrusted] of Object.entries(
+      for (const [name, raw] of Object.entries(
         asObject(layer.schema.properties),
       )) {
         if (layer.skip?.includes(name)) continue;
-        const path = prefix + name;
-        assertPath(path);
-        const raw = asObject(untrusted);
-        if (isObject(raw.properties) && !raw['ui:field']) {
-          visit(
-            [{ ...layer, schema: raw }],
-            `${path}.`,
-            (present && required.has(path)) ||
-              Object.keys(values).some(k => k.startsWith(`${path}.`)),
-            page,
-            depth + 1,
-          );
-          continue;
-        }
-        const list = declared.get(path) ?? [];
-        if (!list.length && declared.size >= MAX_FIELDS)
-          throw new Error('Form contains too many fields');
-        list.push({
-          raw,
-          page,
-          pageTitle: pages[page].title,
-          active: layer.active,
-          unevaluable: layer.unevaluable,
-        });
-        declared.set(path, list);
+        assertPath(prefix + name);
+        const list = named.get(name) ?? [];
+        list.push({ raw: asObject(raw), layer });
+        named.set(name, list);
       }
     }
+    for (const [name, list] of named) {
+      const path = prefix + name;
+      if (
+        list.some(d => isObject(d.raw.properties)) &&
+        !list.some(d => d.raw['ui:field'])
+      ) {
+        visit(
+          list.map(
+            ({ raw, layer: { page, active, unevaluable: unknown } }) => ({
+              schema: raw,
+              page,
+              active,
+              unevaluable: unknown,
+            }),
+          ),
+          `${path}.`,
+          (present && required.has(path)) ||
+            Object.keys(values).some(k => k.startsWith(`${path}.`)),
+          depth + 1,
+        );
+        continue;
+      }
+      if (!declared.has(path) && declared.size >= MAX_FIELDS)
+        throw new Error('Form contains too many fields');
+      declared.set(path, [
+        ...(declared.get(path) ?? []),
+        ...list.map(({ raw, layer }) => ({
+          raw,
+          page: layer.page,
+          pageTitle: pages[layer.page].title,
+          active: layer.active,
+          unevaluable: layer.unevaluable,
+        })),
+      ]);
+    }
   };
-  steps.forEach((step, page) =>
-    visit([{ schema: asObject(step.schema), active: true }], '', true, page, 0),
+  visit(
+    steps.map((step, page) => ({
+      schema: asObject(step.schema),
+      page,
+      active: true,
+    })),
+    '',
+    true,
+    0,
   );
 
   const fields: FieldSpec[] = [...declared].map(([path, list]) => {
@@ -285,6 +318,8 @@ export function describeTemplate(
       active: live.length > 0,
     };
   });
+
+  fields.sort((a, b) => a.page - b.page);
 
   // A dependency cycle can never be chosen in the chat.
   const byPath = new Map(fields.map(f => [f.path, f]));
