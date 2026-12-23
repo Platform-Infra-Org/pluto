@@ -1,8 +1,11 @@
 /** One handler per kind of form control; `handlerFor` picks a field's. */
 import type { BackstageClient } from '../tools/backstageClient';
+import { catalogPickersHandler } from './catalogPickers';
 import { dynamicSelectHandler } from './dynamicSelect';
 import type { OptionCache } from './optionCache';
+import { plutoFieldsHandler } from './plutoFields';
 import { hiddenHandler, standardHandler, unknownHandler } from './standard';
+import { textPickersHandler } from './textPickers';
 import type {
   Choice,
   DraftValue,
@@ -50,11 +53,21 @@ export const MAX_CHOICES = 200;
 const handlers = (): FieldHandler[] => [
   hiddenHandler,
   // Specific `ui:field` handlers go here.
+  catalogPickersHandler,
+  textPickersHandler,
+  plutoFieldsHandler,
   dynamicSelectHandler,
   standardHandler,
   unknownHandler,
 ];
 
-export function handlerFor(spec: FieldSpec): FieldHandler {
-  return handlers().find(h => h.matches(spec))!;
+/** `quotaEnabled` is `platform.quota.enabled`: off, QuotaLimits has no handler. */
+export function handlerFor(
+  spec: FieldSpec,
+  { quotaEnabled = false }: { quotaEnabled?: boolean } = {},
+): FieldHandler {
+  const off = !quotaEnabled && spec.uiField === 'QuotaLimits';
+  return handlers().find(
+    h => !(off && h === plutoFieldsHandler) && h.matches(spec),
+  )!;
 }

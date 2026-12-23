@@ -41,6 +41,50 @@ const REASONS = {
     en: 'choices unavailable right now',
     he: 'האפשרויות אינן זמינות כרגע',
   }),
+  noGroups: () => ({
+    en: "you aren't a member of any group",
+    he: 'אינך חבר באף קבוצה',
+  }),
+  fullRef: p => ({
+    en: `write the full reference: ${p}`,
+    he: `יש לכתוב את ההפניה המלאה: ${p}`,
+  }),
+  tag: () => ({
+    en: 'each tag must be lowercase letters, digits, :+# and single hyphens, up to 63 characters',
+    he: 'כל תגית: אותיות לטיניות קטנות, ספרות, :+# ומקפים בודדים, עד 63 תווים',
+  }),
+  entityName: () => ({
+    en: 'must start and end with a letter or digit, use only letters, digits, - _ . and be at most 63 characters',
+    he: 'השם חייב להתחיל ולהסתיים באות לטינית או בספרה, להכיל רק אותיות, ספרות ו-_ . - ולא לעבור 63 תווים',
+  }),
+  repoUrl: () => ({
+    en: 'is not a repository location like host?owner=…&repo=…',
+    he: 'זה לא מיקום מאגר בתבנית host?owner=…&repo=…',
+  }),
+  hostAllowed: p => ({
+    en: `host must be one of: ${p}`,
+    he: `ה-host חייב להיות אחד מאלה: ${p}`,
+  }),
+  ownerAllowed: p => ({
+    en: `owner must be one of: ${p}`,
+    he: `ה-owner חייב להיות אחד מאלה: ${p}`,
+  }),
+  organizationAllowed: p => ({
+    en: `organization must be one of: ${p}`,
+    he: `ה-organization חייב להיות אחד מאלה: ${p}`,
+  }),
+  projectAllowed: p => ({
+    en: `project must be one of: ${p}`,
+    he: `ה-project חייב להיות אחד מאלה: ${p}`,
+  }),
+  repoAllowed: p => ({
+    en: `repo must be one of: ${p}`,
+    he: `ה-repo חייב להיות אחד מאלה: ${p}`,
+  }),
+  hidden: p => ({
+    en: `remove the hidden values: ${p}`,
+    he: `יש להסיר את הערכים המוסתרים: ${p}`,
+  }),
   waiting: p => ({ en: `choose ${p} first`, he: `יש לבחור קודם: ${p}` }),
 } satisfies Record<string, Text>;
 
