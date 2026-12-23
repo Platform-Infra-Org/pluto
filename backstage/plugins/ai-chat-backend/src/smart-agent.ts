@@ -1773,6 +1773,7 @@ export function presentVerifiedSelection(
   results: { name: string; data: Obj; summary: Obj }[],
   mem: V2Memory,
   verified: Set<string>,
+  language: Language,
 ): AgentCard | undefined {
   if (ui.kind === 'none' || !ui.aliases.length) return undefined;
   const selected = ui.aliases.filter(
@@ -1787,7 +1788,7 @@ export function presentVerifiedSelection(
           r.name === 'list_actionable_requests' ||
           r.name === 'list_visible_requests',
       )
-      .map(r => presentSelfServiceView(r.name, r.data))
+      .map(r => presentSelfServiceView(r.name, r.data, language))
       .filter(
         (c): c is Extract<PlatformCard, { kind: 'request-list' }> =>
           c?.kind === 'request-list',
@@ -1904,7 +1905,7 @@ export function presentVerifiedSelection(
         ].includes(result.name)
       )
         continue;
-      const card = presentSelfServiceView(result.name, result.data);
+      const card = presentSelfServiceView(result.name, result.data, language);
       if (card?.kind === 'resource-list')
         for (const item of card.items) rows.set(item.ref, item);
     }
@@ -1932,7 +1933,7 @@ export function presentVerifiedSelection(
       !(ui.kind === 'request' && result.name === 'get_visible_request_status')
     )
       continue;
-    const card = presentSelfServiceView(result.name, result.data);
+    const card = presentSelfServiceView(result.name, result.data, language);
     if (card?.kind === 'request' && card.requestId === Number(entry.value))
       return card;
     if (card?.kind === 'diagnosis' && card.requestId === Number(entry.value))
@@ -2710,7 +2711,7 @@ export async function runSmartAgentTurn({
               if (input.requestRef !== undefined && !id)
                 throw Error('invalid_request_reference');
               result = await bounded(() =>
-                historyReport(operationalIO, scope, id),
+                historyReport(operationalIO, scope, id, language),
               );
             } else {
               if (
@@ -2749,12 +2750,16 @@ export async function runSmartAgentTurn({
                 ).location;
               }
               result = await bounded(() =>
-                simulationReport(operationalIO, {
-                  project,
-                  location,
-                  metric: input.metric,
-                  value: input.value,
-                }),
+                simulationReport(
+                  operationalIO,
+                  {
+                    project,
+                    location,
+                    metric: input.metric,
+                    value: input.value,
+                  },
+                  language,
+                ),
               );
             }
             requestedOperationCard = result.card;
@@ -3136,7 +3141,13 @@ export async function runSmartAgentTurn({
   };
   const selectedView =
     display.kind !== 'none'
-      ? presentVerifiedSelection(display, currentResults, mem, verified)
+      ? presentVerifiedSelection(
+          display,
+          currentResults,
+          mem,
+          verified,
+          language,
+        )
       : undefined;
   const operatorResult = [...currentResults]
     .reverse()
@@ -3159,12 +3170,20 @@ export async function runSmartAgentTurn({
     requestedOperationCard ??
     selectedView ??
     (operatorResult
-      ? presentSelfServiceView(operatorResult.name, operatorResult.data)
+      ? presentSelfServiceView(
+          operatorResult.name,
+          operatorResult.data,
+          language,
+        )
       : undefined) ??
     (adminResult
-      ? presentSelfServiceView('get_admin_overview', adminResult.data)
+      ? presentSelfServiceView('get_admin_overview', adminResult.data, language)
       : linkedResult
-      ? presentSelfServiceView('get_resource_summary', linkedResult.data)
+      ? presentSelfServiceView(
+          'get_resource_summary',
+          linkedResult.data,
+          language,
+        )
       : undefined);
   return {
     reply,

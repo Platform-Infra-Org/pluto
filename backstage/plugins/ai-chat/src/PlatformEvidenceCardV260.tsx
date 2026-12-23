@@ -616,9 +616,10 @@ function ActionConfirmation({
         )}
       <SourceLink
         href={
-          view.title.includes(copy('Quota', 'מכסת'))
+          // The title is in the language the card was prepared in.
+          /quota|מכסת/i.test(view.title)
             ? '/quota'
-            : view.title.includes(copy('Maintenance', 'תחזוקה'))
+            : /maintenance|תחזוקה/i.test(view.title)
             ? '/admin'
             : '/requests'
         }

@@ -395,7 +395,7 @@ describe('the chosen language', () => {
   });
 
   it('gives field reasons in the request language, else the stored one', async () => {
-    const { post, get } = await setup();
+    const { post, stored } = await setup();
     const region = async (body: object) => {
       const res = await post('/draft/edit', {
         values: { ...filled, region: 'r9' },
@@ -404,10 +404,9 @@ describe('the chosen language', () => {
       return res.body.draft.fields.find((f: any) => f.path === 'region').reason;
     };
     expect(await region({ language: 'he' })).toMatch(HEBREW);
+    expect((await stored()).language).toBe('he');
     expect(await region({})).toMatch(HEBREW);
     expect(await region({ language: 'en' })).not.toMatch(HEBREW);
-    await region({ language: 'he' });
-    const reopened = await get('/draft/choices', { field: 'network' });
-    expect(reopened.status).toBe(200);
+    expect((await stored()).language).toBe('en');
   });
 });
