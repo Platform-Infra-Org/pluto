@@ -5643,9 +5643,11 @@ __metadata:
     "@backstage/plugin-permission-common": "npm:^0.9.9"
     "@internal/plugin-platform-common": "workspace:^"
     "@types/express": "npm:^4.17.6"
+    "@types/supertest": "npm:^2.0.12"
     ajv: "npm:^8.0.1"
     express: "npm:^4.14.0"
     knex: "npm:^3.0.0"
+    supertest: "npm:^6.2.4"
   languageName: unknown
   linkType: soft
 

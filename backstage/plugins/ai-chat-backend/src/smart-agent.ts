@@ -34,7 +34,13 @@ import {
 } from './action-intelligence';
 import { draftRefAllowed } from './draft-policy';
 import { modelSafeToolData } from './agent';
-import { updateDraft, describeFields, type RequestDraft } from './draft';
+import {
+  updateDraft,
+  draftSnapshot,
+  type DraftAccess,
+  type RequestDraft,
+} from './draft';
+import { describeTemplate } from './fields/form';
 import {
   presentSelfServiceView,
   requestMetadata,
@@ -2021,6 +2027,7 @@ export async function runSmartAgentTurn({
   onModelProgress,
   operationalIO,
   quotaEnabled,
+  drafts,
 }: {
   mcp: McpClient;
   config: ModelConfig;
@@ -2032,6 +2039,8 @@ export async function runSmartAgentTurn({
   prepareAction?: (input: ActionInput) => Promise<ActionPreview>;
   operationalIO?: OperationalReadIO;
   quotaEnabled: boolean;
+  /** The user's own field access; without it drafts are unavailable. */
+  drafts?: DraftAccess;
 }): Promise<Result> {
   endpoint(config);
   if (
@@ -2092,12 +2101,21 @@ export async function runSmartAgentTurn({
   let draft = state.draft,
     draftChanged = false,
     draftUnavailable = false;
+  // ponytail: Task 9 reworks the draft tools; until then they keep their names.
+  const redraft = (
+    args: Pick<
+      Parameters<typeof updateDraft>[0],
+      'current' | 'templateRef' | 'values' | 'clearFields'
+    >,
+  ) => {
+    if (!drafts) throw Error('drafts_unavailable');
+    return bounded(() => updateDraft({ ...drafts, quotaEnabled, ...args }));
+  };
   // Check active draft access before exposing any state. Never send stale draft
   // field values after a failed authorization/read. No write or submit tool.
   if (draft) {
     try {
-      draft = await updateDraft({
-        mcp: scoped,
+      draft = await redraft({
         current: draft,
         templateRef: draft.templateRef,
       });
@@ -2107,11 +2125,9 @@ export async function runSmartAgentTurn({
     }
   }
   const draftSummary = (d: RequestDraft) => ({
+    ...draftSnapshot(d),
+    templateRef: undefined,
     templateAlias: aliasOf(mem, 'template', d.templateRef),
-    values: d.values,
-    missingFields: d.missingFields,
-    readyForReview: d.readyForReview,
-    fields: d.fields.filter(f => f.state !== 'filled').slice(0, 100),
   });
   const tools: Obj[] = [
     ...(operationalIO
@@ -2680,12 +2696,12 @@ export async function runSmartAgentTurn({
           )
             throw Error('credential_value');
           onTool(name);
-          const next = await updateDraft({
-            mcp: scoped,
+          const next = await redraft({
             current: draft,
             templateRef: ref,
             values: rec(input.values),
-            clearFields: arr(input.clearFields),
+            // updateDraft checks each name.
+            clearFields: arr(input.clearFields) as string[],
           });
           progress =
             progress ||
@@ -2706,10 +2722,12 @@ export async function runSmartAgentTurn({
             const schema = await scoped.callTool('get_template_schema', {
               templateRef: normalized.templateRef,
             });
-            const field = describeFields(schema).find(
-              f => f.path === normalized.fieldName,
-            );
-            if (!field?.supported || field.uiField !== 'DynamicSelect')
+            const field = describeTemplate(
+              String(normalized.templateRef),
+              schema,
+              {},
+            ).fields.find(f => f.path === normalized.fieldName);
+            if (field?.uiField !== 'DynamicSelect')
               throw Error('unsupported_dynamic_field');
             const supplied = rec(input.selectedValues),
               selected: Obj = {};
@@ -2987,7 +3005,7 @@ export async function runSmartAgentTurn({
   if (
     !actionPreview &&
     draft &&
-    draft.issues.length === 0 &&
+    !draft.fields.some(f => f.state === 'invalid') &&
     (draftChanged ||
       used.includes(READ_DRAFT_NAME) ||
       currentResults.some(
@@ -3007,26 +3025,18 @@ export async function runSmartAgentTurn({
           availableFields.some(
             f =>
               f.path === x.field &&
-              f.uiField === 'DynamicSelect' &&
-              (f.dependsOn ?? []).every(
-                dep =>
-                  Object.hasOwn(x.parents, dep) &&
-                  x.parents[dep] === draft!.values[dep],
+              f.kind === 'choice' &&
+              Object.entries(x.parents).every(
+                ([dep, v]) => draft!.values[dep] === v,
               ),
           ),
       );
+    // ponytail: enum fields lost their quick choices here; Task 11's mini form brings them back.
     const field = selected
       ? availableFields.find(f => f.path === selected.field)
-      : availableFields.find(
-          f =>
-            f.state === 'missing' &&
-            f.uiField !== 'DynamicSelect' &&
-            f.enum?.length,
-        );
-    if (field) {
-      const raw = selected
-        ? selected.options
-        : field.enum!.map(value => ({ value, label: String(value) }));
+      : undefined;
+    if (field && selected) {
+      const raw = selected.options;
       const options = raw
         .slice(0, 12)
         .map(rec)
