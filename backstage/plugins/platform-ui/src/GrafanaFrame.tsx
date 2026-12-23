@@ -1,4 +1,5 @@
 import type { DashboardTarget } from './grafana';
+import { usePlutoLanguage } from './language';
 
 /**
  * One resolved Grafana dashboard in an iframe.
@@ -20,6 +21,7 @@ export function GrafanaFrame({
   title: string;
   height?: number;
 }) {
+  const { t } = usePlutoLanguage();
   // Not configured: nothing here, not an empty box.
   if (!target) return null;
 
@@ -28,7 +30,7 @@ export function GrafanaFrame({
   if (!target.src) {
     return (
       <a href={target.baseUrl} target="_blank" rel="noreferrer">
-        Open Grafana
+        {t('Open Grafana')}
       </a>
     );
   }

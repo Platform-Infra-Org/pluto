@@ -5,6 +5,7 @@ import {
   Button,
   Card,
   CardBody,
+  InlineError,
   usePlatformDataRevision,
   usePlutoLanguage,
 } from '@internal/plugin-platform-ui';
@@ -28,17 +29,15 @@ const MAX_LIMIT = 2147483647;
 function limitError(
   raw: string,
   used: number | null,
-  isHebrew = false,
+  t: (english: string, vars?: Record<string, string | number>) => string,
 ): string | undefined {
   const n = Number(raw || 0);
   if (!Number.isInteger(n) || n < 0 || n > MAX_LIMIT) {
-    return isHebrew ? 'מספר שלם, 0 ומעלה' : 'whole number, 0 or more';
+    return t('whole number, 0 or more');
   }
   if (used !== null && n < Math.ceil(used)) {
     const min = Math.ceil(used);
-    return isHebrew
-      ? `מינימום ${min} · ${min} בשימוש`
-      : `min ${min} · ${min} in use`;
+    return t('min {min} · {min} in use', { min });
   }
   return undefined;
 }
@@ -49,7 +48,12 @@ const rowKey = (r: { project: string; location: string }) =>
 const syncedAgo = (at: string | null, isHebrew = false) => {
   if (!at) return '—';
   const min = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 60000));
-  return isHebrew ? `לפני ${min} דק׳` : `${min} min ago`;
+  if (isHebrew) {
+    if (min < 1) return 'הרגע';
+    if (min === 1) return 'לפני דקה';
+    return `לפני ${min} דקות`;
+  }
+  return `${min} min ago`;
 };
 
 type Note = { text: string; error?: boolean };
@@ -81,8 +85,9 @@ function Row({
   onNote: (n?: Note) => void;
   onSaved: (r: QuotaRow) => void;
 }) {
+  const { isHebrew, t } = usePlutoLanguage();
   const api = useApi(platformConfigApiRef);
-  const { t, isHebrew } = usePlutoLanguage();
+  const [saving, setSaving] = useState(false);
   const saved = note !== undefined && !note.error;
   // The button says "✓ Saved" for a moment, then goes back to "Save".
   useEffect(() => {
@@ -91,11 +96,12 @@ function Row({
     return () => clearTimeout(timer);
   }, [saved]); // eslint-disable-line react-hooks/exhaustive-deps
   const errors = Object.fromEntries(
-    KEYS.map(([k]) => [k, limitError(draft[k], row.used[k], isHebrew)]),
+    KEYS.map(([k]) => [k, limitError(draft[k], row.used[k], t)]),
   );
   const invalid = Object.values(errors).some(Boolean);
   const save = async () => {
-    if (invalid || conflict) return;
+    if (invalid || conflict || saving) return;
+    setSaving(true);
     // An empty box shows a faint 0 and means 0.
     const nums = KEYS.map(([k]) => [k, Number(draft[k] || 0)] as const);
     const limits = Object.fromEntries(nums) as QuotaRow['limits'];
@@ -109,13 +115,21 @@ function Row({
       onNote({ text: t('Saved') });
     } catch (e) {
       onNote({ text: String((e as Error).message ?? e), error: true });
+    } finally {
+      setSaving(false);
     }
   };
   return (
     <tr>
-      <td>{row.project}</td>
       <td>
-        {row.label ?? row.location}
+        <bdi dir="ltr" translate="no">
+          {row.project}
+        </bdi>
+      </td>
+      <td>
+        <bdi dir="auto" translate="no">
+          {row.label ?? row.location}
+        </bdi>
         {row.stale && (
           <>
             {' '}
@@ -126,14 +140,22 @@ function Row({
       {KEYS.map(([k, name]) => {
         const err = errors[k];
         const errId = `quota-${rowKey(row)}-${k}-err`;
+        const locLabel = row.label ?? row.location;
         return (
           <td key={k}>
             <input
               className="sc-input"
+              dir="ltr"
               type="number"
               min={0}
               step={1}
-              aria-label={`${name} limit`}
+              disabled={saving}
+              aria-label={isHebrew ? `מכסת ${t(name)}` : `${name} limit`}
+              title={
+                isHebrew
+                  ? `מכסת ${t(name)} עבור ${row.project} (${locLabel})`
+                  : `${name} limit for ${row.project} (${locLabel})`
+              }
               aria-invalid={err ? true : undefined}
               aria-describedby={err ? errId : undefined}
               // A 0 shows as a faint placeholder, so typing doesn't append to it.
@@ -155,7 +177,7 @@ function Row({
               </div>
             ) : (
               <div className="sc-muted sc-quota-caption">
-                {t('used')} {row.used[k] ?? '—'}
+                {`${t('used')} ${row.used[k] ?? '—'}`}
               </div>
             )}
           </td>
@@ -166,9 +188,9 @@ function Row({
         <Button
           className="sc-quota-save"
           onClick={save}
-          disabled={invalid || conflict}
+          disabled={invalid || conflict || saving}
         >
-          {saved ? `✓ ${t('Saved')}` : t('Save')}
+          {saving ? t('Working…') : t(saved ? '✓ Saved' : 'Save')}
         </Button>
         {conflict && (
           <div role="status" className="sc-field-error">
@@ -180,11 +202,7 @@ function Row({
         )}
         {/* What the server refused (e.g. usage synced since the page
             loaded); the per-input checks above catch the rest first. */}
-        {note?.error && (
-          <div role="alert" className="sc-field-error">
-            {note.text}
-          </div>
-        )}
+        {note?.error && <InlineError>{note.text}</InlineError>}
       </td>
     </tr>
   );
@@ -226,8 +244,8 @@ function allRows(
 }
 
 function Quotas() {
+  const { isHebrew, t } = usePlutoLanguage();
   const api = useApi(platformConfigApiRef);
-  const { t } = usePlutoLanguage();
   const dataRevision = usePlatformDataRevision();
   const [rows, setRows] = useState<QuotaRow[]>();
   const [projects, setProjects] = useState<string[]>([]);
@@ -288,7 +306,18 @@ function Quotas() {
         <Card>
           <CardBody>
             <Badge tone="destructive">{t('Could not load quotas')}</Badge>{' '}
-            <span className="sc-muted">{error}</span>
+            <span className="sc-muted">
+              <bdi dir="auto">{error}</bdi>
+            </span>
+          </CardBody>
+        </Card>
+      )}
+      {!rows && !error && (
+        <Card>
+          <CardBody>
+            <p className="sc-muted" role="status">
+              {t('Loading quotas…')}
+            </p>
           </CardBody>
         </Card>
       )}
@@ -349,60 +378,113 @@ function Quotas() {
                   <tr>
                     <th>{t('Project')}</th>
                     <th>{t('Location')}</th>
-                    <th>CPU (cores)</th>
-                    <th>Memory (GiB)</th>
-                    <th>Storage (GiB)</th>
+                    <th>
+                      {isHebrew ? (
+                        <>
+                          {t('CPU')} (
+                          <bdi dir="ltr" translate="no">
+                            cores
+                          </bdi>
+                          )
+                        </>
+                      ) : (
+                        'CPU (cores)'
+                      )}
+                    </th>
+                    <th>
+                      {isHebrew ? (
+                        <>
+                          {t('Memory')} (
+                          <bdi dir="ltr" translate="no">
+                            GiB
+                          </bdi>
+                          )
+                        </>
+                      ) : (
+                        'Memory (GiB)'
+                      )}
+                    </th>
+                    <th>
+                      {isHebrew ? (
+                        <>
+                          {t('Storage')} (
+                          <bdi dir="ltr" translate="no">
+                            GiB
+                          </bdi>
+                          )
+                        </>
+                      ) : (
+                        'Storage (GiB)'
+                      )}
+                    </th>
                     <th>{t('Usage synced')}</th>
                     <th />
                   </tr>
                 </thead>
                 <tbody>
-                  {shown!.map(r => (
-                    <Row
-                      key={rowKey(r)}
-                      row={r}
-                      draft={drafts[rowKey(r)]?.values ?? draftValues(r)}
-                      note={notes[rowKey(r)]}
-                      conflict={Boolean(
-                        drafts[rowKey(r)] &&
-                          !sameLimits(drafts[rowKey(r)].base, r.limits),
-                      )}
-                      onReset={() =>
-                        setDrafts(previous => {
-                          const next = { ...previous };
-                          delete next[rowKey(r)];
-                          return next;
-                        })
-                      }
-                      onDraft={d =>
-                        setDrafts(previous => ({
-                          ...previous,
-                          [rowKey(r)]: {
-                            values: d,
-                            base: previous[rowKey(r)]?.base ?? r.limits,
-                          },
-                        }))
-                      }
-                      // Functional updates: these run after an await, and a
-                      // second row's save must not clobber the first's.
-                      onNote={n =>
-                        setNotes(prev => ({ ...prev, [rowKey(r)]: n }))
-                      }
-                      onSaved={s => {
-                        setRows(prev =>
-                          prev?.map(x => (rowKey(x) === rowKey(s) ? s : x)),
-                        );
-                        setDrafts(previous => {
-                          const current = previous[rowKey(s)];
-                          if (!current || !matchesDraft(current.values, s))
-                            return previous;
-                          const next = { ...previous };
-                          delete next[rowKey(s)];
-                          return next;
-                        });
-                      }}
-                    />
-                  ))}
+                  {shown!.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="sc-muted">
+                        {t('No rows match these filters.')}
+                      </td>
+                    </tr>
+                  ) : (
+                    shown!.map(r => {
+                      const key = rowKey(r);
+                      const rowDraft = drafts[key];
+                      return (
+                        <Row
+                          key={key}
+                          row={r}
+                          draft={rowDraft?.values ?? draftValues(r)}
+                          note={notes[key]}
+                          conflict={Boolean(
+                            rowDraft && !sameLimits(rowDraft.base, r.limits),
+                          )}
+                          onReset={() =>
+                            setDrafts(prev => {
+                              const next = { ...prev };
+                              delete next[key];
+                              return next;
+                            })
+                          }
+                          onDraft={values =>
+                            setDrafts(prev => ({
+                              ...prev,
+                              [key]: {
+                                values,
+                                base: prev[key]?.base ?? r.limits,
+                              },
+                            }))
+                          }
+                          // Functional updates: these run after an await, and a
+                          // second row's save must not clobber the first's.
+                          onNote={n =>
+                            setNotes(prev => ({ ...prev, [rowKey(r)]: n }))
+                          }
+                          onSaved={savedRow => {
+                            setRows(prev =>
+                              prev?.map(x =>
+                                rowKey(x) === key ? savedRow : x,
+                              ),
+                            );
+                            setDrafts(prev => {
+                              const current = prev[key];
+                              if (
+                                !current ||
+                                !matchesDraft(current.values, savedRow)
+                              ) {
+                                return prev;
+                              }
+                              const next = { ...prev };
+                              delete next[key];
+                              return next;
+                            });
+                          }}
+                        />
+                      );
+                    })
+                  )}
                 </tbody>
               </table>
             </div>

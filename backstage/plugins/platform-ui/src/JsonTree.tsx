@@ -1,6 +1,6 @@
-import { usePlutoLanguage } from './language';
 import { useMemo, useState } from 'react';
 import { containsEmbeddedJson, parseEmbeddedJson } from './embeddedJson';
+import { formatCount, usePlutoLanguage } from './language';
 
 type Json = unknown;
 
@@ -25,6 +25,8 @@ interface NodeProps {
   last: boolean;
   /** Render strings that are themselves JSON documents as subtrees. */
   parseEmbedded: boolean;
+  isHebrew: boolean;
+  locale: string;
 }
 
 function JsonNode({
@@ -34,6 +36,8 @@ function JsonNode({
   forceOpen,
   last,
   parseEmbedded,
+  isHebrew,
+  locale,
 }: NodeProps) {
   // A string that is itself a JSON document renders as a subtree. useMemo
   // because this runs per leaf per render and a dumped payload can be large;
@@ -77,7 +81,12 @@ function JsonNode({
   // escaped where a real object arrives clean. "{ 3 items }" is honest.
   const openTok = isEmbedded ? `"${open0}` : open0;
   const closeTok = isEmbedded ? `${close0}"` : close0;
-  const summary = entries.length === 1 ? '1 item' : `${entries.length} items`;
+  const summary = formatCount(
+    entries.length,
+    isHebrew,
+    { enOne: 'item', enMany: 'items', heOne: 'פריט אחד', heMany: 'פריטים' },
+    locale,
+  );
 
   return (
     <div className={`sc-json-branch${isEmbedded ? ' sc-json-embedded' : ''}`}>
@@ -112,6 +121,8 @@ function JsonNode({
               forceOpen={forceOpen}
               last={i === entries.length - 1}
               parseEmbedded={parseEmbedded}
+              isHebrew={isHebrew}
+              locale={locale}
             />
           ))}
         </div>
@@ -132,7 +143,7 @@ function JsonNode({
  * readable. Expand-all / collapse-all remount the tree with a forced state.
  */
 export function JsonTree({ data }: { data: Json }) {
-  const { t } = usePlutoLanguage();
+  const { isHebrew, locale, t } = usePlutoLanguage();
   const [gen, setGen] = useState(0);
   const [forceOpen, setForceOpen] = useState<boolean | undefined>(undefined);
   // Default on: a param carrying a dumped payload is the case this viewer
@@ -175,7 +186,7 @@ export function JsonTree({ data }: { data: Json }) {
               setGen(g => g + 1); // remount, so nested defaults re-apply
             }}
           >
-            {parseEmbedded ? t('Show raw') : t('Parse JSON')}
+            {t(parseEmbedded ? 'Show raw' : 'Parse JSON')}
           </button>
         )}
       </div>
@@ -188,6 +199,8 @@ export function JsonTree({ data }: { data: Json }) {
           forceOpen={forceOpen}
           last
           parseEmbedded={parseEmbedded}
+          isHebrew={isHebrew}
+          locale={locale}
         />
       </div>
     </div>

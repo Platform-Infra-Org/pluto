@@ -8,6 +8,7 @@ import {
 } from '@backstage/frontend-plugin-api';
 import { SwappableComponentBlueprint } from '@backstage/plugin-app-react';
 import { isTemplateForm } from './AppLayoutContent';
+import { usePlutoLanguage } from './language';
 
 /** The tab whose href is the longest prefix of the path; tabs match by prefix. */
 export function activeTab(pathname: string, hrefs: string[]) {
@@ -50,6 +51,7 @@ export function PlatformPageLayout({
   const { pathname } = useLocation();
   const parentPath = useResolvedPath('.').pathname.replace(/\/$/, '');
   const { items: crumbs } = useBreadcrumbEntries();
+  const { isHebrew, t } = usePlutoLanguage();
   const resolvedTabs = useMemo(
     () =>
       tabs?.map(tab => ({
@@ -70,7 +72,11 @@ export function PlatformPageLayout({
   const templateForm = isTemplateForm(pathname);
   const back = templateForm ? undefined : backCrumb(crumbs, tabHrefs);
   const actions = headerActions?.filter(Boolean) ?? [];
-  const bar = Boolean(back || resolvedTabs?.length || actions.length);
+  // Template request forms replace the scaffolder tab bar with their own
+  // top action row (Back button + admin-only Template Editor button).
+  const bar =
+    !isTemplateForm(pathname) &&
+    Boolean(back || resolvedTabs?.length || actions.length);
 
   const content = (
     <>
@@ -81,13 +87,22 @@ export function PlatformPageLayout({
         <div className="sc sc-page-bar">
           {back && (
             <Link to={back.href} className="sc-page-back">
-              ‹ {back.label}
+              <span className="sc-directional-arrow" aria-hidden="true">
+                ‹
+              </span>{' '}
+              <bdi dir="auto">{t(back.label)}</bdi>
             </Link>
           )}
           {resolvedTabs?.length ? (
             <nav
               className="sc-tabs"
-              aria-label={title ? `${title} sections` : 'Sections'}
+              aria-label={
+                title
+                  ? isHebrew
+                    ? `מדורי ${t(title)}`
+                    : `${title} sections`
+                  : t('Sections')
+              }
             >
               {resolvedTabs.map(tab => (
                 <Link
@@ -96,7 +111,7 @@ export function PlatformPageLayout({
                   className={`sc-tab${tab.href === current ? ' active' : ''}`}
                   aria-current={tab.href === current ? 'page' : undefined}
                 >
-                  {tab.label}
+                  {t(tab.label)}
                 </Link>
               ))}
             </nav>

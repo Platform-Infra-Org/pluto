@@ -18,6 +18,7 @@ import {
 import LightIcon from '@material-ui/icons/WbSunny';
 import DarkIcon from '@material-ui/icons/Brightness2';
 import { SchemeRoot } from './SchemeRoot';
+import { PlutoOAuthRequestDialog } from './OAuthRequestDialog';
 import { navContent } from './CustomNav';
 import { pageLayout } from './PageLayout';
 import { AppLayoutContent } from './AppLayoutContent';
@@ -220,11 +221,20 @@ function makeTheme(mode: 'light' | 'dark', t: Tone) {
           backgroundColor: 'hsl(var(--sc-card))',
           color: 'hsl(var(--sc-fg))',
           borderBottom: '1px solid hsl(var(--sc-border))',
-          '& *': {
+          '& [class*="MuiCardHeader-title"]': {
             fontSize: 'var(--sc-type-component-size) !important',
             lineHeight: 'var(--sc-type-component-line) !important',
             fontWeight: 'var(--sc-font-weight-strong) !important',
+            color: 'hsl(var(--sc-fg))',
           },
+          '& [class*="MuiCardHeader-subheader"], & [class*="MuiCardHeader-subheader"] p':
+            {
+              fontSize: 'var(--sc-type-control-size) !important',
+              lineHeight: 'var(--sc-type-control-line) !important',
+              fontWeight: 'var(--sc-font-weight-regular) !important',
+              color: 'hsl(var(--sc-muted-fg))',
+              margin: '4px 0 0',
+            },
         },
       },
     },
@@ -318,7 +328,7 @@ function makeTheme(mode: 'light' | 'dark', t: Tone) {
             left: 0,
             transform: 'none',
             transition: 'none',
-            marginBottom: '6px',
+            marginBottom: '8px',
           },
         },
         shrink: {
@@ -532,6 +542,14 @@ const schemeRoot = AppRootElementBlueprint.make({
   params: { element: <SchemeRoot /> },
 });
 
+// Replaces Backstage's built-in `app-root-element:app/oauth-request-dialog`
+// with Pluto's Dialog-based prompt so re-authentication matches the design
+// system, RTL layout, and user-chosen color scheme/light-dark register.
+const oauthRequestDialog = AppRootElementBlueprint.make({
+  name: 'oauth-request-dialog',
+  params: { element: <PlutoOAuthRequestDialog /> },
+});
+
 // Replaces the request form's content with the maintenance page for
 // non-admins while maintenance mode is on (see MaintenanceGate.tsx).
 //
@@ -595,6 +613,7 @@ export const platformUiModule = createFrontendModule({
     lightTheme,
     darkTheme,
     schemeRoot,
+    oauthRequestDialog,
     appLayout,
     navContent,
     pageLayout,

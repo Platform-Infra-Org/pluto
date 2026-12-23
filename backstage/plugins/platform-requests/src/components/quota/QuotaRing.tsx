@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { TermWithInfo, usePlutoLanguage } from '@internal/plugin-platform-ui';
+import { usePlutoLanguage } from '@internal/plugin-platform-ui';
 
 const SIZE = 170;
 const STROKE = 16;
@@ -69,18 +69,18 @@ export function QuotaRing({
   // The number counts up with the arc; whole numbers until it lands.
   let shown = fmt(limit);
   if (known) shown = p < 1 ? fmt(Math.round(used * p)) : fmt(used);
-  const unitLabel = t(unit);
+  const labelText = t(label);
   let aria = isHebrew
-    ? `מכסה של ${fmt(limit)} ${unitLabel}, אין נתוני שימוש`
+    ? `מכסה של ${fmt(limit)} ${unit}, אין נתוני שימוש`
     : `limit ${fmt(limit)} ${unit}, usage unknown`;
   if (known) {
     aria = isHebrew
-      ? `שימוש של ${fmt(used)} מתוך ${fmt(limit)} ${unitLabel}`
+      ? `שימוש של ${fmt(used)} מתוך ${fmt(limit)} ${unit}`
       : `${fmt(used)} of ${fmt(limit)} ${unit} used`;
   }
   return (
     <figure className="sc-quota-ring">
-      <figcaption className="sc-quota-ring-label"><TermWithInfo term={label} /></figcaption>
+      <figcaption className="sc-quota-ring-label">{labelText}</figcaption>
       <div className="sc-quota-ring-dial">
         <svg
           role="img"
@@ -109,23 +109,48 @@ export function QuotaRing({
           )}
         </svg>
         <div className="sc-quota-ring-centre" aria-hidden="true">
-          <b>{shown}</b>
-          <span>{known ? `${t('of')} ${fmt(limit)} ${unitLabel}` : `${unitLabel} ${t('Limit').toLowerCase()}`}</span>
+          <b>
+            <bdi dir="ltr">{shown}</bdi>
+          </b>
+          <span>
+            {known ? (
+              <>
+                {t('of')}{' '}
+                <bdi dir="ltr" translate="no">
+                  {fmt(limit)} {unit}
+                </bdi>
+              </>
+            ) : isHebrew ? (
+              <>
+                מכסה (<bdi dir="ltr" translate="no">{unit}</bdi>)
+              </>
+            ) : (
+              `${unit} ${t('Limit').toLowerCase()}`
+            )}
+          </span>
         </div>
       </div>
       {known ? (
         <ul className="sc-quota-legend">
           <li>
             <span className="sc-quota-key sc-quota-key-used" />
-            {t('Used')} {fmt(used)} <TermWithInfo term={unit} />
+            {t('Used')}:{' '}
+            <bdi dir="ltr" translate="no">
+              {fmt(used)} {unit}
+            </bdi>
           </li>
           <li>
             <span className="sc-quota-key" />
-            {t('Available')} {fmt(Math.max(limit - used, 0))} <TermWithInfo term={unit} />
+            {t('Available')}:{' '}
+            <bdi dir="ltr" translate="no">
+              {fmt(Math.max(limit - used, 0))} {unit}
+            </bdi>
           </li>
         </ul>
       ) : (
-        <div className="sc-quota-legend sc-muted">{isHebrew ? t('Usage not synced yet') : 'usage not synced yet'}</div>
+        <div className="sc-quota-legend sc-muted">
+          {isHebrew ? t('Usage not synced yet') : 'usage not synced yet'}
+        </div>
       )}
     </figure>
   );

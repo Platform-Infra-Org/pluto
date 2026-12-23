@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   discoveryApiRef,
   fetchApiRef,
@@ -10,7 +10,7 @@ import {
   FormFieldBlueprint,
 } from '@backstage/plugin-scaffolder-react/alpha';
 import { DynamicSelect } from './DynamicSelect';
-import { InfoTooltip } from './components';
+import { InfoTooltip, InlineError } from './components';
 import { ENGLISH_INFO_TERMS, usePlutoLanguage } from './language';
 import { secretFormField } from './SecretField';
 import { pickPath, walkTree } from './coordinateTree';
@@ -65,10 +65,29 @@ interface UiOptions {
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function DynamicSelectFieldComponent(props: any) {
-  const { formData, onChange, uiSchema, schema, registry, idSchema } = props;
+  const {
+    formData,
+    onChange,
+    uiSchema,
+    schema,
+    registry,
+    idSchema,
+    required,
+    disabled,
+    readonly,
+    rawErrors,
+  } = props;
   const { isHebrew, t } = usePlutoLanguage();
   const title = typeof schema?.title === 'string' ? schema.title : '';
-  const translatedTitle = title && t(title);
+  const opts = (uiSchema?.['ui:options'] ?? {}) as UiOptions;
+  // Option A: translate built-in Pluto quota fields while leaving English
+  // catalog-authored template fields (like a lone Region among Space/Network)
+  // in their authored language.
+  const isPlutoLocalizedField = Boolean(
+    opts.pluginPath?.startsWith('config/quotas/'),
+  );
+  const translatedTitle =
+    title && isPlutoLocalizedField ? t(title) : title;
   // RJSF v5 moved the canonical formContext onto `registry`: FieldProps declares
   // `formContext?` (optional, and undefined under Backstage's Stepper) while
   // RegistryProps declares `formContext` outright, which is what RJSF's own
@@ -77,7 +96,6 @@ export function DynamicSelectFieldComponent(props: any) {
   // '' and every dependent level reported "Pick <parent> first" while the
   // parent plainly had a value.
   const formContext = props.formContext ?? registry?.formContext;
-  const opts = (uiSchema?.['ui:options'] ?? {}) as UiOptions;
   const fetchApi = useApi(fetchApiRef);
   const discovery = useApi(discoveryApiRef);
 
@@ -202,9 +220,18 @@ export function DynamicSelectFieldComponent(props: any) {
   // fights the clearing effect above: a value it sets is by definition in the
   // list, so nothing clears it back. Once set, formData is non-empty and this
   // cannot fire again for the same level.
+  // Tracks whether the user explicitly cleared an optional select so autoSelect
+  // doesn't immediately re-fill it until ancestors change.
+  const userClearedRef = useRef(false);
+  const ancestorSig = ancestors.join('\0');
+  useEffect(() => {
+    userClearedRef.current = false;
+  }, [ancestorSig]);
+
   const autoSelect = useCallback(
     (values: string[] | undefined) => {
       if (
+        userClearedRef.current ||
         !values?.length ||
         (!autoSelectFirst && values.length !== 1) ||
         formData
@@ -221,65 +248,73 @@ export function DynamicSelectFieldComponent(props: any) {
     autoSelect(levelValues);
   }, [levelValues, opts.treePath, blockedBy, treeLoaded, autoSelect]);
 
-  if (err) {
-    return <div style={{ color: 'hsl(var(--sc-destructive))' }}>{err}</div>;
-  }
+  const id = idSchema?.$id as string | undefined;
+  const hasRawErrors = Array.isArray(rawErrors) && rawErrors.length > 0;
+  const descId = schema?.description && id ? `${id}-description` : undefined;
+  const errId = err
+    ? id
+      ? `${id}-error`
+      : undefined
+    : hasRawErrors && id
+      ? `${id}__error`
+      : undefined;
+  const describedBy = [descId, errId].filter(Boolean).join(' ') || undefined;
+
   return (
     <div className="sc">
       {title && (
-        <div className="sc-term">
-          <label className="sc-label" htmlFor={idSchema?.$id}>
-            {translatedTitle}
+        <div className="sc-term sc-label-row">
+          <label className="sc-label" htmlFor={id}>
+            <bdi dir="auto">{translatedTitle}</bdi>
+            {required && (
+              <span className="sc-required" aria-hidden="true">
+                *
+              </span>
+            )}
           </label>
-          {isHebrew && ENGLISH_INFO_TERMS.has(title) && (
+          {isHebrew && isPlutoLocalizedField && ENGLISH_INFO_TERMS.has(title) && (
             <InfoTooltip term={title} />
           )}
         </div>
       )}
-      {url ? (
+      {err ? (
+        <InlineError id={errId}>{err}</InlineError>
+      ) : url ? (
         <DynamicSelect
           url={url}
-          inputId={idSchema?.$id}
-          // In cascade mode this level's options are always resolved here
-          // (never undefined, even while blocked or empty) so the child never
-          // starts its own fetch against the shared tree URL.
+          inputId={id}
           options={opts.treePath ? options ?? [] : options}
+          loading={Boolean(opts.treePath) && !treeLoaded && !blockedBy}
           intervalMs={opts.treePath ? undefined : opts.intervalMs}
           value={(formData as string) ?? ''}
-          onChange={v => onChange(v)}
-          disabled={Boolean(opts.treePath) && !options}
-          // The flat path fetches inside the component, so the only way this
-          // field learns what came back is the callback DynamicSelect already
-          // exposes for exactly this — "keep a form's default valid".
+          onChange={v => {
+            userClearedRef.current = v === '';
+            onChange(v || undefined);
+          }}
+          required={Boolean(required)}
+          invalid={hasRawErrors}
+          describedBy={describedBy}
+          disabled={
+            Boolean(disabled || readonly) ||
+            (Boolean(opts.treePath) && !options)
+          }
           onOptions={
             opts.treePath ? undefined : o => autoSelect(o.map(c => c.value))
           }
           placeholder={
             blockedBy
-              ? `Pick ${blockedBy} first`
+              ? t('Pick {parent} first', { parent: blockedBy })
               : opts.placeholder ?? (translatedTitle || t('Select…'))
           }
           fetcher={(u, signal) => fetchApi.fetch(u, { signal })}
         />
       ) : (
-        // Not a <select>: this is the "resolving the proxy URL" placeholder,
-        // shown for an instant before the real (possibly disabled) combobox
-        // below replaces it. Sharing role=combobox with that real one would
-        // let a role query match this stale placeholder instead.
         <div className="sc-select" aria-disabled="true">
           {t('Loading…')}
         </div>
       )}
       {schema?.description && (
-        <div
-          dir="auto"
-          className="sc-muted"
-          style={{
-            fontSize: 'var(--sc-type-support-size)',
-            lineHeight: 'var(--sc-type-support-line)',
-            marginTop: 'var(--sc-space-1)',
-          }}
-        >
+        <div id={descId} className="sc-field-hint" dir="auto">
           {schema.description}
         </div>
       )}

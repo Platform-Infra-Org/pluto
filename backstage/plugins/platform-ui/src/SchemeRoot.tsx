@@ -897,8 +897,8 @@ export function SchemePicker({
           aria-label={translateLabel('Potion inventory')}
         >
           <p className="sc-picker-current">
-            {translateLabel('Active theme')}{' '}
-            <bdi dir="auto" translate="no">
+            {translateLabel('Active theme')}:{' '}
+            <bdi dir="ltr" translate="no">
               {equipped.label}
             </bdi>
           </p>

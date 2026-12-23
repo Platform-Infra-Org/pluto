@@ -40,7 +40,11 @@ export function ResourceDataTab() {
           description={t('The full description of this resource.')}
         />
         <CardBody>
-          {error && <div className="sc-muted">{error}</div>}
+          {error && (
+            <div className="sc-muted" dir="auto">
+              {error}
+            </div>
+          )}
           {!data && !error && <div className="sc-muted">{t('Loading…')}</div>}
           {data && empty && (
             <div className="sc-muted">{t('No resource data available.')}</div>

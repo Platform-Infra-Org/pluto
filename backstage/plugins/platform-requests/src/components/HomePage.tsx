@@ -13,6 +13,8 @@ import { Request, isTerminal } from '@internal/plugin-platform-common';
 import {
   Page,
   Card,
+  CardHeader,
+  CardBody,
   PlutoMark,
   PixelStar,
   usePlutoLanguage,
@@ -125,88 +127,95 @@ function PlatformProjects({
   const { isHebrew, t } = usePlutoLanguage();
   const projects = user?.projects;
   return (
-    <section
-      className="sc-home-projects"
-      aria-label={isHebrew ? 'פרויקטי פלטפורמה' : 'Platform projects'}
-    >
-      <div aria-live="polite">
-        {!user && <p>{t('Loading your platform projects…')}</p>}
-        {user && !projects && (
-          <p>
-            {t(
-              'Couldn’t load your platform projects. Refresh the page to try again.',
+    <Card className="sc-home-project-card">
+      <CardHeader title={t('My Project')} />
+      <CardBody>
+        <div className="sc-home-projects">
+          <div aria-live="polite">
+            {!user && <p>{t('Loading your platform projects…')}</p>}
+            {user && !projects && (
+              <p>
+                {t(
+                  'Couldn’t load your platform projects. Refresh the page to try again.',
+                )}
+              </p>
             )}
-          </p>
-        )}
-        {projects?.length === 0 && (
-          <h2>{t('Not part of a platform project yet')}</h2>
-        )}
-        {!!projects?.length && (
-          <ul className="sc-home-project-list">
-            {projects.map(project => (
-              <li key={project.ref}>
-                <bdi dir="auto" translate="no">
-                  {project.name}
-                </bdi>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      {projects && (
-        <details className="sc-project-membership">
-          <summary>{t('How project membership works')}</summary>
-          <div
-            className="sc-project-membership-copy"
-            lang={isHebrew ? 'he' : 'en'}
-            dir={isHebrew ? 'rtl' : 'ltr'}
-          >
-            {isHebrew ? (
-              <>
-                <p>
-                  <strong>אילו פרויקטים מופיעים כאן?</strong> ב־
-                  <bdi dir="ltr" translate="no">
-                    Pluto
-                  </bdi>{' '}
-                  מוצגים הפרויקטים שבהם קיימת חברות בקבוצת ה־
-                  <bdi dir="ltr" translate="no">
-                    Active Directory
-                  </bdi>{' '}
-                  שלהם.
-                </p>
-                <p>
-                  <strong>מה החברות מאפשרת?</strong> החברות בקבוצות עוזרת לקבוע
-                  לאילו משאבים ובקשות בפרויקט ניתן לגשת.
-                </p>
-              </>
-            ) : (
-              <>
-                <p>
-                  <strong>Which projects appear here?</strong> Pluto lists the
-                  projects whose Active Directory project group you are a member
-                  of.
-                </p>
-                <p>
-                  <strong>What does membership provide?</strong> Group
-                  membership helps determine which project resources and
-                  requests you can access.
-                </p>
-              </>
+            {projects?.length === 0 && (
+              <h3>{t('Not part of a platform project yet')}</h3>
+            )}
+            {!!projects?.length && (
+              <ul className="sc-home-project-list">
+                {projects.map(project => (
+                  <li key={project.ref}>
+                    <bdi dir="auto" translate="no">
+                      {project.name}
+                    </bdi>
+                  </li>
+                ))}
+              </ul>
             )}
           </div>
-        </details>
-      )}
-      {projects?.length === 0 && (
-        <div className="sc-home-project-actions">
-          <Link to={createUrl} className="sc-btn sc-btn-outline">
-            {t('Create a project')}
-          </Link>
-          <Link to={joinUrl} className="sc-btn sc-btn-outline">
-            {t('Join an existing project')}
-          </Link>
+          {projects && (
+            <details className="sc-project-membership">
+              <summary>{t('How project membership works')}</summary>
+              <div
+                className="sc-project-membership-copy"
+                lang={isHebrew ? 'he' : 'en'}
+                dir={isHebrew ? 'rtl' : 'ltr'}
+              >
+                {isHebrew ? (
+                  <>
+                    <p>
+                      <strong>אילו פרויקטים מופיעים כאן?</strong> ב־
+                      <bdi dir="ltr" translate="no">
+                        Pluto
+                      </bdi>{' '}
+                      מוצגים הפרויקטים שבהם קיימת חברות בקבוצת ה־
+                      <bdi dir="ltr" translate="no">
+                        Active Directory
+                      </bdi>{' '}
+                      שלהם.
+                    </p>
+                    <p>
+                      <strong>מה החברות מאפשרת?</strong> החברות בקבוצות עוזרת
+                      לקבוע לאילו משאבים ובקשות בפרויקט ניתן לגשת.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p>
+                      <strong>Which projects appear here?</strong> Pluto lists
+                      the projects whose Active Directory project group you are
+                      a member of.
+                    </p>
+                    <p>
+                      <strong>What does membership provide?</strong> Group
+                      membership helps determine which project resources and
+                      requests you can access.
+                    </p>
+                  </>
+                )}
+              </div>
+            </details>
+          )}
+          {projects?.length === 0 && (
+            <div className="sc-home-project-actions">
+              <Link to={createUrl} className="sc-btn sc-btn-outline">
+                {t('Create a project')}
+              </Link>
+              <Link to={joinUrl} className="sc-btn sc-btn-outline">
+                {t('Join an existing project')}
+              </Link>
+            </div>
+          )}
+          {!!projects?.length && (
+            <Link to="/resources" className="sc-link">
+              {t('Your resources')}
+            </Link>
+          )}
         </div>
-      )}
-    </section>
+      </CardBody>
+    </Card>
   );
 }
 
@@ -322,16 +331,25 @@ function HomeRequestList({
               className="sc-link"
               title={request.resourceName}
             >
-              {titleOf(request.resourceName, titles)}{' '}
-              <span className="sc-muted">#{request.id}</span>
+              <bdi dir="auto" translate="no">
+                {titleOf(request.resourceName, titles)}
+              </bdi>{' '}
+              <span className="sc-muted">
+                <bdi dir="ltr" translate="no">
+                  #{request.id}
+                </bdi>
+              </span>
             </Link>
             <div className="sc-home-request-meta sc-muted">
-              {templateTitles.get(request.resourceType) ?? request.resourceType}
+              <bdi dir="auto" translate="no">
+                {templateTitles.get(request.resourceType) ??
+                  request.resourceType}
+              </bdi>
               {requesterNames && (
                 <>
                   {' '}
                   ·{' '}
-                  <bdi>
+                  <bdi dir="auto">
                     {requesterNames.get(request.requester) ?? request.requester}
                   </bdi>
                 </>
@@ -486,15 +504,6 @@ function PendingApprovals({
   );
 }
 
-/** Optional decorative mark at its configured position in the home grid. */
-function PlutoBlock() {
-  return (
-    <div className="sc-pluto-block">
-      <PlutoMark decorative />
-    </div>
-  );
-}
-
 export function HomePage() {
   const { isHebrew, t } = usePlutoLanguage();
   const config = useApi(configApiRef);
@@ -535,29 +544,6 @@ export function HomePage() {
             ? t('Track your requests and review the ones that need your input.')
             : subtitle}
         </p>
-        <ol
-          className="sc-home-request-steps"
-          aria-label={t('How to create a request')}
-        >
-          <li>
-            <span className="sc-home-request-step-number" aria-hidden="true">
-              1
-            </span>
-            <span>{t('Choose a category and resource')}</span>
-          </li>
-          <li>
-            <span className="sc-home-request-step-number" aria-hidden="true">
-              2
-            </span>
-            <span>{t('Choose Create or Delete')}</span>
-          </li>
-          <li>
-            <span className="sc-home-request-step-number" aria-hidden="true">
-              3
-            </span>
-            <span>{t('Submit and track it in Requests')}</span>
-          </li>
-        </ol>
       </div>
       <div className="sc-home-request-actions">
         <Link
@@ -573,6 +559,17 @@ export function HomePage() {
         >
           {t('View your requests')}
         </Link>
+      </div>
+      <details className="sc-home-request-guide">
+        <summary>{t('How to create a request')}</summary>
+        <ol className="sc-home-request-steps">
+          <li>{t('Choose a category and resource')}</li>
+          <li>{t('Choose Create or Delete')}</li>
+          <li>{t('Submit and track it in Requests')}</li>
+        </ol>
+      </details>
+      <div className="sc-home-planet" aria-hidden="true">
+        <PlutoMark decorative />
       </div>
     </>
   );
@@ -595,6 +592,15 @@ export function HomePage() {
           </h1>
           <TourButton />
         </div>
+      </header>
+      <div className="sc-home-overview">
+        <section
+          className="sc-home-request-entry"
+          aria-labelledby="home-requests-title"
+          aria-describedby="home-requests-description"
+        >
+          {requestEntry}
+        </section>
         <PlatformProjects
           user={user}
           joinUrl={prefillMemberUrl(
@@ -605,14 +611,7 @@ export function HomePage() {
           )}
           createUrl={createProjectUrl}
         />
-      </header>
-      <section
-        className="sc-home-request-entry"
-        aria-labelledby="home-requests-title"
-        aria-describedby="home-requests-description"
-      >
-        {requestEntry}
-      </section>
+      </div>
       <div className="sc-home-grid">
         {sections.map(s => {
           switch (s) {
@@ -644,7 +643,8 @@ export function HomePage() {
             case 'favouriteTemplates':
               return null;
             case 'pluto':
-              return <PlutoBlock key={s} />;
+              // Older configurations place the mark in the lower grid.
+              return null;
             default:
               return null;
           }

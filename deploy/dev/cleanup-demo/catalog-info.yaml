@@ -93,6 +93,9 @@ kind: Template
 metadata:
   name: cleanup-demo-postgres
   title: Cleanup demo — failed Postgres request
+  description: >
+    Simulates a failed provisioning request so operators can test the cleanup
+    approval and deletion flow.
   annotations:
     platform.io/resource-type: cleanup-demo-postgres
 spec:
@@ -103,6 +106,8 @@ spec:
       properties:
         owner:
           type: string
+          title: Owner
+          description: Owning group ref for the simulated cleanup request
           default: group:default/payments
   steps:
     - id: submit

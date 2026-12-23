@@ -22,9 +22,10 @@ export const changeQuotaUrl = (project: string, location: string) =>
 
 export const syncedAgo = (iso: string, now = Date.now(), locale = 'en-US') => {
   const min = Math.floor((now - new Date(iso).getTime()) / 60_000);
-  if (locale === 'he-IL') {
-    const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
-    return `סנכרון ${relative.format(-Math.max(0, min), 'minute')}`;
+  if (locale.startsWith('he')) {
+    if (min < 1) return 'סונכרן הרגע';
+    if (min === 1) return 'סונכרן לפני דקה';
+    return `סונכרן לפני ${min} דקות`;
   }
   return min < 1 ? 'synced just now' : `synced ${min} min ago`;
 };

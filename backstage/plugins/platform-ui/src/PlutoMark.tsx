@@ -44,7 +44,7 @@ export function PlutoIcon({ className }: { className?: string }) {
  * photograph keeps colours of its own, which it must. No colour literals
  * here — see `.sc-pluto*` in `styles.ts`.
  *
- * Shared by the maintenance page and the home page's decorative block, so the
+ * Shared by the maintenance page and the Home request panel, so the
  * planet is defined once. `decorative` drops it out of the accessibility tree
  * entirely: on the home page it says nothing a screen reader needs, while on
  * the maintenance page it is the illustration for the message beside it.

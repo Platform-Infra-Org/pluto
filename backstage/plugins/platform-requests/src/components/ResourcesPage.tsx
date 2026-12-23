@@ -259,7 +259,7 @@ export function OwnedResources({
             value={filter.created}
             onChange={e => set({ created: e.target.value })}
           >
-            <option value="">{t('All')}</option>
+            <option value="">{t('Any time')}</option>
             {CREATED_RANGES.map(([v, label]) => (
               <option key={v} value={v}>
                 {t(label)}
@@ -305,7 +305,7 @@ export function OwnedResources({
                     </bdi>
                   </span>
                 </h3>
-                {r.description && <p>{r.description}</p>}
+                {r.description && <p dir="auto">{r.description}</p>}
                 <div className="sc-resource-foot">
                   <dl>
                     <dt>{t('Owner')}</dt>
@@ -346,7 +346,9 @@ export function OwnedResources({
             disabled={page === 0}
             onClick={() => setPage(p => p - 1)}
           >
-            ‹
+            <span className="sc-directional-arrow" aria-hidden="true">
+              ‹
+            </span>
           </button>
           <span role="status" dir="ltr">
             {`${(page * PAGE_SIZE + 1).toLocaleString(locale)}–${Math.min(
@@ -363,7 +365,9 @@ export function OwnedResources({
             disabled={page >= pages - 1}
             onClick={() => setPage(p => p + 1)}
           >
-            ›
+            <span className="sc-directional-arrow" aria-hidden="true">
+              ›
+            </span>
           </button>
         </nav>
       )}

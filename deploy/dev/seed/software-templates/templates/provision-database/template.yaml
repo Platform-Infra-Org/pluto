@@ -34,6 +34,7 @@ spec:
           type: string
           title: Name
           description: Name of the database to provision
+          ui:placeholder: e.g. orders-db
         engine:
           type: string
           title: Engine

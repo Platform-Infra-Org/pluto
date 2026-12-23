@@ -3,8 +3,10 @@ import { Link, SidebarPage } from '@backstage/core-components';
 import ArrowBackIcon from '@material-ui/icons/ArrowBack';
 import { useApiHolder } from '@backstage/core-plugin-api';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
+import EditOutlinedIcon from '@material-ui/icons/EditOutlined';
 import { Navigate, useLocation } from 'react-router-dom';
 import { MaintenanceGate } from './MaintenanceGate';
+import { useIsAdmin } from './useIsAdmin';
 import { usePlutoLanguage } from './language';
 
 const LAST_NON_FORM_PATH_KEY = 'pluto:last-non-template-form-path';
@@ -70,6 +72,7 @@ function TemplateFormTitle({ pathname }: { pathname: string }) {
 
 function TemplateFormReturnLink() {
   const location = useLocation();
+  const isAdmin = useIsAdmin();
   const { t } = usePlutoLanguage();
   const selectedTemplate = isTemplateForm(location.pathname);
 
@@ -98,14 +101,25 @@ function TemplateFormReturnLink() {
   const label = t('Back to previous page');
 
   return (
-    <div className="sc-template-return-wrap">
-      <Link
-        to={returnPath}
-        className="sc-btn sc-btn-outline sc-template-return"
-      >
-        <ArrowBackIcon aria-hidden="true" fontSize="small" />
-        <span>{label}</span>
-      </Link>
+    <div className="sc sc-template-return-wrap">
+      <div className="sc-template-return-actions">
+        <Link
+          to={returnPath}
+          className="sc-btn sc-btn-outline sc-template-return"
+        >
+          <ArrowBackIcon aria-hidden="true" fontSize="small" />
+          <span>{label}</span>
+        </Link>
+        {isAdmin === true && (
+          <Link
+            to="/create/edit"
+            className="sc-btn sc-btn-outline sc-template-editor-btn"
+          >
+            <EditOutlinedIcon aria-hidden="true" fontSize="small" />
+            <span>{t('Template Editor')}</span>
+          </Link>
+        )}
+      </div>
       <TemplateFormTitle pathname={location.pathname} />
     </div>
   );

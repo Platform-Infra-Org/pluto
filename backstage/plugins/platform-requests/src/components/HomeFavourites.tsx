@@ -87,7 +87,11 @@ export function FavouriteTemplates({ max }: { max: number }) {
               to={`/create/templates/${f.namespace}/${f.name}`}
               className="sc-action"
             >
-              <span className="sc-action-l">{f.title}</span>
+              <span className="sc-action-l">
+                <bdi dir="auto" translate="no">
+                  {f.title}
+                </bdi>
+              </span>
             </Link>
           </li>
         ))}
