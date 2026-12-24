@@ -13,6 +13,7 @@ import {
 import { BRANDING_IMAGES } from './branding';
 import { authModule } from './modules/auth';
 import { catalogTranslationsModule } from './modules/catalogTranslations';
+import { scaffolderFormModule } from './modules/scaffolderFormModule';
 import { scaffolderTranslationsModule } from './modules/scaffolderTranslations';
 import {
   settingsPageModule,
@@ -39,6 +40,8 @@ export default createApp({
     platformRelationsCardModule,
     // Override scaffolder page heading to "New Request".
     scaffolderTranslationsModule,
+    // Pluto RJSF templates (collapsible array cards, 2-col object grid) and structured Review view.
+    scaffolderFormModule,
     settingsTranslationsModule,
     settingsPageModule,
     authModule,
