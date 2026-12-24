@@ -44,8 +44,12 @@ describe('navItemVisible', () => {
 describe('grafana-backed routes', () => {
   it('offers /dashboard only when grafana is configured', () => {
     for (const isAdmin of [true, false, undefined]) {
-      expect(navItemVisible('/dashboard', isAdmin, true)).toBe(true);
-      expect(navItemVisible('/dashboard', isAdmin, false)).toBe(false);
+      expect(navItemVisible('/dashboard', isAdmin, { grafana: true })).toBe(
+        true,
+      );
+      expect(navItemVisible('/dashboard', isAdmin, { grafana: false })).toBe(
+        false,
+      );
     }
   });
 
@@ -56,51 +60,79 @@ describe('grafana-backed routes', () => {
   });
 
   it('leaves ordinary routes alone regardless of grafana', () => {
-    expect(navItemVisible('/catalog', false, false)).toBe(true);
-    expect(navItemVisible('/requests', false, false)).toBe(true);
+    expect(navItemVisible('/catalog', false, { grafana: false })).toBe(true);
+    expect(navItemVisible('/requests', false, { grafana: false })).toBe(true);
   });
 });
 
 describe('admin overrides', () => {
   it('returns a default-hidden route to everyone, or to admins only', () => {
     expect(
-      navItemVisible('/api-docs', false, false, { '/api-docs': 'all' }),
+      navItemVisible(
+        '/api-docs',
+        false,
+        { grafana: false },
+        { '/api-docs': 'all' },
+      ),
     ).toBe(true);
     const admins = { '/catalog-import': 'admins' } as const;
-    expect(navItemVisible('/catalog-import', false, false, admins)).toBe(false);
-    expect(navItemVisible('/catalog-import', undefined, false, admins)).toBe(
-      false,
-    );
-    expect(navItemVisible('/catalog-import', true, false, admins)).toBe(true);
+    expect(
+      navItemVisible('/catalog-import', false, { grafana: false }, admins),
+    ).toBe(false);
+    expect(
+      navItemVisible('/catalog-import', undefined, { grafana: false }, admins),
+    ).toBe(false);
+    expect(
+      navItemVisible('/catalog-import', true, { grafana: false }, admins),
+    ).toBe(true);
   });
 
   it('hides an ordinary route from everyone, admins included', () => {
     const o = { '/catalog': 'nobody' } as const;
-    expect(navItemVisible('/catalog', true, false, o)).toBe(false);
-    expect(navItemVisible('/catalog', false, false, o)).toBe(false);
+    expect(navItemVisible('/catalog', true, { grafana: false }, o)).toBe(false);
+    expect(navItemVisible('/catalog', false, { grafana: false }, o)).toBe(
+      false,
+    );
   });
 
   it('never lets an override touch the Admin tab', () => {
     expect(navAudience('/admin', { '/admin': 'nobody' })).toBe('admins');
-    expect(navItemVisible('/admin', false, false, { '/admin': 'all' })).toBe(
-      false,
-    );
-    expect(navItemVisible('/admin', true, false, { '/admin': 'nobody' })).toBe(
-      true,
-    );
+    expect(
+      navItemVisible('/admin', false, { grafana: false }, { '/admin': 'all' }),
+    ).toBe(false);
+    expect(
+      navItemVisible(
+        '/admin',
+        true,
+        { grafana: false },
+        { '/admin': 'nobody' },
+      ),
+    ).toBe(true);
   });
 
   it('keeps the Grafana tab hidden without Grafana, whatever the override', () => {
     expect(
-      navItemVisible('/dashboard', true, false, { '/dashboard': 'all' }),
+      navItemVisible(
+        '/dashboard',
+        true,
+        { grafana: false },
+        { '/dashboard': 'all' },
+      ),
     ).toBe(false);
   });
 
   it('falls back to the defaults for routes it does not name', () => {
     expect(
-      navItemVisible('/create', true, false, { '/catalog': 'admins' }),
+      navItemVisible(
+        '/create',
+        true,
+        { grafana: false },
+        { '/catalog': 'admins' },
+      ),
     ).toBe(false);
-    expect(navItemVisible('/requests', false, false, {})).toBe(true);
+    expect(navItemVisible('/requests', false, { grafana: false }, {})).toBe(
+      true,
+    );
   });
 });
 
@@ -131,5 +163,15 @@ describe('orderNavItems', () => {
 
   it('keeps Admin last even when the saved order puts it first', () => {
     expect(hrefs(['/admin', '/catalog'])[4]).toBe('/admin');
+  });
+});
+
+describe('quota routes', () => {
+  it('hides Quota unless quotas are enabled', () => {
+    expect(navItemVisible('/quota', true, {})).toBe(false);
+    expect(navItemVisible('/quota', true)).toBe(false);
+    expect(navItemVisible('/quota', true, { quota: true })).toBe(true);
+    expect(navItemVisible('/quota', true, {}, { '/quota': 'all' })).toBe(false);
+    expect(navItemVisible('/dashboard', true, { grafana: false })).toBe(false);
   });
 });

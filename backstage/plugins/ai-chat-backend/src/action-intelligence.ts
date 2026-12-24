@@ -2,6 +2,7 @@
  * user/session-bound challenge and fresh authorization through Pluto. */
 import { randomUUID, createHash } from 'node:crypto';
 import type { Knex } from 'knex';
+import type { Language } from './fields/types';
 type Obj = Record<string, unknown>;
 export type ActionKind =
   | 'approve'
@@ -53,6 +54,8 @@ export type ActionResult = {
 };
 export type ActionIO = {
   principal: string;
+  /** For the card and result text. */
+  language?: Language;
   sessionId: string;
   groups: string[];
   isAdmin: () => Promise<boolean>;
@@ -77,21 +80,27 @@ const fingerprint = (x: unknown) =>
   createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const integer = (v: unknown) =>
   typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 && v <= 2147483647;
-const names: Record<ActionKind, string> = {
-  approve: 'אישור בקשה',
-  reject: 'דחיית בקשה',
-  retry: 'Retry לבקשה',
-  approve_gate: 'אישור שלב Workflow',
-  complete_gate_inputs: 'מילוי ושחרור שלב Workflow',
-  set_cpu: 'שינוי מכסת CPU',
-  set_memory: 'שינוי מכסת זיכרון',
-  set_storage: 'שינוי מכסת אחסון',
-  maintenance_on: 'הפעלת תחזוקה',
-  maintenance_off: 'כיבוי תחזוקה',
-  bulk_approve: 'אישור בקשות מרוכז',
-  bulk_reject: 'דחיית בקשות מרוכזת',
-  bulk_retry: 'Retry מרוכז',
+const names: Record<ActionKind, [en: string, he: string]> = {
+  approve: ['Approve request', 'אישור בקשה'],
+  reject: ['Reject request', 'דחיית בקשה'],
+  retry: ['Retry request', 'Retry לבקשה'],
+  approve_gate: ['Approve workflow step', 'אישור שלב Workflow'],
+  complete_gate_inputs: [
+    'Fill in and release workflow step',
+    'מילוי ושחרור שלב Workflow',
+  ],
+  set_cpu: ['Change CPU quota', 'שינוי מכסת CPU'],
+  set_memory: ['Change memory quota', 'שינוי מכסת זיכרון'],
+  set_storage: ['Change storage quota', 'שינוי מכסת אחסון'],
+  maintenance_on: ['Turn maintenance on', 'הפעלת תחזוקה'],
+  maintenance_off: ['Turn maintenance off', 'כיבוי תחזוקה'],
+  bulk_approve: ['Bulk approve requests', 'אישור בקשות מרוכז'],
+  bulk_reject: ['Bulk reject requests', 'דחיית בקשות מרוכזת'],
+  bulk_retry: ['Bulk retry', 'Retry מרוכז'],
 };
+/** `[en, he]` in the caller's language; English when it has none. */
+const say = (io: { language?: Language }, en: string, he: string) =>
+  io.language === 'he' ? he : en;
 export const ACTION_KINDS = Object.keys(names) as ActionKind[];
 const allUsers = new Set<ActionKind>([
   'retry',
@@ -345,8 +354,11 @@ async function build(io: ActionIO, input: ActionInput): Promise<Prepared> {
         );
       } else if (k === 'retry' || k === 'bulk_retry') {
         if (!admin)
-          warning =
-            'לפי קוד Pluto הנוכחי, Retry מורשה לאדמינים בלבד. אם ההרשאה לא שונתה ב־Pluto, הביצוע יידחה; העוזר אינו עוקף הרשאות.';
+          warning = say(
+            io,
+            'In the current Pluto code only admins may retry. Unless that was changed in Pluto the run will be refused; the assistant does not bypass permissions.',
+            'לפי קוד Pluto הנוכחי, Retry מורשה לאדמינים בלבד. אם ההרשאה לא שונתה ב־Pluto, הביצוע יידחה; העוזר אינו עוקף הרשאות.',
+          );
         if (
           r.state !== 'FAILED' ||
           typeof r.workflowName !== 'string' ||
@@ -408,12 +420,18 @@ async function build(io: ActionIO, input: ActionInput): Promise<Prepared> {
         if (k === 'approve_gate' && fields.some(f => f.required))
           fail('gate_requires_inputs');
         details.push(
-          'שלב: ' + safe(node.name),
-          'קבוצת אישור: ' +
-            safe((node.approverGroup ?? r.ownerGroup) || 'אדמין בלבד'),
+          say(io, 'Step: ', 'שלב: ') + safe(node.name),
+          say(io, 'Approver group: ', 'קבוצת אישור: ') +
+            safe(
+              (node.approverGroup ?? r.ownerGroup) ||
+                say(io, 'admins only', 'אדמין בלבד'),
+            ),
         );
-        warning =
-          'שליחת הערכים משחררת את השלב ב־Workflow; Pluto מאמת את השלב החי, ההרשאה והשדות בעת הביצוע.';
+        warning = say(
+          io,
+          'Sending the values releases the workflow step; Pluto checks the live step, your permission and the fields when it runs.',
+          'שליחת הערכים משחררת את השלב ב־Workflow; Pluto מאמת את השלב החי, ההרשאה והשדות בעת הביצוע.',
+        );
         operations.push(
           op(
             'platform-requests',
@@ -433,7 +451,7 @@ async function build(io: ActionIO, input: ActionInput): Promise<Prepared> {
         );
       }
     }
-    if (input.note) details.push('הערה: ' + input.note);
+    if (input.note) details.push(say(io, 'Note: ', 'הערה: ') + input.note);
   } else if (quotaAction(k)) {
     const project = input.project!,
       raw = rec(
@@ -475,8 +493,8 @@ async function build(io: ActionIO, input: ActionInput): Promise<Prepared> {
       quotaKeys.map(q => [q, q === key ? input.value : limits[q]]),
     );
     details.push(
-      'פרויקט: ' + project,
-      'מיקום: ' + safe(row.label ?? location, 300),
+      say(io, 'Project: ', 'פרויקט: ') + project,
+      say(io, 'Location: ', 'מיקום: ') + safe(row.label ?? location, 300),
       ...quotaKeys.map(
         q => q + ': ' + String(limits[q]) + ' → ' + String(after[q]),
       ),
@@ -486,8 +504,17 @@ async function build(io: ActionIO, input: ActionInput): Promise<Prepared> {
       used[key] === undefined ||
       row.usageStale === true
     )
-      warning = 'מדידת ניצול חסרה או ישנה. Pluto יבדוק את המכסה בעת העדכון.';
-    else warning = 'ניצול שמור: ' + String(used[key]) + ' (לא מדידה חיה).';
+      warning = say(
+        io,
+        'Usage data is missing or old. Pluto checks the quota when it updates.',
+        'מדידת ניצול חסרה או ישנה. Pluto יבדוק את המכסה בעת העדכון.',
+      );
+    else
+      warning = say(
+        io,
+        'Recorded usage: ' + String(used[key]) + ' (not a live measurement).',
+        'ניצול שמור: ' + String(used[key]) + ' (לא מדידה חיה).',
+      );
     operations.push(
       op(
         'config',
@@ -506,12 +533,17 @@ async function build(io: ActionIO, input: ActionInput): Promise<Prepared> {
     if (typeof state.enabled !== 'boolean') fail('maintenance_unavailable');
     const enabled = k === 'maintenance_on';
     details.push(
-      'מצב נוכחי: ' + (state.enabled ? 'פעיל' : 'כבוי'),
-      'מצב חדש: ' + (enabled ? 'פעיל' : 'כבוי'),
+      say(io, 'Current state: ', 'מצב נוכחי: ') +
+        (state.enabled ? say(io, 'on', 'פעיל') : say(io, 'off', 'כבוי')),
+      say(io, 'New state: ', 'מצב חדש: ') +
+        (enabled ? say(io, 'on', 'פעיל') : say(io, 'off', 'כבוי')),
     );
     if (enabled)
-      warning =
-        'הפעלת תחזוקה עוצרת הגשת בקשות חדשות של משתמשים לפי מדיניות Pluto.';
+      warning = say(
+        io,
+        'Turning maintenance on stops users from filing new requests, per Pluto policy.',
+        'הפעלת תחזוקה עוצרת הגשת בקשות חדשות של משתמשים לפי מדיניות Pluto.',
+      );
     operations.push(
       op(
         'platform-requests',
@@ -519,7 +551,7 @@ async function build(io: ActionIO, input: ActionInput): Promise<Prepared> {
         'PUT',
         { enabled },
         'maintenance',
-        'Maintenance',
+        say(io, 'Maintenance', 'תחזוקה'),
         { enabled: state.enabled },
         undefined,
         state.enabled !== enabled,
@@ -554,43 +586,94 @@ function validateValues(fields: ActionField[], values: unknown): Obj {
   return out;
 }
 const resultDetail = (
+  io: ActionIO,
   op: Operation,
   x: unknown,
 ): { status: 'completed' | 'unchanged' | 'unknown'; detail: string } => {
   const r = rec(x);
   if (op.path.endsWith('/resume'))
     return r.resumed === true
-      ? { status: 'completed', detail: 'השלב שוחרר' }
+      ? { status: 'completed', detail: say(io, 'Step released', 'השלב שוחרר') }
       : r.resumed === false
-      ? { status: 'unchanged', detail: 'השלב כבר אינו ממתין' }
-      : { status: 'unknown', detail: 'תוצאת השחרור לא אומתה' };
+      ? {
+          status: 'unchanged',
+          detail: say(
+            io,
+            'The step is no longer waiting',
+            'השלב כבר אינו ממתין',
+          ),
+        }
+      : {
+          status: 'unknown',
+          detail: say(
+            io,
+            'The release result was not verified',
+            'תוצאת השחרור לא אומתה',
+          ),
+        };
   if (op.path === '/maintenance')
     return r.enabled === op.body.enabled
-      ? { status: 'completed', detail: 'מצב התחזוקה עודכן' }
-      : { status: 'unknown', detail: 'התשובה לא תאמה למצב המבוקש' };
+      ? {
+          status: 'completed',
+          detail: say(io, 'Maintenance mode updated', 'מצב התחזוקה עודכן'),
+        }
+      : {
+          status: 'unknown',
+          detail: say(
+            io,
+            'The answer did not match the requested state',
+            'התשובה לא תאמה למצב המבוקש',
+          ),
+        };
   if (op.path === '/quotas') {
     const limits = rec(r.limits);
     return r.project === op.body.project &&
       r.location === op.body.location &&
       quotaKeys.every(k => limits[k] === op.body[k])
-      ? { status: 'completed', detail: 'המכסה עודכנה' }
-      : { status: 'unknown', detail: 'יש לבדוק את המכסה במסך המקור' };
+      ? {
+          status: 'completed',
+          detail: say(io, 'Quota updated', 'המכסה עודכנה'),
+        }
+      : {
+          status: 'unknown',
+          detail: say(
+            io,
+            'Check the quota on its own screen',
+            'יש לבדוק את המכסה במסך המקור',
+          ),
+        };
   }
   if (op.path.endsWith('/retry')) {
     const req = rec(r.request);
     return req.id === op.requestId && typeof r.phase === 'string'
       ? {
           status: 'completed',
-          detail: 'Retry התקבל; מצב מתועד: ' + safe(req.state, 40),
+          detail:
+            say(
+              io,
+              'Retry accepted; recorded state: ',
+              'Retry התקבל; מצב מתועד: ',
+            ) + safe(req.state, 40),
         }
-      : { status: 'unknown', detail: 'יש לבדוק את מצב הבקשה' };
+      : {
+          status: 'unknown',
+          detail: say(io, 'Check the request state', 'יש לבדוק את מצב הבקשה'),
+        };
   }
   return r.id === op.requestId && typeof r.state === 'string'
     ? {
         status: 'completed',
-        detail: 'ההחלטה נקלטה; מצב בקשה: ' + safe(r.state, 40),
+        detail:
+          say(
+            io,
+            'Decision recorded; request state: ',
+            'ההחלטה נקלטה; מצב בקשה: ',
+          ) + safe(r.state, 40),
       }
-    : { status: 'unknown', detail: 'יש לבדוק את מצב הבקשה' };
+    : {
+        status: 'unknown',
+        detail: say(io, 'Check the request state', 'יש לבדוק את מצב הבקשה'),
+      };
 };
 export type StoredTicket = Ticket & { id: string };
 
@@ -700,7 +783,11 @@ export class ActionManager {
   constructor(
     private readonly now = () => Date.now(),
     private readonly tickets: TicketStore = new MemoryTicketStore(),
+    private readonly quotaEnabled: boolean,
   ) {}
+  private allow(kind: ActionKind) {
+    if (quotaAction(kind) && !this.quotaEnabled) fail('quota_disabled');
+  }
   async clear(principal: string, session: string) {
     await this.tickets.clearSession(principal, session);
   }
@@ -710,6 +797,7 @@ export class ActionManager {
   async prepare(io: ActionIO, raw: ActionInput): Promise<ActionPreview> {
     await this.tickets.prune(this.now());
     const input = validated(raw);
+    this.allow(input.action);
     const p = await build(io, input);
     await this.clear(io.principal, io.sessionId);
     // Per user, so one person cannot use up a shared cap and block everyone
@@ -723,7 +811,7 @@ export class ActionManager {
       kind: 'action-preview',
       challengeId,
       expiresAt: new Date(expires).toISOString(),
-      title: names[input.action],
+      title: say(io, ...names[input.action]),
       details: p.details,
       fields: p.fields,
       requestIds: input.requestIds ?? [],
@@ -754,6 +842,8 @@ export class ActionManager {
     const t = await this.tickets.get(id);
     if (!t || t.owner !== io.principal || t.session !== io.sessionId)
       fail('action_unavailable');
+    // A stored ticket can outlive the restart that switched quotas off.
+    this.allow(t.prepared.input.action);
     // Validation does not consume on correctable input error. Once valid,
     // consume before any write; only the caller whose delete removed the row
     // goes on, so two clicks (or two replicas) never both run it, and network
@@ -782,7 +872,11 @@ export class ActionManager {
           outcomes.push({
             label: o.label,
             status: 'unchanged',
-            detail: 'כבר במצב המבוקש',
+            detail: say(
+              io,
+              'Already in the requested state',
+              'כבר במצב המבוקש',
+            ),
           });
           continue;
         }
@@ -800,7 +894,11 @@ export class ActionManager {
           outcomes.push({
             label: o.label,
             status: 'rejected',
-            detail: 'ההרשאה או הנתונים השתנו; לא בוצעה פעולה',
+            detail: say(
+              io,
+              'Permission or data changed; nothing was done',
+              'ההרשאה או הנתונים השתנו; לא בוצעה פעולה',
+            ),
           });
           continue;
         }
@@ -809,7 +907,7 @@ export class ActionManager {
             ...o.body,
             ...(fresh.fields.length ? { parameters: params } : {}),
           });
-          outcomes.push({ label: o.label, ...resultDetail(o, response) });
+          outcomes.push({ label: o.label, ...resultDetail(io, o, response) });
         } catch (e) {
           const known =
             e instanceof UpstreamError &&
@@ -820,8 +918,15 @@ export class ActionManager {
             label: o.label,
             status: known ? 'rejected' : 'unknown',
             detail: known
-              ? 'Pluto דחה את הפעולה (HTTP ' + (e as UpstreamError).status + ')'
-              : 'תוצאה לא ודאית; בדוק במסך Pluto לפני ניסיון נוסף',
+              ? say(io, 'Pluto refused the action', 'Pluto דחה את הפעולה') +
+                ' (HTTP ' +
+                (e as UpstreamError).status +
+                ')'
+              : say(
+                  io,
+                  'Uncertain result; check in Pluto before trying again',
+                  'תוצאה לא ודאית; בדוק במסך Pluto לפני ניסיון נוסף',
+                ),
           });
           // Uncertain external effect: stop remaining bulk items rather than
           // keep issuing writes when service health is unknown.
@@ -830,13 +935,21 @@ export class ActionManager {
               outcomes.push({
                 label: rest.label,
                 status: 'rejected',
-                detail: 'לא בוצע לאחר תוצאה לא ודאית',
+                detail: say(
+                  io,
+                  'Not run after an uncertain result',
+                  'לא בוצע לאחר תוצאה לא ודאית',
+                ),
               });
             break;
           }
         }
       }
-      return { kind: 'action-result', title: t.preview.title, outcomes };
+      return {
+        kind: 'action-result',
+        title: say(io, ...names[t.prepared.input.action]),
+        outcomes,
+      };
     } finally {
       locked.forEach(k => this.locks.delete(k));
     }

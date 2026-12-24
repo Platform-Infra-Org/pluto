@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApi } from '@backstage/core-plugin-api';
 import { RequestState } from '@internal/plugin-platform-common';
-import { PixelRupee, PixelCreep } from '@internal/plugin-platform-ui';
+import {
+  PixelRupee,
+  PixelCreep,
+  usePlutoLanguage,
+} from '@internal/plugin-platform-ui';
 import { requestsApiRef } from '../api';
 import { progressFraction, workflowProgress, Progress } from '../progress';
 
@@ -28,6 +32,7 @@ export function ExperienceBar({
   state: RequestState;
   live: boolean;
 }) {
+  const { isHebrew, t } = usePlutoLanguage();
   const api = useApi(requestsApiRef);
   const [progress, setProgress] = useState<Progress>({ done: 0, total: 0 });
   const [finale, setFinale] = useState<Finale>();
@@ -100,7 +105,11 @@ export function ExperienceBar({
         aria-valuemin={0}
         aria-valuemax={progress.total}
         aria-valuenow={progress.done}
-        aria-label={`${progress.done} of ${progress.total} steps complete`}
+        aria-label={
+          isHebrew
+            ? `הושלמו ${progress.done} מתוך ${progress.total} שלבים`
+            : `${progress.done} of ${progress.total} steps complete`
+        }
       >
         <div className="sc-xp-fill" style={{ width: `${pct}%` }}>
           {running &&
@@ -112,15 +121,25 @@ export function ExperienceBar({
       {/* Numbers beside the bar, never a bar alone: it is the NES convention
           and the readable one at the same time. */}
       <span className="sc-xp-count">
-        {running ? (
+        {running && (
           <>
-            LOADING<span className="sc-xp-dots" aria-hidden="true">...</span>{' '}
+            {isHebrew ? 'טוען' : 'LOADING'}
+            <span className="sc-xp-dots" aria-hidden="true">
+              ...
+            </span>{' '}
           </>
-        ) : null}
-        {progress.done}/{progress.total} STEPS
+        )}
+        <bdi dir="ltr">
+          {progress.done}/{progress.total}
+        </bdi>{' '}
+        {t('STEPS')}
       </span>
-      {finale === 'levelup' && <span className="sc-xp-banner">LEVEL UP</span>}
-      {finale === 'gameover' && <span className="sc-xp-banner">GAME OVER</span>}
+      {finale === 'levelup' && (
+        <span className="sc-xp-banner">{t('LEVEL UP')}</span>
+      )}
+      {finale === 'gameover' && (
+        <span className="sc-xp-banner">{t('GAME OVER')}</span>
+      )}
     </div>
   );
 }

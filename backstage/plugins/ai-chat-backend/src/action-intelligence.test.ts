@@ -2,6 +2,7 @@ import {
   ActionManager,
   type ActionIO,
   UpstreamError,
+  MemoryTicketStore,
 } from './action-intelligence';
 
 function fixture() {
@@ -34,7 +35,7 @@ function fixture() {
 describe('human-confirmed AI actions', () => {
   it('prepares without writing, then executes exactly once for the same user/session', async () => {
     const { io } = fixture();
-    const manager = new ActionManager();
+    const manager = new ActionManager(undefined, undefined, false);
     const preview = await manager.prepare(io, {
       action: 'approve',
       requestIds: [1],
@@ -68,7 +69,7 @@ describe('human-confirmed AI actions', () => {
 
   it('rejects revoked authorization and requests outside the visible collection', async () => {
     const { io } = fixture();
-    const manager = new ActionManager();
+    const manager = new ActionManager(undefined, undefined, false);
     await expect(
       manager.prepare(io, { action: 'approve', requestIds: [999] }),
     ).rejects.toThrow('request_not_visible');
@@ -86,7 +87,7 @@ describe('human-confirmed AI actions', () => {
   it('requires a fresh confirmation when the request changes or the ticket expires', async () => {
     const { io, rows } = fixture();
     let now = 1000;
-    const manager = new ActionManager(() => now);
+    const manager = new ActionManager(() => now, undefined, false);
     const preview = await manager.prepare(io, {
       action: 'approve',
       requestIds: [1],
@@ -108,7 +109,7 @@ describe('human-confirmed AI actions', () => {
 
   it('stops bulk writes when an upstream effect is uncertain', async () => {
     const { io } = fixture();
-    const manager = new ActionManager();
+    const manager = new ActionManager(undefined, undefined, false);
     const preview = await manager.prepare(io, {
       action: 'bulk_approve',
       requestIds: [1, 2],
@@ -121,4 +122,68 @@ describe('human-confirmed AI actions', () => {
     });
     expect(io.write).toHaveBeenCalledTimes(1);
   });
+});
+
+describe('quota actions with quotas off', () => {
+  const input = {
+    action: 'set_cpu' as const,
+    project: 'team-a',
+    value: 4,
+  };
+
+  it.each(['set_cpu', 'set_memory', 'set_storage'] as const)(
+    'refuses %s without reading anything',
+    async action => {
+      const { io } = fixture();
+      await expect(
+        new ActionManager(undefined, undefined, false).prepare(io, {
+          ...input,
+          action,
+        }),
+      ).rejects.toThrow('quota_disabled');
+      expect(io.get).not.toHaveBeenCalled();
+    },
+  );
+
+  it('refuses a card prepared while quotas were on', async () => {
+    const { io } = fixture();
+    jest.mocked(io.get).mockResolvedValue({
+      project: 'team-a',
+      quotas: [
+        {
+          location: 'site-a',
+          limits: { cpuCores: 2, memoryGib: 2, storageGib: 2 },
+        },
+      ],
+    });
+    const tickets = new MemoryTicketStore();
+    const preview = await new ActionManager(undefined, tickets, true).prepare(
+      io,
+      input,
+    );
+    await expect(
+      new ActionManager(undefined, tickets, false).confirm(
+        io,
+        preview.challengeId,
+        {},
+      ),
+    ).rejects.toThrow('quota_disabled');
+    expect(io.write).not.toHaveBeenCalled();
+  });
+});
+
+it('writes the confirmation card and its result in the chosen language', async () => {
+  const HEBREW = /[\u0590-\u05FF]/;
+  for (const language of ['en', 'he'] as const) {
+    const { io } = fixture();
+    const manager = new ActionManager(undefined, undefined, false);
+    const chosen = { ...io, language };
+    const preview = await manager.prepare(chosen, {
+      action: 'approve',
+      requestIds: [1],
+    });
+    const result = await manager.confirm(chosen, preview.challengeId, {});
+    for (const text of [preview.title, result.outcomes[0].detail])
+      expect(HEBREW.test(text)).toBe(language === 'he');
+  }
 });

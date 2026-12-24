@@ -1,14 +1,17 @@
 /** Direct submission is limited by template structure, not a hardcoded name.
  * No model/MCP write tool. Unsupported forms remain native Scaffolder flows. */
-import type { McpClient } from './agent';
 import { createHash } from 'node:crypto';
 import {
   updateDraft,
-  describeFields,
+  SECRET_ENTERED,
+  type DraftAccess,
   type RequestDraft,
   type DraftValues,
 } from './draft';
-import { validDraftRef, sensitiveField } from './draft-policy';
+import { validDraftRef } from './draft-policy';
+import { describeTemplate } from './fields/form';
+import { handlerFor } from './fields/handlers';
+import type { TemplateForm } from './fields/types';
 import { fingerprint, type DraftReview } from './review';
 export type SubmissionReceipt = {
   taskId: string;
@@ -21,6 +24,8 @@ export type SubmissionChallenge = {
   templateRevision: string;
   expiresAt: number;
   templateRef: string;
+  /** Issued by /draft/browser-submit/prepare: only /record takes it. */
+  browser?: true;
 };
 type Obj = Record<string, unknown>;
 const rec = (v: unknown): Obj =>
@@ -40,14 +45,26 @@ export class OfficialFormRequired extends Error {
 const native = (): never => {
   throw new OfficialFormRequired();
 };
+/** Re-checked against the live schema, the draft is no longer what was reviewed. */
+export class DraftChanged extends Error {
+  constructor(readonly draft: RequestDraft) {
+    super('draft_changed');
+  }
+}
+/** A draft with a secret or file field is submitted by the embedded form. */
+export class BrowserSubmitRequired extends Error {
+  constructor() {
+    super('browser_submit_required');
+  }
+}
 export function nestedValues(values: DraftValues): Obj {
   const result: Obj = {};
   for (const [path, v] of Object.entries(values)) {
+    // updateDraft already checked each value; a marker must never be sent.
     if (
       !pathOK(path) ||
-      !['string', 'number', 'boolean'].includes(typeof v) ||
-      (typeof v === 'number' && !Number.isFinite(v)) ||
-      (typeof v === 'string' && v.length > 500)
+      v === SECRET_ENTERED ||
+      Buffer.byteLength(JSON.stringify(v) ?? '') > 16 * 1024
     )
       throw Error('Invalid draft value');
     const parts = path.split('.');
@@ -71,6 +88,7 @@ export function nestedValues(values: DraftValues): Obj {
 export function assertSubmissionTemplate(
   entity: unknown,
   draft: RequestDraft,
+  { quotaEnabled = false }: { quotaEnabled?: boolean } = {},
 ): {
   kind: string;
   resourceType: string;
@@ -102,50 +120,42 @@ export function assertSubmissionTemplate(
     !(input.resourceName || input.resourceNames)
   )
     native();
-  // No custom executable steps, conditional schemas or advanced/native-only fields.
+  // No custom executable steps.
   const raw = spec.parameters,
     sections = Array.isArray(raw)
       ? raw
       : raw && typeof raw === 'object'
       ? [raw]
       : [];
-  let fields: ReturnType<typeof describeFields>;
+  let form: TemplateForm;
   try {
-    fields = describeFields({ steps: sections.map(schema => ({ schema })) });
+    form = describeTemplate(
+      draft.templateRef,
+      { steps: sections.map(schema => ({ schema })) },
+      draft.values,
+    );
   } catch {
     return native();
   }
-  const draftFields = new Map(draft.fields.map(f => [f.path, f]));
-  const catalogPaths = new Set(fields.map(f => f.path));
+  // The values were checked by updateDraft against the Scaffolder's schema;
+  // the Catalog entity about to run must declare the same fields.
+  const catalogPaths = new Set(form.fields.map(f => f.path));
   for (const path of Object.keys(draft.values))
     if (!catalogPaths.has(path)) native();
-  const optionalSecrets = new Set<string>();
-  for (const f of fields) {
-    if (f.type === 'object') continue;
-    const d = draftFields.get(f.path);
-    if (!d || d.type !== f.type || d.uiField !== f.uiField) native();
-    const present = own(draft.values, f.path),
-      required = d?.required || f.required;
-    if (required && !present) native();
-    if (present && (!f.supported || sensitiveField(f.path, f.raw))) native();
-    if (!present && f.raw.default !== undefined) native(); // don't introduce unreviewed values
-    if (
-      f.raw['ui:widget'] !== undefined &&
-      !['textarea', 'text', 'password'].includes(String(f.raw['ui:widget']))
-    )
-      native();
-    if (!f.supported) {
-      if (required || present) native();
-      if (
-        f.uiField === 'PlatformSecret' ||
-        f.uiField === 'Secret' ||
-        sensitiveField(f.path, f.raw)
-      ) {
-        if (f.path.includes('.')) native();
-        optionalSecrets.add(f.path);
-      } else if (f.uiField !== 'PlatformFile') native();
-    }
-  }
+  for (const f of form.fields)
+    if (f.active && f.required && !own(draft.values, f.path)) native();
+  // An active secret sends the draft to the browser; only a secret whose
+  // branch is off can be left, and is sent empty as the native form does.
+  const optionalSecrets = new Set(
+    form.fields
+      .filter(
+        f =>
+          !f.active &&
+          !f.path.includes('.') &&
+          handlerFor(f, { quotaEnabled }).kind(f) === 'secret',
+      )
+      .map(f => f.path),
+  );
   const secrets = rec(spec.secrets),
     secretSchema = rec(secrets.schema);
   if (spec.secrets !== undefined) {
@@ -237,11 +247,13 @@ export function templateRevision(entity: unknown): string {
     .update(JSON.stringify([rec(e.metadata).uid ?? null, e.spec ?? null]))
     .digest('hex');
 }
+/** Every field re-checked against the live schema by the handlers. */
 export async function validateSubmissionDraft(
-  mcp: McpClient,
+  access: DraftAccess,
   current: RequestDraft | undefined,
   review: DraftReview | undefined,
 ) {
+  if (current?.needsBrowserSubmit) throw new BrowserSubmitRequired();
   if (
     !current ||
     !validDraftRef(current.templateRef) ||
@@ -250,12 +262,14 @@ export async function validateSubmissionDraft(
   )
     throw Error('The user must review this exact draft first');
   const draft = await updateDraft({
-    mcp,
+    ...access,
     current,
     templateRef: current.templateRef,
   });
+  if (draft.needsBrowserSubmit) throw new BrowserSubmitRequired();
+  // The re-checked draft carries the reason (a note, a field state).
   if (!draft.readyForReview || fingerprint(draft) !== review.fingerprint)
-    throw Error('Draft is not valid or current');
+    throw new DraftChanged(draft);
   return { draft, values: nestedValues(draft.values) };
 }
 export async function createScaffolderTask({

@@ -249,62 +249,6 @@ export function ChatMessageContent({ text }: { text: string }) {
     </div>
   );
 }
-export type VerifiedChoice = {
-  field: string;
-  title: string;
-  checkedAt?: string;
-  options: { value: string | number | boolean; label: string }[];
-};
-export function ChatChoices({
-  choice,
-  onChoose,
-  disabled,
-}: {
-  choice: VerifiedChoice;
-  onChoose: (text: string) => void;
-  disabled: boolean;
-}) {
-  const { copy } = useAiLanguage();
-  if (
-    !/^[a-zA-Z_][\w.-]{0,199}$/.test(choice.field) ||
-    !Array.isArray(choice.options) ||
-    !choice.options.length
-  )
-    return null;
-  return (
-    <div className="platform-ai-choice-box">
-      <span>
-        {copy('Choose a value for', 'בחר ערך עבור') + ' '}
-        <bdi>{choice.title}</bdi>
-      </span>
-      <div className="platform-ai-choice-row">
-        {choice.options.slice(0, 12).map((o, i) => (
-          <button
-            key={i}
-            type="button"
-            disabled={disabled}
-            onClick={() =>
-              onChoose(
-                copy(
-                  `Choose ${choice.field}: ${String(o.value)}`,
-                  `בחירת ${choice.field}: ${String(o.value)}`,
-                ),
-              )
-            }
-          >
-            <bdi dir="auto">{o.label}</bdi>
-          </button>
-        ))}
-      </div>
-      <small>
-        {copy(
-          'The choice fills the message. Send it to update the draft.',
-          'הבחירה ממלאת הודעה בלבד. שלח אותה כדי לעדכן את הטיוטה.',
-        )}
-      </small>
-    </div>
-  );
-}
 const readTools = new Set([
   'discover_templates',
   'get_template_schema',

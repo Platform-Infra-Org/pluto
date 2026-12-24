@@ -1726,12 +1726,48 @@
   color: hsl(var(--sc-success));
   font-weight: 700;
 }
-.platform-ai-choice-box {
+.platform-ai-ask,
+.platform-ai-ask-field,
+.platform-ai-ask-multi {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.platform-ai-ask {
   margin-block: 8px 0;
   padding: 8px;
   border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
   border-radius: var(--sc-radius-sm);
   font-size: var(--sc-type-support-size);
+  justify-items: start;
+}
+.platform-ai-ask-field {
+  justify-self: stretch;
+  justify-items: start;
+  overflow-wrap: anywhere;
+}
+.platform-ai-ask-field .sc,
+.platform-ai-ask-field .sc-input {
+  justify-self: stretch;
+}
+.platform-ai-ask-multi {
+  max-height: 160px;
+  overflow: auto;
+}
+.platform-ai-ask-multi label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.platform-ai-ask-field.is-invalid {
+  border-inline-start: 2px solid hsl(var(--sc-destructive));
+  padding-inline-start: 8px;
+}
+.platform-ai-ask-field.is-invalid .platform-ai-ask-reason {
+  color: hsl(var(--sc-destructive));
+}
+.platform-ai-ask small {
+  opacity: 0.85;
 }
 .platform-ai-choice-row {
   display: flex;
@@ -1759,9 +1795,6 @@
 .platform-ai-choice-row button:disabled {
   opacity: 0.5;
   cursor: default;
-}
-.platform-ai-choice-box small {
-  opacity: 0.72;
 }
 .platform-ai-evidence {
   min-width: 0;

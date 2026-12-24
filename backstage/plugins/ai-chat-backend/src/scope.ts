@@ -2,12 +2,14 @@
  * This guards model-facing data. It is NOT a permission to create a request.
  */
 import type { McpClient } from './agent';
+import { QUOTA_TOOLS } from './tools/actions';
 
 export type TemplateAccessCheck = (templateRef: string) => Promise<boolean>;
 
 export function permissionScopedMcp(
   mcp: McpClient,
   mayReadTemplate: TemplateAccessCheck,
+  quotaEnabled: boolean,
 ): McpClient {
   async function permitted(ref: string): Promise<boolean> {
     if (
@@ -90,8 +92,7 @@ export function permissionScopedMcp(
           'get_visible_request_status',
           'get_maintenance_status',
           'get_admin_overview',
-          'list_quota_projects',
-          'get_quota_summary',
+          ...(quotaEnabled ? QUOTA_TOOLS : []),
           'list_catalog_identities',
           'get_my_access',
           'get_team_overview',

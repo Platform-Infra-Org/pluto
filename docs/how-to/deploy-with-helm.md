@@ -86,6 +86,20 @@ helm upgrade --install platform deploy/prod/helm/platform \
   -f my-values.yaml
 ```
 
+### Quotas (optional)
+
+Quotas are off by default. To turn them on:
+
+```yaml
+platform:
+  quota:
+    enabled: true
+```
+
+See **[`platform.quota`](../reference/configuration.md#platformquota)** for what
+this switches on, and **[Prepare for production](prepare-for-production.md)**
+for the `change-quota` template.
+
 ### AI chat and MCP (optional)
 
 The chat is off until it has a model. Any OpenAI-compatible chat-completions

@@ -4,6 +4,18 @@
  * @packageDocumentation
  */
 
+export { pickPath, walkTree } from './tree';
+
+export { toChoiceOptions, type ChoiceOption } from './choices';
+
+export {
+  SECRET_FIELDS,
+  sensitiveField,
+  fileField,
+  hiddenKind,
+  formCanSubmit,
+} from './hiddenFields';
+
 export { mayAccessCleanup, cleanupOwnerGroups } from './cleanup';
 
 export {

@@ -2,7 +2,8 @@ import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { TestApiProvider } from '@backstage/test-utils';
-import { discoveryApiRef } from '@backstage/core-plugin-api';
+import { ConfigReader } from '@backstage/config';
+import { configApiRef, discoveryApiRef } from '@backstage/core-plugin-api';
 import { platformConfigApiRef } from '../../platformConfigApi';
 import { SEED_NODES } from '../../adminFixtures';
 import { AdminPage } from './AdminPage';
@@ -44,7 +45,11 @@ async function rowOf(project: string, label: string) {
 
 function renderAt(
   path: string,
-  { nodes = SEED_NODES, projects = ['checkout', 'payments'] } = {},
+  {
+    nodes = SEED_NODES,
+    projects = ['checkout', 'payments'],
+    quota = true,
+  } = {},
 ) {
   const api = {
     getNodes: async () => ({
@@ -75,6 +80,10 @@ function renderAt(
       apis={
         [
           [platformConfigApiRef, api],
+          [
+            configApiRef,
+            new ConfigReader({ platform: { quota: { enabled: quota } } }),
+          ],
           [
             discoveryApiRef,
             { getBaseUrl: async () => 'http://pluto/api/config' },
@@ -117,6 +126,25 @@ describe('AdminPage hub', () => {
         .getAllByRole('link')
         .map(a => a.getAttribute('href')),
     ).toEqual(['/api-docs', '/catalog-import', '/admin/visualizer']);
+  });
+});
+
+describe('AdminPage with quotas off', () => {
+  it('offers no quota management link', () => {
+    renderAt('/admin', { quota: false });
+    expect(
+      screen.getByRole('link', { name: 'Coordinates' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Quota management' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('redirects /admin/quotas to the hub', () => {
+    renderAt('/admin/quotas', { quota: false });
+    expect(
+      screen.getByRole('region', { name: 'Infrastructure config' }),
+    ).toBeInTheDocument();
   });
 });
 

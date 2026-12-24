@@ -51,6 +51,26 @@
   margin: 0;
   padding: 0 16px;
 }
+.platform-ai .pa302-page h4 {
+  font-size: var(--sc-type-control-size);
+  margin: 0;
+  padding: 12px 0 4px;
+  border-top: 1px solid var(--pa302-border);
+}
+.platform-ai .pa302-reason {
+  font-size: var(--sc-type-support-size);
+  color: var(--pa302-muted);
+  margin: 0 0 8px;
+}
+.platform-ai .pa302-reason.pa302-bad {
+  color: hsl(var(--sc-destructive));
+}
+.platform-ai .pa302-notes {
+  margin: 8px 16px;
+  padding-inline-start: 16px;
+  font-size: var(--sc-type-support-size);
+  color: var(--pa302-muted);
+}
 .platform-ai .pa302-field {
   border-top: 1px solid var(--pa302-border);
   min-width: 0;
@@ -104,8 +124,7 @@
 }
 .platform-ai .pa302-draft .pa302-button:focus-visible,
 .platform-ai .pa302-draft input:focus-visible,
-.platform-ai .pa302-draft select:focus-visible,
-.platform-ai .pa302-native:focus-visible {
+.platform-ai .pa302-draft select:focus-visible {
   outline: 2px solid hsl(var(--sc-ring));
   outline-offset: 2px;
 }
@@ -159,13 +178,6 @@
   align-items: center;
   gap: 8px;
 }
-.platform-ai .pa302-native {
-  font-size: var(--sc-type-support-size);
-  color: var(--pa302-muted);
-  text-align: center;
-  text-underline-offset: 3px;
-  padding: 4px;
-}
 .platform-ai .pa302-confirm {
   display: grid;
   gap: 4px;
@@ -183,16 +195,18 @@
   gap: 8px;
   padding: 0 0 12px;
 }
-.platform-ai .pa302-editor input,
-.platform-ai .pa302-editor select {
+/* The row already shows the title; the control's own stays for screen readers. */
+.platform-ai .pa302-editor > label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.platform-ai .pa302-editor .sc,
+.platform-ai .pa302-editor .sc-input {
   width: 100%;
   min-width: 0;
-  padding: 8px 8px;
-  font: inherit;
-  border: 1px solid var(--pa302-border);
-  border-radius: var(--sc-radius-sm);
-  background: var(--pa302-surface);
-  color: var(--pa302-text);
 }
 .platform-ai .pa302-alert {
   font-size: var(--sc-type-control-size);
