@@ -1584,6 +1584,9 @@ catalog's groups in the <code>default</code> namespace and are managed there, no
 </tbody>
 </table>
 <h3 id="quota-routes">Quota routes<a class="headerlink" href="#quota-routes" title="Permanent link">&para;</a></h3>
+<p>These routes exist only with
+<a href="../configuration/#platformquota"><code>platform.quota.enabled: true</code></a>; otherwise they
+answer <code>404</code>.</p>
 <p>Per-project quotas, per island location. Members see their own projects;
 admins and service callers (including <code>externalAccess</code> tokens) see all. Only
 admin users and the requests plugin (<code>plugin:platform-requests</code>, applying an

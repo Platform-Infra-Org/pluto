@@ -1878,8 +1878,10 @@ the action in-process and the request goes straight to <code>SUCCEEDED</code> or
 Whatever the action returns on success is stored on the request as
 <code>internalResult</code> — <code>quota:set</code> returns <code>{ before: { cpuCores, memoryGib,
 storageGib } }</code>, the limits it replaced, which the request page shows as
-before → after. <code>quota:set</code> only raises limits: a value below the quota at
-approval time fails the request.</p>
+before → after. <code>quota:set</code> and the <code>QuotaLimits</code> form field work only with
+<code>platform.quota.enabled: true</code> (see
+<a href="../../reference/configuration/#platformquota">Configuration</a>). <code>quota:set</code> only
+raises limits: a value below the quota at approval time fails the request.</p>
 <p>Two templating layers meet here — keep them straight:
 <code>${{ parameters.x }}</code> is <strong>Scaffolder</strong> (form input); <code>&lt;&lt; token &gt;&gt;</code> is resolved by
 <strong>the backend at submit time</strong>. See <strong><a href="../../reference/tokens/">Submit tokens</a></strong>.</p>
@@ -2009,7 +2011,7 @@ namespace. Resume the approval step in Pluto and open both failed resource
 tabs. Retry either child as a platform admin and compare its name and UID in
 Argo before and after. Each child deliberately fails on every attempt.</p>
 <h3 id="worked-examples-you-can-run">Worked examples you can run<a class="headerlink" href="#worked-examples-you-can-run" title="Permanent link">&para;</a></h3>
-<p>Three templates in <code>deploy/dev/</code> exist only to demonstrate a mechanism, and all
+<p>Four templates in <code>deploy/dev/</code> exist only to demonstrate a mechanism, and all
 are runnable against the dev stack:</p>
 <table>
 <thead>
@@ -2030,6 +2032,10 @@ are runnable against the dev stack:</p>
 <tr>
 <td><strong>Coordinates (demo)</strong> — <code>templates/coordinate-demo</code></td>
 <td>Five dependent <code>DynamicSelect</code> fields walking one tree: changing a parent clears the children it invalidates, a level with a single option fills itself, and all five share one request. Needs <code>platform.demoOptions: true</code>. See <strong>How-to → Add a live (DynamicSelect) field</strong>.</td>
+</tr>
+<tr>
+<td><strong>Linux machine (demo)</strong> — <code>templates/linux-machine-demo</code> with <code>argo/param-echo.yaml</code></td>
+<td>The assistant's complex request: two pages it drafts from chat — a group from <code>MyGroupsPicker</code>, dependent <code>DynamicSelect</code> fields walking one tree, and a required <code>PlatformSecret</code> admin password the chat never sees, so the draft is submitted from the embedded form. Creates nothing. Needs <code>platform.demoOptions: true</code>. See <strong><a href="../set-up-the-ai-assistant/">Set up the AI assistant</a></strong>.</td>
 </tr>
 </tbody>
 </table>

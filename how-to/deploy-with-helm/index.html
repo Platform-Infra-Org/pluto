@@ -800,6 +800,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#quotas-optional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Quotas (optional)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#ai-chat-and-mcp-optional" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1520,6 +1531,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#quotas-optional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Quotas (optional)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#ai-chat-and-mcp-optional" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1746,6 +1768,17 @@ own database on first start.</p>
 <span class="w">  </span>--namespace<span class="w"> </span>platform<span class="w"> </span>--create-namespace<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-f<span class="w"> </span>my-values.yaml
 </code></pre></div></td></tr></table></div>
+<h3 id="quotas-optional">Quotas (optional)<a class="headerlink" href="#quotas-optional" title="Permanent link">&para;</a></h3>
+<p>Quotas are off by default. To turn them on:</p>
+<div class="language-yaml highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1</span>
+<span class="normal">2</span>
+<span class="normal">3</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nt">platform</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">quota</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</code></pre></div></td></tr></table></div>
+<p>See <strong><a href="../../reference/configuration/#platformquota"><code>platform.quota</code></a></strong> for what
+this switches on, and <strong><a href="../prepare-for-production/">Prepare for production</a></strong>
+for the <code>change-quota</code> template.</p>
 <h3 id="ai-chat-and-mcp-optional">AI chat and MCP (optional)<a class="headerlink" href="#ai-chat-and-mcp-optional" title="Permanent link">&para;</a></h3>
 <p>The chat is off until it has a model. Any OpenAI-compatible chat-completions
 endpoint that supports tool calls works:</p>

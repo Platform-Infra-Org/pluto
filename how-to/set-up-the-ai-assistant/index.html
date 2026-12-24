@@ -687,10 +687,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#4-storage-limits" class="md-nav__link">
+  <a href="#4-request-drafts" class="md-nav__link">
     <span class="md-ellipsis">
       
-        4. Storage limits
+        4. Request drafts
       
     </span>
   </a>
@@ -698,10 +698,32 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#5-connect-an-outside-ai-client-mcp" class="md-nav__link">
+  <a href="#5-topic-limit" class="md-nav__link">
     <span class="md-ellipsis">
       
-        5. Connect an outside AI client (MCP)
+        5. Topic limit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-storage-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Storage limits
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-connect-an-outside-ai-client-mcp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Connect an outside AI client (MCP)
       
     </span>
   </a>
@@ -1491,10 +1513,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#4-storage-limits" class="md-nav__link">
+  <a href="#4-request-drafts" class="md-nav__link">
     <span class="md-ellipsis">
       
-        4. Storage limits
+        4. Request drafts
       
     </span>
   </a>
@@ -1502,10 +1524,32 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#5-connect-an-outside-ai-client-mcp" class="md-nav__link">
+  <a href="#5-topic-limit" class="md-nav__link">
     <span class="md-ellipsis">
       
-        5. Connect an outside AI client (MCP)
+        5. Topic limit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-storage-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Storage limits
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-connect-an-outside-ai-client-mcp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Connect an outside AI client (MCP)
       
     </span>
   </a>
@@ -1577,17 +1621,71 @@ submitting. Saved conversations and requests already submitted are kept.</p>
   the platform's status.</li>
 <li><strong>Request drafts.</strong> The assistant fills in a template's form from the
   conversation; the user reviews the draft and submits it themselves. It then
-  goes through the normal approval.</li>
+  goes through the normal approval. See <a href="#4-request-drafts">Request drafts</a>.</li>
+<li><strong>Only platform topics.</strong> Anything else gets one fixed line. See
+  <a href="#5-topic-limit">Topic limit</a>.</li>
+<li><strong>The language set in Pluto.</strong> Answers, progress lines, cards, reasons and
+  errors are in English or Hebrew, whatever language the message is typed in.
+  Template field titles and option labels stay as the template wrote them, and
+  state names (<code>SUCCEEDED</code>, <code>FAILED</code>) and identifiers stay in English.</li>
 <li><strong>Confirmed actions.</strong> Anything that changes something (approving, rejecting,
   maintenance mode, quotas) is shown as a card with what will change. Nothing
   happens until the user clicks Confirm on that card; typing "yes" does
   nothing. The card works once, for 5 minutes, and Pluto checks the user's
-  rights again before acting. Admin-only actions are refused for everyone else.</li>
+  rights again before acting. Admin-only actions are refused for everyone else.
+  Quota changes apply only with
+  <a href="../../reference/configuration/#platformquota"><code>platform.quota.enabled: true</code></a>.
+  While it is <code>false</code> (the default) the assistant has no quota tools and does
+  not mention quotas.</li>
 <li><strong>History.</strong> Conversations are saved, and the History tab lists the user's
   own. Opening one restores its half-finished request draft. Nobody can open
   another user's conversation, admins included.</li>
 </ul>
-<h2 id="4-storage-limits">4. Storage limits<a class="headerlink" href="#4-storage-limits" title="Permanent link">&para;</a></h2>
+<h2 id="4-request-drafts">4. Request drafts<a class="headerlink" href="#4-request-drafts" title="Permanent link">&para;</a></h2>
+<p>The assistant works from the template itself, so there is nothing to set up per
+template.</p>
+<ul>
+<li><strong>Requirements.</strong> Ask what a template needs and it lists the fields page by
+  page: which are required, which depend on another, and which can only be
+  filled in the form.</li>
+<li><strong>Mini form.</strong> When it needs values, its reply holds real controls for a few
+  fields at a time, with live choices. A dependent field unlocks once its parent
+  is chosen. <strong>Add to draft</strong> saves them.</li>
+<li><strong>Checklist.</strong> The draft lists every field, grouped by page, with its state
+  (filled, missing, invalid, optional, fill in the form, waiting) and the reason.
+  A draft is saved however incomplete it is.</li>
+<li><strong>Full form.</strong> <strong>Open the full form</strong> shows the template's real Scaffolder form
+  inside the draft, prefilled, starting on its first page. <strong>Save to draft</strong>
+  brings the changes back and they are checked again. A deployment's own custom
+  fields work here only if they are registered in its Pluto build.</li>
+<li><strong>Secrets and files</strong> are only ever typed in that embedded form, never in the
+  chat. A draft that has any is submitted from the browser with the Scaffolder's
+  own submit, so the value never passes through the assistant or the model. The
+  server checks every other field first.</li>
+</ul>
+<p>Choices are read as the signed-in user, from the template's own <code>proxyPath</code>,
+<code>pluginPath</code>, same-origin <code>/api/...</code> <code>url</code> or the catalog, and cached per user
+for 30 seconds. The model names fields; it never supplies a URL.</p>
+<h2 id="5-topic-limit">5. Topic limit<a class="headerlink" href="#5-topic-limit" title="Permanent link">&para;</a></h2>
+<p>The assistant answers only about Pluto and practical questions about the kinds
+of resources it provisions. Before each turn a short model call classifies the
+message; out of scope gets one fixed line and no tools run.</p>
+<p>That call can use its own model. A small, fast one is recommended:</p>
+<div class="language-yaml highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1</span>
+<span class="normal">2</span>
+<span class="normal">3</span>
+<span class="normal">4</span>
+<span class="normal">5</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nt">aiChat</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">topicModel</span><span class="p">:</span><span class="w">            </span><span class="c1"># optional; unset keys come from aiChat.model</span>
+<span class="w">    </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://llm.acme.internal/v1/chat/completions</span>
+<span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">qwen3-4b</span>
+<span class="w">    </span><span class="nt">apiKey</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${AI_CHAT_TOPIC_API_KEY}</span>
+</code></pre></div></td></tr></table></div>
+<p>Without <code>topicModel</code> the main model does the check, and each turn may wait up to
+3 seconds for it. If the check fails or times out, the message is let through
+(the system prompt states the same rule) and the backend logs a warning, at most
+once a minute. It keeps the assistant focused; it is not a security boundary.</p>
+<h2 id="6-storage-limits">6. Storage limits<a class="headerlink" href="#6-storage-limits" title="Permanent link">&para;</a></h2>
 <p>Conversations are stored in the plugin's Postgres database. That is also what
 lets any backend replica continue any conversation.</p>
 <div class="language-yaml highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1</span>
@@ -1604,13 +1702,18 @@ store at most <code>maxConversationsPerUser</code> × 256 KB, however fast they 
 messages. A user may have at most 20 actions waiting for confirmation.</p>
 <p>These limits are about storage only. Nothing limits how many messages a user
 sends, which matters for the model's cost.</p>
-<h2 id="5-connect-an-outside-ai-client-mcp">5. Connect an outside AI client (MCP)<a class="headerlink" href="#5-connect-an-outside-ai-client-mcp" title="Permanent link">&para;</a></h2>
+<h2 id="7-connect-an-outside-ai-client-mcp">7. Connect an outside AI client (MCP)<a class="headerlink" href="#7-connect-an-outside-ai-client-mcp" title="Permanent link">&para;</a></h2>
 <p>Every user's <strong>Settings › AI Chat</strong> tab shows the MCP address,
 <code>https://&lt;host&gt;/api/mcp-actions/v1</code>, with a copy button.</p>
 <ul>
 <li><strong>The tools are read-only.</strong> MCP exposes only the assistant's read tools, so
   an outside client can look things up but cannot change anything: for
   example it can say whether maintenance mode is on, not turn it on.</li>
+<li><strong>Requests can be explained and checked, in text only:</strong>
+  <code>describe_template_requirements</code> (every field a template asks for),
+  <code>list_field_choices</code> (live choices for one field) and <code>check_request_values</code>
+  (each field's state and reason). None saves a draft or submits. Never send
+  them secrets or files.</li>
 <li><strong>They run as the signed-in user,</strong> with that user's permissions, exactly as
   in the chat.</li>
 <li><strong>Sign-in.</strong> By default the endpoint accepts only Backstage tokens. To let
@@ -1628,7 +1731,7 @@ including any that write, so check them first.</p>
 <span class="normal">3</span>
 <span class="normal">4</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nt">aiChat</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">tools</span><span class="p">:</span>
-<span class="w">    </span><span class="nt">proxyAllowlist</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">&#39;/demo-options/&#39;</span><span class="p p-Indicator">]</span><span class="w">  </span><span class="c1"># proxy paths a template&#39;s DynamicSelect may use</span>
+<span class="w">    </span><span class="nt">proxyAllowlist</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">&#39;/demo-options/&#39;</span><span class="p p-Indicator">]</span><span class="w">  </span><span class="c1"># optional: restrict the proxy paths a DynamicSelect may use</span>
 <span class="w">    </span><span class="nt">diagnosticsDeepRead</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span><span class="w">          </span><span class="c1"># let failure diagnosis read the user&#39;s own workflow details</span>
 </code></pre></div></td></tr></table></div>
 <p>See <strong><a href="../../reference/configuration/#aichat">Configuration keys</a></strong> for every

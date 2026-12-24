@@ -1104,6 +1104,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#platformquota" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        platform.quota
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#platformconfig" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1712,6 +1723,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#platformquota" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        platform.quota
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#platformconfig" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1982,6 +2004,28 @@ environment that wants it says so. The dev stack switches it on in the
 gitignored <code>app-config.local.yaml</code> that <code>scripts/backstage-up.sh</code> writes. With
 it off the route answers 404 naming this key, so an example that goes quiet
 explains itself.</p>
+<h2 id="platformquota"><code>platform.quota</code><a class="headerlink" href="#platformquota" title="Permanent link">&para;</a></h2>
+<div class="language-yaml highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1</span>
+<span class="normal">2</span>
+<span class="normal">3</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nt">platform</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">quota</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span><span class="w">   </span><span class="c1"># default</span>
+</code></pre></div></td></tr></table></div>
+<p>Frontend-visible. Read once at startup, so restart after changing it. <code>true</code>
+turns quotas on: the Quota page, sidebar item, admin tab, request-page quota
+panel, <code>QuotaLimits</code> form field, tour step, the
+<a href="../config-api/#quota-routes">quota routes</a>, the usage sync, the <code>quota:set</code>
+internal action and the assistant's quota tools and actions.</p>
+<p>With it off:</p>
+<ul>
+<li><code>/quota</code> redirects to the home page and <code>/admin/quotas</code> to <code>/admin</code>.</li>
+<li>The <code>QuotaLimits</code> field shows "Quotas are turned off".</li>
+<li>The quota routes answer <code>404</code> and usage is not synced.</li>
+<li>New <code>quota:set</code> requests are refused. Approving one that is still pending
+  fails, with an error naming this key.</li>
+<li>The assistant and MCP have no <code>list_quota_projects</code> or <code>get_quota_summary</code>
+  tools, and the assistant offers no quota changes or links.</li>
+</ul>
 <h2 id="platformconfig"><code>platform.config</code><a class="headerlink" href="#platformconfig" title="Permanent link">&para;</a></h2>
 <div class="language-yaml highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1</span>
 <span class="normal">2</span>
@@ -2067,16 +2111,24 @@ are never deleted regardless of configuration. See
 <span class="normal"> 8</span>
 <span class="normal"> 9</span>
 <span class="normal">10</span>
-<span class="normal">11</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nt">aiChat</span><span class="p">:</span>
+<span class="normal">11</span>
+<span class="normal">12</span>
+<span class="normal">13</span>
+<span class="normal">14</span>
+<span class="normal">15</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nt">aiChat</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">model</span><span class="p">:</span><span class="w">                       </span><span class="c1"># the chat is off unless url and name are set</span>
 <span class="w">    </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${AI_CHAT_MODEL_URL}</span><span class="w">  </span><span class="c1"># an OpenAI-compatible chat-completions URL</span>
 <span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${AI_CHAT_MODEL}</span><span class="w">     </span><span class="c1"># the model id the endpoint expects</span>
 <span class="w">    </span><span class="nt">apiKey</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${AI_CHAT_API_KEY}</span><span class="w"> </span><span class="c1"># only if the endpoint needs one</span>
+<span class="w">  </span><span class="nt">topicModel</span><span class="p">:</span><span class="w">                  </span><span class="c1"># optional; the topic check&#39;s own, smaller model</span>
+<span class="w">    </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${AI_CHAT_TOPIC_URL}</span>
+<span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${AI_CHAT_TOPIC_MODEL}</span>
+<span class="w">    </span><span class="nt">apiKey</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${AI_CHAT_TOPIC_API_KEY}</span>
 <span class="w">  </span><span class="nt">history</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">retentionDays</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span><span class="w">            </span><span class="c1"># must be above 0</span>
 <span class="w">    </span><span class="nt">maxConversationsPerUser</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">50</span><span class="w">  </span><span class="c1"># one more deletes their oldest</span>
 <span class="w">  </span><span class="nt">tools</span><span class="p">:</span>
-<span class="w">    </span><span class="nt">proxyAllowlist</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">&#39;/demo-options/&#39;</span><span class="p p-Indicator">]</span><span class="w">  </span><span class="c1"># each must start and end with /</span>
+<span class="w">    </span><span class="nt">proxyAllowlist</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">&#39;/demo-options/&#39;</span><span class="p p-Indicator">]</span><span class="w">  </span><span class="c1"># optional; each must start and end with /</span>
 <span class="w">    </span><span class="nt">diagnosticsDeepRead</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
 </code></pre></div></td></tr></table></div>
 <table>
@@ -2099,6 +2151,16 @@ are never deleted regardless of configuration. See
 <td>Bearer token for the endpoint.</td>
 </tr>
 <tr>
+<td><code>topicModel.url</code>, <code>topicModel.name</code></td>
+<td>from <code>model</code></td>
+<td>The model that checks a message is about the platform. Use a small fast one: with both unset the main model is used and each turn may wait up to 3 s for it. A failed or late check lets the message through and logs a warning, at most once a minute.</td>
+</tr>
+<tr>
+<td><code>topicModel.apiKey</code></td>
+<td>from <code>model</code> if <code>topicModel.url</code> is unset</td>
+<td>Bearer token for <code>topicModel.url</code>. The main key is never sent to another URL.</td>
+</tr>
+<tr>
 <td><code>history.retentionDays</code></td>
 <td>30</td>
 <td>Days a saved conversation is kept after its last use.</td>
@@ -2110,8 +2172,8 @@ are never deleted regardless of configuration. See
 </tr>
 <tr>
 <td><code>tools.proxyAllowlist</code></td>
-<td><code>['/demo-options/']</code></td>
-<td>Proxy path prefixes a template's DynamicSelect may be resolved through.</td>
+<td>unset</td>
+<td>Restricts the proxy path prefixes a template's DynamicSelect may be resolved through. Unset: any path a template the user can see declares.</td>
 </tr>
 <tr>
 <td><code>tools.diagnosticsDeepRead</code></td>
