@@ -32,7 +32,7 @@ import { requestsApiRef } from '../api';
 import { FavouriteTemplates } from './HomeFavourites';
 import { parseResultRefs } from '../resultRefs';
 import {
-  titleOf,
+  requestTitle,
   useResourceTitles,
   useUserDisplayNames,
 } from '../useResourceTitles';
@@ -631,7 +631,7 @@ export function RequestsPage() {
                       </bdi>
                     ) : (
                       <bdi dir="auto" translate="no">
-                        {titleOf(r.resourceName, titles)}
+                        {requestTitle(r, titles)}
                       </bdi>
                     )}
                   </td>

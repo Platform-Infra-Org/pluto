@@ -1,14 +1,43 @@
 # Cleanup registry
 
 Pluto reads a named ConfigMap and creates one grouped cleanup per data entry.
-Project members request DELETE; only platform admins approve. Approval creates
-one linked DELETE request per top-level root and tracks every execution.
+Project members or admins can request DELETE. Only platform admins approve.
 
 Cleanup is **off by default**: no registry polling, no Cleanup tab, no cleanup
 actions. Turn it on with `platform.cleanup.enabled: true` in `app-config.yaml`,
 or `platform.cleanup.enabled=true` in the Helm chart's values.
 
-## Entry contract
+## Cleanup from failed provisioning
+
+Use the ConfigMap data key as the request name. Supply the DELETE WorkflowTemplate
+in `state-json.$`. The entry can describe a partial deployment with no catalog
+Resource, original workflow, or CREATE request.
+
+```yaml
+data:
+  failed-stack-42: |
+    {
+      "state-json": {
+        "$": "delete-stack",
+        "resource_id": "vm-42",
+        "disks": [{"id": "disk-7"}]
+      }
+    }
+```
+
+After approval, Pluto submits one linked DELETE to `delete-stack` in the configured
+Argo namespace. The workflow receives the complete state object, including `$`,
+as its `request-json` parameter. The workflow handles all nested resources.
+Pluto accepts an object or a JSON-encoded object. Fields outside `state-json`
+are ignored. Changing the state or template invalidates the reviewed snapshot.
+Use a new key for a new attempt.
+
+A catalog-compatible `resource_id` optionally associates the target with a Resource.
+Otherwise Pluto looks up the entry key. Catalog ownership grants the corresponding
+project access. Unowned entries are admin-only. Restrict write access to this
+ConfigMap to trusted producers because they select the WorkflowTemplate.
+
+## Original workflow envelope
 
 Each ConfigMap `data` value is JSON with three root fields: `$`, `owner`, and `request-json`:
 
@@ -114,7 +143,7 @@ entries or writes registry payloads. Argo execution uses `platform.argo`,
 independently of the ConfigMap namespace/context. Origin workflow lookups use
 `platform.argo.namespace`.
 
-## Origin and project ownership
+## Origin and project ownership for original workflow envelopes
 
 Pluto resolves `$` through the original workflow's `platform.io/request-id`
 label and its stored CREATE request. Failed CREATE requests are supported.
@@ -137,7 +166,7 @@ Admins can see and manage every cleanup. Project ownership is refreshed while
 a cleanup is pending; the captured DELETE inputs and workflow mapping remain
 unchanged. Child DELETEs expose only their own root's project scope.
 
-## DELETE workflow contract
+## DELETE workflow contract for original workflow envelopes
 
 The resource type's catalog Template declares `platform.io/verb-delete`:
 
@@ -179,8 +208,9 @@ as creation outputs become available. Keep credentials out of registry payloads.
 1. Discovery creates an awaiting-cleanup record, without child requests/workflows.
 2. A project member or admin clicks **Request DELETE**. This records who submitted
    it and creates an admin approval notification, without launching workflows.
-3. An admin approves once. Each root gets a linked DELETE request inheriting
-   that approval and using its own type's WorkflowTemplate.
+3. An admin approves once. A `state-json.$` entry starts one linked DELETE using
+   the named WorkflowTemplate. Original workflow envelopes start one linked
+   DELETE per root using the template for its type.
 4. The parent tracks every child. It succeeds only when all succeed; partial
    failures preserve successful child outcomes and identify the failed roots.
 
@@ -210,9 +240,9 @@ submission, admin approval and DELETE payload delivery without Git data reads.
 
 ## Legacy entries
 
-Previously imported `state-json` / direct resource-tree entries remain supported
+Older `state-json` entries without `$` and direct resource-tree entries remain supported
 for compatibility and retain their linked Git DELETE behavior. The UI labels
-that payload source as legacy. Use the ownership envelope for new entries. A
+that payload source as legacy. A
 canonical envelope cannot silently replace an already-imported legacy snapshot
 under the same ConfigMap data key.
 
