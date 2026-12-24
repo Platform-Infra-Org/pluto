@@ -10,12 +10,12 @@ import {
   Dialog,
   JsonTree,
   JsonEditTree,
-  usePlutoLanguage,
   leavesOf,
   mergeDeepEdits,
   pathKey,
   useMaintenance,
   useIsAdmin,
+  usePlutoLanguage,
   type Leaf,
 } from '@internal/plugin-platform-ui';
 import { requestsApiRef } from '../api';
@@ -35,7 +35,7 @@ function isMaintenance503(e: unknown): boolean {
  * on approval an Argo workflow applies the change to the catalog repo.
  */
 export function ResourceActionsCard() {
-  const { t } = usePlutoLanguage();
+  const { isHebrew, t } = usePlutoLanguage();
   const { entity } = useEntity();
   const requests = useApi(requestsApiRef);
   const [edit, setEdit] = useState(false);
@@ -51,6 +51,7 @@ export function ResourceActionsCard() {
   const [maint, setMaint] = useState(false);
   const [actionError, setActionError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [loadingAction, setLoadingAction] = useState<'edit' | 'delete'>();
 
   const maintenance = useMaintenance();
   const isAdmin = useIsAdmin();
@@ -70,7 +71,9 @@ export function ResourceActionsCard() {
   // deep. `original` is kept so submit merges over the whole document rather
   // than replacing it with what the form showed.
   const openEdit = async () => {
+    if (loadingAction) return;
     setActionError(undefined);
+    setLoadingAction('edit');
     let data: Record<string, unknown>;
     try {
       data = await requests.getResourceData(name);
@@ -79,6 +82,8 @@ export function ResourceActionsCard() {
         t('Could not load resource data. Check your connection and try again.'),
       );
       return;
+    } finally {
+      setLoadingAction(undefined);
     }
     const ls = leavesOf(data);
     setOriginal(data);
@@ -89,7 +94,9 @@ export function ResourceActionsCard() {
   };
 
   const openDelete = async () => {
+    if (loadingAction) return;
     setActionError(undefined);
+    setLoadingAction('delete');
     try {
       const data = await requests.getResourceData(name);
       setOriginal(data);
@@ -98,6 +105,8 @@ export function ResourceActionsCard() {
       setActionError(
         t('Could not load resource data. Check your connection and try again.'),
       );
+    } finally {
+      setLoadingAction(undefined);
     }
   };
 
@@ -188,27 +197,53 @@ export function ResourceActionsCard() {
         )}
         {notice && (
           <div style={{ marginBottom: 'var(--sc-space-4)' }}>
-            {t('Request created')} —{' '}
-            <Link to={`/requests/${notice}`} className="sc-link">
-              <bdi dir="ltr">#{notice}</bdi>
-            </Link>{' '}
-            ({t('pending approval')}).
+            {isHebrew ? (
+              <>
+                הבקשה נוצרה —{' '}
+                <Link to={`/requests/${notice}`} className="sc-link">
+                  <bdi dir="ltr" translate="no">
+                    #{notice}
+                  </bdi>
+                </Link>{' '}
+                (ממתינה לאישור).
+              </>
+            ) : (
+              <>
+                Request created —{' '}
+                <Link to={`/requests/${notice}`} className="sc-link">
+                  #{notice}
+                </Link>{' '}
+                (pending approval).
+              </>
+            )}
           </div>
         )}
         <div className="sc-row">
-          <Button size="sm" variant="outline" onClick={openEdit}>
-            {t('Edit')}
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={Boolean(loadingAction)}
+            onClick={openEdit}
+          >
+            {loadingAction === 'edit' ? t('Loading…') : t('Edit')}
           </Button>
-          <Button size="sm" variant="destructive" onClick={openDelete}>
-            {t('Delete')}
+          <Button
+            size="sm"
+            variant="destructive"
+            disabled={Boolean(loadingAction)}
+            onClick={openDelete}
+          >
+            {loadingAction === 'delete' ? t('Loading…') : t('Delete')}
           </Button>
         </div>
       </CardBody>
 
       <Dialog
         open={edit}
-        onClose={() => setEdit(false)}
-        title={`${t('Edit')} ${name}`}
+        size="lg"
+        disableClose={busy}
+        onClose={() => !busy && setEdit(false)}
+        title={isHebrew ? `עריכת ${name}` : `Edit ${name}`}
         footer={
           <>
             <Button
@@ -219,7 +254,7 @@ export function ResourceActionsCard() {
               {t('Cancel')}
             </Button>
             <Button disabled={busy} onClick={submitEdit}>
-              {busy ? t('Submitting…') : t('Request update')}
+              {t(busy ? 'Submitting…' : 'Request update')}
             </Button>
           </>
         }
@@ -238,7 +273,15 @@ export function ResourceActionsCard() {
           leaves={leaves}
           fields={fields}
           errors={errors}
-          onChange={(k, v) => setFields(f => ({ ...f, [k]: v }))}
+          onChange={(k, v) => {
+            setFields(f => ({ ...f, [k]: v }));
+            setErrors(prev => {
+              if (!(k in prev)) return prev;
+              const next = { ...prev };
+              delete next[k];
+              return next;
+            });
+          }}
         />
         {leaves.length === 0 && (
           <div className="sc-muted">
@@ -249,8 +292,10 @@ export function ResourceActionsCard() {
 
       <Dialog
         open={del}
-        onClose={() => setDel(false)}
-        title={`${t('Delete')} ${name}?`}
+        size="lg"
+        disableClose={busy}
+        onClose={() => !busy && setDel(false)}
+        title={isHebrew ? `למחוק את ${name}?` : `Delete ${name}?`}
         footer={
           <>
             <Button
@@ -265,7 +310,7 @@ export function ResourceActionsCard() {
               disabled={busy}
               onClick={submitDelete}
             >
-              {busy ? t('Submitting…') : t('Request delete')}
+              {t(busy ? 'Submitting…' : 'Request delete')}
             </Button>
           </>
         }

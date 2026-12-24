@@ -5636,14 +5636,18 @@ __metadata:
   dependencies:
     "@backstage/backend-plugin-api": "npm:^1.9.3"
     "@backstage/backend-test-utils": "npm:^1.11.5"
+    "@backstage/catalog-model": "npm:*"
     "@backstage/cli": "npm:^0.36.4"
     "@backstage/errors": "npm:^1.3.1"
     "@backstage/plugin-catalog-node": "npm:^2.2.3"
     "@backstage/plugin-permission-common": "npm:^0.9.9"
     "@internal/plugin-platform-common": "workspace:^"
     "@types/express": "npm:^4.17.6"
+    "@types/supertest": "npm:^2.0.12"
+    ajv: "npm:^8.0.1"
     express: "npm:^4.14.0"
     knex: "npm:^3.0.0"
+    supertest: "npm:^6.2.4"
   languageName: unknown
   linkType: soft
 
@@ -5731,8 +5735,12 @@ __metadata:
     "@backstage/cli": "npm:^0.36.4"
     "@backstage/core-plugin-api": "npm:*"
     "@backstage/frontend-plugin-api": "npm:*"
+    "@backstage/plugin-scaffolder-react": "npm:^2.0.2"
+    "@backstage/test-utils": "npm:*"
+    "@internal/plugin-platform-common": "workspace:^"
     "@internal/plugin-platform-ui": "workspace:^"
     "@material-ui/icons": "npm:^4.9.1"
+    "@testing-library/react": "npm:*"
     react: "npm:^18.0.2"
   peerDependencies:
     react-router-dom: ^6 || ^7

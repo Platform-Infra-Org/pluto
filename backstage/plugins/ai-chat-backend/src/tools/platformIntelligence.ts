@@ -375,6 +375,7 @@ export async function getMyAccess(client: JsonClient) {
 export async function getTeamOverview(
   client: JsonClient,
   { groupRef, scope = 'visible' }: { groupRef?: string; scope?: string } = {},
+  { quotaEnabled }: { quotaEnabled: boolean },
 ) {
   if (!['visible', 'admin'].includes(scope))
     throw Error('Invalid request scope');
@@ -389,7 +390,7 @@ export async function getTeamOverview(
       maxResults: 1,
     }),
     listVisibleResources(client, { owner: group.ref, maxResults: 1 }),
-    project
+    quotaEnabled && project
       ? getQuotaSummary(client, { project, maxResults: 20 })
       : Promise.reject(Error('No verified default project mapping')),
     listCatalogIdentities(client, {
@@ -418,6 +419,9 @@ export async function getTeamOverview(
         : null,
     resources: count(resources),
     members: count(members),
-    quota: quota.status === 'fulfilled' ? quota.value : null,
+    // Absent (not null) with quotas off: null means "could not be read".
+    ...(quotaEnabled
+      ? { quota: quota.status === 'fulfilled' ? quota.value : null }
+      : {}),
   };
 }

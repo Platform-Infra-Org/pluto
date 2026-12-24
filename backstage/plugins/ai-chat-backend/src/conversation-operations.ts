@@ -1,5 +1,6 @@
 import type { ActionIO } from './action-intelligence';
-import type { OperatorReport } from './request-intelligence';
+import type { Language } from './fields/types';
+import { type OperatorReport, say } from './request-intelligence';
 import { decisionHistory, simulate } from './operations';
 export type OperationalReadIO = Pick<ActionIO, 'get' | 'isAdmin'>;
 type Obj = Record<string, unknown>;
@@ -52,23 +53,45 @@ export const conversationalOperations = [
 export async function historyReport(
   io: OperationalReadIO,
   scope: 'visible' | 'admin',
-  id?: number,
+  id: number | undefined,
+  language: Language,
 ): Promise<{ summary: Obj; card: OperatorReport }> {
   const data = await decisionHistory(io, scope, id);
   const card: OperatorReport = {
     kind: 'operator-report',
     source: 'Pluto',
-    title: id === undefined ? 'החלטות אישור ודחייה' : 'החלטות בבקשה #' + id,
-    metrics: [{ label: 'החלטות שמורות', value: String(data.total) }],
+    title:
+      id === undefined
+        ? say(
+            language,
+            'Approval and rejection decisions',
+            'החלטות אישור ודחייה',
+          )
+        : say(language, 'Decisions on request #', 'החלטות בבקשה #') + id,
+    metrics: [
+      {
+        label: say(language, 'Stored decisions', 'החלטות שמורות'),
+        value: String(data.total),
+      },
+    ],
     rows: data.items.map(x => ({
       label:
-        '#' + x.id + ' · ' + (x.decision === 'approved' ? 'אישור' : 'דחייה'),
+        '#' +
+        x.id +
+        ' · ' +
+        (x.decision === 'approved'
+          ? say(language, 'approved', 'אישור')
+          : say(language, 'rejected', 'דחייה')),
       details: [
         ...(x.actor ? [x.actor] : []),
         ...(x.at ? [x.at.replace('T', ' ').slice(0, 16) + ' UTC'] : []),
       ],
     })),
-    note: 'החלטות שנשמרו ב־Pluto בהתאם להרשאות המשתמש.',
+    note: say(
+      language,
+      'Decisions stored in Pluto, limited to what you may see.',
+      'החלטות שנשמרו ב־Pluto בהתאם להרשאות המשתמש.',
+    ),
     href: '/requests',
     more: data.total > data.items.length,
   };
@@ -89,11 +112,12 @@ export async function historyReport(
 export async function simulationReport(
   io: OperationalReadIO,
   input: Obj,
+  language: Language,
 ): Promise<{ summary: Obj; card: OperatorReport }> {
   const data = await simulate(io, input);
   const unit = input.metric === 'cpuCores' ? 'cores' : 'GiB',
     format = (n: number | null) =>
-      n === null ? 'לא ידוע' : String(n) + ' ' + unit;
+      n === null ? say(language, 'unknown', 'לא ידוע') : String(n) + ' ' + unit;
   const metric =
     input.metric === 'cpuCores'
       ? 'CPU'
@@ -103,27 +127,60 @@ export async function simulationReport(
   const card: OperatorReport = {
     kind: 'operator-report',
     source: 'Pluto',
-    title: 'סימולציית מכסה · ' + metric,
+    title: say(language, 'Quota simulation · ', 'סימולציית מכסה · ') + metric,
     metrics: [
-      { label: 'מכסה קיימת', value: format(data.before) },
-      { label: 'מכסה מוצעת', value: format(data.after) },
-      { label: 'יתרה משוערת', value: format(data.headroom) },
+      {
+        label: say(language, 'Current quota', 'מכסה קיימת'),
+        value: format(data.before),
+      },
+      {
+        label: say(language, 'Proposed quota', 'מכסה מוצעת'),
+        value: format(data.after),
+      },
+      {
+        label: say(language, 'Estimated headroom', 'יתרה משוערת'),
+        value: format(data.headroom),
+      },
     ],
     rows: [
       {
         label: String(input.project) + ' · ' + String(input.location),
         details: [
-          'ניצול שמור: ' + format(data.used),
-          'ניצול יחסי לאחר שינוי: ' +
-            (data.utilization === null ? 'לא ידוע' : data.utilization + '%'),
+          say(language, 'Recorded usage: ', 'ניצול שמור: ') + format(data.used),
+          say(
+            language,
+            'Utilization after the change: ',
+            'ניצול יחסי לאחר שינוי: ',
+          ) +
+            (data.utilization === null
+              ? say(language, 'unknown', 'לא ידוע')
+              : data.utilization + '%'),
           ...(data.belowRecordedUsage
-            ? ['המכסה המוצעת נמוכה מהניצול השמור.']
+            ? [
+                say(
+                  language,
+                  'The proposed quota is below recorded usage.',
+                  'המכסה המוצעת נמוכה מהניצול השמור.',
+                ),
+              ]
             : []),
-          ...(data.stale ? ['נתוני ניצול ישנים או ללא מידע רעננות.'] : []),
+          ...(data.stale
+            ? [
+                say(
+                  language,
+                  'Usage data is old or has no freshness information.',
+                  'נתוני ניצול ישנים או ללא מידע רעננות.',
+                ),
+              ]
+            : []),
         ],
       },
     ],
-    note: 'הערכה על סמך נתוני המכסה השמורים. לא בוצע שינוי.',
+    note: say(
+      language,
+      'An estimate from stored quota data. Nothing was changed.',
+      'הערכה על סמך נתוני המכסה השמורים. לא בוצע שינוי.',
+    ),
     href: '/quota',
     more: false,
   };

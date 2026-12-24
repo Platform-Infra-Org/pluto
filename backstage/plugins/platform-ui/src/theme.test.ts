@@ -37,8 +37,21 @@ describe('input label geometry', () => {
       left: 0,
       transform: 'none',
       transition: 'none',
-      marginBottom: '6px',
+      marginBottom: '8px',
     });
+  });
+
+  it('scopes bold InfoCard header typography to titles so subheaders stay regular', () => {
+    const header = overrides.BackstageInfoCard.header;
+    expect(header['& *']).toBeUndefined();
+    expect(header['& [class*="MuiCardHeader-title"]'].fontWeight).toContain(
+      '--sc-font-weight-strong',
+    );
+    expect(
+      header[
+        '& [class*="MuiCardHeader-subheader"], & [class*="MuiCardHeader-subheader"] p'
+      ].fontWeight,
+    ).toContain('--sc-font-weight-regular');
   });
 
   it('covers standard and outlined labels, not filled', () => {

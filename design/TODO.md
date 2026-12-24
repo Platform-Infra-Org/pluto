@@ -6,9 +6,9 @@
 ## Locked Decisions
 
 - **Full RTL shell:** In Hebrew, set `document.documentElement.dir="rtl"` and `lang="he"`, move the navigation sidebar to the **right**, align all UI text to the right (`text-align: start`), and mirror directional icons and portals. English-only values (names, addresses, URLs, IDs) stay in English with `<bdi>` isolation; right- vs. left-alignment for English values inside RTL is decided per surface.
-- **Hebrew voice:** Impersonal / infinitive throughout (`בחירה`, `שליחה`, `לצפייה`, `יש לבחור`).
-- **Raw state labels:** Stay **exact as they are** in English (`PENDING_APPROVAL`, `APPROVED`, `IN_PROGRESS`, `AWAITING_INPUT`, `SUCCEEDED`, `FAILED`, `REJECTED`, `EXPIRED`).
-- **Glossary & English-under-info-icon:** Locked in [design/decisions/bilingual-he-en.md](decisions/bilingual-he-en.md).
+- **Hebrew voice:** Neutral system copy, friendly 1st-person for user views (`המשאבים שלי`, `הבקשות שלי`), and impersonal / infinitive for instructions and actions (`יש לבחור`, `לצפייה`, `שליחה`).
+- **Request states & workflow phases:** Translated to **Hebrew** (`ממתינה לאישור`, `אושרה`, `בתהליך`, `ממתינה לתשובה`, `הסתיימה בהצלחה`, `נכשלה`, `נדחתה`, `פג תוקפה`, and masculine Argo phases for `תהליך עבודה`), with exact API state strings preserved in tooltips.
+- **Glossary, English units & brands:** Locked in [design/decisions/bilingual-he-en.md](decisions/bilingual-he-en.md) (Hebrew labels + English units `cores`/`GiB`, `ID`, `סוג פעולה`, `שם (A–Z)`, `Pod Logs`, `זהות ב־Pluto`, `Coordinates` = `עץ מיקומים`, target-language sidebar switcher).
 - **Design system & 8px base unit:** Follows [design/pluto-design-system.md](pluto-design-system.md) (`4, 8, 16, 24, 32, 48, 64px` spacing, defined typography scale, and `40 / 32 / 48px` buttons with `8px` radius).
 - **Template tags & starred templates:** Deferred for a future decision.
 - **AI-assisted UI work:** Use the repository skills in `.agents/skills/pluto-ui-implementation/` and `.agents/skills/pluto-ui-review/`; keep `design/pluto-design-system.md` as the visual source of truth.
@@ -31,12 +31,13 @@
 
 ### Sub-tasks
 
-- [ ] **1.1** Apply the locked glossary and impersonal/infinitive voice from [bilingual-he-en.md](decisions/bilingual-he-en.md) across `backstage/plugins/platform-ui/src/language.tsx`.
-- [ ] **1.2** Upgrade `usePlutoLanguage()` with parameter interpolation, Hebrew plural/count helpers, and explicit `locale` (`'he-IL' | 'en-US'`); keep raw state labels exact in English.
-- [ ] **1.3** Fix grammar/gender/key bugs and remove hardcoded Hebrew leaking into English in `CleanupWarning.tsx:82-105`.
-- [ ] **1.4** Wrap missed strings in `t(...)` across `RequestCatalogPage.tsx`, `RequestPage.tsx`, `RequestsPage.tsx`, `CustomNav.tsx` (fixing `t(screenName(...))` order), `AppLayoutContent.tsx`, and `components.tsx`.
-- [ ] **1.5** Set `document.documentElement.dir` and `.lang` dynamically so the full shell (sidebar on right, portals `Dialog`/`Quickstart`/`TemplateFormReturnLink`) mirrors cleanly in Hebrew; update `CustomNav` resize/collapse/active-bar and `BackstageSidebarPage` padding to logical inline properties.
-- [ ] **1.6** Convert remaining physical `left`/`right` CSS in `styles.ts` to logical properties, fix switch thumb in RTL, and mirror directional icons (`ChevronRightIcon`, `ArrowBackIcon`, `‹`, table `▶`).
+- [x] **1.1** Apply the locked glossary and Hebrew voice from [bilingual-he-en.md](decisions/bilingual-he-en.md) across `backstage/plugins/platform-ui/src/language.tsx`.
+- [x] **1.2** Upgrade `usePlutoLanguage()` with parameter interpolation, Hebrew plural/count helpers (`formatCount`), state/phase translators (`translateRequestState`, `translateWorkflowPhase`), and explicit `locale` (`'he-IL' | 'en-US'`).
+- [x] **1.3** Fix grammar/gender/key bugs across `CleanupWarning.tsx`, `QuotaRing.tsx`, `QuotaPage.tsx`, `RequestCatalogPage.tsx`, `RequestsPage.tsx`, and `RequestPage.tsx`.
+- [x] **1.4** Wrap missed strings in `t(...)` across `RequestCatalogPage.tsx`, `RequestPage.tsx`, `RequestsPage.tsx`, `CustomNav.tsx` (fixing `t(screenName(...))` order and target-language switcher), `PageLayout.tsx`, `components.tsx`, and `auth.tsx`.
+- [x] **1.5** Set `document.documentElement.dir` and `.lang` dynamically (including on the signed-out `auth.tsx` gate) so the full shell mirrors cleanly in Hebrew.
+- [x] **1.6** Convert remaining physical `left`/`right` CSS in `styles.ts` to logical properties, fix RTL drawer/suspend/table hover/Quickstart flip/tree indentation, and mirror directional icons (`ChevronRightIcon`, `ExitToAppIcon`, `.bui-PluginHeaderBreadcrumbs`, table `▶`).
+- [ ] **1.7** Visually verify the updated Hebrew & English RTL/LTR screens in a live signed-in browser (light & dark, desktop & mobile).
 
 ---
 
@@ -45,10 +46,10 @@
 ### Sub-tasks
 
 - [x] **2.1** Document bilingual rules, full RTL shell spec, and locked glossary in [design/decisions/bilingual-he-en.md](decisions/bilingual-he-en.md) and [design/pluto-design-system.md](pluto-design-system.md).
-- [ ] **2.2** Add `<bdi dir="ltr">` / `<bdi dir="auto" translate="no">` isolation for `#{id}`, paths, URLs (`HomeVisits.tsx`), entity names, usernames, and workflow/param keys across `HomePage`, `RequestsPage`, `RequestPage`, `ResourcesPage`, `RequestCatalogPage`, and `SuspendPanel`, and finalize per-surface alignment rules for English values in RTL.
-- [ ] **2.3** Build the reusable, accessible `TermWithInfo` / `InfoTooltip` component in `backstage/plugins/platform-ui/src/components.tsx` and apply it to all glossary terms marked **English under info icon**.
-- [ ] **2.4** Register Hebrew `TranslationResource` modules via `TranslationBlueprint` in `backstage/packages/app/src/modules/` (starting with `scaffolderTranslationRef` and `coreComponentsTranslationRef`) and enable MUI RTL support in `theme.tsx` (fixing hardcoded `left: 0` / `translate(14px, -7px)` on `MuiInputLabel`).
-- [x] **2.5** Localize remaining user-facing surfaces: `ResourceActionsCard`, `ResourceDataTab`, `WorkflowLogsPanel`, `WorkflowNodeMenu`, `DynamicSelect`, `SecretField`, `FileField`, `CatalogIdentityField`, the relations card and catalog graph page are translated (`auth.tsx`, `QuotaPage` and the `SchemeRoot` labels already were), and every number/date formatter passes the language's locale. Verified rendered in Hebrew on a resource page, its data tab, a request and two template forms. Template-author text (field titles, descriptions) and catalog data stay in their source language and set their own direction (`dir="auto"` / `unicode-bidi: plaintext`); the browser's native file-picker text follows the browser's language.
+- [x] **2.2** Add `<bdi dir="ltr">` / `<bdi dir="auto" translate="no">` isolation for `#{id}`, paths (`/api/config`, `/requests/*`), URLs (`HomeVisits.tsx`, `SidebarPage.tsx`, `FileField.tsx`), entity names, usernames, and workflow/param keys across `HomePage`, `RequestsPage`, `RequestPage`, `ResourcesPage`, `RequestCatalogPage`, `SuspendPanel`, `CatalogGraphPage`, and `CoordinatesPage`, and isolate LTR technical blocks (`WorkflowLogsPanel`, `WorkflowGraph`, `RelationsGraph`, `CatalogGraphPage`, `JsonTree`).
+- [x] **2.3** Build the reusable, accessible `TermWithInfo` / `InfoTooltip` component in `backstage/plugins/platform-ui/src/components.tsx` and keep English units (`cores`/`GiB`) clean without repetitive info-icon clutter.
+- [x] **2.4** Register Hebrew `TranslationResource` modules via `TranslationBlueprint` in `backstage/packages/app/src/modules/` (`scaffolder`, `scaffolder-react`, `catalog`, `catalog-react`, `core-components`, `user-settings`, `techdocs`, `search`, `org`, `api-docs`, `catalog-import`) and fix `MuiInputLabel` RTL alignment in `styles.ts`.
+- [x] **2.5** Localize remaining user-facing surfaces (`auth.tsx`, `ResourceActionsCard`, `ResourceDataTab`, `WorkflowGraph`/`WorkflowLogsPanel`/`WorkflowNodeMenu`, `RelationsGraph`, `CatalogGraphPage`/`GraphDirection`/`GraphFilters`/`GrafanaFrame`, `ExperienceBar`, `QuotaPage`/`QuotaRing`/`QuotaChange`/`QuotaLimitsField`, all 4 Admin subpages, `DynamicSelect`/`DynamicSelectField`, `SecretField`, `FileField`, `CatalogIdentityField`, `JsonTree`/`JsonEditTree`) and pass explicit `locale` to date/number formatters.
 
 ---
 
@@ -123,8 +124,8 @@
 ### Sub-tasks
 
 - [ ] **6.1** Define the field state matrix (Default, Hover, Focus, Valid, Warning, Error, Focused+Error, Disabled, Read-only, Required `*`) using `--sc-destructive` borders/icons + `--sc-on-destructive` text + non-color error icon cue + `role="alert"`.
-- [ ] **6.2** Implement Scaffolder/MUI & `.sc-*` validation, disabled, read-only, focus, and `ErrorListTemplate` alert-banner styles in `styles.ts` & `theme.tsx`, and pin them in `styles.test.ts`.
-- [ ] **6.3** Wire `rawErrors`, `required`, `disabled`, `readonly`, `id`/`htmlFor`, `aria-invalid`, `aria-describedby`, and `role="alert"` across all 5 custom Scaffolder fields plus `JsonEditTree`, `SuspendPanel`, `RequestPage`, and `MaintenancePage`.
+- [x] **6.2** Implement Scaffolder/MUI & `.sc-*` validation, disabled, read-only, focus, and `ErrorListTemplate` alert-banner styles in `styles.ts` & `theme.tsx`, and pin them in `styles.test.ts`.
+- [ ] **6.3** Wire `rawErrors`, `required`, `disabled`, `readonly`, `id`/`htmlFor`, `aria-invalid`, `aria-describedby`, and `role="alert"` across all 5 custom Scaffolder fields plus `JsonEditTree`, `SuspendPanel`, `RequestPage`, and `MaintenancePage`. _(Done for `SecretField`, `FileField`, `DynamicSelectField`, `CatalogIdentityField`, `JsonEditTree`, `SuspendPanel`, `RequestPage`, `MaintenancePage`; `QuotaLimitsField` still needs `rawErrors` cleared-field wiring.)_
 
 ---
 
@@ -153,10 +154,19 @@
 
 ### Sub-tasks
 
-- [ ] **9.1** Upgrade shared `Field`, `Input`, `Select`, and `Textarea` in `components.tsx` (`htmlFor`, `required`, `hint`, `error`, safe `className` merging).
-- [ ] **9.2** Polish custom Scaffolder fields: styled dropzone/button + clear-ref reset for `FileField`; `ui:placeholder` for `SecretField`; live current+delta display, cleared-field error visibility, and no-op guard for `QuotaLimitsField`; label-preserving loading/error UX for `DynamicSelectField`.
-- [ ] **9.3** Improve custom page forms: boolean selector + clear-on-edit + Space-key `preventDefault()` in `JsonEditTree`/`ResourceActionsCard`; accessible Note labels in `SuspendPanel`/`RequestPage`.
-- [ ] **9.4** Improve Scaffolder form scannability (640px max-width cap per design spec, 8px spacing rhythm, helper text & placeholders, review step readability, and localized Hebrew stepper/buttons).
+- [x] **9.1** Upgrade shared `Field`, `Input`, `Select`, and `Textarea` in `components.tsx` (`htmlFor`, `required`, `hint`, `error`, safe `className` merging).
+- [ ] **9.2** Polish custom Scaffolder fields: styled dropzone/button + clear-ref reset for `FileField`; `ui:placeholder` for `SecretField`; live current+delta display, cleared-field error visibility, and no-op guard for `QuotaLimitsField`; label-preserving loading/error UX for `DynamicSelectField`. _(Remaining: cleared-field error visibility and no-op guard for `QuotaLimitsField`.)_
+- [x] **9.3** Improve custom page forms: boolean selector + clear-on-edit + Space-key `preventDefault()` in `JsonEditTree`/`ResourceActionsCard`; accessible Note labels in `SuspendPanel`/`RequestPage`.
+- [ ] **9.4** Improve Scaffolder form scannability (640px max-width cap for simple forms + documented 800px/848px exception for structured/array forms in [forms-redesign.md](decisions/forms-redesign.md), 8px spacing rhythm, collapsible array items with first/new/errored open by default, helper text & placeholders, structured review step readability, and localized Hebrew stepper/buttons). _(Code + unit tests done; live rendered browser verification in EN/HE light/dark still pending.)_
+- [ ] **9.5** _(Deferred — design decision pending)_ Revisit the desktop layout of **Create a request**.
+  - The form sits at the start of the content area. Some reviewers found the empty space beside it distracting. At a 1440 px viewport with the sidebar open, Chromium measured 1200 px of content space. The simple form card was 704 px wide with 592 px for fields, and the VM demo card was 848 px wide with 752 px for fields.
+  - Compare a centered, constrained form with a centered two-column layout for longer requests. In the two-column option, keep the form wider and use the smaller column for a live **Request summary / סיכום הבקשה** showing VM count, CPU, storage, and the selected IP mode. Keep the full Review step for the configuration that will be submitted. [GOV.UK layout guidance](https://design-system.service.gov.uk/styles/layout/) · [AWS EC2 Summary panel](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-launch-instance-wizard.html) · [Azure Review + create](https://learn.microsoft.com/en-us/azure/virtual-machines/windows/quick-create-portal)
+  - Evaluate both options in English and Hebrew at wide and narrow widths. In the two-column option, the form comes first in reading order and the summary moves below the fields on narrow screens. Keep short inputs compact. Use the verified VM network fields from 9.6 if the summary includes IP assignment.
+- [ ] **9.6** Clarify IP address assignment in the production VM request.
+  - Infrastructure described two modes. In automatic mode, the requester provides a network segment and Argo Workflows asks the network team's API for an available IP in that segment during provisioning. In manual mode, the requester enters an available IP address and the default gateway.
+  - Proposed copy uses **IP address assignment / הקצאת כתובת IP**, with **Automatic from a network segment / הקצאה אוטומטית מסגמנט רשת** and **Enter an IP address manually / הזנת כתובת IP ידנית**. Use **Network segment / סגמנט רשת** for the automatic mode if that is what the active template expects. Infrastructure recalled a section title similar to **VMs to create / מכונות וירטואליות להקמה**.
+  - Verify the segment's expected format, the role of the prefix length, and the exact labels against the active closed-network template. When switching from manual to automatic, the expected result is that the previously entered IP address and gateway disappear from Review and the payload sent to Argo, and the segment is used instead. Infrastructure confirmed the intended behavior and flagged that it still needs an end-to-end check.
+  - The [local comparison demo](decisions/forms-redesign.md#6-vm-network-settings-demo) now previews the bilingual controls and verifies field cleanup in Review and in the request sent to Scaffolder.
 
 ---
 

@@ -696,8 +696,8 @@ describe('SHADCN_CSS', () => {
       expect(offset.trim()).toMatch(/^-?\d+(?:px)? -?\d+(?:px)? 0 /);
     }
 
-    // Flush left, sharing the header's top line with the action icons.
-    expect(body).toMatch(/text-align:\s*left/);
+    // Flush start (left in LTR, right in RTL), sharing the header's top line with the action icons.
+    expect(body).toMatch(/text-align:\s*start/);
     // The title is the flexible half of that line, and the basis must be 0
     // rather than auto — see "keeps the template card actions on the title
     // row" below for why auto is what pushed the icons onto a second line.
@@ -847,6 +847,25 @@ describe('SHADCN_CSS', () => {
     // Still needed, for the one case basis 0 cannot solve: a single
     // unbreakable token wider than the space the actions leave.
     expect(titleRule).toContain('overflow-wrap: anywhere');
+  });
+
+  it('keeps destructive error cues intact when invalid inputs are focused and uses logical RTL padding', () => {
+    const rules = SHADCN_CSS.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(rules).toContain('.MuiFormLabel-root.Mui-focused:not(.Mui-error)');
+    expect(rules).toContain(
+      '.MuiOutlinedInput-root.Mui-focused:not(.Mui-error) [class*="MuiOutlinedInput-notchedOutline"]',
+    );
+    expect(rules).toContain(
+      '.sc-route-create [class*="MuiInput-root"].Mui-focused:not(.Mui-error)',
+    );
+    expect(rules).toContain(
+      ':root[dir="rtl"] [class*="MuiInputLabel-outlined"]:not([class*="MuiInputLabel-shrink"]):not(.sc-route-create *)',
+    );
+    expect(rules).toContain(
+      '.sc-select.sc-select-sm { min-height: var(--sc-button-compact-height); padding-block: 2px; padding-inline: 8px 26px; }',
+    );
+    expect(rules).toContain('.sc-input[readonly], .sc-textarea[readonly]');
+    expect(rules).toContain('.sc-file-box:focus-within');
   });
 });
 

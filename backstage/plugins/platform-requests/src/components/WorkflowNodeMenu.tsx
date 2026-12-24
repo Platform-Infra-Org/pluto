@@ -30,7 +30,7 @@ export function WorkflowNodeMenu({
   onRetry: (kind: RetryKind) => void;
   onClose: () => void;
 }) {
-  const { t } = usePlutoLanguage();
+  const { isHebrew, t } = usePlutoLanguage();
   // A node has at most one kind of retry: main or child.
   let kind: RetryKind | undefined;
   if (actions.includes('retry-main')) kind = 'main';
@@ -44,7 +44,7 @@ export function WorkflowNodeMenu({
       open={Boolean(anchorEl)}
       anchorEl={anchorEl}
       onClose={onClose}
-      anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+      anchorOrigin={{ vertical: 'bottom', horizontal: isHebrew ? 'right' : 'left' }}
     >
       {/* Portalled out of the page, so it carries `.sc` itself for the design
           system's fonts and colours (the variables live on :root). */}
@@ -52,23 +52,25 @@ export function WorkflowNodeMenu({
         {confirming && kind ? (
           <div
             role="group"
-            aria-label={
-              kind === 'main'
-                ? t('Retry main workflow')
-                : t('Retry child workflow')
-            }
+            aria-label={t(
+              kind === 'main' ? 'Retry main workflow' : 'Retry child workflow',
+            )}
           >
             <strong>
-              {kind === 'main'
-                ? t('Retry main workflow?')
-                : t('Retry child workflow?')}
+              {t(
+                kind === 'main'
+                  ? 'Retry main workflow?'
+                  : 'Retry child workflow?',
+              )}
             </strong>
-            <code>{workflow}</code>
+            <code dir="ltr">{workflow}</code>
             <span className="sc-workflow-menu-hint">{t(HINT[kind])}</span>
             <div className="sc-row">
               <Button
                 variant="outline"
-                aria-label={`${t('Retry')} ${workflow}`}
+                aria-label={
+                  isHebrew ? `ניסיון חוזר ל־${workflow}` : `Retry ${workflow}`
+                }
                 onClick={() => onRetry(kind!)}
               >
                 {t('Retry')}
@@ -79,7 +81,12 @@ export function WorkflowNodeMenu({
             </div>
           </div>
         ) : (
-          <div role="group" aria-label={`${t('Actions for')} ${workflow}`}>
+          <div
+            role="group"
+            aria-label={
+              isHebrew ? `פעולות עבור ${workflow}` : `Actions for ${workflow}`
+            }
+          >
             {actions.includes('logs') && onLogs && (
               <Button variant="ghost" onClick={onLogs}>
                 {t('View pod logs')}
@@ -87,9 +94,11 @@ export function WorkflowNodeMenu({
             )}
             {kind && (
               <Button variant="ghost" onClick={() => setConfirming(true)}>
-                {kind === 'main'
-                  ? t('Retry main workflow…')
-                  : t('Retry child workflow…')}
+                {t(
+                  kind === 'main'
+                    ? 'Retry main workflow…'
+                    : 'Retry child workflow…',
+                )}
               </Button>
             )}
           </div>

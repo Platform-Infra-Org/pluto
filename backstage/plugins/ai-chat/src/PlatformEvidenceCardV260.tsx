@@ -1,5 +1,7 @@
 import { StateBadge, isRequestState } from './StateBadge';
 import { useAiLanguage } from './language';
+import { configApiRef, useApi } from '@backstage/core-plugin-api';
+import { isQuotaEnabled } from '@internal/plugin-platform-ui';
 import { RequestTracker, type OperationRequest } from './OperationsV300';
 import { Fragment, useRef, useState } from 'react';
 import { cleanTemplateRefs, templateCardTitle } from './templateDisplay';
@@ -357,6 +359,10 @@ const actionErrors: Record<string, [string, string]> = {
     'Pluto permission required for this action.',
     'נדרשת הרשאת Pluto לפעולה.',
   ],
+  quota_disabled: [
+    'Quotas are turned off. Nothing was changed.',
+    'המכסות כבויות. לא בוצע שום שינוי.',
+  ],
   action_busy: ['Another action is in progress.', 'פעולה נוספת מתבצעת.'],
   missing_gate_field: [
     'Complete all required fields.',
@@ -364,6 +370,17 @@ const actionErrors: Record<string, [string, string]> = {
   ],
   invalid_gate_field: ['Invalid field value.', 'ערך שאינו מתאים לשדה.'],
 };
+/** The card's footer link. With quotas off there is no quota page to open. */
+function SourceLink({ href }: { href: string }) {
+  const { copy } = useAiLanguage();
+  const quota = isQuotaEnabled(useApi(configApiRef));
+  if (href === '/quota' && !quota) return null;
+  return (
+    <footer className="platform-ai-evidence-footer">
+      <a href={href}>{copy('Open source page', 'למסך המקור')}</a>
+    </footer>
+  );
+}
 function ActionConfirmation({
   view,
   onAction,
@@ -597,19 +614,16 @@ function ActionConfirmation({
         ) && (
           <RequestTracker request={operationRequest} ids={view.requestIds} />
         )}
-      <footer className="platform-ai-evidence-footer">
-        <a
-          href={
-            view.title.includes(copy('Quota', 'מכסת'))
-              ? '/quota'
-              : view.title.includes(copy('Maintenance', 'תחזוקה'))
-              ? '/admin'
-              : '/requests'
-          }
-        >
-          {copy('Open source page', 'למסך המקור')}
-        </a>
-      </footer>
+      <SourceLink
+        href={
+          // The title is in the language the card was prepared in.
+          /quota|מכסת/i.test(view.title)
+            ? '/quota'
+            : /maintenance|תחזוקה/i.test(view.title)
+            ? '/admin'
+            : '/requests'
+        }
+      />
     </section>
   );
 }
@@ -675,9 +689,7 @@ export function PlatformEvidenceCard({
             ? copy('· More results available.', '· קיימות תוצאות נוספות.')
             : ''}
         </p>
-        <footer className="platform-ai-evidence-footer">
-          <a href={view.href}>{copy('Open source page', 'למסך המקור')}</a>
-        </footer>
+        <SourceLink href={view.href} />
       </section>
     );
   if (view.kind === 'admin-overview')

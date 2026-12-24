@@ -99,6 +99,18 @@ export interface Config {
 
   platform?: {
     /**
+     * The quota capability: the Quota page, quota admin, the quota form field
+     * and every link to them. Off unless enabled.
+     */
+    quota?: {
+      /**
+       * @default false
+       * @visibility frontend
+       */
+      enabled?: boolean;
+    };
+
+    /**
      * An existing Grafana dashboard, embedded. Frontend-visible, so it holds a
      * URL and nothing else — this feature makes no Grafana API call and needs
      * no token. baseUrl is also the origin allowlist: nothing outside it is
@@ -134,7 +146,11 @@ export interface Config {
        * @deepVisibility frontend
        */
       params?: {
-        [key: string]: string | number | boolean | Array<string | number | boolean>;
+        [key: string]:
+          | string
+          | number
+          | boolean
+          | Array<string | number | boolean>;
       };
       /**
        * The Metrics card on a request page, which frames the same dashboard
@@ -173,7 +189,11 @@ export interface Config {
          * @deepVisibility frontend
          */
         params?: {
-          [key: string]: string | number | boolean | Array<string | number | boolean>;
+          [key: string]:
+            | string
+            | number
+            | boolean
+            | Array<string | number | boolean>;
         };
       };
     };

@@ -1,25 +1,29 @@
 /** Local, authorized request metadata and card presentation. No remote provider calls. */
+import type { Language } from './fields/types';
 const safeText = (s: unknown, n = 90): string =>
   typeof s === 'string' ? s.replace(/[\x00-\x1f\x7f]/g, ' ').slice(0, n) : '';
-const labels: Record<string, string> = {
-  PENDING_APPROVAL: 'ממתינה לאישור',
-  APPROVED: 'אושרה',
-  IN_PROGRESS: 'האוטומציה רצה',
-  AWAITING_INPUT: 'ממתינה לקלט נוסף',
-  SUCCEEDED: 'הסתיימה בהצלחה',
-  FAILED: 'נכשלה',
-  REJECTED: 'נדחתה',
-  EXPIRED: 'פג תוקף',
-};
-export const reasons: Record<string, string> = {
-  TIMEOUT: 'חריגה מזמן ההמתנה',
-  PERMISSION: 'הרשאות',
-  CONNECTIVITY: 'תקשורת',
-  CAPACITY: 'עומס או מגבלת משאבים',
-  VALIDATION: 'נתוני קלט לא תקינים',
-  NOT_FOUND: 'רכיב שלא נמצא',
-  UNKNOWN: 'סיבה שאינה מסווגת',
-};
+/** Request states are records: shown by their own names in every language. */
+const STATES = [
+  'PENDING_APPROVAL',
+  'APPROVED',
+  'IN_PROGRESS',
+  'AWAITING_INPUT',
+  'SUCCEEDED',
+  'FAILED',
+  'REJECTED',
+  'EXPIRED',
+];
+export const say = (language: Language, en: string, he: string) =>
+  language === 'he' ? he : en;
+const categories = [
+  'TIMEOUT',
+  'PERMISSION',
+  'CONNECTIVITY',
+  'CAPACITY',
+  'VALIDATION',
+  'NOT_FOUND',
+  'UNKNOWN',
+];
 const rec = (v: unknown): Record<string, unknown> =>
   v !== null && typeof v === 'object' && !Array.isArray(v)
     ? (v as Record<string, unknown>)
@@ -144,10 +148,14 @@ export function requestMetadata(r: Record<string, unknown>): RequestMeta {
         : undefined,
   };
 }
-export function requestPage(payload: Record<string, unknown>): RequestPage {
+export function requestPage(
+  payload: Record<string, unknown>,
+  /** For `dateFilter`; the model's own summary reads it in English. */
+  language: Language = 'en',
+): RequestPage {
   const raw = rec(payload.counts),
     counts: Record<string, number> = {};
-  for (const state of Object.keys(labels)) {
+  for (const state of STATES) {
     const n = count(raw[state]);
     if (n !== undefined) counts[state] = n;
   }
@@ -174,9 +182,17 @@ export function requestPage(payload: Record<string, unknown>): RequestPage {
     offset: count(payload.offset),
     nextOffset: payload.nextOffset === null ? null : count(payload.nextOffset),
     dateFilter: count(f.olderThanHours)
-      ? `גיל בקשה: לפחות ${f.olderThanHours} שעות`
+      ? say(
+          language,
+          `Request age: at least ${f.olderThanHours} hours`,
+          `גיל בקשה: לפחות ${f.olderThanHours} שעות`,
+        )
       : count(f.lastDays)
-      ? `אחרונים: ${f.lastDays} ימים (UTC)`
+      ? say(
+          language,
+          `Last ${f.lastDays} days (UTC)`,
+          `אחרונים: ${f.lastDays} ימים (UTC)`,
+        )
       : day(f.from) || day(f.to)
       ? `${day(f.from) ?? '…'} — ${day(f.to) ?? '…'} (UTC)`
       : undefined,
@@ -248,61 +264,115 @@ export type PlatformCard =
       source: 'Catalog';
     };
 const stateSafe = (v: unknown): string =>
-  labels[String(v)] ? String(v) : 'UNKNOWN';
+  STATES.includes(String(v)) ? String(v) : 'UNKNOWN';
 const categorySafe = (v: unknown): string =>
-  reasons[String(v)] ? String(v) : 'UNKNOWN';
+  categories.includes(String(v)) ? String(v) : 'UNKNOWN';
 const requestResource = (value: Record<string, unknown>) =>
   [safeText(value.resourceType, 50), safeText(value.resourceName, 70)]
     .filter(Boolean)
     .join('/') || '—';
-const suggestedSteps: Record<string, string[]> = {
+const suggestedSteps: Record<string, [en: string, he: string][]> = {
   TIMEOUT: [
-    'בדוק את מגבלת הזמן של התהליך.',
-    'בקש מצוות הפלטפורמה לבדוק אם מותר לבצע ניסיון נוסף.',
+    ['Check the process time limit.', 'בדוק את מגבלת הזמן של התהליך.'],
+    [
+      'Ask the platform team whether another attempt is allowed.',
+      'בקש מצוות הפלטפורמה לבדוק אם מותר לבצע ניסיון נוסף.',
+    ],
   ],
   PERMISSION: [
-    'בדוק לאיזו זהות נדרשות הרשאות.',
-    'פנה לבעל המשאב לקבלת הרשאות בדרך המאושרת.',
+    [
+      'Check which identity needs the permissions.',
+      'בדוק לאיזו זהות נדרשות הרשאות.',
+    ],
+    [
+      'Ask the resource owner for permissions through the approved route.',
+      'פנה לבעל המשאב לקבלת הרשאות בדרך המאושרת.',
+    ],
   ],
   CONNECTIVITY: [
-    'בדוק זמינות ותעודות של שירות התשתית.',
-    'בקש בדיקת תקשורת מצוות הפלטפורמה.',
+    [
+      'Check the availability and certificates of the infrastructure service.',
+      'בדוק זמינות ותעודות של שירות התשתית.',
+    ],
+    [
+      'Ask the platform team to check connectivity.',
+      'בקש בדיקת תקשורת מצוות הפלטפורמה.',
+    ],
   ],
   CAPACITY: [
-    'בדוק מגבלות Quota ומשאבים זמינים.',
-    'בדוק מול בעל הסביבה האם צריך להגדיל מכסה.',
+    [
+      'Check quota limits and available resources.',
+      'בדוק מגבלות Quota ומשאבים זמינים.',
+    ],
+    [
+      'Check with the environment owner whether the quota should be raised.',
+      'בדוק מול בעל הסביבה האם צריך להגדיל מכסה.',
+    ],
   ],
   VALIDATION: [
-    'בדוק את שדות ה־Template והתנאים הנדרשים.',
-    'תקן נתונים דרך הטופס הרגיל לפני ניסיון חוזר.',
+    [
+      'Check the template fields and required conditions.',
+      'בדוק את שדות ה־Template והתנאים הנדרשים.',
+    ],
+    [
+      'Fix the data in the regular form before trying again.',
+      'תקן נתונים דרך הטופס הרגיל לפני ניסיון חוזר.',
+    ],
   ],
   NOT_FOUND: [
-    'בדוק אם המשאב שאליו מפנים קיים.',
-    'אמת Namespace ושם עם בעל השירות.',
+    [
+      'Check that the referenced resource exists.',
+      'בדוק אם המשאב שאליו מפנים קיים.',
+    ],
+    [
+      'Verify the namespace and name with the service owner.',
+      'אמת Namespace ושם עם בעל השירות.',
+    ],
   ],
   UNKNOWN: [
-    'פתח את פרטי הבקשה ב־Pluto.',
-    'בקש מצוות הפלטפורמה בדיקה נוספת של נתוני השגיאה המורשים.',
+    ['Open the request details in Pluto.', 'פתח את פרטי הבקשה ב־Pluto.'],
+    [
+      'Ask the platform team to look further into the authorized error data.',
+      'בקש מצוות הפלטפורמה בדיקה נוספת של נתוני השגיאה המורשים.',
+    ],
   ],
 };
-const fmt = (v: unknown) =>
+const fmt = (language: Language, v: unknown) =>
   typeof v === 'number' && Number.isFinite(v)
     ? String(Math.round(v * 1000) / 1000)
-    : 'לא ידוע';
+    : say(language, 'unknown', 'לא ידוע');
 const named = (v: unknown) => safeText(v, 180) || '—';
 const displayRef = (v: unknown) =>
   named(v).replace(/^(group|user):default\//, '');
-function quotaDetails(row: Record<string, unknown>): string[] {
+function quotaDetails(
+  row: Record<string, unknown>,
+  language: Language,
+): string[] {
   const modes: Record<string, string> = {
-    missing: 'אין מדידת ניצול',
-    stale: 'מדידת ניצול ישנה',
-    unknown: 'עדכניות לא ידועה',
-    not_flagged_stale: 'המדידה לא סומנה כישנה',
+    missing: say(language, 'No usage measurement', 'אין מדידת ניצול'),
+    stale: say(language, 'Old usage measurement', 'מדידת ניצול ישנה'),
+    unknown: say(language, 'Freshness unknown', 'עדכניות לא ידועה'),
+    not_flagged_stale: say(
+      language,
+      'Measurement not flagged as old',
+      'המדידה לא סומנה כישנה',
+    ),
   };
-  const out = [modes[String(row.freshness)] ?? 'עדכניות לא ידועה'];
+  const out = [modes[String(row.freshness)] ?? modes.unknown];
   const date = requestMetadata({ createdAt: row.syncedAt }).createdAt;
-  if (date) out.push('סנכרון: ' + date.replace('T', ' ').replace('Z', ' UTC'));
-  if (row.orphanLocation === true) out.push('המיקום אינו מוגדר עוד');
+  if (date)
+    out.push(
+      say(language, 'Synced: ', 'סנכרון: ') +
+        date.replace('T', ' ').replace('Z', ' UTC'),
+    );
+  if (row.orphanLocation === true)
+    out.push(
+      say(
+        language,
+        'The location is no longer configured',
+        'המיקום אינו מוגדר עוד',
+      ),
+    );
   for (const [k, label, unit] of [
     ['cpuCores', 'CPU', 'cores'],
     ['memoryGib', 'Memory', 'GiB'],
@@ -311,24 +381,27 @@ function quotaDetails(row: Record<string, unknown>): string[] {
     const m = rec(rec(row.dimensions)[k]);
     const status = (
       {
-        over: 'חריגה מהמכסה',
-        full: 'מכסה מלאה',
-        near: 'קרוב למכסה',
-        zero: 'מכסה אפס',
+        over: say(language, 'over quota', 'חריגה מהמכסה'),
+        full: say(language, 'quota full', 'מכסה מלאה'),
+        near: say(language, 'near quota', 'קרוב למכסה'),
+        zero: say(language, 'zero quota', 'מכסה אפס'),
       } as Record<string, string>
     )[String(m.status)];
     out.push(
       label +
         ': ' +
-        fmt(m.used) +
+        fmt(language, m.used) +
         ' / ' +
-        fmt(m.limit) +
+        fmt(language, m.limit) +
         ' ' +
         unit +
-        (typeof m.percent === 'number' ? ' · ' + fmt(m.percent) + '%' : '') +
+        (typeof m.percent === 'number'
+          ? ' · ' + fmt(language, m.percent) + '%'
+          : '') +
         (status ? ' · ' + status : '') +
         (typeof m.remaining === 'number'
-          ? ' · יתרה מחושבת ' + fmt(m.remaining)
+          ? say(language, ' · calculated remaining ', ' · יתרה מחושבת ') +
+            fmt(language, m.remaining)
           : ''),
     );
   }
@@ -337,10 +410,11 @@ function quotaDetails(row: Record<string, unknown>): string[] {
 function operatorCard(
   name: string,
   d: Record<string, unknown>,
+  language: Language,
 ): OperatorReport | undefined {
   const metric = (label: string, value: unknown) => ({
     label,
-    value: fmt(value),
+    value: fmt(language, value),
   });
   const exact = d.countExact === true;
   const more = typeof d.nextOffset === 'number';
@@ -352,13 +426,28 @@ function operatorCard(
   if (name === 'list_quota_projects' && d.kind === 'projects')
     return {
       ...base,
-      title: 'פרויקטים עם גישה למכסות',
-      metrics: [metric(exact ? 'פרויקטים' : 'פרויקטים (נתון חלקי)', d.matched)],
+      title: say(
+        language,
+        'Projects with quota access',
+        'פרויקטים עם גישה למכסות',
+      ),
+      metrics: [
+        metric(
+          exact
+            ? say(language, 'Projects', 'פרויקטים')
+            : say(language, 'Projects (partial)', 'פרויקטים (נתון חלקי)'),
+          d.matched,
+        ),
+      ],
       rows: arr(d.items)
         .slice(0, 25)
         .map(rec)
         .map(r => ({ label: named(r.project), details: [] })),
-      note: 'לפי הרשאת המשתמש בממשק המכסות.',
+      note: say(
+        language,
+        'According to your permission in the quota screen.',
+        'לפי הרשאת המשתמש בממשק המכסות.',
+      ),
       href: '/quota',
     };
   if (name === 'get_quota_summary' && d.kind === 'quota') {
@@ -367,24 +456,44 @@ function operatorCard(
       ...base,
       title:
         d.scope === 'admin'
-          ? 'מכסות הפלטפורמה – רשומות שמורות'
-          : 'מכסות ' + named(d.project),
+          ? say(
+              language,
+              'Platform quotas – stored records',
+              'מכסות הפלטפורמה – רשומות שמורות',
+            )
+          : say(language, 'Quotas: ', 'מכסות ') + named(d.project),
       metrics: [
-        metric(exact ? 'רשומות' : 'רשומות (חלקי)', d.matched),
-        metric('קרובות למכסה או מעבר לה', sum.nearOrFull),
-        metric('חסר ניצול', sum.missing),
+        metric(
+          exact
+            ? say(language, 'Records', 'רשומות')
+            : say(language, 'Records (partial)', 'רשומות (חלקי)'),
+          d.matched,
+        ),
+        metric(
+          say(language, 'Near or over quota', 'קרובות למכסה או מעבר לה'),
+          sum.nearOrFull,
+        ),
+        metric(say(language, 'Missing usage', 'חסר ניצול'), sum.missing),
       ],
       rows: arr(d.items)
         .slice(0, 25)
         .map(rec)
         .map(r => ({
           label: named(r.project) + ' · ' + named(r.label),
-          details: quotaDetails(r),
+          details: quotaDetails(r, language),
         })),
       note:
         d.scope === 'admin'
-          ? 'רשומות שמורות בלבד; עדכניות הניצול אינה ידועה במסך הגלובלי. לא קיבולת פיזית.'
-          : 'הניצול לפי המדידה האחרונה שנשמרה; אינו נתון חי. קרוב למכסה: 80% ומעלה. ערך חסר אינו אפס.',
+          ? say(
+              language,
+              'Stored records only; the global view does not know how fresh usage is. Not physical capacity.',
+              'רשומות שמורות בלבד; עדכניות הניצול אינה ידועה במסך הגלובלי. לא קיבולת פיזית.',
+            )
+          : say(
+              language,
+              'Usage is the last stored measurement, not live data. Near quota: 80% and above. A missing value is not zero.',
+              'הניצול לפי המדידה האחרונה שנשמרה; אינו נתון חי. קרוב למכסה: 80% ומעלה. ערך חסר אינו אפס.',
+            ),
       href: '/quota',
     };
   }
@@ -394,11 +503,19 @@ function operatorCard(
       source: 'Catalog',
       title:
         d.entityKind === 'group'
-          ? 'צוותים גלויים'
+          ? say(language, 'Visible teams', 'צוותים גלויים')
           : d.groupRef
-          ? 'חברים גלויים ב־' + displayRef(d.groupRef)
-          : 'משתמשים גלויים',
-      metrics: [metric(exact ? 'נמצאו' : 'נמצאו (חלקי)', d.matched)],
+          ? say(language, 'Visible members of ', 'חברים גלויים ב־') +
+            displayRef(d.groupRef)
+          : say(language, 'Visible users', 'משתמשים גלויים'),
+      metrics: [
+        metric(
+          exact
+            ? say(language, 'Found', 'נמצאו')
+            : say(language, 'Found (partial)', 'נמצאו (חלקי)'),
+          d.matched,
+        ),
+      ],
       rows: arr(d.items)
         .slice(0, 25)
         .map(rec)
@@ -406,79 +523,122 @@ function operatorCard(
           label: named(r.title),
           details: r.title !== r.name ? [named(r.name)] : [],
         })),
-      note: 'רק ישויות הנראות למשתמש; חברות לפי קשר memberOf בקטלוג.',
+      note: say(
+        language,
+        'Only entities you can see; membership follows the catalog memberOf relation.',
+        'רק ישויות הנראות למשתמש; חברות לפי קשר memberOf בקטלוג.',
+      ),
       href: '/catalog',
     };
   if (name === 'get_my_access' && d.kind === 'access')
     return {
       ...base,
-      title: 'הגישה שלי',
+      title: say(language, 'My access', 'הגישה שלי'),
       metrics: [
         {
-          label: 'גישה לנתוני אדמין',
+          label: say(language, 'Access to admin data', 'גישה לנתוני אדמין'),
           value:
             d.admin === 'yes'
-              ? 'מאומתת'
+              ? say(language, 'Verified', 'מאומתת')
               : d.admin === 'no'
-              ? 'נדחתה'
-              : 'לא ידוע',
+              ? say(language, 'Denied', 'נדחתה')
+              : say(language, 'Unknown', 'לא ידוע'),
         },
       ],
       rows: [
-        { label: 'משתמש', details: [displayRef(d.userRef)] },
+        {
+          label: say(language, 'User', 'משתמש'),
+          details: [displayRef(d.userRef)],
+        },
         {
           label:
-            d.groupsExact === true ? 'קבוצות בעלות' : 'קבוצות בעלות (חלקי)',
+            d.groupsExact === true
+              ? say(language, 'Owner groups', 'קבוצות בעלות')
+              : say(language, 'Owner groups (partial)', 'קבוצות בעלות (חלקי)'),
           details: arr(d.groups).slice(0, 100).map(displayRef),
         },
       ],
-      note: 'הנתונים מבוססים על הזהות ונקודת הבדיקה של Pluto; אינם רשימת הרשאות מלאה.',
+      note: say(
+        language,
+        'Based on your identity and Pluto’s access check; not a full list of permissions.',
+        'הנתונים מבוססים על הזהות ונקודת הבדיקה של Pluto; אינם רשימת הרשאות מלאה.',
+      ),
       href: '/catalog',
     };
   if (name === 'get_team_overview' && d.kind === 'team') {
     const label = (value: unknown) =>
       value
-        ? fmt(rec(value).matched) +
-          (rec(value).countExact === true ? '' : ' (חלקי)')
-        : 'לא זמין';
+        ? fmt(language, rec(value).matched) +
+          (rec(value).countExact === true
+            ? ''
+            : say(language, ' (partial)', ' (חלקי)'))
+        : say(language, 'Unavailable', 'לא זמין');
     const r = rec(d.requests),
       q = rec(d.quota);
     const rows = [
       {
-        label: 'בקשות צוות',
+        label: say(language, 'Team requests', 'בקשות צוות'),
         details: d.requests
-          ? Object.entries(labels).map(
-              ([k, v]) => v + ': ' + fmt(rec(r.counts)[k]),
-            )
-          : ['לא זמין'],
+          ? STATES.map(k => k + ': ' + fmt(language, rec(r.counts)[k]))
+          : [say(language, 'Unavailable', 'לא זמין')],
       },
-      {
-        label: 'מכסות',
-        details: d.quota
-          ? [
-              'רשומות: ' + fmt(q.matched),
-              'קרובות למכסה או מעבר לה: ' + fmt(rec(q.summary).nearOrFull),
-              'מדידות חסרות: ' + fmt(rec(q.summary).missing),
-            ]
-          : ['לא זמין'],
-      },
+      ...(d.quota === undefined
+        ? []
+        : [
+            {
+              label: say(language, 'Quotas', 'מכסות'),
+              details: d.quota
+                ? [
+                    say(language, 'Records: ', 'רשומות: ') +
+                      fmt(language, q.matched),
+                    say(
+                      language,
+                      'Near or over quota: ',
+                      'קרובות למכסה או מעבר לה: ',
+                    ) + fmt(language, rec(q.summary).nearOrFull),
+                    say(language, 'Missing measurements: ', 'מדידות חסרות: ') +
+                      fmt(language, rec(q.summary).missing),
+                  ]
+                : [say(language, 'Unavailable', 'לא זמין')],
+            },
+          ]),
     ];
     return {
       ...base,
-      title: 'סקירת צוות ' + displayRef(rec(d.group).ref),
+      title:
+        say(language, 'Team overview: ', 'סקירת צוות ') +
+        displayRef(rec(d.group).ref),
       metrics: [
-        { label: 'חברים גלויים', value: label(d.members) },
-        { label: 'משאבים גלויים', value: label(d.resources) },
+        {
+          label: say(language, 'Visible members', 'חברים גלויים'),
+          value: label(d.members),
+        },
+        {
+          label: say(language, 'Visible resources', 'משאבים גלויים'),
+          value: label(d.resources),
+        },
         {
           label:
             d.scope === 'admin' && d.requests
-              ? 'בקשות (אדמין)'
-              : 'בקשות גלויות',
+              ? say(language, 'Requests (admin)', 'בקשות (אדמין)')
+              : say(language, 'Visible requests', 'בקשות גלויות'),
           value: label(d.requests),
         },
       ],
       rows,
-      note: 'כל מקור נבדק בנפרד; היעדר נתון אינו אפס. מכסות אינן מדידה חיה. אפשר לבקש פירוט מכסות בנפרד.',
+      note:
+        say(
+          language,
+          'Each source is checked separately; missing data is not zero.',
+          'כל מקור נבדק בנפרד; היעדר נתון אינו אפס.',
+        ) +
+        (d.quota === undefined
+          ? ''
+          : say(
+              language,
+              ' Quotas are not a live measurement. Ask for quota details separately.',
+              ' מכסות אינן מדידה חיה. אפשר לבקש פירוט מכסות בנפרד.',
+            )),
       href: '/catalog',
     };
   }
@@ -487,8 +647,9 @@ function operatorCard(
 function present(
   name: string,
   payload: Record<string, unknown>,
+  language: Language,
 ): PlatformCard | undefined {
-  const operator = operatorCard(name, payload);
+  const operator = operatorCard(name, payload, language);
   if (operator) return operator;
   if (name === 'get_admin_overview') {
     if (payload.scope !== 'admin' || typeof payload.maintenance !== 'boolean')
@@ -503,7 +664,7 @@ function present(
           return n === undefined ? [] : [[k, n]];
         }),
       );
-    const counts = checked(r.counts, Object.keys(labels)),
+    const counts = checked(r.counts, STATES),
       cleanupCounts = checked(c.counts, ['pending', 'tracked', 'blocked']),
       matched = count(r.matched);
     return {
@@ -541,7 +702,9 @@ function present(
       nextSteps:
         d.status === 'NOT_FAILED'
           ? []
-          : suggestedSteps[categorySafe(d.category)] || suggestedSteps.UNKNOWN,
+          : suggestedSteps[categorySafe(d.category)].map(([en, he]) =>
+              say(language, en, he),
+            ),
       confidence: ['high', 'medium', 'low'].includes(String(d.confidence))
         ? (d.confidence as 'high' | 'medium' | 'low')
         : 'low',
@@ -597,7 +760,7 @@ function present(
           ...requestMetadata(r),
         })),
       source: 'Pluto',
-      ...requestPage(payload),
+      ...requestPage(payload, language),
       scope:
         name === 'list_actionable_requests'
           ? 'actionable'

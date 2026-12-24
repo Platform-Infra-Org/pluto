@@ -1,5 +1,6 @@
 import { useAiLanguage } from './language';
 import { DraftWorkspaceV302 } from './DraftWorkspaceV302';
+import { DraftFullForm } from './DraftFullForm';
 import './DraftWorkspaceV302.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -12,23 +13,20 @@ import {
   PlatformEvidenceCard,
   type PlatformCard,
 } from './PlatformEvidenceCardV260';
-import {
-  ChatMessageContent,
-  ChatChoices,
-  VerifiedSource,
-  type VerifiedChoice,
-} from './ChatMessageContent';
+import { ChatMessageContent, VerifiedSource } from './ChatMessageContent';
+import { FieldAskForm } from './FieldAskForm';
 import type {
-  RequestDraft,
   DraftReview,
+  FieldAsk,
+  RequestDraft,
   SubmissionReceipt,
-} from './DraftControls';
+} from './types';
 import { GuidedNextStep } from './GuidedNextStep';
 import { PlatformBrandTile } from './PlatformBrandTile';
 import { ChatHistory } from './ChatHistory';
 
 type ChatMessage = {
-  choices?: VerifiedChoice;
+  ask?: FieldAsk;
   role: 'user' | 'assistant';
   content: string;
   tools?: string[];
@@ -49,8 +47,31 @@ const remember = (id?: string) => {
     /* storage blocked: the chat still works, it just will not resume */
   }
 };
+/**
+ * A form submission the assistant's server could not record. Kept in this
+ * browser so a reload still shows it and the draft isn't submitted again.
+ * Holds only the task id and template ref, never a value.
+ */
+const unrecordedKey = (id: string) => `platform-ai-unrecorded:${id}`;
+const keepUnrecorded = (id: string, receipt: SubmissionReceipt) => {
+  try {
+    localStorage.setItem(unrecordedKey(id), JSON.stringify(receipt));
+  } catch {
+    /* storage blocked: shown until the page reloads */
+  }
+};
+const readUnrecorded = (id: string): SubmissionReceipt | null => {
+  try {
+    const r = JSON.parse(localStorage.getItem(unrecordedKey(id)) ?? 'null');
+    return typeof r?.taskId === 'string' && typeof r.templateRef === 'string'
+      ? { ...r, unrecorded: true }
+      : null;
+  } catch {
+    return null;
+  }
+};
 type Reply = {
-  choices?: VerifiedChoice;
+  ask?: FieldAsk;
   reply: string;
   sessionId: string;
   toolsUsed: string[];
@@ -136,10 +157,18 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
           : {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(body),
+              // Draft routes answer in the chosen language; the other
+              // operations routes take their body as is.
+              body: JSON.stringify(
+                path.startsWith('/draft/')
+                  ? { ...(body as object), language: copy('en', 'he') }
+                  : body,
+              ),
             },
       );
       const data = await response.json();
+      if (!response.ok && data?.error === 'draft_changed')
+        throw Object.assign(Error('draft_changed'), { draft: data.draft });
       if (!response.ok)
         throw Error(
           data?.error === 'official_form_required'
@@ -152,7 +181,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
         );
       return data;
     },
-    [api, discovery],
+    [api, discovery, copy],
   );
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [locationPath, setLocationPath] = useState(() =>
@@ -170,6 +199,12 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
   const [review, setReview] = useState<DraftReview | null>(null);
   const [submissionEnabled, setSubmissionEnabled] = useState(false);
   const [submission, setSubmission] = useState<SubmissionReceipt | null>(null);
+  const [formMode, setFormMode] = useState<'edit' | 'submit' | null>(null);
+  // Between prepare and record nothing else may change the draft: the chat
+  // and its controls wait while the form submits.
+  const formSubmitting = formMode === 'submit';
+  // A save or submit in flight in the form: no leaving it for another chat.
+  const [formBusy, setFormBusy] = useState(false);
   const [draft, setDraft] = useState(''),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
@@ -214,7 +249,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
   }, [api, discovery]);
   // New chat keeps the current conversation: it is saved, under History.
   const reset = useCallback(() => {
-    if (busy) return;
+    if (busy || formBusy) return;
     session.current = undefined;
     remember(undefined);
     setMessages([]);
@@ -224,16 +259,20 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
     setRequestDraft(null);
     setReview(null);
     setSubmission(null);
+    setFormMode(null);
     setClosed(false);
     composer.current?.focus();
-  }, [busy]);
+  }, [busy, formBusy]);
   // Show a saved conversation, half-finished draft included, and continue it.
   const open = useCallback(
     async (id: string, quiet = false) => {
       try {
         const base = await discovery.getBaseUrl('ai-chat');
         const r = await api.fetch(
-          `${base}/conversations/${encodeURIComponent(id)}`,
+          `${base}/conversations/${encodeURIComponent(id)}?language=${copy(
+            'en',
+            'he',
+          )}`,
         );
         if (r.status === 404) {
           remember(undefined);
@@ -257,13 +296,14 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
               content: m.content,
               tools: m.tools,
               view: m.view,
-              choices: m.choices,
+              ask: m.ask,
             }),
           ),
         );
         setRequestDraft(data.draft ?? null);
         setReview(data.review ?? null);
-        setSubmission(data.submission ?? null);
+        setSubmission(data.submission ?? readUnrecorded(id));
+        setFormMode(null);
         setClosed(data.submitted === true);
         setError('');
         setActivePanel('chat');
@@ -289,7 +329,14 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
   }, []);
   const send = useCallback(async () => {
     const message = draft.trim();
-    if (!message || busy || submission || closed || message.length > 2000)
+    if (
+      !message ||
+      busy ||
+      submission ||
+      closed ||
+      formSubmitting ||
+      message.length > 2000
+    )
       return;
     setBusy(true);
     setPendingQuestion(
@@ -309,7 +356,11 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message, sessionId: session.current }),
+          body: JSON.stringify({
+            message,
+            sessionId: session.current,
+            language: copy('en', 'he'),
+          }),
         },
       );
       if (!response.ok)
@@ -390,7 +441,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
           content: payload.reply,
           tools: Array.isArray(payload.toolsUsed) ? payload.toolsUsed : [],
           view: payload.view,
-          choices: payload.choices,
+          ask: payload.ask,
         },
       ]);
     } catch (err) {
@@ -403,18 +454,27 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
       setBusy(false);
       setPendingQuestion('');
     }
-  }, [draft, busy, submission, closed, discovery, api, copy]);
+  }, [draft, busy, submission, closed, formSubmitting, discovery, api, copy]);
   const chooseSuggestion = (value: string) => {
     setActivePanel('chat');
     setDraft(value);
     window.requestAnimationFrame(() => composer.current?.focus());
   };
-  const lastChoice = messages[messages.length - 1]?.choices;
-  const activeChoice =
+  // ponytail: the real form always opens on its first page (the alpha
+  // Stepper takes no start page), so `path` is not used yet.
+  const openForm = (_path?: string, review?: boolean) => {
+    // A submit in flight must not be unmounted by a switch of form.
+    if (!requestDraft || !session.current || submission || formBusy) return;
+    setFormMode(review && requestDraft.needsBrowserSubmit ? 'submit' : 'edit');
+    setActivePanel('draft');
+  };
+  const lastAsk = messages[messages.length - 1]?.ask;
+  const activeAsk =
     requestDraft &&
-    'checkedAt' in requestDraft &&
-    lastChoice?.checkedAt === requestDraft.checkedAt
-      ? lastChoice
+    !submission &&
+    !closed &&
+    lastAsk?.templateRef === requestDraft.templateRef
+      ? lastAsk
       : undefined;
   return (
     <div className={`platform-ai${compact ? ' platform-ai-compact' : ''}`}>
@@ -453,6 +513,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
             role="tab"
             aria-selected={activePanel === 'history'}
             className={activePanel === 'history' ? 'active' : ''}
+            disabled={formBusy}
             onClick={() => setActivePanel('history')}
           >
             <span>{copy('History', 'היסטוריה')}</span>
@@ -467,7 +528,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
             'שיחה חדשה (השיחה הנוכחית נשמרת בהיסטוריה)',
           )}
           onClick={reset}
-          disabled={busy}
+          disabled={busy || formBusy}
         >
           <svg
             width="16"
@@ -576,7 +637,9 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
                       operationRequest={operationRequestV300}
                       view={item.view}
                       onAction={
-                        index === messages.length - 1 && !busy
+                        index === messages.length - 1 &&
+                        !busy &&
+                        !formSubmitting
                           ? async (challengeId, values, cancel) => {
                               const sessionId = session.current;
                               if (!sessionId) throw Error('action_unavailable');
@@ -597,6 +660,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
                                       challengeId,
                                       values,
                                       cancel: cancel ? true : undefined,
+                                      language: copy('en', 'he'),
                                     }),
                                   },
                                 );
@@ -636,7 +700,9 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
                         operationRequest={operationRequestV300}
                         view={item.view}
                         onAction={
-                          index === messages.length - 1 && !busy
+                          index === messages.length - 1 &&
+                          !busy &&
+                          !formSubmitting
                             ? async (challengeId, values, cancel) => {
                                 const sessionId = session.current;
                                 if (!sessionId)
@@ -658,6 +724,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
                                         challengeId,
                                         values,
                                         cancel: cancel ? true : undefined,
+                                        language: copy('en', 'he'),
                                       }),
                                     },
                                   );
@@ -683,13 +750,20 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
                   <VerifiedSource tools={item.view ? undefined : item.tools} />
                 )}
 
-                {item.role === 'assistant' &&
-                  index === messages.length - 1 &&
-                  activeChoice && (
-                    <ChatChoices
-                      choice={activeChoice}
-                      onChoose={chooseSuggestion}
-                      disabled={busy || !!submission}
+                {index === messages.length - 1 &&
+                  activeAsk &&
+                  session.current && (
+                    <FieldAskForm
+                      key={`${session.current}:${index}`}
+                      ask={activeAsk}
+                      sessionId={session.current}
+                      draft={requestDraft!}
+                      disabled={busy || formSubmitting}
+                      onDraft={next => {
+                        setRequestDraft(next);
+                        setReview(null);
+                      }}
+                      onOpenForm={openForm}
                     />
                   )}
               </div>
@@ -709,16 +783,18 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
           {requestDraft &&
             session.current &&
             !submission &&
+            !closed &&
             !busy &&
-            !activeChoice && (
+            !activeAsk && (
               <GuidedNextStep
                 draft={requestDraft}
                 sessionId={session.current}
-                disabled={busy}
+                disabled={busy || formSubmitting}
                 onOpenDraft={() => setActivePanel('draft')}
-                onChange={(next, nextReview) => {
+                onOpenForm={openForm}
+                onChange={next => {
                   setRequestDraft(next);
-                  setReview(nextReview);
+                  setReview(null);
                 }}
               />
             )}
@@ -764,6 +840,25 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
                 {copy('Back to chat', 'חזור לשיחה') + ' '}
               </button>
             </div>
+          ) : formMode && session.current && !submission ? (
+            <DraftFullForm
+              key={session.current + ':' + formMode}
+              draft={requestDraft}
+              sessionId={session.current}
+              mode={formMode}
+              onDraft={next => {
+                setRequestDraft(next);
+                setReview(null);
+              }}
+              onClose={() => setFormMode(null)}
+              onBusy={setFormBusy}
+              onSubmitted={receipt => {
+                if (receipt.unrecorded && session.current)
+                  keepUnrecorded(session.current, receipt);
+                setSubmission(receipt);
+                setFormMode(null);
+              }}
+            />
           ) : (
             <>
               <DraftWorkspaceV302
@@ -777,6 +872,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
                   setReview(nextReview);
                 }}
                 onSubmission={setSubmission}
+                onOpenForm={openForm}
                 request={operationRequestV300}
                 enabled={submissionEnabled}
                 receipt={submission}
@@ -794,7 +890,9 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
         <ChatHistory
           active={activePanel === 'history'}
           currentId={session.current}
-          onOpen={id => void open(id)}
+          onOpen={id => {
+            if (!formBusy) void open(id);
+          }}
           onDeleted={id => {
             if (id === session.current) reset();
           }}
@@ -838,7 +936,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
               )}
               aria-label={copy('Write a message', 'כתוב הודעה')}
               value={draft}
-              disabled={busy || !!submission || closed}
+              disabled={busy || !!submission || closed || formSubmitting}
               onChange={e => setDraft(e.target.value)}
               onKeyDown={e => {
                 if (
@@ -855,7 +953,13 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
               type="submit"
               className="platform-ai-submit"
               aria-label={copy('Send message', 'שלח הודעה')}
-              disabled={busy || !!submission || closed || !draft.trim()}
+              disabled={
+                busy ||
+                !!submission ||
+                closed ||
+                formSubmitting ||
+                !draft.trim()
+              }
             >
               <svg
                 width="20"

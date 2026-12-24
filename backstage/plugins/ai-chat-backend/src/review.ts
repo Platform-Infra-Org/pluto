@@ -1,8 +1,6 @@
 /** Explicit human review marker; never creates a Scaffolder task or platform request. */
 import { createHash } from 'node:crypto';
-import type { RequestDraft } from './draft';
-import { updateDraft } from './draft';
-import type { McpClient } from './agent';
+import { type DraftAccess, type RequestDraft, updateDraft } from './draft';
 
 export type DraftReview = { fingerprint: string; confirmedAt: string };
 
@@ -15,7 +13,7 @@ export function fingerprint(draft: RequestDraft): string {
     .digest('hex');
 }
 export async function confirmDraftReview(
-  mcp: McpClient,
+  access: DraftAccess,
   current: RequestDraft | undefined,
 ): Promise<{
   draft: RequestDraft;
@@ -24,7 +22,7 @@ export async function confirmDraftReview(
   if (!current) throw new Error('No request draft to review');
   // Re-fetch current schema AND live dynamic option lists at the moment of confirmation.
   const draft = await updateDraft({
-    mcp,
+    ...access,
     current,
     templateRef: current.templateRef,
   });

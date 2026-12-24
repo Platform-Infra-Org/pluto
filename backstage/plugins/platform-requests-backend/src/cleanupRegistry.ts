@@ -133,13 +133,21 @@ export function parentResourceId(raw: string, path = 'resource_id'): string {
 
 export function createConfigMapReader(config: CleanupRegistryConfig) {
   const kube = new KubeConfig();
-  kube.loadFromDefault();
-  if (config.context) kube.setCurrentContext(config.context);
+  // A mounted KUBECONFIG may target a different cluster for other plugins.
+  const inCluster = Boolean(process.env.KUBERNETES_SERVICE_HOST);
+  if (inCluster) {
+    kube.loadFromCluster();
+  } else {
+    kube.loadFromDefault();
+    if (config.context) kube.setCurrentContext(config.context);
+  }
   const cluster = kube.getCurrentCluster();
   if (!cluster)
     throw new Error('Cleanup registry Kubernetes context has no cluster');
   const api = kube.makeApiClient(CoreV1Api);
   return {
+    connection: inCluster ? 'in-cluster' : 'default',
+    apiHost: new URL(cluster.server).host,
     source: `${cluster.server}/${config.namespace}/${config.configMap}`,
     read: async () =>
       (
@@ -182,9 +190,12 @@ export function createCleanupRegistrySync(deps: {
   let inFlight: Promise<void> | undefined;
   const scan = async () => {
     const entries: RegistryEntryStatus[] = [];
+    let message = 'Cannot read cleanup registry ConfigMap';
     try {
       const data = await deps.read();
+      message = 'Cannot obtain Backstage service credentials for cleanup';
       const credentials = await deps.auth.getOwnServiceCredentials();
+      message = 'Cannot process cleanup registry entries';
       // Cache type-level lookups for this scan only, so catalog edits take effect next scan.
       const types = new Map<
         string,
@@ -611,16 +622,26 @@ export function createCleanupRegistrySync(deps: {
         error: undefined,
         entries,
       };
-    } catch {
-      // Kubernetes errors can carry the entire response; never log the registry payload.
-      deps.logger.warn(
-        'Cleanup registry could not be read; check context, ConfigMap and RBAC',
-      );
+    } catch (error) {
+      // Kubernetes errors may contain the registry payload. Only log safe codes.
+      const failure = error as
+        | { code?: unknown; statusCode?: unknown; cause?: { code?: unknown } }
+        | undefined;
+      const code = failure?.code ?? failure?.cause?.code;
+      const statusCode = failure?.statusCode ?? code;
+      deps.logger.warn(message, {
+        namespace: deps.config.namespace,
+        configMap: deps.config.configMap,
+        httpStatus: typeof statusCode === 'number' ? statusCode : undefined,
+        errorCode:
+          typeof code === 'string' && /^[A-Z][A-Z0-9_]{1,63}$/.test(code)
+            ? code
+            : undefined,
+      });
       status = {
         ...status,
         lastSync: new Date().toISOString(),
-        error:
-          'Cannot read cleanup registry; check context, ConfigMap and RBAC',
+        error: message,
       };
     }
     // Shared, because only the replica that wins the scheduled sync runs

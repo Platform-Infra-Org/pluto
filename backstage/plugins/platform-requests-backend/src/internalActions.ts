@@ -17,7 +17,14 @@ export async function runInternalAction(
 > {
   const name = request.internalAction?.name ?? '';
   const handler = Object.hasOwn(actions, name) ? actions[name] : undefined;
-  if (!handler) return { ok: false, error: `Unknown internal action ${name}` };
+  if (!handler) {
+    // The plugin leaves quota:set out only when platform.quota.enabled is off.
+    const error =
+      name === 'quota:set'
+        ? 'Quotas are turned off (platform.quota.enabled), so this quota change cannot be applied'
+        : `Unknown internal action ${name}`;
+    return { ok: false, error };
+  }
   try {
     const result = await handler(request);
     return result ? { ok: true, result } : { ok: true };

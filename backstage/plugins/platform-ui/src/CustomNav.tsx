@@ -21,11 +21,13 @@ import {
 import ExitToAppIcon from '@material-ui/icons/ExitToApp';
 import { NavContentBlueprint } from '@backstage/plugin-app-react';
 import { PlatformMark } from './components';
+import { OfekMark } from './OfekMark';
 import { screenName, Flavour } from './flavour';
 import { navItemVisible, orderNavItems } from './navVisibility';
 import { setNavEntries, useNavSettings } from './navSettings';
 import { useIsAdmin } from './useIsAdmin';
 import { isGrafanaConfigured } from './grafana';
+import { isQuotaEnabled } from './quota';
 import { usePlutoLanguage } from './language';
 import { useUnreadNotifications } from './useUnreadNotifications';
 
@@ -123,7 +125,9 @@ export function CustomNav({ navItems }: { navItems: any }) {
   };
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (dragging) {
-      setWidth(clampNavWidth(isHebrew ? window.innerWidth - e.clientX : e.clientX));
+      setWidth(
+        clampNavWidth(isHebrew ? window.innerWidth - e.clientX : e.clientX),
+      );
     }
   };
   const endDrag = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -134,8 +138,10 @@ export function CustomNav({ navItems }: { navItems: any }) {
   // Keyboard equivalent: the separator is focusable and moves by arrow key.
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const step = e.shiftKey ? 32 : 8;
-    if (e.key === 'ArrowLeft') setWidth(w => clampNavWidth(w + (isHebrew ? step : -step)));
-    else if (e.key === 'ArrowRight') setWidth(w => clampNavWidth(w + (isHebrew ? -step : step)));
+    if (e.key === 'ArrowLeft')
+      setWidth(w => clampNavWidth(w + (isHebrew ? step : -step)));
+    else if (e.key === 'ArrowRight')
+      setWidth(w => clampNavWidth(w + (isHebrew ? -step : step)));
     else if (e.key === 'Home') setWidth(NAV_MIN);
     else if (e.key === 'End') setWidth(NAV_MAX);
     else return;
@@ -151,7 +157,10 @@ export function CustomNav({ navItems }: { navItems: any }) {
   const identityApi = useApi(identityApiRef);
   const unread = useUnreadNotifications();
   const isAdmin = useIsAdmin();
-  const grafanaConfigured = isGrafanaConfigured(config);
+  const features = {
+    grafana: isGrafanaConfigured(config),
+    quota: isQuotaEnabled(config),
+  };
   const settings = useNavSettings();
   // Every discovered item, in sidebar order: the admin's saved order, else
   // the default (see orderNavItems). rest() on the untouched collection is
@@ -183,7 +192,7 @@ export function CustomNav({ navItems }: { navItems: any }) {
       errorApi.post(
         error instanceof Error
           ? error
-          : new Error('Sign out failed. Please retry.'),
+          : new Error(t('Sign out failed. Please retry.')),
       );
     }
   };
@@ -192,24 +201,12 @@ export function CustomNav({ navItems }: { navItems: any }) {
   const newRequestShown = items.some(
     item =>
       item.href === '/create' &&
-      navItemVisible(
-        item.href,
-        isAdmin,
-        grafanaConfigured,
-        settings?.overrides,
-      ),
+      navItemVisible(item.href, isAdmin, features, settings?.overrides),
   );
   const renderItem = (item: (typeof items)[number]) => {
     // Some routes are never offered here, and some only to admins — see
     // navVisibility.ts for which, and why.
-    if (
-      !navItemVisible(
-        item.href,
-        isAdmin,
-        grafanaConfigured,
-        settings?.overrides,
-      )
-    )
+    if (!navItemVisible(item.href, isAdmin, features, settings?.overrides))
       return null;
     const isRequests = item.href === '/requests';
     const active =
@@ -219,7 +216,7 @@ export function CustomNav({ navItems }: { navItems: any }) {
         !newRequestShown &&
         (isActive(pathname, '/create') ||
           isActive(pathname, '/request-catalog')));
-    const label = screenName(t(item.title), flavour);
+    const label = t(screenName(item.title, flavour));
     const current = pathname === item.href ? 'page' : 'location';
     const count = item.href === '/notifications' ? unread : 0;
     return (
@@ -244,6 +241,36 @@ export function CustomNav({ navItems }: { navItems: any }) {
     );
   };
 
+  // The button names the language it switches to. Closed, "English"
+  // overflows the 68px rail, so it reads "Eng"; "עברית" already fits.
+  let languageLabel = 'עברית';
+  if (isHebrew) languageLabel = collapsed ? 'Eng' : 'English';
+  const languageButton = (
+    <button
+      type="button"
+      className="sc-nav-language"
+      aria-label={t('Switch language')}
+      aria-pressed={isHebrew}
+      title={t(
+        isHebrew ? 'Switch language to English' : 'Switch language to Hebrew',
+      )}
+      onClick={() => setLanguage(isHebrew ? 'en' : 'he')}
+    >
+      <span className="sc-nav-language-label">{languageLabel}</span>
+    </button>
+  );
+  const signOutButton = (
+    <button
+      type="button"
+      className="sc-nav-sign-out"
+      aria-label={t('Sign out')}
+      title={t('Sign out')}
+      onClick={() => void signOut()}
+    >
+      <ExitToAppIcon aria-hidden="true" />
+    </button>
+  );
+
   return (
     <aside
       aria-label={t('Main')}
@@ -253,10 +280,15 @@ export function CustomNav({ navItems }: { navItems: any }) {
     >
       <div className="sc-nav-top">
         <Link to="/" className="sc-nav-brand" aria-label={t('Platform home')}>
-          <span className="sc-nav-mark">
+          <span
+            className="sc-nav-mark"
+            title={t('Developed by the Platform team')}
+          >
             <PlatformMark />
           </span>
-          <bdi className="sc-nav-word" dir="ltr" translate="no">Platform</bdi>
+          <bdi className="sc-nav-word" dir="ltr" translate="no">
+            Platform
+          </bdi>
         </Link>
         <button
           type="button"
@@ -267,7 +299,9 @@ export function CustomNav({ navItems }: { navItems: any }) {
           title={t('Toggle sidebar')}
           onClick={() => setCollapsed(c => !c)}
         >
-          <span className="sc-nav-toggle-icon" dir="ltr" aria-hidden="true">{collapsed ? '»' : '«'}</span>
+          <span className="sc-nav-toggle-icon" dir="ltr" aria-hidden="true">
+            {collapsed ? '»' : '«'}
+          </span>
         </button>
       </div>
       <nav
@@ -278,31 +312,22 @@ export function CustomNav({ navItems }: { navItems: any }) {
         {items.map(renderItem)}
       </nav>
       <div className="sc-nav-footer">
-        <button
-          type="button"
-          className="sc-nav-language"
-          aria-label={t('Switch language')}
-          aria-pressed={isHebrew}
-          title={t(
-            isHebrew
-              ? 'Switch language to English'
-              : 'Switch language to Hebrew',
-          )}
-          onClick={() => setLanguage(isHebrew ? 'en' : 'he')}
-        >
-          <span className="sc-nav-language-label">
-            {isHebrew ? 'עברית' : 'English'}
-          </span>
-        </button>
-        <button
-          type="button"
-          className="sc-nav-sign-out"
-          aria-label={t('Sign out')}
-          title={t('Sign out')}
-          onClick={() => void signOut()}
-        >
-          <ExitToAppIcon aria-hidden="true" />
-        </button>
+        {/* Open: sign out at the screen edge, the owl at the far end. Closed: a
+            column of language, sign out, owl. Markup order = Tab order. */}
+        {collapsed ? (
+          <>
+            {languageButton}
+            {signOutButton}
+          </>
+        ) : (
+          <>
+            {signOutButton}
+            {languageButton}
+          </>
+        )}
+        <div className="sc-nav-credit">
+          <OfekMark label={t('Developed by Ofek 324')} />
+        </div>
       </div>
       {!collapsed && (
         <div

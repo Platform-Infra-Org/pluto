@@ -1,11 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { useApi } from '@backstage/core-plugin-api';
+import { configApiRef, useApi } from '@backstage/core-plugin-api';
+import { appLanguageApiRef } from '@backstage/frontend-plugin-api';
 import {
   createFormField,
   FormFieldBlueprint,
 } from '@backstage/plugin-scaffolder-react/alpha';
 import type { CustomFieldValidator } from '@backstage/plugin-scaffolder-react';
-import { InfoTooltip, usePlutoLanguage } from '@internal/plugin-platform-ui';
+import {
+  Fieldset,
+  InlineError,
+  isQuotaEnabled,
+  usePlutoLanguage,
+} from '@internal/plugin-platform-ui';
 import { blockNonDigits, isWholeNumber } from './wholeNumber';
 import {
   Limits,
@@ -26,15 +32,26 @@ function limitError(
   value: number | undefined,
   current: number | undefined,
   unit: string,
+  isHebrew = false,
 ): string | undefined {
   if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
-    return 'Must be a whole number, 0 or more';
+    return isHebrew
+      ? 'יש להזין מספר שלם, 0 ומעלה.'
+      : 'Must be a whole number, 0 or more';
   }
   if (current !== undefined && value < current) {
-    return `Can't be lower than the current ${current} ${unit}`;
+    return isHebrew
+      ? `לא ניתן לבקש פחות מהמכסה הנוכחית (${current} ${unit}).`
+      : `Can't be lower than the current ${current} ${unit}`;
   }
   return undefined;
 }
+
+const HEBREW_NAMES: Record<string, string> = {
+  CPU: 'מעבד',
+  Memory: 'זיכרון',
+  Storage: 'אחסון',
+};
 
 /**
  * Every reason the value can't be submitted. A quota request only raises
@@ -43,10 +60,14 @@ function limitError(
 export function limitErrors(
   value: Partial<Limits> | undefined,
   current: Limits | undefined,
+  isHebrew = false,
 ): string[] {
   return QUOTA_RESOURCES.flatMap(r => {
-    const e = limitError(value?.[r.key], current?.[r.key], r.unit);
-    return e ? [`${r.label}: ${e}`] : [];
+    const e = limitError(value?.[r.key], current?.[r.key], r.unit, isHebrew);
+    const label = isHebrew
+      ? `${HEBREW_NAMES[r.name] ?? r.name} (${r.unit})`
+      : r.label;
+    return e ? [`${label}: ${e}`] : [];
   });
 }
 
@@ -80,7 +101,12 @@ export const validateQuotaLimits: CustomFieldValidator<
       ? quotas.find(q => q.location === where.location)?.limits ?? ZERO
       : undefined;
   }
-  for (const e of limitErrors(data, current)) validation.addError(e);
+  const langApi = apiHolder.get(appLanguageApiRef);
+  const isHebrew = Boolean(
+    typeof langApi?.getLanguage === 'function' &&
+      langApi.getLanguage().language.startsWith('he'),
+  );
+  for (const e of limitErrors(data, current, isHebrew)) validation.addError(e);
 };
 
 /**
@@ -89,8 +115,26 @@ export const validateQuotaLimits: CustomFieldValidator<
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function QuotaLimitsFieldComponent(props: any) {
+  const { t } = usePlutoLanguage();
+  if (!isQuotaEnabled(useApi(configApiRef))) {
+    return <div className="sc sc-muted">{t('Quotas are turned off')}</div>;
+  }
+  return <QuotaLimitsInputs {...props} />;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function QuotaLimitsInputs(props: any) {
   const { isHebrew, t } = usePlutoLanguage();
-  const { formData, onChange, registry, idSchema } = props;
+  const {
+    formData,
+    onChange,
+    registry,
+    idSchema,
+    schema,
+    required,
+    disabled,
+    readonly,
+  } = props;
   // Same as DynamicSelectField: under Backstage's Stepper the formContext (and
   // its whole-step formData) is on `registry`, not the top-level prop.
   const formContext = props.formContext ?? registry?.formContext;
@@ -151,67 +195,114 @@ export function QuotaLimitsFieldComponent(props: any) {
   const set = (k: keyof Limits, raw: string) =>
     onChange({ ...value, [k]: raw === '' ? undefined : Number(raw) });
 
+  const legendTitle =
+    typeof schema?.title === 'string' && schema.title.trim()
+      ? t(schema.title.trim())
+      : t('New limits');
+
   return (
-    <div className="sc sc-field">
-      {!where && (
-        <div className="sc-muted">
-          {t('Pick a project and location to see the current quota.')}
-        </div>
-      )}
-      {where && error && <div className="sc-muted">{error}</div>}
-      {where && !error && !current && <div className="sc-muted">{t('Loading…')}</div>}
-      {/* After a failed fetch the inputs stay usable without a minimum: the
-          quota:set handler still refuses a decrease at approval. */}
-      {/* Once shown, the box stays while another project or location loads:
-          the old numbers stay until the new ones arrive, rather than the box
-          being swapped for "Loading…" and rebuilt. */}
-      {where && (current || error) && (
-        <div className="sc-quota-limits" aria-busy={!view && !error}>
-          {QUOTA_RESOURCES.map(r => {
-            const v = value[r.key];
-            const cur = view?.limits[r.key];
-            const shown = cur ?? current?.view.limits[r.key];
-            const err =
-              v === undefined ? undefined : limitError(v, cur, r.unit);
-            return (
-              <div key={r.key} className="sc-field">
-                <div className="sc-term">
+    <div className="sc">
+      <Fieldset
+        legend={legendTitle}
+        hint={schema?.description}
+        required={Boolean(required)}
+      >
+        {!where && (
+          <div className="sc-muted">
+            {t('Pick a project and location to see the current quota.')}
+          </div>
+        )}
+        {where && error && <InlineError>{error}</InlineError>}
+        {where && !error && !current && (
+          <div className="sc-muted">{t('Loading…')}</div>
+        )}
+        {/* After a failed fetch the inputs stay usable without a minimum: the
+            quota:set handler still refuses a decrease at approval. */}
+        {/* Once shown, the box stays while another project or location loads:
+            the old numbers stay until the new ones arrive, rather than the box
+            being swapped for "Loading…" and rebuilt. */}
+        {where && (current || error) && (
+          <div className="sc-quota-limits" aria-busy={!view && !error}>
+            {QUOTA_RESOURCES.map(r => {
+              const v = value[r.key];
+              const cur = view?.limits[r.key];
+              const shown = cur ?? current?.view.limits[r.key];
+              const err =
+                v === undefined
+                  ? undefined
+                  : limitError(v, cur, r.unit, isHebrew);
+              const delta =
+                typeof v === 'number' &&
+                typeof cur === 'number' &&
+                !err &&
+                v > cur
+                  ? v - cur
+                  : undefined;
+              const currentLabel = isHebrew ? (
+                <>
+                  {t('current')}{' '}
+                  <bdi dir="ltr" translate="no">
+                    {shown} {r.unit}
+                  </bdi>
+                </>
+              ) : (
+                `${t('current')} ${shown}`
+              );
+              return (
+                <div key={r.key} className="sc-field">
                   <label className="sc-label" htmlFor={`${id}_${r.key}`}>
-                    {isHebrew ? `${t(r.name)} (${t(r.unit)})` : r.label}
+                    {isHebrew ? (
+                      <>
+                        {t(r.name)} (
+                        <bdi dir="ltr" translate="no">
+                          {r.unit}
+                        </bdi>
+                        )
+                      </>
+                    ) : (
+                      r.label
+                    )}
                   </label>
-                  {isHebrew && <InfoTooltip term={r.label} />}
-                </div>
-                <div className="sc-quota-limit-row">
-                  <span className="sc-muted sc-quota-limit-current">
-                    {shown === undefined || error ? '' : `${t('current')} ${shown}`}
-                  </span>
-                  <input
-                    id={`${id}_${r.key}`}
-                    className="sc-input"
-                    type="number"
-                    inputMode="numeric"
-                    step={1}
-                    min={cur}
-                    value={v ?? ''}
-                    aria-invalid={err ? true : undefined}
-                    aria-describedby={err ? `${id}_${r.key}_err` : undefined}
-                    onKeyDown={blockNonDigits}
-                    onChange={e =>
-                      isWholeNumber(e.target.value) &&
-                      set(r.key, e.target.value)
-                    }
-                  />
-                </div>
-                {err && (
-                  <div id={`${id}_${r.key}_err`} className="sc-field-error">
-                    {err}
+                  <div className="sc-quota-limit-row">
+                    <span className="sc-muted sc-quota-limit-current">
+                      {shown !== undefined && !error && currentLabel}
+                    </span>
+                    <input
+                      id={`${id}_${r.key}`}
+                      className="sc-input"
+                      dir="ltr"
+                      type="number"
+                      inputMode="numeric"
+                      step={1}
+                      min={cur}
+                      disabled={Boolean(disabled)}
+                      readOnly={Boolean(readonly)}
+                      value={v ?? ''}
+                      aria-invalid={err ? true : undefined}
+                      aria-describedby={err ? `${id}_${r.key}_err` : undefined}
+                      onKeyDown={blockNonDigits}
+                      onChange={e =>
+                        isWholeNumber(e.target.value) &&
+                        set(r.key, e.target.value)
+                      }
+                    />
+                    {delta !== undefined && (
+                      <span className="sc-quota-delta">
+                        <bdi dir="ltr" translate="no">
+                          +{delta} {r.unit}
+                        </bdi>
+                      </span>
+                    )}
                   </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
+                  {err && (
+                    <InlineError id={`${id}_${r.key}_err`}>{err}</InlineError>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Fieldset>
     </div>
   );
 }

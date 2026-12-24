@@ -10,11 +10,13 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import {
+  formatCount,
   handlePositions,
   layout,
   NODE_H,
   STARFIELD,
   STAR_WIDE,
+  translateWorkflowPhase,
   type Direction,
   usePlutoLanguage,
 } from '@internal/plugin-platform-ui';
@@ -143,6 +145,8 @@ function toFlow(
   actionsFor: (n: SummaryNode) => NodeAction[],
   onNodeClick: (n: SummaryNode, anchor: HTMLElement) => void,
   compact: boolean,
+  isHebrew: boolean,
+  t: (english: string) => string,
 ): { nodes: Node[]; edges: Edge[] } {
   const byId = new Map(graph.map(n => [n.id, n]));
   const edges: Edge[] = graph.flatMap(n =>
@@ -166,19 +170,30 @@ function toFlow(
   const handles = handlePositions(direction);
   const nodes: Node[] = graph.map(n => {
     const phase = displayPhase(n);
+    const phaseLabel = phase ? translateWorkflowPhase(phase, isHebrew) : '';
     const actions = actionsFor(n);
     const status =
-      phase === 'Suspended' && compact ? 'Awaiting approval' : phase;
+      phase === 'Suspended' && compact ? t('Awaiting approval') : phaseLabel;
+    const workflowName =
+      n.name === 'Main workflow' ? t('Main workflow') : n.name;
+    const logsLabel = isHebrew
+      ? `צפייה ב־Pod Logs עבור ${n.name}`
+      : `View pod logs for ${n.name}`;
+    const actionsLabel = isHebrew
+      ? `פעולות עבור ${n.name}`
+      : `Actions for ${n.name}`;
     const label = (
       <>
         <span style={LINE}>
-          {n.type === 'Workflow' ? n.name : nodeLabel(n.name)}
+          {n.type === 'Workflow' ? workflowName : nodeLabel(n.name)}
         </span>
         <span style={{ ...LINE, opacity: 0.75 }}>
-          {n.type === 'Workflow' && !compact ? `Workflow · ${phase}` : status}
-          {n.replaced && ' · replaced'}
-          {actions.includes('logs') && ' · View pod logs'}
-          {actions.includes('retry-main') && ' · Retry main'}
+          {n.type === 'Workflow' && !compact
+            ? `${t('Workflow')} · ${phaseLabel}`
+            : status}
+          {n.replaced && ` · ${t('replaced')}`}
+          {actions.includes('logs') && ` · ${t('View pod logs')}`}
+          {actions.includes('retry-main') && ` · ${t('Retry main')}`}
         </span>
       </>
     );
@@ -208,8 +223,8 @@ function toFlow(
               className="nodrag nopan sc-workflow-node-log-button"
               aria-label={
                 actions.length === 1 && actions[0] === 'logs'
-                  ? `View pod logs for ${n.name}`
-                  : `Actions for ${n.name}`
+                  ? logsLabel
+                  : actionsLabel
               }
               onClick={event => onNodeClick(n, event.currentTarget)}
             >
@@ -277,7 +292,6 @@ export function WorkflowGraph({
   /** Owned by the page, so its control can sit in the card header. */
   direction: Direction;
 }) {
-  const { t } = usePlutoLanguage();
   const api = useApi(requestsApiRef);
   const [wf, setWf] = useState<WorkflowInfo>();
   const [loadFailed, setLoadFailed] = useState(false);
@@ -339,10 +353,16 @@ export function WorkflowGraph({
     setLastRetryAt(Date.now());
   };
 
+  const { isHebrew, locale, t } = usePlutoLanguage();
   // Every outcome names the workflow, so nobody wonders which one restarted.
   const retry = async (kind: RetryKind, name: string) => {
     setMenu(undefined);
-    setRetrySaid(`Retrying ${kind} workflow ${name}…`);
+    const kindHe = kind === 'main' ? 'הראשי' : 'המשנה';
+    setRetrySaid(
+      isHebrew
+        ? `מפעיל מחדש את תהליך העבודה ${kindHe} ${name}…`
+        : `Retrying ${kind} workflow ${name}…`,
+    );
     try {
       if (kind === 'main') {
         const res = await api.retryMainWorkflow(id);
@@ -352,9 +372,17 @@ export function WorkflowGraph({
         const { phase } = await api.retryResourceWorkflow(id, name);
         afterRetry(name, phase);
       }
-      setRetrySaid(`Retry of ${kind} workflow ${name} requested in Argo.`);
+      setRetrySaid(
+        isHebrew
+          ? `נשלחה ל־Argo בקשה להפעלה מחדש של תהליך העבודה ${kindHe} ${name}.`
+          : `Retry of ${kind} workflow ${name} requested in Argo.`,
+      );
     } catch (e) {
-      setRetrySaid(`Could not retry ${kind} workflow ${name}: ${e}`);
+      setRetrySaid(
+        isHebrew
+          ? `הפעלה מחדש של תהליך העבודה ${kindHe} ${name} נכשלה: ${e}`
+          : `Could not retry ${kind} workflow ${name}: ${e}`,
+      );
     }
   };
 
@@ -424,6 +452,8 @@ export function WorkflowGraph({
     actionsFor,
     onNodeClick,
     Boolean(summary),
+    isHebrew,
+    t,
   );
   const childCount = wf?.childWorkflows?.length ?? 0;
   const fullHeight = childCount > 0 ? 480 : 300;
@@ -439,14 +469,24 @@ export function WorkflowGraph({
     <>
       {!summary && childCount > 0 && (
         <Typography variant="body2" color="textSecondary">
-          {childCount} child {childCount === 1 ? 'workflow' : 'workflows'}
+          {formatCount(
+            childCount,
+            isHebrew,
+            {
+              enOne: 'child workflow',
+              enMany: 'child workflows',
+              heOne: 'תהליך משנה אחד',
+              heMany: 'תהליכי משנה',
+            },
+            locale,
+          )}
         </Typography>
       )}
       {(loadFailed || wf?.childWorkflowsUnavailable) && (
         <Typography role="status" variant="body2" color="textSecondary">
           {loadFailed
-            ? 'Could not refresh the workflow graph.'
-            : 'Could not refresh child workflows.'}
+            ? t('Could not refresh the workflow graph.')
+            : t('Could not refresh child workflows.')}
         </Typography>
       )}
       {retrySaid && (
@@ -474,7 +514,7 @@ export function WorkflowGraph({
           onClose={() => setMenu(undefined)}
         />
       )}
-      <div className="sc-graph-canvas" style={{ height }}>
+      <div className="sc-graph-canvas" dir="ltr" style={{ height }}>
         <ReactFlow
           key={summary?.length}
           nodes={nodes}
@@ -510,12 +550,12 @@ export function WorkflowGraph({
       {logTabs.active && (
         <section
           ref={logsSection}
-          aria-label="Workflow pod logs"
+          aria-label={t('Workflow pod logs')}
           className="sc-workflow-logs"
         >
           <div className="sc-workflow-logs-tabs">
             <Tabs
-              aria-label="Pod log tabs"
+              aria-label={t('Pod log tabs')}
               value={logTabs.active}
               onChange={(_, active: string) =>
                 setLogTabs(previous => ({ ...previous, active }))
@@ -532,15 +572,17 @@ export function WorkflowGraph({
                   value={workflow.name}
                   label={
                     <span className="sc-workflow-logs-tab-label">
-                      {workflow.name}
+                      <bdi dir="ltr" translate="no">
+                        {workflow.name}
+                      </bdi>
                     </span>
                   }
                 />
               ))}
             </Tabs>
             <IconButton
-              aria-label="Close log tab"
-              title="Close log tab"
+              aria-label={t('Close log tab')}
+              title={t('Close log tab')}
               size="small"
               onClick={closeActiveLogs}
             >

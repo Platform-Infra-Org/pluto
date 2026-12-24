@@ -17,9 +17,7 @@ import {
   Page,
   PageHeader,
   usePlutoLanguage,
-  ENGLISH_INFO_TERMS,
-  InfoTooltip,
-  TermWithInfo,
+  formatCount,
 } from '@internal/plugin-platform-ui';
 
 type Operation = 'create' | 'delete';
@@ -136,25 +134,35 @@ const templateHref = (entry: TemplateEntry) =>
     entry.entity.metadata.namespace ?? 'default',
   )}/${encodeURIComponent(entry.entity.metadata.name)}`;
 
+function CatalogCategoryTitle({ label }: { label: string }) {
+  const { t } = usePlutoLanguage();
+  return <bdi dir="auto">{t(label)}</bdi>;
+}
+
+function templateDescription(entity: Entity, t: (text: string) => string) {
+  const { namespace = 'default', name, description } = entity.metadata;
+  return namespace === 'default' && name === 'drop-hidden-demo'
+    ? t('Try automatic and manual IP assignment. The demo only logs the request.')
+    : description;
+}
+
 function CatalogCard({
   to,
   icon,
   title,
   description,
   count,
-  term,
   tone = '',
 }: {
   to: string;
   icon: ReactNode;
-  title: string;
+  title: ReactNode;
   description?: string;
   count?: number;
-  term?: string;
   tone?: string;
 }) {
-  const { t, isHebrew } = usePlutoLanguage();
-  const card = (
+  const { isHebrew, locale } = usePlutoLanguage();
+  return (
     <Link className={`sc-request-catalog-card ${tone}`} to={to}>
       <span className="sc-request-catalog-icon" aria-hidden="true">
         {icon}
@@ -169,7 +177,17 @@ function CatalogCard({
       </span>
       {count !== undefined && (
         <span className="sc-request-catalog-count">
-          {count} {t(count === 1 ? 'request' : 'requests')}
+          {formatCount(
+            count,
+            isHebrew,
+            {
+              enOne: 'request',
+              enMany: 'requests',
+              heOne: 'בקשה אחת',
+              heMany: 'בקשות',
+            },
+            locale,
+          )}
         </span>
       )}
       <ChevronRightIcon
@@ -178,12 +196,6 @@ function CatalogCard({
       />
     </Link>
   );
-  return isHebrew && term && ENGLISH_INFO_TERMS.has(term) ? (
-    <div className="sc-request-catalog-card-term">
-      {card}
-      <InfoTooltip term={term} />
-    </div>
-  ) : card;
 }
 
 export function RequestCatalogPage() {
@@ -280,12 +292,10 @@ export function RequestCatalogPage() {
     return `/request-catalog${query.size ? `?${query.toString()}` : ''}`;
   };
   const currentCategory = categories.find(item => item.key === category);
-  // One step back: action -> resource -> category -> start.
+  // One step back: template picker (multi-template op) -> resources -> categories.
   let backTo: string | undefined;
   if (category && !resourceKey) backTo = '/request-catalog';
-  else if (category && !operation) backTo = urlFor({ category });
-  else if (category)
-    backTo = urlFor({ category, resource: resourceKey ?? undefined });
+  else if (category) backTo = urlFor({ category });
 
   return (
     <Page>
@@ -302,7 +312,7 @@ export function RequestCatalogPage() {
         <PageHeader
           title={t('New request')}
           subtitle={t(
-            'Choose a category, find the resource, then select the action you need.',
+            'Choose a category, then select Create or Delete on the resource you need.',
           )}
         />
 
@@ -337,8 +347,7 @@ export function RequestCatalogPage() {
                           key={item.key}
                           to={urlFor({ category: item.key })}
                           icon={<Icon />}
-                          title={t(item.label)}
-                          term={item.label}
+                          title={<CatalogCategoryTitle label={item.label} />}
                           description={t(
                             info?.description ??
                               'Templates tagged with this category.',
@@ -355,40 +364,161 @@ export function RequestCatalogPage() {
                 )}
               </>
             );
-          if (!resourceKey)
+          if (!resourceKey) {
+            const CategoryIcon = CATEGORY_INFO[category]?.icon ?? AppsIcon;
             return (
               <>
                 <div className="sc-request-catalog-step-heading">
                   <div>
                     <p className="sc-request-catalog-eyebrow">
-                      {currentCategory && <TermWithInfo term={currentCategory.label} />}
+                      {currentCategory && (
+                        <CatalogCategoryTitle label={currentCategory.label} />
+                      )}
                     </p>
                     <h2 className="sc-request-catalog-section-title">
-                      {t('Choose a resource')}
+                      {t('Choose a resource and action')}
                     </h2>
                   </div>
                   <span className="sc-request-catalog-step">
-                    {t('Step 2 of 3')}
+                    {t('Step 2 of 2')}
                   </span>
                 </div>
                 {resources.length ? (
                   <div className="sc-request-catalog-grid">
-                    {resources.map(resource => (
-                      <CatalogCard
-                        key={resource.key}
-                        to={urlFor({ category, resource: resource.key })}
-                        icon={<AppsIcon />}
-                        title={t(resource.label)}
-                        term={resource.label}
-                        count={resource.entries.length}
-                        description={
-                          category === 'other'
-                            ? t('Template needs classification')
-                            : undefined
-                        }
-                        tone={category === 'other' ? 'is-other' : ''}
-                      />
-                    ))}
+                    {resources.map(resource => {
+                      const isBuiltIn = resource.label === 'Change quota';
+                      const displayLabel = isBuiltIn
+                        ? t(resource.label)
+                        : resource.label;
+                      const createMatches = resource.entries.filter(
+                        entry => entry.operation === 'create',
+                      );
+                      const deleteMatches = resource.entries.filter(
+                        entry => entry.operation === 'delete',
+                      );
+                      const unclassified = resource.entries.filter(
+                        entry => !entry.classified,
+                      );
+                      const singleDescription =
+                        resource.entries.length === 1
+                          ? templateDescription(resource.entries[0].entity, t)
+                          : undefined;
+                      const description =
+                        category === OTHER_CATEGORY
+                          ? singleDescription ||
+                            t('Template needs classification')
+                          : singleDescription;
+
+                      return (
+                        <article
+                          key={resource.key}
+                          className={`sc-request-catalog-resource ${
+                            category === OTHER_CATEGORY ? 'is-other' : ''
+                          }`.trim()}
+                        >
+                          <div className="sc-request-catalog-resource-head">
+                            <span
+                              className="sc-request-catalog-icon"
+                              aria-hidden="true"
+                            >
+                              <CategoryIcon />
+                            </span>
+                            <div className="sc-request-catalog-card-copy">
+                              <h3 className="sc-request-catalog-card-title">
+                                {isBuiltIn ? (
+                                  displayLabel
+                                ) : (
+                                  <bdi dir="auto" translate="no">
+                                    {displayLabel}
+                                  </bdi>
+                                )}
+                              </h3>
+                              {description && (
+                                <p
+                                  className="sc-request-catalog-card-description sc-request-catalog-resource-desc"
+                                  dir="auto"
+                                >
+                                  {description}
+                                </p>
+                              )}
+                            </div>
+                            {category === OTHER_CATEGORY && (
+                              <span className="sc-request-catalog-tag">
+                                {t('Unclassified')}
+                              </span>
+                            )}
+                          </div>
+                          <div className="sc-request-catalog-resource-actions">
+                            {createMatches.length > 0 && (
+                              <Link
+                                to={
+                                  createMatches.length === 1
+                                    ? templateHref(createMatches[0])
+                                    : urlFor({
+                                        category,
+                                        resource: resource.key,
+                                        operation: 'create',
+                                      })
+                                }
+                                className="sc-btn sc-btn-primary sc-request-catalog-action-btn"
+                                aria-label={`${t('Create')} ${displayLabel}`}
+                              >
+                                <AddCircleOutlineIcon aria-hidden="true" />
+                                <span>{t('Create')}</span>
+                                {createMatches.length > 1 && (
+                                  <span className="sc-request-catalog-action-count">
+                                    ({createMatches.length})
+                                  </span>
+                                )}
+                              </Link>
+                            )}
+                            {deleteMatches.length > 0 && (
+                              <Link
+                                to={
+                                  deleteMatches.length === 1
+                                    ? templateHref(deleteMatches[0])
+                                    : urlFor({
+                                        category,
+                                        resource: resource.key,
+                                        operation: 'delete',
+                                      })
+                                }
+                                className="sc-btn sc-btn-outline sc-btn-danger sc-request-catalog-action-btn"
+                                aria-label={`${t('Delete')} ${displayLabel}`}
+                              >
+                                <DeleteOutlineIcon aria-hidden="true" />
+                                <span>{t('Delete')}</span>
+                                {deleteMatches.length > 1 && (
+                                  <span className="sc-request-catalog-action-count">
+                                    ({deleteMatches.length})
+                                  </span>
+                                )}
+                              </Link>
+                            )}
+                            {unclassified.length > 0 && (
+                              <Link
+                                to={
+                                  unclassified.length === 1
+                                    ? templateHref(unclassified[0])
+                                    : urlFor({
+                                        category,
+                                        resource: resource.key,
+                                      })
+                                }
+                                className="sc-btn sc-btn-outline sc-request-catalog-action-btn"
+                                aria-label={`${t('Open')} ${displayLabel}`}
+                              >
+                                <span>{t('Open')}</span>
+                                <ChevronRightIcon
+                                  className="sc-request-catalog-chevron"
+                                  aria-hidden="true"
+                                />
+                              </Link>
+                            )}
+                          </div>
+                        </article>
+                      );
+                    })}
                   </div>
                 ) : (
                   <div className="sc-request-catalog-state">
@@ -397,6 +527,7 @@ export function RequestCatalogPage() {
                 )}
               </>
             );
+          }
           if (!selectedResource)
             return (
               <div className="sc-request-catalog-state">
@@ -413,10 +544,18 @@ export function RequestCatalogPage() {
                 <div className="sc-request-catalog-step-heading">
                   <div>
                     <p className="sc-request-catalog-eyebrow">
-                      {currentCategory && <TermWithInfo term={currentCategory.label} />}
+                      {currentCategory && (
+                        <CatalogCategoryTitle label={currentCategory.label} />
+                      )}
                     </p>
                     <h2 className="sc-request-catalog-section-title">
-                      {t(selectedResource.label)}
+                      {selectedResource.label === 'Change quota' ? (
+                        t(selectedResource.label)
+                      ) : (
+                        <bdi dir="auto" translate="no">
+                          {selectedResource.label}
+                        </bdi>
+                      )}
                     </h2>
                     <p className="sc-request-catalog-help">
                       {t('What would you like to do?')}
@@ -473,22 +612,35 @@ export function RequestCatalogPage() {
                     <div className="sc-request-catalog-template-list">
                       {selectedResource.entries
                         .filter(entry => !entry.classified)
-                        .map(entry => (
-                          <Link
-                            key={entry.entity.metadata.uid}
-                            to={templateHref(entry)}
-                            className="sc-request-catalog-template"
-                          >
-                            <span>
-                              {entry.entity.metadata.title ||
-                                humanize(entry.entity.metadata.name)}
-                            </span>
-                            <span className="sc-request-catalog-tag">
-                              {t('Unclassified')}
-                            </span>
-                            <ChevronRightIcon aria-hidden="true" />
-                          </Link>
-                        ))}
+                        .map(entry => {
+                          const rawTitle =
+                            entry.entity.metadata.title ||
+                            humanize(entry.entity.metadata.name);
+                          return (
+                            <Link
+                              key={entry.entity.metadata.uid}
+                              to={templateHref(entry)}
+                              className="sc-request-catalog-template"
+                            >
+                              <span>
+                                {rawTitle === 'Change quota' ? (
+                                  t(rawTitle)
+                                ) : (
+                                  <bdi dir="auto" translate="no">
+                                    {rawTitle}
+                                  </bdi>
+                                )}
+                              </span>
+                              <span className="sc-request-catalog-tag">
+                                {t('Unclassified')}
+                              </span>
+                              <ChevronRightIcon
+                                className="sc-request-catalog-chevron"
+                                aria-hidden="true"
+                              />
+                            </Link>
+                          );
+                        })}
                     </div>
                   )}
                 </div>
@@ -499,7 +651,13 @@ export function RequestCatalogPage() {
               <div className="sc-request-catalog-step-heading">
                 <div>
                   <p className="sc-request-catalog-eyebrow">
-                    {t(selectedResource.label)}
+                    {selectedResource.label === 'Change quota' ? (
+                      t(selectedResource.label)
+                    ) : (
+                      <bdi dir="auto" translate="no">
+                        {selectedResource.label}
+                      </bdi>
+                    )}
                   </p>
                   <h2 className="sc-request-catalog-section-title">
                     {t(
@@ -511,27 +669,33 @@ export function RequestCatalogPage() {
                 </div>
               </div>
               <div className="sc-request-catalog-template-list">
-                {selectedTemplates.map(entry => (
-                  <Link
-                    key={entry.entity.metadata.uid}
-                    to={templateHref(entry)}
-                    className="sc-request-catalog-template"
-                  >
-                    <span className="sc-request-catalog-template-copy">
-                      <strong>
-                        {entry.entity.metadata.title ||
-                          humanize(entry.entity.metadata.name)}
-                      </strong>
-                      {entry.entity.metadata.description && (
-                        <span>{entry.entity.metadata.description}</span>
-                      )}
-                    </span>
-                    <span className={`sc-request-catalog-tag ${operation}`}>
-                      {t(operation === 'create' ? 'Create' : 'Delete')}
-                    </span>
-                    <ChevronRightIcon aria-hidden="true" />
-                  </Link>
-                ))}
+                {selectedTemplates.map(entry => {
+                  const description = templateDescription(entry.entity, t);
+                  return (
+                    <Link
+                      key={entry.entity.metadata.uid}
+                      to={templateHref(entry)}
+                      className="sc-request-catalog-template"
+                    >
+                      <span className="sc-request-catalog-template-copy">
+                        <strong>
+                          <bdi dir="auto" translate="no">
+                            {entry.entity.metadata.title ||
+                              humanize(entry.entity.metadata.name)}
+                          </bdi>
+                        </strong>
+                        {description && <span dir="auto">{description}</span>}
+                      </span>
+                      <span className={`sc-request-catalog-tag ${operation}`}>
+                        {t(operation === 'create' ? 'Create' : 'Delete')}
+                      </span>
+                      <ChevronRightIcon
+                        className="sc-request-catalog-chevron"
+                        aria-hidden="true"
+                      />
+                    </Link>
+                  );
+                })}
                 {!selectedTemplates.length && (
                   <div className="sc-request-catalog-state">
                     {t('No matching request templates are available.')}

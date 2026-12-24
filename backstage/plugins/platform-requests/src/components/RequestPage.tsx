@@ -16,7 +16,9 @@ import {
   CardHeader,
   CardBody,
   Button,
-  Input,
+  Field,
+  InlineError,
+  Textarea,
   Dialog,
   useTabActivity,
   EmptyState,
@@ -26,8 +28,11 @@ import {
   HOURGLASS,
   GrafanaFrame,
   requestDashboardUrl,
+  translateRequestState,
+  translateWorkflowPhase,
   usePlutoLanguage,
   usePlatformDataRevision,
+  isQuotaEnabled,
 } from '@internal/plugin-platform-ui';
 import {
   Request,
@@ -86,9 +91,16 @@ function ApprovalProgress({ request }: { request: Request }) {
         ))}
       </div>
       <span className="sc-approvals-count">
-        {isHebrew
-          ? `${granted}/${required} אישורים`
-          : `${granted}/${required} APPROVALS`}
+        {isHebrew ? (
+          <>
+            <bdi dir="ltr">
+              {granted}/{required}
+            </bdi>{' '}
+            אישורים
+          </>
+        ) : (
+          `${granted}/${required} APPROVALS`
+        )}
       </span>
     </div>
   );
@@ -114,6 +126,7 @@ export function RequestPage() {
   const api = useApi(requestsApiRef);
   const identity = useApi(identityApiRef);
   const config = useApi(configApiRef);
+  const quotaEnabled = isQuotaEnabled(config);
   const adminGroups = config.getOptionalStringArray(
     'platform.rbac.adminGroups',
   ) ?? ['group:default/platform-admins'];
@@ -145,8 +158,10 @@ export function RequestPage() {
   // deliberate clicks rather than a modal — the confirmation reads in place,
   // beside the record it is about to destroy.
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState<string>();
   const [confirmCleanupApproval, setConfirmCleanupApproval] = useState(false);
   const [cleanupReviewConfirmed, setCleanupReviewConfirmed] = useState(false);
+  const [cleanupApprovalError, setCleanupApprovalError] = useState<string>();
   const navigate = useNavigate();
   const dataRevision = usePlatformDataRevision();
 
@@ -160,7 +175,10 @@ export function RequestPage() {
     api
       .get(Number(id))
       .then(value => {
-        if (current === loadSequence.current) setRequest(value);
+        if (current === loadSequence.current) {
+          setRequest(value);
+          setError(undefined);
+        }
       })
       .catch(e => {
         if (current === loadSequence.current) setError(String(e));
@@ -194,19 +212,22 @@ export function RequestPage() {
   }, [identity]);
 
   const decide = async (decision: 'approve' | 'reject') => {
+    const isCleanupApprove = decision === 'approve' && Boolean(request?.cleanupKey);
     setBusy(true);
-    setError(undefined);
+    if (isCleanupApprove) setCleanupApprovalError(undefined);
+    else setError(undefined);
     try {
       const updated = await (decision === 'approve'
         ? api.approve(Number(id), note || undefined)
         : api.reject(Number(id), note || undefined));
       setRequest(updated);
-      if (decision === 'approve' && request?.cleanupKey) {
+      if (isCleanupApprove) {
         setConfirmCleanupApproval(false);
       }
       setNote('');
     } catch (e) {
-      setError(String(e));
+      if (isCleanupApprove) setCleanupApprovalError(String(e));
+      else setError(String(e));
     } finally {
       setBusy(false);
     }
@@ -229,12 +250,12 @@ export function RequestPage() {
   // on that path — the component is on its way out.
   const remove = async () => {
     setBusy(true);
-    setError(undefined);
+    setDeleteError(undefined);
     try {
       await api.delete(Number(id));
       navigate('/requests');
     } catch (e) {
-      setError(String(e));
+      setDeleteError(String(e));
       setConfirmDelete(false);
       setBusy(false);
     }
@@ -251,9 +272,17 @@ export function RequestPage() {
       const res = await api.refresh(Number(id));
       setRequest(res.request);
       const said: string | undefined = RECHECK_SAID[res.reason];
-      setRecheckSaid(said ?? `The workflow was re-checked (${res.reason}).`);
+      setRecheckSaid(
+        said
+          ? t(said)
+          : t('The workflow was re-checked ({reason}).', {
+              reason: res.reason,
+            }),
+      );
     } catch (e) {
-      setRecheckSaid(`Could not re-check the workflow: ${e}`);
+      setRecheckSaid(
+        t('Could not re-check the workflow: {error}', { error: String(e) }),
+      );
     } finally {
       setBusy(false);
     }
@@ -280,7 +309,9 @@ export function RequestPage() {
   const refLink = (ref: string) =>
     ref.includes('://') ? (
       <Link key={ref} to={ref} className="sc-link">
-        {ref}
+        <bdi dir="ltr" translate="no">
+          {ref}
+        </bdi>
       </Link>
     ) : (
       <Link
@@ -289,7 +320,9 @@ export function RequestPage() {
         className="sc-link"
         title={ref}
       >
-        {titleOf(ref, titles)}
+        <bdi dir="auto" translate="no">
+          {titleOf(ref, titles)}
+        </bdi>
       </Link>
     );
 
@@ -299,8 +332,19 @@ export function RequestPage() {
         <Link className="sc-link sc-request-back" to="/requests">
           {t('Back to requests')}
         </Link>
-        <PageHeader title={`${t('Request')} #${id}`} />
-        <div className="sc-muted">{error ?? t('Loading…')}</div>
+        <PageHeader
+          title={
+            <>
+              {t('Request')}{' '}
+              <bdi dir="ltr" translate="no">
+                #{id}
+              </bdi>
+            </>
+          }
+        />
+        <div className="sc-muted" dir="auto">
+          {error ?? t('Loading…')}
+        </div>
       </Page>
     );
   }
@@ -309,12 +353,13 @@ export function RequestPage() {
   const isCleanupRequest = cleanupEnabled && !!request.cleanupKey;
   const approvalTeam = isCleanupRequest
     ? t('Platform admins')
-    : request.ownerGroup?.split('/').pop() ?? '— (admin only)';
+    : request.ownerGroup?.split('/').pop() ?? t('— (admin only)');
   const pendingHint = isCleanupRequest
     ? t('Cleanup requires platform admin approval.')
     : t('Waiting on the owning service team or an admin.');
   // Undefined whenever the Argo UI is not configured or the request has no
   // workflow yet — both render the name as the plain text it always was.
+  const cleanupApproveLabel = isHebrew ? t('Approve DELETE') : 'DELETE';
   const workflowUrl = argoWorkflowUrl(
     argoUiUrl,
     request.workflowNamespace,
@@ -406,7 +451,9 @@ export function RequestPage() {
             </>
           ) : (
             <>
-              ✓ {t('Created')} {resultRefs.length} {t('resources:')}
+              {isHebrew
+                ? `✓ נוצרו ${resultRefs.length} משאבים:`
+                : `✓ Created ${resultRefs.length} resources:`}
               <ul style={{ margin: '4px 0 0', paddingInlineStart: 16 }}>
                 {resultRefs.map(ref => (
                   <li key={ref}>{refLink(ref)}</li>
@@ -421,7 +468,8 @@ export function RequestPage() {
           database, and this is what stops them rendering without a migration. */}
       {request.state === 'FAILED' && request.error && (
         <div className="sc-notice sc-notice-fail" style={{ marginBottom: 12 }}>
-          <strong>{t('Failed:')}</strong> {request.error}
+          <strong>{t('Failed:')}</strong>{' '}
+          <bdi dir="auto">{request.error}</bdi>
         </div>
       )}
       {/* Rendered while failed, and afterwards for as long as there is an
@@ -468,10 +516,14 @@ export function RequestPage() {
           <CardBody>
             <dl className="sc-kv">
               <dt>{t('State')}</dt>
-              <dd>
-                <bdi dir="ltr" translate="no">
-                  {request.state}
-                </bdi>
+              <dd title={isHebrew ? request.state : undefined}>
+                {isHebrew ? (
+                  translateRequestState(request.state, true)
+                ) : (
+                  <bdi dir="ltr" translate="no">
+                    {request.state}
+                  </bdi>
+                )}
               </dd>
               <dt>{t('Kind')}</dt>
               <dd>{t(request.kind)}</dd>
@@ -490,7 +542,9 @@ export function RequestPage() {
                         that replaces it here is not. */}
                     {request.resourceNames.map(n => (
                       <li key={n} title={n}>
-                        {titleOf(n, titles)}
+                        <bdi dir="auto" translate="no">
+                          {titleOf(n, titles)}
+                        </bdi>
                       </li>
                     ))}
                   </ul>
@@ -531,14 +585,16 @@ export function RequestPage() {
                     </bdi>
                   </Link>
                 ) : (
-                  request.workflowName ?? '—'
+                  <bdi dir="ltr" translate="no">
+                    {request.workflowName || '—'}
+                  </bdi>
                 )}
               </dd>
               <dt>{t('Phase')}</dt>
-              <dd>
-                <bdi dir="ltr" translate="no">
-                  {request.workflowPhase ?? '—'}
-                </bdi>
+              <dd title={isHebrew ? request.workflowPhase : undefined}>
+                {request.workflowPhase
+                  ? translateWorkflowPhase(request.workflowPhase, isHebrew)
+                  : '—'}
               </dd>
               <dt>{t('Created')}</dt>
               <dd>{formatTs(request.createdAt, locale)}</dd>
@@ -571,20 +627,33 @@ export function RequestPage() {
                               )!
                             }
                           >
-                            {request.cleanupOrigin.workflowName}
+                            <bdi dir="ltr" translate="no">
+                              {request.cleanupOrigin.workflowName}
+                            </bdi>
                           </Link>
                         ) : (
-                          request.cleanupOrigin.workflowName
+                          <bdi dir="ltr" translate="no">
+                            {request.cleanupOrigin.workflowName}
+                          </bdi>
                         )}
                       </dd>
                       <dt>{t('Registry entry')}</dt>
-                      <dd>{request.cleanupRegistryEntry}</dd>
+                      <dd>
+                        <bdi dir="ltr" translate="no">
+                          {request.cleanupRegistryEntry}
+                        </bdi>
+                      </dd>
                     </>
                   )}
                   <dt>{t('Original CREATE requester (history)')}</dt>
                   <dd>
-                    {request.resourceRequester ??
-                      t('Not linked to an original Pluto CREATE request')}
+                    {request.resourceRequester ? (
+                      <bdi dir="auto" translate="no">
+                        {request.resourceRequester}
+                      </bdi>
+                    ) : (
+                      t('Not linked to an original Pluto CREATE request')
+                    )}
                   </dd>
                   <dt>{t('Original CREATE request')}</dt>
                   <dd>
@@ -593,7 +662,9 @@ export function RequestPage() {
                         to={`/requests/${request.sourceRequestId}`}
                         className="sc-link"
                       >
-                        #{request.sourceRequestId}
+                        <bdi dir="ltr" translate="no">
+                          #{request.sourceRequestId}
+                        </bdi>
                       </Link>
                     ) : (
                       t('Not linked')
@@ -601,15 +672,34 @@ export function RequestPage() {
                   </dd>
                   <dt>{t('Owner / requesting group')}</dt>
                   <dd>
-                    {request.cleanupRequestGroup ??
-                      t('Legacy entry — project ownership applies')}
+                    {request.cleanupRequestGroup ? (
+                      <bdi dir="ltr" translate="no">
+                        {request.cleanupRequestGroup}
+                      </bdi>
+                    ) : (
+                      t('Legacy entry — project ownership applies')
+                    )}
                   </dd>
                   <dt>{t('Project owners')}</dt>
                   <dd>
-                    {request.resourceOwnerRefs?.join(', ') || t('Not recorded')}
+                    {request.resourceOwnerRefs?.length ? (
+                      <bdi dir="ltr" translate="no">
+                        {request.resourceOwnerRefs.join(', ')}
+                      </bdi>
+                    ) : (
+                      t('Not recorded')
+                    )}
                   </dd>
                   <dt>{t('DELETE requested by')}</dt>
-                  <dd>{request.cleanupRequestedBy ?? t('Not requested')}</dd>
+                  <dd>
+                    {request.cleanupRequestedBy ? (
+                      <bdi dir="auto" translate="no">
+                        {request.cleanupRequestedBy}
+                      </bdi>
+                    ) : (
+                      t('Not requested')
+                    )}
+                  </dd>
                   {request.cleanupRequestedAt && (
                     <>
                       <dt>{t('DELETE requested at')}</dt>
@@ -617,7 +707,11 @@ export function RequestPage() {
                     </>
                   )}
                   <dt>{t('Cleanup registry key')}</dt>
-                  <dd>{request.cleanupKey}</dd>
+                  <dd>
+                    <bdi dir="ltr" translate="no">
+                      {request.cleanupKey}
+                    </bdi>
+                  </dd>
                 </>
               )}
               <dt>{t('Params')}</dt>
@@ -633,16 +727,16 @@ export function RequestPage() {
                   these params, not `params` above. */}
               {request.internalAction &&
                 request.internalAction.name !== 'quota:set' && (
-                  <>
-                    <dt>{t('Applied on approval')}</dt>
-                    <dd>
-                      <code>{request.internalAction.name}</code>
-                      <JsonTree data={request.internalAction.params} />
-                    </dd>
-                  </>
-                )}
+                <>
+                  <dt>{t('Applied on approval')}</dt>
+                  <dd>
+                    <code dir="ltr">{request.internalAction.name}</code>
+                    <JsonTree data={request.internalAction.params} />
+                  </dd>
+                </>
+              )}
             </dl>
-            {request.internalAction?.name === 'quota:set' && (
+            {quotaEnabled && request.internalAction?.name === 'quota:set' && (
               <QuotaChange request={request} />
             )}
           </CardBody>
@@ -749,7 +843,10 @@ export function RequestPage() {
                 to={`/requests/${request.parentCleanupId}`}
                 className="sc-link"
               >
-                cleanup #{request.parentCleanupId}
+                {isHebrew ? 'בקשת ניקוי' : 'cleanup'}{' '}
+                <bdi dir="ltr" translate="no">
+                  #{request.parentCleanupId}
+                </bdi>
               </Link>
               . {t('No separate approval is required.')}
             </CardBody>
@@ -768,13 +865,31 @@ export function RequestPage() {
                 }
               />
             )}
-            {request.approvals.map((a, i) => (
-              <div key={i} style={{ marginBottom: 'var(--sc-space-2)' }}>
-                <b>{a.approver}</b> {a.decision}
-                {a.note ? ` — ${a.note}` : ''}
-                <span className="sc-muted"> · {formatTs(a.at, locale)}</span>
-              </div>
-            ))}
+            {request.approvals.map((a, i) => {
+              const decision = a.decision.toUpperCase();
+              let decisionLabel: string = a.decision;
+              if (isHebrew && decision.startsWith('APPROV'))
+                decisionLabel = 'אישור';
+              if (isHebrew && decision.startsWith('REJECT'))
+                decisionLabel = 'דחייה';
+              return (
+                <div key={i} style={{ marginBottom: 6 }}>
+                  <b>
+                    <bdi dir="auto" translate="no">
+                      {a.approver}
+                    </bdi>
+                  </b>{' '}
+                  {decisionLabel}
+                  {a.note ? (
+                    <>
+                      {' — '}
+                      <bdi dir="auto">{a.note}</bdi>
+                    </>
+                  ) : null}
+                  <span className="sc-muted"> · {formatTs(a.at, locale)}</span>
+                </div>
+              );
+            })}
             {pending &&
               isCleanupRequest &&
               !request.parentCleanupId &&
@@ -788,41 +903,52 @@ export function RequestPage() {
                   </p>
                 </div>
               )}
-            {pending && canApprove && !request.cleanupKey && (
-              <div style={{ marginTop: 'var(--sc-space-4)' }}>
-                <Input
-                  placeholder={t('Note (optional)')}
-                  value={note}
-                  onChange={e => setNote(e.target.value)}
-                />
-                <div
-                  className="sc-row"
-                  style={{ marginTop: 'var(--sc-space-2)' }}
-                >
-                  <Button
-                    variant="primary"
-                    disabled={busy}
-                    onClick={() => decide('approve')}
-                  >
-                    {t('Approve')}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => decide('reject')}
-                  >
-                    {t('Reject')}
-                  </Button>
+            {pending &&
+              canApprove &&
+              !request.cleanupKey && (
+                <div style={{ marginTop: 14 }}>
+                  <Field label={t('Note (optional)')}>
+                    {({ id: fieldId }) => (
+                      <Textarea
+                        id={fieldId}
+                        rows={2}
+                        placeholder={t('Note (optional)')}
+                        value={note}
+                        onChange={e => setNote(e.target.value)}
+                      />
+                    )}
+                  </Field>
+                  <div className="sc-row" style={{ marginTop: 10 }}>
+                    <Button
+                      variant="primary"
+                      disabled={busy}
+                      onClick={() => decide('approve')}
+                    >
+                      {t('Approve')}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => decide('reject')}
+                    >
+                      {t('Reject')}
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
             {pending && canApproveCleanup && (
-              <div style={{ marginTop: 'var(--sc-space-4)' }}>
-                <Input
-                  placeholder={t('Note (optional)')}
-                  value={note}
-                  onChange={e => setNote(e.target.value)}
-                />
+              <div style={{ marginTop: 14 }}>
+                <Field label={t('Note (optional)')}>
+                  {({ id: fieldId }) => (
+                    <Textarea
+                      id={fieldId}
+                      rows={2}
+                      placeholder={t('Note (optional)')}
+                      value={note}
+                      onChange={e => setNote(e.target.value)}
+                    />
+                  )}
+                </Field>
                 <p className="sc-muted">
                   {t(
                     'Review the DELETE roots and captured payloads above before approving.',
@@ -873,13 +999,7 @@ export function RequestPage() {
                 {t('This request is closed.')}
               </div>
             )}
-            {error && (
-              <div
-                style={{ color: 'hsl(var(--sc-destructive))', marginTop: 8 }}
-              >
-                {error}
-              </div>
-            )}
+            {error && <InlineError>{error}</InlineError>}
           </CardBody>
         </Card>
 
@@ -922,7 +1042,9 @@ export function RequestPage() {
                   </>
                 }
                 description={
-                  request.workflowPhase ? t(request.workflowPhase) : undefined
+                  request.workflowPhase
+                    ? translateWorkflowPhase(request.workflowPhase, isHebrew)
+                    : undefined
                 }
                 action={
                   // Beside the direction picker, and present for as long as the
@@ -1029,7 +1151,10 @@ export function RequestPage() {
                       disabled={busy}
                       onClick={remove}
                     >
-                      {t('Yes, delete request')} #{request.id}
+                      {t('Yes, delete request')}{' '}
+                      <bdi dir="ltr" translate="no">
+                        #{request.id}
+                      </bdi>
                     </Button>
                     <Button
                       variant="ghost"
@@ -1043,11 +1168,15 @@ export function RequestPage() {
                   <Button
                     variant="outline"
                     disabled={busy}
-                    onClick={() => setConfirmDelete(true)}
+                    onClick={() => {
+                      setDeleteError(undefined);
+                      setConfirmDelete(true);
+                    }}
                   >
                     {t('Delete request')}
                   </Button>
                 )}
+                {deleteError && <InlineError>{deleteError}</InlineError>}
               </CardBody>
             </Card>
           </div>
@@ -1055,14 +1184,22 @@ export function RequestPage() {
       </div>
       <Dialog
         open={confirmCleanupApproval}
-        onClose={() => setConfirmCleanupApproval(false)}
+        disableClose={busy}
+        onClose={() => {
+          if (busy) return;
+          setConfirmCleanupApproval(false);
+          setCleanupApprovalError(undefined);
+        }}
         title={t('Confirm cleanup DELETE')}
         footer={
           <>
             <Button
               variant="outline"
               disabled={busy}
-              onClick={() => setConfirmCleanupApproval(false)}
+              onClick={() => {
+                setConfirmCleanupApproval(false);
+                setCleanupApprovalError(undefined);
+              }}
             >
               {t('Go back to review')}
             </Button>
@@ -1071,27 +1208,23 @@ export function RequestPage() {
               disabled={busy || !cleanupReviewConfirmed}
               onClick={() => decide('approve')}
             >
-              {busy ? t('Approving…') : 'DELETE'}
+              {busy ? t('Approving…') : cleanupApproveLabel}
             </Button>
           </>
         }
       >
-        <p>
-          {t(
-            'By pressing DELETE, you approve deletion of the resources below and start their DELETE workflows. Confirm that you reviewed each resource and its captured payload.',
-          )}
+        <p style={{ marginTop: 0 }}>
+          {t('By pressing DELETE, you approve deletion of the resources below and start their DELETE workflows. Confirm that you reviewed each resource and its captured payload.')}
         </p>
         {request.cleanupTargets?.length ? (
           <ul className="sc-cleanup-confirm-list">
             {request.cleanupTargets.map(target => (
               <li key={target.resourceName}>
                 <div>
-                  <bdi>{titleOf(target.resourceName, titles)}</bdi>
-                  <span className="sc-muted">
-                    <bdi dir="auto" translate="no">
-                      {target.resourceType}
-                    </bdi>
-                  </span>
+                  <bdi dir="auto" translate="no">
+                    {titleOf(target.resourceName, titles)}
+                  </bdi>
+                  <span className="sc-muted"><bdi dir="auto" translate="no">{target.resourceType}</bdi></span>
                 </div>
                 <Link
                   to={`#cleanup-target-${encodeURIComponent(
@@ -1110,16 +1243,32 @@ export function RequestPage() {
             {t('Review the cleanup details before deleting.')}
           </p>
         )}
+        <Field label={t('Note (optional)')}>
+          {({ id: fieldId }) => (
+            <Textarea
+              id={fieldId}
+              rows={2}
+              placeholder={t('Note (optional)')}
+              value={note}
+              disabled={busy}
+              onChange={e => setNote(e.target.value)}
+            />
+          )}
+        </Field>
         <label className="sc-cleanup-confirm-check">
           <input
             type="checkbox"
             checked={cleanupReviewConfirmed}
+            disabled={busy}
             onChange={event => setCleanupReviewConfirmed(event.target.checked)}
           />
           <span>
             {t('I reviewed the resources and their DELETE payloads.')}
           </span>
         </label>
+        {cleanupApprovalError && (
+          <InlineError>{cleanupApprovalError}</InlineError>
+        )}
       </Dialog>
     </Page>
   );

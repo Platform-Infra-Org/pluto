@@ -13,6 +13,7 @@ import {
 } from '@backstage/core-plugin-api';
 import { navItemVisible, NavOverrides } from '../navVisibility';
 import { isGrafanaConfigured } from '../grafana';
+import { isQuotaEnabled } from '../quota';
 import { useIsAdmin } from '../useIsAdmin';
 import { appTreeApiRef } from '@backstage/frontend-plugin-api';
 import { enabledSteps, QUICKSTART_STEPS, QuickstartStep } from './steps';
@@ -53,7 +54,7 @@ const RESOLVE_INTERVAL_MS = 120;
  * show people the app, and a modal hides the app.
  */
 export function Quickstart({ onClose }: { onClose: () => void }) {
-  const { t } = usePlutoLanguage();
+  const { isHebrew, t } = usePlutoLanguage();
   const appTree = useApi(appTreeApiRef);
   const discovery = useApi(discoveryApiRef);
   const fetchApi = useApi(fetchApiRef);
@@ -81,10 +82,13 @@ export function Quickstart({ onClose }: { onClose: () => void }) {
       } catch {
         /* defaults */
       }
-      const grafana = isGrafanaConfigured(config);
+      const features = {
+        grafana: isGrafanaConfigured(config),
+        quota: isQuotaEnabled(config),
+      };
       const route = (path: string) =>
         appTree.getNodesByRoutePath(path).nodes.length > 0 &&
-        navItemVisible(path, isAdmin, grafana, overrides);
+        navItemVisible(path, isAdmin, features, overrides);
       let assistant = false;
       try {
         const base = await discovery.getBaseUrl('ai-chat');
@@ -181,7 +185,7 @@ export function Quickstart({ onClose }: { onClose: () => void }) {
         rect.left,
       ),
     );
-  }, [box]);
+  }, [box, isHebrew]);
 
   const finish = useCallback(() => onClose(), [onClose]);
 
@@ -216,7 +220,9 @@ export function Quickstart({ onClose }: { onClose: () => void }) {
         className={`sc-qs-box${flipped ? ' sc-qs-box-top' : ''}`}
       >
         <div className="sc-qs-count">
-          {index + 1}/{count}
+          <bdi dir="ltr">
+            {index + 1}/{count}
+          </bdi>
         </div>
         <h2 className="sc-qs-title">{t(step.title)}</h2>
         <p className="sc-qs-body">{t(step.body)}</p>

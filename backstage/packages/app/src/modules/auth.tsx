@@ -75,7 +75,7 @@ const oidcAuthApi = ApiBlueprint.make({
 export function PlatformSignInPage(props: SignInPageProps) {
   const oidc = useApi(oidcAuthApiRef);
   const errorApi = useApi(errorApiRef);
-  const { t } = usePlutoLanguage();
+  const { isHebrew, t } = usePlutoLanguage();
   const [busy, setBusy] = useState(false);
   // On load, silently restore an existing session (refresh token) instead of
   // forcing a fresh login on every page refresh. `optional: true` never pops up.
@@ -128,6 +128,11 @@ export function PlatformSignInPage(props: SignInPageProps) {
     document.documentElement.classList.add('sc-signed-out');
     return () => document.documentElement.classList.remove('sc-signed-out');
   }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = isHebrew ? 'he' : 'en';
+    document.documentElement.dir = isHebrew ? 'rtl' : 'ltr';
+  }, [isHebrew]);
 
   // While restoring a session, don't flash the login card.
   if (checking) {

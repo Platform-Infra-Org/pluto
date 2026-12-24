@@ -1,0 +1,148 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: linux-machine-demo
+  title: Linux machine (demo)
+  description: >
+    Request a Linux virtual machine. Two pages: where it lives (your group and
+    the coordinate tree), then the machine itself. The fixture for the
+    assistant's complex requests. Creates nothing.
+  tags:
+    - create
+    - vm
+    - linux
+  # No platform.io/resource-type: this template must not shadow a real owner.
+spec:
+  owner: group:default/checkout
+  type: demo
+  parameters:
+    - title: Metadata
+      required: [project, space, network, region, island, environment]
+      properties:
+        project:
+          type: string
+          title: Groups
+          ui:field: MyGroupsPicker
+          ui:options: { title: Groups }
+        space:
+          type: string
+          title: Space
+          ui:field: DynamicSelect
+          ui:options:
+            {
+              proxyPath: /demo-options/linux-tree,
+              treePath: coordinates,
+              intervalMs: 30000,
+            }
+        network:
+          type: string
+          title: Network
+          ui:field: DynamicSelect
+          ui:options:
+            {
+              proxyPath: /demo-options/linux-tree,
+              treePath: coordinates,
+              intervalMs: 30000,
+              dependsOn: [space],
+            }
+        region:
+          type: string
+          title: Region
+          ui:field: DynamicSelect
+          ui:options:
+            {
+              proxyPath: /demo-options/linux-tree,
+              treePath: coordinates,
+              intervalMs: 30000,
+              dependsOn: [space, network],
+            }
+        island:
+          type: string
+          title: Island
+          ui:field: DynamicSelect
+          ui:options:
+            {
+              proxyPath: /demo-options/linux-tree,
+              treePath: coordinates,
+              intervalMs: 30000,
+              dependsOn: [space, network, region],
+            }
+        environment:
+          type: string
+          title: Environment
+          ui:field: DynamicSelect
+          ui:options:
+            {
+              proxyPath: /demo-options/linux-tree,
+              treePath: coordinates,
+              intervalMs: 30000,
+              dependsOn: [space, network, region, island],
+            }
+    - title: Machine
+      required: [cpu, memoryGib, os, diskPolicy, adminPassword]
+      properties:
+        cpu:
+          type: integer
+          title: CPU cores
+          minimum: 1
+          maximum: 32
+        memoryGib:
+          type: integer
+          title: Memory (GiB)
+          enum: [4, 8, 16, 32]
+        os:
+          type: string
+          title: Operating system
+          enum: [ubuntu-24.04, rhel-9, debian-12]
+          enumNames: [Ubuntu 24.04 LTS, Red Hat Enterprise Linux 9, Debian 12]
+        diskPolicy:
+          type: string
+          title: Disk policy
+          ui:field: DynamicSelect
+          ui:options:
+            {
+              proxyPath: /demo-options/linux-disk-policies,
+              treePath: byEnvironment,
+              intervalMs: 30000,
+              dependsOn: [environment],
+            }
+        adminPassword:
+          type: string
+          title: Admin password
+          ui:field: PlatformSecret
+        notes:
+          type: string
+          title: Notes
+          ui:widget: textarea
+  steps:
+    - id: submit
+      name: Submit request
+      action: platform:request:submit
+      input:
+        resourceType: git-resource
+        resourceName: linux-${{ parameters.space }}-${{ parameters.island }}-demo
+        kind: CREATE
+        params:
+          project: ${{ parameters.project }}
+          space: ${{ parameters.space }}
+          network: ${{ parameters.network }}
+          region: ${{ parameters.region }}
+          island: ${{ parameters.island }}
+          environment: ${{ parameters.environment }}
+          cpu: ${{ parameters.cpu }}
+          memoryGib: ${{ parameters.memoryGib }}
+          os: ${{ parameters.os }}
+          diskPolicy: ${{ parameters.diskPolicy }}
+          notes: ${{ parameters.notes }}
+        argoSubmit:
+          namespace: argo
+          workflowTemplate: param-echo
+          entrypoint: echo-params
+        secrets:
+          - name: adminPassword
+            source: provided
+            value: ${{ secrets.adminPassword }}
+  output:
+    links:
+      - title: Open request
+        url: /requests/${{ steps.submit.output.requestId }}

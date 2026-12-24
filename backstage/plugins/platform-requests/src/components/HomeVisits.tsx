@@ -46,8 +46,14 @@ export function RecentlyVisited({ max }: { max: number }) {
         <div className="sc-card-b sc-grid" style={{ gap: 8 }}>
           {shown.map(v => (
             <Link key={v.path} to={v.path} className="sc-action">
-              <span className="sc-action-l">{v.title}</span>
-              <span className="sc-action-h sc-muted">{v.path}</span>
+              <span className="sc-action-l">
+                <bdi dir="auto">{v.title}</bdi>
+              </span>
+              <span className="sc-action-h sc-muted">
+                <bdi dir="ltr" translate="no">
+                  {v.path}
+                </bdi>
+              </span>
             </Link>
           ))}
         </div>

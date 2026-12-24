@@ -66,7 +66,7 @@ export function fitState(
   while (size() > maxBytes && transcript.length > 2)
     transcript = transcript.slice(2);
   if (size() > maxBytes)
-    transcript = transcript.map(({ view, choices, ...rest }) => rest);
+    transcript = transcript.map(({ view, ask, ...rest }) => rest);
   return JSON.stringify({ ...state, transcript });
 }
 

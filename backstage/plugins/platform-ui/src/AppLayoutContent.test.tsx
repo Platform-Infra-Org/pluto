@@ -120,4 +120,20 @@ describe('AppLayoutContent', () => {
     await renderLayout('/create/tasks', <Where />);
     expect(screen.getByText('at /create/tasks')).toBeInTheDocument();
   });
+
+  it('shows the Template Editor button at the top of a template form for admins only', async () => {
+    mockMaintenance.mockReturnValue(false);
+    mockIsAdmin.mockReturnValue(false);
+    const { unmount } = await renderLayout('/create/templates/default/provision-vm');
+    expect(
+      screen.queryByRole('link', { name: 'Template Editor' }),
+    ).not.toBeInTheDocument();
+    unmount();
+
+    mockIsAdmin.mockReturnValue(true);
+    await renderLayout('/create/templates/default/provision-vm');
+    expect(
+      await screen.findByRole('link', { name: 'Template Editor' }),
+    ).toHaveAttribute('href', '/create/edit');
+  });
 });

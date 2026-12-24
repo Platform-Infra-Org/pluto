@@ -1,3 +1,4 @@
+import { navItemVisible } from '../navVisibility';
 import { enabledSteps, QUICKSTART_STEPS, QUICKSTART_VERSION } from './steps';
 
 describe('the quickstart steps', () => {
@@ -46,6 +47,11 @@ describe('enabledSteps', () => {
     const got = ids({ ...everything, route: p => p !== '/quota' });
     expect(got).not.toContain('quota');
     expect(got).toContain('resources');
+  });
+
+  it('drops the quota step with quotas off', () => {
+    const route = (p: string) => navItemVisible(p, true, { quota: false });
+    expect(ids({ ...everything, route })).not.toContain('quota');
   });
 
   it('drops the assistant step when the chat is off', () => {

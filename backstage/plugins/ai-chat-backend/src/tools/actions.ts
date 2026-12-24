@@ -16,8 +16,20 @@ import type {
   UserInfoService,
 } from '@backstage/backend-plugin-api';
 import type { ActionsRegistryService } from '@backstage/backend-plugin-api/alpha';
+import { InputError, NotAllowedError, NotFoundError } from '@backstage/errors';
+import {
+  type DraftAccess,
+  needsForm,
+  readTemplateSchema,
+  shownTitle,
+  updateDraft,
+} from '../draft';
+import { describeTemplate } from '../fields/form';
+import { handlerFor } from '../fields/handlers';
+import type { Language } from '../fields/types';
 import { BackstageClient } from './backstageClient';
 import { createToolTransport } from './transport';
+import type { OptionCache } from '../fields/optionCache';
 import { canonicalTemplateRef } from './templatePolicy';
 import { safeSchemaForModel } from './schemaSafety';
 import { diagnoseFailedRequest } from './requestDiagnostics';
@@ -97,10 +109,62 @@ const operatorPage = (z: Zod) => ({
 });
 const empty = (z: Zod) => z.object({});
 
+const language = (z: Zod) => z.enum(['en', 'he']).default('en');
+const fieldValues = (z: Zod) =>
+  z
+    .record(z.string(), z.any())
+    .describe('Field values keyed by dotted field path');
+
+/** The draft engine's access, for the signed-in caller only. */
+async function draftAccess(
+  client: BackstageClient,
+  lang: Language,
+  quotaEnabled: boolean,
+): Promise<DraftAccess> {
+  const info = await client
+    .json('/api/auth/v1/userinfo')
+    .catch(() => undefined);
+  if (!info?.userEntityRef)
+    throw new NotAllowedError('This action needs a signed-in user');
+  return {
+    client,
+    quotaEnabled,
+    ctx: {
+      userEntityRef: info.userEntityRef,
+      ownershipRefs: info.ownershipEntityRefs ?? [],
+      values: {},
+      language: lang,
+      client,
+      options: client.optionCache,
+    },
+  };
+}
+
+/** The caller's mistakes, as errors an MCP client is told about. */
+async function explained<T>(work: Promise<T>): Promise<T> {
+  try {
+    return await work;
+  } catch (e) {
+    const message = e instanceof Error ? e.message : '';
+    if (/^Template (unavailable|is not enabled)/.test(message))
+      throw new NotFoundError(message);
+    if (/^(Undeclared|Invalid (field|draft))/.test(message))
+      throw new InputError(message);
+    throw e;
+  }
+}
+
+/** The values as a draft would hold them; nothing is stored. */
+const check = (access: DraftAccess, ref: string, values: Json) =>
+  explained(updateDraft({ ...access, templateRef: ref, values }));
+
+export const QUOTA_TOOLS = ['list_quota_projects', 'get_quota_summary'];
+
 export function toolDefinitions(opts: {
   diagnosticsDeepRead: boolean;
+  quotaEnabled: boolean;
 }): Tool[] {
-  return [
+  const tools: Tool[] = [
     {
       name: 'discover_templates',
       title: 'Discover templates',
@@ -135,14 +199,16 @@ export function toolDefinitions(opts: {
       description:
         'READ ONLY. Convert a live Scaffolder JSON Schema into a compact questionnaire with nested field paths, required status, defaults, allowed values, and DynamicSelect dependencies. Never executes a template.',
       input: templateRef,
-      run: (c, i) =>
-        c.describeTemplateForm(canonicalTemplateRef(i.templateRef)),
+      run: async (c, i) => {
+        await draftAccess(c, 'en', opts.quotaEnabled);
+        return c.describeTemplateForm(canonicalTemplateRef(i.templateRef));
+      },
     },
     {
       name: 'resolve_dynamic_options',
       title: 'Resolve dynamic options',
       description:
-        'READ ONLY. Resolve a schema-declared DynamicSelect field. For nested fields use dot paths (metadata.region). For cascading selects provide previously chosen values keyed by field path. Supports normalized arrays and keyed hierarchy maps; unknown shapes fail closed.',
+        'READ ONLY. Resolve a schema-declared DynamicSelect field. For nested fields use dot paths (metadata.region). For cascading selects provide previously chosen values keyed by field path. Reads lists, alias maps and keyed trees as the form does; unknown shapes fail closed.',
       input: z =>
         z.object({
           templateRef: z.string(),
@@ -154,11 +220,90 @@ export function toolDefinitions(opts: {
             )
             .default({}),
         }),
-      run: (c, i) =>
-        c.resolveDynamicOptions({
+      run: async (c, i) => {
+        // Reads run as a signed-in user, never as ai-chat on a service's behalf.
+        const access = await draftAccess(c, 'en', opts.quotaEnabled);
+        return c.resolveDynamicOptions({
           ...i,
           templateRef: canonicalTemplateRef(i.templateRef),
+          userEntityRef: access.ctx.userEntityRef,
+        });
+      },
+    },
+    {
+      name: 'describe_template_requirements',
+      title: 'Describe template requirements',
+      description:
+        'READ ONLY. Every field a template asks for: page, kind, required, the fields it depends on, and whether it can only be filled in the Backstage form (secrets, files, custom controls). Fields of a conditional branch show required=false until their branch is chosen.',
+      input: z => templateRef(z).extend({ language: language(z) }),
+      run: async (c, i) => {
+        const ref = canonicalTemplateRef(i.templateRef);
+        // Refuses a service caller before anything is read with its credential.
+        await draftAccess(c, i.language, opts.quotaEnabled);
+        const schema = await explained(readTemplateSchema(c, ref));
+        const { pages, fields } = describeTemplate(ref, schema, {});
+        return {
+          pages,
+          fields: fields.map(f => {
+            const kind = handlerFor(f, opts).kind(f);
+            return {
+              path: f.path,
+              page: f.page,
+              title: shownTitle(f),
+              kind,
+              required: f.required,
+              dependsOn: f.dependsOn,
+              needsForm: needsForm(f, kind),
+            };
+          }),
+        };
+      },
+    },
+    {
+      name: 'list_field_choices',
+      title: 'List field choices',
+      description:
+        'READ ONLY. Live choices for one field of a template, given the values already chosen for the fields it depends on. status is ok, waiting (choose waitingFor first) or unavailable.',
+      input: z =>
+        templateRef(z).extend({
+          field: z.string().regex(FIELD_PATH).max(200),
+          values: fieldValues(z).default({}),
+          search: z.string().max(200).optional(),
+          language: language(z),
         }),
+      run: async (c, i) => {
+        const ref = canonicalTemplateRef(i.templateRef);
+        const access = await draftAccess(c, i.language, opts.quotaEnabled);
+        const { values } = await check(access, ref, i.values);
+        const schema = await readTemplateSchema(c, ref);
+        const spec = describeTemplate(ref, schema, values).fields.find(
+          f => f.path === i.field && f.active,
+        );
+        const handler = spec && handlerFor(spec, opts);
+        if (!spec || !handler?.choices)
+          throw new InputError('Field has no choices');
+        return handler.choices(spec, { ...access.ctx, values }, i.search);
+      },
+    },
+    {
+      name: 'check_request_values',
+      title: 'Check request values',
+      description:
+        'READ ONLY. Check values against a template: the state of every field (filled, missing, invalid, optional, needs-form, waiting) with the reason, and whether the request is ready for review. Saves and submits nothing. Never send secrets or files.',
+      input: z =>
+        templateRef(z).extend({
+          values: fieldValues(z),
+          language: language(z),
+        }),
+      run: async (c, i) => {
+        const access = await draftAccess(c, i.language, opts.quotaEnabled);
+        const { fields, readyForReview } = await check(
+          access,
+          canonicalTemplateRef(i.templateRef),
+          i.values,
+        );
+        return { fields, readyForReview };
+      },
     },
     {
       name: 'list_visible_requests',
@@ -241,14 +386,15 @@ export function toolDefinitions(opts: {
     {
       name: 'get_team_overview',
       title: 'Get team overview',
-      description:
-        'READ ONLY. Verified group, visible members/resources/requests and project quota when authorized; each partial source is marked unavailable.',
+      description: opts.quotaEnabled
+        ? 'READ ONLY. Verified group, visible members/resources/requests and project quota when authorized; each partial source is marked unavailable.'
+        : 'READ ONLY. Verified group, visible members/resources/requests; each partial source is marked unavailable.',
       input: z =>
         z.object({
           groupRef: z.string().max(190),
           scope: z.enum(['visible', 'admin']).optional(),
         }),
-      run: getTeamOverview,
+      run: (c, i) => getTeamOverview(c, i, opts),
     },
     {
       name: 'list_my_requests',
@@ -326,6 +472,9 @@ export function toolDefinitions(opts: {
       run: (c, i) => getResourceSummary(c, i.resourceRef),
     },
   ];
+  return opts.quotaEnabled
+    ? tools
+    : tools.filter(t => !QUOTA_TOOLS.includes(t.name));
 }
 
 export function registerToolActions(opts: {
@@ -333,10 +482,12 @@ export function registerToolActions(opts: {
   auth: AuthService;
   discovery: DiscoveryService;
   userInfo: UserInfoService;
-  proxyAllowlist: string[];
+  proxyAllowlist?: string[];
+  optionCache?: OptionCache;
   diagnosticsDeepRead: boolean;
+  quotaEnabled: boolean;
 }) {
-  const { actionsRegistry, auth, discovery, userInfo, proxyAllowlist } = opts;
+  const { actionsRegistry, auth, discovery, userInfo } = opts;
   const clientFor = (credentials: BackstageCredentials) =>
     new BackstageClient({
       transport: createToolTransport({
@@ -345,7 +496,8 @@ export function registerToolActions(opts: {
         credentials,
         userInfo,
       }),
-      allowedProxyPrefixes: proxyAllowlist,
+      allowedProxyPrefixes: opts.proxyAllowlist,
+      optionCache: opts.optionCache,
     });
   for (const tool of toolDefinitions(opts)) {
     actionsRegistry.register({

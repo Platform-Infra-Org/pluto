@@ -226,18 +226,22 @@ test('access rechecks current user/admin and uses 403 only as a denied probe', a
 });
 test('team report combines independent sources and marks quota or admin denial unavailable', async () => {
   const f = fixture();
-  const t = await getTeamOverview(f.client, {
-    groupRef: 'group:default/team-a',
-  });
+  const on = { quotaEnabled: true };
+  const t = await getTeamOverview(
+    f.client,
+    { groupRef: 'group:default/team-a' },
+    on,
+  );
   expect(t.members?.matched).toBe(1);
   expect(t.resources?.matched).toBe(1);
   expect(t.requests?.matched).toBe(2);
   expect(t.quota?.matched).toBe(2);
   f.revoke();
-  const partial = await getTeamOverview(f.client, {
-    groupRef: 'group:default/team-a',
-    scope: 'admin',
-  });
+  const partial = await getTeamOverview(
+    f.client,
+    { groupRef: 'group:default/team-a', scope: 'admin' },
+    on,
+  );
   expect(partial.quota).toBe(null);
   expect(partial.requests).toBe(null);
   expect(partial.resources?.matched).toBe(1);

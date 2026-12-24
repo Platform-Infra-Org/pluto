@@ -15,7 +15,7 @@ import { NotAllowedError } from '@backstage/errors';
 import type { Transport } from './backstageClient';
 
 /** The plugins the tools read. Anything else is refused before a token exists. */
-const PLUGINS = new Set([
+export const PLUGINS = new Set([
   'auth',
   'catalog',
   'config',

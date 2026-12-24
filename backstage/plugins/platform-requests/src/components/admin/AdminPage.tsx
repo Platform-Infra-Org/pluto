@@ -1,6 +1,13 @@
 import { Route, Routes } from 'react-router-dom';
-import { Link } from 'react-router-dom';
-import { CardHeader, Page, PageHeader, usePlutoLanguage } from '@internal/plugin-platform-ui';
+import { Link, Navigate } from 'react-router-dom';
+import { configApiRef, useApi } from '@backstage/core-plugin-api';
+import {
+  CardHeader,
+  isQuotaEnabled,
+  Page,
+  PageHeader,
+  usePlutoLanguage,
+} from '@internal/plugin-platform-ui';
 import { CoordinatesPage } from './CoordinatesPage';
 import { QuotasPage } from './QuotasPage';
 import { MaintenancePage } from './MaintenancePage';
@@ -51,6 +58,7 @@ const SECTIONS: Section[] = [
 
 function AdminHub() {
   const { t } = usePlutoLanguage();
+  const quota = isQuotaEnabled(useApi(configApiRef));
   return (
     <Page>
       <PageHeader
@@ -71,11 +79,13 @@ function AdminHub() {
                 description={t(s.description)}
               />
               <ul className="sc-settings-links">
-                {s.links.map(l => (
-                  <li key={l.to}>
-                    <Link to={l.to}>{t(l.label)}</Link>
-                  </li>
-                ))}
+                {s.links
+                  .filter(l => quota || l.to !== '/admin/quotas')
+                  .map(l => (
+                    <li key={l.to}>
+                      <Link to={l.to}>{t(l.label)}</Link>
+                    </li>
+                  ))}
               </ul>
             </section>
           );
@@ -87,11 +97,15 @@ function AdminHub() {
 
 /** Admin, mounted at /admin/*. Shown in the nav to platform admins only. */
 export function AdminPage() {
+  const quota = isQuotaEnabled(useApi(configApiRef));
   return (
     <Routes>
       <Route index element={<AdminHub />} />
       <Route path="coordinates" element={<CoordinatesPage />} />
-      <Route path="quotas" element={<QuotasPage />} />
+      <Route
+        path="quotas"
+        element={quota ? <QuotasPage /> : <Navigate to="/admin" replace />}
+      />
       <Route path="maintenance" element={<MaintenancePage />} />
       <Route path="ai-chat" element={<AiChatAdminPage />} />
       <Route path="sidebar" element={<SidebarPage />} />

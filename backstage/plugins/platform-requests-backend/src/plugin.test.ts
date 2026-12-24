@@ -45,4 +45,37 @@ describe('platformRequestsPlugin', () => {
     expect(listRes.status).toBe(200);
     expect(listRes.body).toHaveLength(1);
   });
+
+  it.each([
+    [false, 400],
+    [true, 201],
+  ])(
+    'with quota.enabled=%s answers a new quota:set request with %i',
+    async (enabled, status) => {
+      const { server } = await startTestBackend({
+        features: [
+          platformRequestsPlugin,
+          mockServices.database.factory({
+            knex: await databases.init('SQLITE_3'),
+          }),
+          mockServices.permissions.factory({ result: AuthorizeResult.ALLOW }),
+          mockServices.rootConfig.factory({
+            // off is the default, so leave the key out for that case
+            data: enabled ? { platform: { quota: { enabled } } } : {},
+          }),
+          catalogServiceMock.factory({ entities: [] }),
+        ],
+      });
+
+      await request(server)
+        .post('/api/platform-requests/requests')
+        .send({
+          kind: 'CREATE',
+          resourceType: 'quota',
+          resourceName: 'x',
+          internalAction: { name: 'quota:set', params: {} },
+        })
+        .expect(status);
+    },
+  );
 });

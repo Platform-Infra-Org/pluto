@@ -23,7 +23,7 @@ export function CleanupWarning({ compact = false }: { compact?: boolean }) {
       {compact ? (
         <p>
           {isHebrew
-            ? 'פעולת הניקוי עלולה למחוק לצמיתות את המשאבים ואת משאבי המשנה שלהם.'
+            ? 'פעולת הניקוי מוחקת לצמיתות את המשאבים שנבחרו ואת משאבי המשנה שלהם.'
             : 'Cleanup permanently deletes selected resources and their child resources.'}
         </p>
       ) : (
@@ -207,15 +207,20 @@ export function CleanupRelationships({
       <p>
         {isHebrew ? (
           <>
-            אישור אחד מאפשר הפעלה של {request.cleanupTargets.length} בקשות מחיקה
-            למשאבים ראשיים. משאבי המשנה מטופלים בתהליך המחיקה של המשאב הראשי,
-            ולא יקבלו בקשות מחיקה נפרדות.
+            {request.cleanupTargets.length === 1
+              ? 'אישור אחד מפעיל בקשת מחיקה אחת למשאב ראשי.'
+              : `אישור אחד מפעיל ${request.cleanupTargets.length} בקשות מחיקה למשאבים ראשיים.`}{' '}
+            משאבי המשנה מטופלים בתהליך המחיקה של המשאב הראשי, ולא יקבלו בקשות
+            מחיקה נפרדות.
           </>
         ) : (
           <>
-            One approval starts {request.cleanupTargets.length} DELETE requests
-            for root resources. Child resources are handled by their root
-            workflow and do not receive separate DELETE requests.
+            One approval starts {request.cleanupTargets.length} DELETE{' '}
+            {request.cleanupTargets.length === 1 ? 'request' : 'requests'} for
+            root{' '}
+            {request.cleanupTargets.length === 1 ? 'resource' : 'resources'}.
+            Child resources are handled by their root workflow and do not
+            receive separate DELETE requests.
           </>
         )}
       </p>
@@ -261,8 +266,8 @@ export function CleanupRelationships({
           <>
             מזהים עם קישור פותחים את הישות הקיימת בקטלוג ואת קשריה. הופעה בקטלוג
             אינה מעידה שתהליך היצירה הושלם בהצלחה. התרשים הוא סיכום. ניתן לפתוח
-            את <bdi dir="ltr">Review captured payload</bdi> בהמשך כדי לבדוק את
-            נתוני המחיקה המלא, כולל משאבי משנה עמוקים יותר.
+            את <strong>בדיקת נתוני המחיקה שנשמרו</strong> בהמשך כדי לבדוק את
+            נתוני המחיקה המלאים, כולל משאבי משנה עמוקים יותר.
           </>
         ) : (
           <>

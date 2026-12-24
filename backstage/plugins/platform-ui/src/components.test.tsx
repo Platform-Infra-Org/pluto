@@ -1,11 +1,21 @@
 import '@testing-library/jest-dom';
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { ApiProvider } from '@backstage/core-app-api';
 import { TestApiRegistry } from '@backstage/test-utils';
 import { configApiRef } from '@backstage/core-plugin-api';
 import { ConfigReader } from '@backstage/config';
 import { appLanguageApiRef } from '@backstage/frontend-plugin-api';
-import { CardHeader, Page, PixelSprite, PlatformMark } from './components';
+import {
+  Button,
+  CardHeader,
+  Dialog,
+  Field,
+  Input,
+  Page,
+  PixelSprite,
+  PlatformMark,
+  Textarea,
+} from './components';
 import { spriteRects, TEMPLE } from './sprites';
 
 const renderMark = (config: object) =>
@@ -20,12 +30,10 @@ const renderMark = (config: object) =>
 describe('PlatformMark', () => {
   it('draws the Pluto icon when no mark is configured', () => {
     const { container } = renderMark({});
-    const svg = container.querySelector('svg.sc-pluto-icon');
-    expect(svg).not.toBeNull();
-    // The planet photo and the bident, which the picked colour fills (CSS).
-    expect(svg!.querySelector('image')).not.toBeNull();
-    expect(svg!.querySelector('path')?.getAttribute('d')).toBeTruthy();
-    expect(container.querySelector('img')).toBeNull();
+    const img = container.querySelector('img.sc-pluto-icon');
+    expect(img?.getAttribute('src')).toMatch(/^data:image\/png;base64,/);
+    expect(img).toHaveAttribute('alt', '');
+    expect(img).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('renders the configured mark as a decorative image', () => {
@@ -105,5 +113,85 @@ describe('Page', () => {
   it('keeps an untranslated page left-to-right', () => {
     const page = renderPage(<Page ltr>content</Page>);
     expect(page).toHaveAttribute('dir', 'ltr');
+  });
+});
+
+describe('Form primitives', () => {
+  it('connects Field label, hint, and error via auto-generated ids', () => {
+    render(
+      <Field label="Cluster name" required hint="Lowercase only" error="Required">
+        {({ id, describedBy, invalid }) => (
+          <Input
+            id={id}
+            aria-describedby={describedBy}
+            aria-invalid={invalid}
+          />
+        )}
+      </Field>,
+    );
+    const input = screen.getByLabelText(/Cluster name/i);
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('Lowercase only')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Required');
+  });
+
+  it('defaults Button type to button and Textarea to prose font unless mono is set', () => {
+    const { container } = render(
+      <>
+        <Button>Save</Button>
+        <Textarea aria-label="Note" />
+        <Textarea aria-label="Code" mono />
+      </>,
+    );
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute(
+      'type',
+      'button',
+    );
+    expect(screen.getByLabelText('Note')).not.toHaveClass('sc-textarea-mono');
+    expect(screen.getByLabelText('Code')).toHaveClass('sc-textarea-mono');
+    expect(container).toBeTruthy();
+  });
+
+  it('renders Dialog with semantic h2 heading, close button, and respects disableClose', () => {
+    const onClose = jest.fn();
+    const { rerender } = render(
+      <Dialog open onClose={onClose} title="Confirm action" disableClose>
+        Body
+      </Dialog>,
+    );
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Confirm action' }),
+    ).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+
+    rerender(
+      <Dialog open onClose={onClose} title="Confirm action">
+        Body
+      </Dialog>,
+    );
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps focus on a second input inside Dialog across parent re-renders with new inline onClose callbacks', () => {
+    const { rerender } = render(
+      <Dialog open onClose={() => {}} title="Edit">
+        <Input aria-label="First" />
+        <Input aria-label="Second" />
+      </Dialog>,
+    );
+    const second = screen.getByLabelText('Second');
+    second.focus();
+    expect(document.activeElement).toBe(second);
+
+    // Re-render with a fresh inline callback (as happens on every keystroke).
+    rerender(
+      <Dialog open onClose={() => {}} title="Edit">
+        <Input aria-label="First" />
+        <Input aria-label="Second" defaultValue="a" />
+      </Dialog>,
+    );
+    expect(document.activeElement).toBe(second);
   });
 });
