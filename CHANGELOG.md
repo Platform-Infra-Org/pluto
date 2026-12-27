@@ -5,15 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.17.0] - 2026-12-27
+
+### Added
+
+- Let admins choose a DELETE workflow for cleanup state without $
+
+### Fixed
+
+- Keep incomplete cleanup entries pending for manual workflow selection
+- Show captured cleanup state in request parameters
+
 ## [1.16.0] - 2026-12-24
 
 ### Added
 
+- Support cleanup of unregistered resources from saved state
 - Draft complex requests, add the quota switch, and merge the Pluto UI updates (#50)
 
 ### Changed
 
 - Use pod credentials for in-cluster cleanup and log sanitized sync failures (#44)
+
+### Fixed
+
+- Align cleanup dispatch with regular DELETE request fields
 
 ## [1.15.1] - 2026-12-23
 
