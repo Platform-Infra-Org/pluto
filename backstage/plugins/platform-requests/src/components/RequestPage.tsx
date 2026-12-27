@@ -17,6 +17,7 @@ import {
   CardBody,
   Button,
   Field,
+  Input,
   InlineError,
   Textarea,
   Dialog,
@@ -47,6 +48,7 @@ import { RefreshResult, requestsApiRef } from '../api';
 import { requestRouteRef } from '../routes';
 import { useCatalogNamespace } from '../useCatalogNamespace';
 import {
+  requestTitle,
   titleOf,
   useResourceTitles,
   useUserDisplayNames,
@@ -146,6 +148,15 @@ export function RequestPage() {
   // The viewer's own user entityRef. Stopping a run asks whether you filed it,
   // which group membership cannot answer.
   const [me, setMe] = useState<string>('');
+  const [manualChoice, setManualChoice] = useState<{
+    id: number;
+    name: string;
+  }>();
+  const manualTarget = request?.cleanupTargets?.find(
+    target => target.manualState,
+  );
+  const workflowName =
+    manualChoice?.id === Number(id) ? manualChoice?.name ?? '' : '';
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -237,7 +248,11 @@ export function RequestPage() {
     setBusy(true);
     setError(undefined);
     try {
-      setRequest(await api.requestCleanup(Number(id)));
+      setRequest(
+        manualTarget
+          ? await api.requestCleanup(Number(id), workflowName.trim())
+          : await api.requestCleanup(Number(id)),
+      );
     } catch (e) {
       setError(String(e));
     } finally {
@@ -351,6 +366,11 @@ export function RequestPage() {
 
   const pending = request.state === 'PENDING_APPROVAL';
   const isCleanupRequest = cleanupEnabled && !!request.cleanupKey;
+  const capturedTargets = isCleanupRequest
+    ? request.cleanupTargets?.filter(
+        target => target.manualState || target.requestJson !== undefined,
+      )
+    : undefined;
   const approvalTeam = isCleanupRequest
     ? t('Platform admins')
     : request.ownerGroup?.split('/').pop() ?? t('— (admin only)');
@@ -379,6 +399,7 @@ export function RequestPage() {
     !!request.cleanupKey &&
     !request.parentCleanupId &&
     !request.cleanupRequestedAt &&
+    (!manualTarget || isAdmin) &&
     mayAccessCleanup(request, myGroups, me, isAdmin);
   const canApproveCleanup =
     pending &&
@@ -408,7 +429,7 @@ export function RequestPage() {
           <>
             {t(request.kind)} ·{' '}
             <bdi dir="auto" translate="no">
-              {request.resourceType}/{titleOf(request.resourceName, titles)}
+              {request.resourceType}/{requestTitle(request, titles)}
             </bdi>
           </>
         }
@@ -426,7 +447,7 @@ export function RequestPage() {
             {canRequestCleanup && (
               <Button
                 variant="destructive"
-                disabled={busy}
+                disabled={busy || (!!manualTarget && !workflowName.trim())}
                 onClick={requestCleanup}
               >
                 {t('Request DELETE')}
@@ -437,7 +458,58 @@ export function RequestPage() {
       />
       {isCleanupRequest && (
         <>
-          <CleanupWarning />
+          {manualTarget && (
+            <Card>
+              <CardBody>
+                {manualTarget.argoSubmit.workflowTemplate && (
+                  <strong>
+                    DELETE WorkflowTemplate ·{' '}
+                    <bdi dir="ltr">
+                      {manualTarget.argoSubmit.workflowTemplate}
+                    </bdi>
+                  </strong>
+                )}
+                {!manualTarget.argoSubmit.workflowTemplate && (
+                  <p>
+                    {isHebrew
+                      ? 'הערך $ חסר או לא תקין. הבקשה תישאר בהמתנה עד שמנהל מערכת יבחר תבנית מחיקה.'
+                      : 'The $ field is missing or invalid. Cleanup stays pending until an admin selects a DELETE workflow.'}
+                  </p>
+                )}
+                {canRequestCleanup && (
+                  <details>
+                    <summary>
+                      {isHebrew ? 'בחירת תבנית מחיקה' : 'Choose a DELETE workflow'}
+                    </summary>
+                    <Field
+                      label={
+                        isHebrew
+                          ? 'שם תבנית המחיקה ב-Argo'
+                          : 'DELETE WorkflowTemplate name'
+                      }
+                    >
+                      {({ id: fieldId }) => (
+                        <Input
+                          id={fieldId}
+                          dir="ltr"
+                          required
+                          disabled={busy}
+                          value={workflowName}
+                          onChange={event =>
+                            setManualChoice({
+                              id: Number(id),
+                              name: event.target.value,
+                            })
+                          }
+                        />
+                      )}
+                    </Field>
+                  </details>
+                )}
+              </CardBody>
+            </Card>
+          )}
+          <CleanupWarning manual={!!manualTarget} />
           <CleanupRelationships request={request} />
         </>
       )}
@@ -551,7 +623,7 @@ export function RequestPage() {
                 ) : (
                   <span title={request.resourceName}>
                     <bdi dir="auto" translate="no">
-                      {titleOf(request.resourceName, titles)}
+                      {requestTitle(request, titles)}
                     </bdi>
                   </span>
                 )}
@@ -715,13 +787,26 @@ export function RequestPage() {
                 </>
               )}
               <dt>{t('Params')}</dt>
-              <dd>
-                {/* The tree rather than a stringified one-liner: a template
-                    that dumps an object into a single param produced an
-                    unreadable escaped string that ran off the card's edge.
-                    JsonTree collapses it, parses an embedded document into a
-                    subtree, and offers raw/parsed. */}
-                <JsonTree data={request.params} />
+              <dd id="request-parameters">
+                {capturedTargets?.length ? (
+                  capturedTargets.map(target => (
+                    <div key={target.resourceName}>
+                      <bdi dir="ltr" translate="no">
+                        {capturedTargets.length > 1 && `${target.resourceName} · `}
+                        {request.cleanupOrigin ? 'request-json' : 'state-json'}
+                      </bdi>
+                      <JsonTree
+                        data={
+                          target.manualState
+                            ? target.manualState.value
+                            : target.requestJson
+                        }
+                      />
+                    </div>
+                  ))
+                ) : (
+                  <JsonTree data={request.params} />
+                )}
               </dd>
               {/* What the approver is actually authorising: the action runs
                   these params, not `params` above. */}
@@ -814,12 +899,19 @@ export function RequestPage() {
                               : t('Awaiting cleanup approval')}
                           </td>
                           <td>
-                            {target.requestJson !== undefined ? (
+                            {target.manualState ||
+                            target.requestJson !== undefined ? (
                               <details>
                                 <summary>
                                   {t('Review captured payload')}
                                 </summary>
-                                <JsonTree data={target.requestJson} />
+                                <JsonTree
+                                  data={
+                                    target.manualState
+                                      ? target.manualState.value
+                                      : target.requestJson
+                                  }
+                                />
                               </details>
                             ) : (
                               t('Linked Git data (legacy)')
@@ -894,6 +986,7 @@ export function RequestPage() {
               isCleanupRequest &&
               !request.parentCleanupId &&
               !request.cleanupRequestedAt &&
+              (!manualTarget || isAdmin) &&
               mayAccessCleanup(request, myGroups, me, isAdmin) && (
                 <div style={{ marginTop: 'var(--sc-space-4)' }}>
                   <p>
@@ -1216,6 +1309,12 @@ export function RequestPage() {
         <p style={{ marginTop: 0 }}>
           {t('By pressing DELETE, you approve deletion of the resources below and start their DELETE workflows. Confirm that you reviewed each resource and its captured payload.')}
         </p>
+        {manualTarget?.argoSubmit.workflowTemplate && (
+          <p>
+            DELETE WorkflowTemplate ·{' '}
+            <bdi dir="ltr">{manualTarget.argoSubmit.workflowTemplate}</bdi>
+          </p>
+        )}
         {request.cleanupTargets?.length ? (
           <ul className="sc-cleanup-confirm-list">
             {request.cleanupTargets.map(target => (

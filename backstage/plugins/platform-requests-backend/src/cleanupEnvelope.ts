@@ -58,6 +58,42 @@ const root = (payload: unknown, type?: string, index = 0): RegistryRoot => {
   };
 };
 
+export function validCleanupTemplate(name: unknown): name is string {
+  return (
+    typeof name === 'string' &&
+    name.length <= 253 &&
+    name
+      .split('.')
+      .every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))
+  );
+}
+
+/** Missing workflow metadata requires an explicit admin decision. */
+export function parseCleanupState(raw: string) {
+  const entry: unknown = JSON.parse(raw);
+  if (!isObject(entry) || !('state-json' in entry)) return undefined;
+  const field = entry['state-json'];
+  let state: unknown = field;
+  if (typeof field === 'string') {
+    try {
+      const decoded: unknown = JSON.parse(field);
+      if (isObject(decoded) || Array.isArray(decoded)) state = decoded;
+    } catch {
+      // A plain JSON string is also a valid state value.
+    }
+  }
+  const data = isObject(state) ? state : undefined;
+  // Preserve incomplete state for review without dispatching an invalid name.
+  return {
+    workflowTemplate: validCleanupTemplate(data?.$) ? data.$ : undefined,
+    data,
+    state,
+    payloadHash: createHash('sha256')
+      .update(JSON.stringify(stable({ 'state-json': state })))
+      .digest('hex'),
+  };
+}
+
 /** Parse the ownership envelope; child trees are preserved, never flattened. */
 export function parseCleanupEnvelope(raw: string): CleanupEnvelope | undefined {
   let value: unknown;

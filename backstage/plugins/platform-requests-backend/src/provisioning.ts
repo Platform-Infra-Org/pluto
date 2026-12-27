@@ -77,6 +77,7 @@ export function createResourceResolver(deps: {
 
   const resolveResource = async (
     resourceName: string,
+    state?: Record<string, unknown>,
   ): Promise<ResolvedResource> => {
     try {
       const entity = await catalog.getEntityByRef(
@@ -84,6 +85,7 @@ export function createResourceResolver(deps: {
         { credentials: await auth.getOwnServiceCredentials() },
       );
       if (!entity) {
+        if (state) return { data: state };
         return {
           data: {},
           error: `resource '${resourceName}' not found in the catalog`,
@@ -96,7 +98,7 @@ export function createResourceResolver(deps: {
       const resourcePath = loc ? gitPathOf(loc) : undefined;
 
       const ref = entity.metadata.annotations?.['platform.io/resource-data'];
-      let data: Record<string, unknown> = {};
+      let data: Record<string, unknown> = state ?? {};
       let dataPath: string | undefined;
       if (ref) {
         let url: string | undefined;
@@ -108,24 +110,26 @@ export function createResourceResolver(deps: {
         }
         if (url) {
           dataPath = gitPathOf(url);
-          try {
-            const read = await urlReader.readUrl(url);
-            const text = (await read.buffer()).toString('utf8');
-            const parsed = parseYaml(text); // yaml.parse handles JSON too
-            if (parsed && typeof parsed === 'object') {
-              data = parsed as Record<string, unknown>;
+          if (!state) {
+            try {
+              const read = await urlReader.readUrl(url);
+              const text = (await read.buffer()).toString('utf8');
+              const parsed = parseYaml(text); // yaml.parse handles JSON too
+              if (parsed && typeof parsed === 'object') {
+                data = parsed as Record<string, unknown>;
+              }
+            } catch (e) {
+              // A declared ref that cannot be read is a failure, not an empty
+              // resource — and deliberately does not fall through to
+              // `spec.resourceData`, which would mask it.
+              const error = `resource-data ref '${ref}' for '${resourceName}' is unreadable: ${e}`;
+              logger.warn(error);
+              return { data: {}, resourcePath, dataPath, error };
             }
-          } catch (e) {
-            // A declared ref that cannot be read is a failure, not an empty
-            // resource — and deliberately does not fall through to
-            // `spec.resourceData`, which would mask it.
-            const error = `resource-data ref '${ref}' for '${resourceName}' is unreadable: ${e}`;
-            logger.warn(error);
-            return { data: {}, resourcePath, dataPath, error };
           }
         }
       }
-      if (!Object.keys(data).length) {
+      if (!state && !Object.keys(data).length) {
         const sd = (entity.spec as { resourceData?: unknown } | undefined)
           ?.resourceData;
         if (sd && typeof sd === 'object') {
@@ -142,7 +146,7 @@ export function createResourceResolver(deps: {
     } catch (e) {
       const error = `resolveResource '${resourceName}' failed: ${e}`;
       logger.warn(error);
-      return { data: {}, error };
+      return state ? { data: state } : { data: {}, error };
     }
   };
 
@@ -162,7 +166,10 @@ export function createResourceResolver(deps: {
 export function createSubmitWorkflow(deps: {
   argo: ArgoClient;
   store: RequestsStore;
-  resolveResource: (resourceName: string) => Promise<ResolvedResource>;
+  resolveResource: (
+    resourceName: string,
+    state?: Record<string, unknown>,
+  ) => Promise<ResolvedResource>;
   logger: LoggerService;
   /** Absent when platform.secrets is disabled. */
   secretStore?: SecretStore;
@@ -171,7 +178,11 @@ export function createSubmitWorkflow(deps: {
 }) {
   const { argo, store, resolveResource, logger, secretStore, cipher } = deps;
 
-  return async (request: PlatformRequest) => {
+  return async (
+    request: PlatformRequest,
+    state?: Record<string, unknown>,
+    manualState?: { value: unknown },
+  ) => {
     // CREATE has no existing resource yet; update/delete resolve the resource's
     // data + the git paths of its files (for git-ops). A bulk request resolves
     // every name it holds.
@@ -190,7 +201,7 @@ export function createSubmitWorkflow(deps: {
 
     const registryPayload =
       !!request.parentCleanupId && !!request.cleanupPayloadHash;
-    if (registryPayload) {
+    if (registryPayload && !state) {
       r = { data: request.params ?? {}, owner: request.resourceOwnerRefs?.[0] };
       resources = [
         {
@@ -208,7 +219,17 @@ export function createSubmitWorkflow(deps: {
       // alike — otherwise the delete button and the bulk delete send different
       // shapes and every workflow has to exist twice.
       const all = names?.length ? names : [request.resourceName];
-      const resolved = await Promise.all(all.map(n => resolveResource(n)));
+      // Saved state replaces Git data. Catalog metadata still supplies ordinary
+      // DELETE tokens when registration completed before provisioning failed.
+      const resolved = state
+        ? [await resolveResource(request.resourceName, state)]
+        : await Promise.all(all.map(n => resolveResource(n)));
+      if (state) {
+        const type = (resolved[0].entity?.spec as { type?: string } | undefined)
+          ?.type;
+        if (type && type !== request.resourceType)
+          throw new Error(`Resource type changed for ${request.resourceName}`);
+      }
 
       // Refuse the whole batch rather than deleting one of its members with
       // an empty payload: a workflow that decommissions from `data` would
@@ -266,6 +287,7 @@ export function createSubmitWorkflow(deps: {
     const secretName =
       needsSecret && secretStore ? secretStore.newName(request.id) : undefined;
 
+    const snapshot = registryPayload ? r.data : undefined;
     const { name, namespace, uid } = await argo.submitSpec(request.argoSubmit, {
       requestId: request.id,
       resourceName: request.resourceName,
@@ -274,7 +296,7 @@ export function createSubmitWorkflow(deps: {
       ownerGroup: request.ownerGroup,
       params: request.params ?? {},
       resourceData: r.data,
-      requestJson: registryPayload ? r.data : undefined,
+      requestJson: manualState ? manualState.value : snapshot,
       resourcePath: r.resourcePath,
       resourceDataPath: r.dataPath,
       // Like the other scalar tokens: the first (and, for a single request,

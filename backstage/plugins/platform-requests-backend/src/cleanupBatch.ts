@@ -1,3 +1,4 @@
+import { validCleanupTemplate } from './cleanupEnvelope';
 import { Request, isTerminal } from '@internal/plugin-platform-common';
 import { RequestsStore } from './store';
 import { ResolvedResource } from './provisioning';
@@ -7,7 +8,11 @@ import type { ReconcileOutcome } from './plugin';
 export function createCleanupBatchController(deps: {
   store: RequestsStore;
   resolveResource: (name: string) => Promise<ResolvedResource>;
-  submitWorkflow: (request: Request) => Promise<void>;
+  submitWorkflow: (
+    request: Request,
+    state?: Record<string, unknown>,
+    manualState?: { value: unknown },
+  ) => Promise<void>;
   reconcileChild: (request: Request) => Promise<ReconcileOutcome>;
 }) {
   const { store } = deps;
@@ -19,12 +24,22 @@ export function createCleanupBatchController(deps: {
       throw new Error('Cleanup request has no deletion targets');
     if (!['APPROVED', 'IN_PROGRESS'].includes(parent.state))
       throw new Error('Cleanup must be approved before dispatch');
+    if (
+      targets.some(
+        target =>
+          target.manualState &&
+          !validCleanupTemplate(target.argoSubmit.workflowTemplate),
+      )
+    )
+      throw new Error('Missing manual DELETE workflow');
     // Read every linked payload before launching anything. Each child submit also
     // rechecks its entity, using exactly the normal DELETE submission path.
     const resolved = await Promise.all(
       targets.map(target =>
-        target.requestJson !== undefined
-          ? Promise.resolve({ data: target.requestJson } as ResolvedResource)
+        target.manualState || target.requestJson !== undefined
+          ? Promise.resolve<ResolvedResource>({
+              data: target.requestJson ?? {},
+            })
           : deps.resolveResource(target.resourceName),
       ),
     );
@@ -44,25 +59,36 @@ export function createCleanupBatchController(deps: {
         parentCleanupId: parent.id,
         resourceName: target.resourceName,
         resourceType: target.resourceType,
-        requester: parent.requester,
+        requester:
+          target.manualState || target.useStateAsResourceData
+            ? parent.cleanupRequestedBy ?? parent.requester
+            : parent.requester,
         resourceRequester: parent.resourceRequester ?? target.resourceRequester,
         sourceRequestId: target.sourceRequestId,
         ownerGroup: target.ownerGroup,
         resourceOwnerRefs: target.resourceOwnerRefs,
         argoSubmit: target.argoSubmit,
         resultOutput: target.resultOutput,
-        params: target.requestJson ?? {},
+        params: target.useStateAsResourceData ? {} : target.requestJson ?? {},
         cleanupRequestGroup: parent.cleanupRequestGroup,
         cleanupOrigin: parent.cleanupOrigin,
         cleanupPayloadHash:
-          target.requestJson !== undefined
+          target.manualState || target.requestJson !== undefined
             ? parent.cleanupPayloadHash
             : undefined,
         cleanupRegistryEntry: parent.cleanupRegistryEntry,
       });
       if (!(await store.authorizeCleanupChild(child.id, parent))) continue;
       try {
-        await deps.submitWorkflow((await store.get(child.id))!);
+        const approved = (await store.get(child.id))!;
+        if (target.manualState) {
+          await deps.submitWorkflow(approved, undefined, target.manualState);
+        } else if (target.useStateAsResourceData) {
+          if (!target.requestJson) throw new Error('Missing cleanup state');
+          await deps.submitWorkflow(approved, target.requestJson);
+        } else {
+          await deps.submitWorkflow(approved);
+        }
         await store.setState(child.id, 'IN_PROGRESS');
       } catch (e) {
         await store.setWorkflow(child.id, {

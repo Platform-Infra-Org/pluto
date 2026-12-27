@@ -294,6 +294,29 @@ describe('RequestPage — suspended input team', () => {
 });
 
 describe('RequestPage — cleanup approval', () => {
+  it('shows saved state in Parameters without opening the review table', async () => {
+    renderWith(
+      { platform: { cleanup: { enabled: true } } },
+      {
+        kind: 'DELETE',
+        cleanupKey: 'registry/attempt',
+        cleanupTargets: [
+          {
+            resourceName: 'attempt',
+            resourceType: 'postgres',
+            resourceOwnerRefs: [],
+            argoSubmit: {},
+            requestJson: { $: 'delete-postgres', configured: false },
+          },
+        ],
+      },
+    );
+    const params = (await screen.findByText('state-json')).closest('dd');
+    expect(params).toHaveTextContent('delete-postgres');
+    expect(params).toHaveTextContent('configured');
+    expect(params).toHaveTextContent('false');
+  });
+
   it('requires resource review acknowledgement before DELETE starts cleanup workflows', async () => {
     const adminGroup = 'group:default/platform_platform-admins';
     const { requestsApi } = renderWith(
@@ -347,6 +370,51 @@ describe('RequestPage — cleanup approval', () => {
     fireEvent.click(deleteButton);
     await waitFor(() =>
       expect(requestsApi.approve).toHaveBeenCalledWith(42, undefined),
+    );
+  });
+
+  it('requires a workflow name for manual cleanup before requesting DELETE', async () => {
+    const admin = 'group:default/platform-admins';
+    const { requestsApi } = renderWith(
+      {
+        platform: {
+          cleanup: { enabled: true },
+          rbac: { adminGroups: [admin] },
+        },
+      },
+      {
+        kind: 'DELETE',
+        state: 'PENDING_APPROVAL',
+        cleanupKey: 'manual',
+        cleanupTargets: [
+          {
+            resourceName: 'entry',
+            resourceType: 'unknown',
+            resourceOwnerRefs: [],
+            manualState: { value: [] },
+            argoSubmit: {},
+          },
+        ],
+      },
+      [admin],
+    );
+    const choice = await screen.findByText('Choose a DELETE workflow');
+    expect(screen.getByText('state-json').closest('dd')).toHaveTextContent('[');
+    expect(choice.closest('details')).not.toHaveAttribute('open');
+    expect(screen.getByText(/missing or invalid/)).toBeVisible();
+    fireEvent.click(choice);
+    const field = await screen.findByRole('textbox', {
+      name: 'DELETE WorkflowTemplate name',
+    });
+    const button = screen.getByRole('button', { name: 'Request DELETE' });
+    expect(button).toBeDisabled();
+    fireEvent.change(field, { target: { value: 'delete-stack' } });
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(requestsApi.requestCleanup).toHaveBeenCalledWith(
+        42,
+        'delete-stack',
+      ),
     );
   });
 

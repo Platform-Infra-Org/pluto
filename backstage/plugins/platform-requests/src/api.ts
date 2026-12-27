@@ -44,7 +44,7 @@ export interface RequestsApi {
   }): Promise<Request[]>;
   get(id: number): Promise<Request>;
   create(body: NewRequest): Promise<Request>;
-  requestCleanup(id: number): Promise<Request>;
+  requestCleanup(id: number, workflowTemplate?: string): Promise<Request>;
   approve(id: number, note?: string): Promise<Request>;
   reject(id: number, note?: string): Promise<Request>;
   getWorkflow(id: number): Promise<WorkflowInfo>;
@@ -222,11 +222,22 @@ export class RequestsClient implements RequestsApi {
     return this.decide(id, 'reject', note);
   }
 
-  async requestCleanup(id: number): Promise<Request> {
+  async requestCleanup(
+    id: number,
+    workflowTemplate?: string,
+  ): Promise<Request> {
     return this.json(
       await this.opts.fetchApi.fetch(
         `${await this.base()}/requests/${id}/request-delete`,
-        { method: 'POST' },
+        {
+          method: 'POST',
+          ...(workflowTemplate
+            ? {
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ workflowTemplate }),
+              }
+            : {}),
+        },
       ),
     );
   }
