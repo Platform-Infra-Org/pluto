@@ -41,7 +41,12 @@ function renderPage(
         [
           [discoveryApiRef, { getBaseUrl: async () => 'http://pluto/api/pr' }],
           [fetchApiRef, { fetch }],
-          [configApiRef, mockApis.config()],
+          [
+            configApiRef,
+            mockApis.config({
+              data: { platform: { quota: { enabled: true } } },
+            }),
+          ],
         ] as never
       }
     >

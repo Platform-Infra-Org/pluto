@@ -58,7 +58,7 @@ const transport = fakeTransport(url => {
     return { kind: 'Template', metadata: { name: 'demo-resource' } };
   if (url.pathname.endsWith('/parameter-schema')) return sampleSchema;
   if (url.pathname === '/api/proxy/demo-options/regions')
-    return [{ value: 'eu-west-1', label: 'Ireland' }];
+    return { Ireland: 'eu-west-1' };
   return status(404);
 });
 const client = new BackstageClient({

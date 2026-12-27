@@ -1,16 +1,19 @@
 import {
   ButtonHTMLAttributes,
+  forwardRef,
   InputHTMLAttributes,
   ReactNode,
   SelectHTMLAttributes,
   TextareaHTMLAttributes,
   useEffect,
   useId,
+  useRef,
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { PlutoIcon } from './PlutoMark';
 import { configApiRef, useApi } from '@backstage/core-plugin-api';
+import CloseIcon from '@material-ui/icons/Close';
 import InfoOutlinedIcon from '@material-ui/icons/InfoOutlined';
 import { ENGLISH_INFO_TERMS, usePlutoLanguage } from './language';
 import {
@@ -195,17 +198,18 @@ export function PixelCreep({ className }: { className?: string }) {
  */
 export function EmptyState({
   sprite,
-  title = 'No data',
+  title,
   hint,
 }: {
   sprite: Sprite;
   title?: string;
   hint: string;
 }) {
+  const { t } = usePlutoLanguage();
   return (
     <div className="sc-empty">
       <PixelSprite sprite={sprite} className="sc-state-ic" />
-      <div className="sc-empty-title">{title}</div>
+      <div className="sc-empty-title">{title ?? t('No data')}</div>
       <div className="sc-empty-hint">{hint}</div>
     </div>
   );
@@ -291,6 +295,7 @@ export function CardHeader({
   description,
   action,
   as: Heading = 'h2',
+  className = '',
 }: {
   title: ReactNode;
   description?: ReactNode;
@@ -298,9 +303,10 @@ export function CardHeader({
   action?: ReactNode;
   /** Use h3 only when the card is nested below another section heading. */
   as?: 'h2' | 'h3';
+  className?: string;
 }) {
   return (
-    <div className="sc-card-h">
+    <div className={`sc-card-h ${className}`.trim()}>
       <div className="sc-card-hrow">
         <Heading className="sc-card-title">{title}</Heading>
         {action && <div className="sc-card-action">{action}</div>}
@@ -310,8 +316,14 @@ export function CardHeader({
   );
 }
 
-export function CardBody({ children }: { children: ReactNode }) {
-  return <div className="sc-card-b">{children}</div>;
+export function CardBody({
+  children,
+  className = '',
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return <div className={`sc-card-b ${className}`.trim()}>{children}</div>;
 }
 
 export function InfoTooltip({ term }: { term: string }) {
@@ -366,15 +378,16 @@ export function TermWithInfo({ term }: { term: string }) {
 }
 
 type Variant = 'primary' | 'outline' | 'ghost' | 'destructive';
-export function Button({
-  variant = 'primary',
-  size,
-  className = '',
-  ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: Variant;
-  size?: 'sm';
-}) {
+export const Button = forwardRef<
+  HTMLButtonElement,
+  ButtonHTMLAttributes<HTMLButtonElement> & {
+    variant?: Variant;
+    size?: 'sm';
+  }
+>(function PlutoButton(
+  { variant = 'primary', size, type = 'button', className = '', ...props },
+  ref,
+) {
   const v: Record<Variant, string> = {
     primary: 'sc-btn-primary',
     outline: 'sc-btn-outline',
@@ -383,13 +396,15 @@ export function Button({
   };
   return (
     <button
+      ref={ref}
+      type={type}
       className={`sc-btn ${v[variant]} ${
         size === 'sm' ? 'sc-btn-sm' : ''
-      } ${className}`}
+      } ${className}`.trim()}
       {...props}
     />
   );
-}
+});
 
 type Tone = 'muted' | 'primary' | 'success' | 'warning' | 'destructive';
 export function Badge({
@@ -409,46 +424,186 @@ export function Badge({
   );
 }
 
-export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
-  const { className = '', ...rest } = props;
-  return <input {...rest} className={`sc-input ${className}`.trim()} />;
-}
-
-export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  const { className = '', rows = 5, ...rest } = props;
+export const Input = forwardRef<
+  HTMLInputElement,
+  InputHTMLAttributes<HTMLInputElement> & { controlSize?: 'sm' }
+>(function PlutoInput({ className = '', controlSize, ...rest }, ref) {
   return (
-    <textarea
+    <input
+      ref={ref}
       {...rest}
-      rows={rows}
-      className={`sc-input sc-textarea ${className}`.trim()}
-      spellCheck={false}
+      className={`sc-input ${
+        controlSize === 'sm' ? 'sc-input-sm' : ''
+      } ${className}`.trim()}
     />
   );
-}
+});
 
-export function Select(props: SelectHTMLAttributes<HTMLSelectElement>) {
-  const { className = '', ...rest } = props;
-  return <select {...rest} className={`sc-select ${className}`.trim()} />;
+export const Textarea = forwardRef<
+  HTMLTextAreaElement,
+  TextareaHTMLAttributes<HTMLTextAreaElement> & { mono?: boolean }
+>(function PlutoTextarea(
+  { className = '', rows = 4, mono = false, spellCheck, ...rest },
+  ref,
+) {
+  return (
+    <textarea
+      ref={ref}
+      {...rest}
+      rows={rows}
+      className={`sc-input sc-textarea ${
+        mono ? 'sc-textarea-mono' : ''
+      } ${className}`.trim()}
+      spellCheck={spellCheck ?? (mono ? false : undefined)}
+    />
+  );
+});
+
+export const Select = forwardRef<
+  HTMLSelectElement,
+  SelectHTMLAttributes<HTMLSelectElement> & { controlSize?: 'sm' }
+>(function PlutoSelect({ className = '', controlSize, ...rest }, ref) {
+  return (
+    <select
+      ref={ref}
+      {...rest}
+      className={`sc-select ${
+        controlSize === 'sm' ? 'sc-select-sm' : ''
+      } ${className}`.trim()}
+    />
+  );
+});
+
+export const Checkbox = forwardRef<
+  HTMLInputElement,
+  Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & {
+    label: ReactNode;
+    description?: ReactNode;
+  }
+>(function PlutoCheckbox({ label, description, className = '', ...rest }, ref) {
+  return (
+    <label className={`sc-checkbox ${className}`.trim()}>
+      <input ref={ref} type="checkbox" {...rest} />
+      <span className="sc-checkbox-copy">
+        <span>{label}</span>
+        {description && <span className="sc-field-hint">{description}</span>}
+      </span>
+    </label>
+  );
+});
+
+export function InlineError({
+  children,
+  id,
+  className = '',
+}: {
+  children: ReactNode;
+  id?: string;
+  className?: string;
+}) {
+  if (!children) return null;
+  return (
+    <p
+      id={id}
+      role="alert"
+      className={`sc-field-error ${className}`.trim()}
+    >
+      {children}
+    </p>
+  );
 }
 
 export function Field({
   label,
   children,
   htmlFor,
+  required = false,
+  hint,
+  error,
+  className = '',
 }: {
   label: ReactNode;
-  children: ReactNode;
+  children:
+    | ReactNode
+    | ((ids: {
+        id: string;
+        describedBy?: string;
+        invalid: boolean;
+      }) => ReactNode);
   htmlFor?: string;
+  required?: boolean;
+  hint?: ReactNode;
+  error?: ReactNode;
+  className?: string;
 }) {
+  const autoId = useId();
+  const id = htmlFor ?? autoId;
+  const hintId = hint ? `${id}-hint` : undefined;
+  const errorId = error ? `${id}-error` : undefined;
+  const describedBy = [hintId, errorId].filter(Boolean).join(' ') || undefined;
   return (
-    <div className="sc-field">
-      <label className="sc-label" htmlFor={htmlFor}>
+    <div className={`sc-field ${className}`.trim()}>
+      <label className="sc-label" htmlFor={id}>
         {label}
+        {required && (
+          <span className="sc-required" aria-hidden="true">
+            *
+          </span>
+        )}
       </label>
-      {children}
+      {typeof children === 'function'
+        ? children({ id, describedBy, invalid: Boolean(error) })
+        : children}
+      {hint && (
+        <div id={hintId} className="sc-field-hint">
+          {hint}
+        </div>
+      )}
+      {error && <InlineError id={errorId}>{error}</InlineError>}
     </div>
   );
 }
+
+export function Fieldset({
+  legend,
+  hint,
+  error,
+  required = false,
+  className = '',
+  children,
+}: {
+  legend: ReactNode;
+  hint?: ReactNode;
+  error?: ReactNode;
+  required?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <fieldset className={`sc-fieldset ${className}`.trim()}>
+      <legend className="sc-label">
+        {legend}
+        {required && (
+          <span className="sc-required" aria-hidden="true">
+            *
+          </span>
+        )}
+      </legend>
+      {hint && <div className="sc-field-hint sc-fieldset-hint">{hint}</div>}
+      {children}
+      {error && <InlineError>{error}</InlineError>}
+    </fieldset>
+  );
+}
+
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
 
 export function Dialog({
   open,
@@ -456,24 +611,92 @@ export function Dialog({
   title,
   children,
   footer,
+  size = 'md',
+  disableClose = false,
 }: {
   open: boolean;
   onClose: () => void;
   title: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
+  size?: 'sm' | 'md' | 'lg';
+  disableClose?: boolean;
 }) {
   const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const disableCloseRef = useRef(disableClose);
+  disableCloseRef.current = disableClose;
   const { t } = usePlutoLanguage();
+  const handleClose = () => {
+    if (!disableCloseRef.current) onCloseRef.current();
+  };
+
+  // Depend ONLY on `open` so parent re-renders (e.g. typing in an input inside
+  // the dialog, polling, or toggling `busy`) never tear down and re-run focus
+  // management or yank focus back to the first field.
   useEffect(() => {
     if (!open) return undefined;
+    const previousFocus =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    const dialogEl = dialogRef.current;
+    if (dialogEl && !dialogEl.contains(document.activeElement)) {
+      const firstFocusable =
+        dialogEl.querySelector<HTMLElement>(
+          'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [data-autofocus]',
+        ) ?? dialogEl;
+      firstFocusable.focus();
+    }
+
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') {
+        if (!disableCloseRef.current) onCloseRef.current();
+        return;
+      }
+      if (event.key === 'Tab' && dialogEl) {
+        const focusables = Array.from(
+          dialogEl.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+        ).filter(
+          el => el.offsetParent !== null || el === document.activeElement,
+        );
+        if (focusables.length === 0) {
+          event.preventDefault();
+          dialogEl.focus();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (!dialogEl.contains(document.activeElement)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        } else if (event.shiftKey) {
+          if (
+            document.activeElement === first ||
+            document.activeElement === dialogEl
+          ) {
+            event.preventDefault();
+            last.focus();
+          }
+        } else if (document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
     };
     document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      if (previousFocus && previousFocus.isConnected) {
+        previousFocus.focus();
+      }
+    };
+  }, [open]);
+
   if (!open || typeof document === 'undefined') return null;
+  const sizeClass = size === 'md' ? '' : `sc-dialog-${size}`;
   // Portal to <body> so the overlay escapes any ancestor stacking context
   // (e.g. the React Flow graph card) instead of rendering behind it.
   return createPortal(
@@ -484,16 +707,31 @@ export function Dialog({
         type="button"
         className="sc-overlay-backdrop"
         aria-label={t('Close dialog')}
-        onClick={onClose}
+        tabIndex={-1}
+        disabled={disableClose}
+        onClick={handleClose}
       />
       <div
-        className="sc-dialog"
+        ref={dialogRef}
+        tabIndex={-1}
+        className={`sc-dialog ${sizeClass}`.trim()}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
       >
-        <div id={titleId} className="sc-dialog-h">
-          {title}
+        <div className="sc-dialog-h">
+          <h2 id={titleId} className="sc-dialog-title">
+            {title}
+          </h2>
+          <button
+            type="button"
+            className="sc-dialog-close"
+            aria-label={t('Close dialog')}
+            disabled={disableClose}
+            onClick={handleClose}
+          >
+            <CloseIcon aria-hidden="true" fontSize="small" />
+          </button>
         </div>
         <div className="sc-dialog-b">{children}</div>
         {footer && <div className="sc-dialog-f">{footer}</div>}

@@ -5,6 +5,8 @@ import {
   Card,
   CardBody,
   CardHeader,
+  formatCount,
+  usePlutoLanguage,
 } from '@internal/plugin-platform-ui';
 import { pathTo, resolvedAt, treeRows } from '../../adminTree';
 import { NamingView, NodeView } from '../../platformConfigApi';
@@ -23,8 +25,9 @@ const LETTER: Record<string, string> = {
 
 /** The level as a letter badge; the level's name stays readable as its title. */
 function LevelBadge({ level }: { level: string }) {
+  const { t } = usePlutoLanguage();
   return (
-    <span className="sc-coord-badge" data-level={level} title={level}>
+    <span className="sc-coord-badge" data-level={level} title={t(level)}>
       {LETTER[level]}
     </span>
   );
@@ -45,6 +48,7 @@ function Coordinates({
   nodes: NodeView[];
   naming: NamingView[];
 }) {
+  const { isHebrew, t } = usePlutoLanguage();
   const [filter, setFilter] = useState('');
   const all = useMemo(() => treeRows(nodes, ''), [nodes]);
   const [picked, setPicked] = useState<number>();
@@ -69,14 +73,14 @@ function Coordinates({
 
   return (
     <div className="sc-coord">
-      <nav aria-label="Coordinate tree" className="sc-card sc-coord-tree">
+      <nav aria-label={t('Coordinate tree')} className="sc-card sc-coord-tree">
         <label htmlFor="coord-filter" className="sc-coord-label">
-          Filter
+          {t('Filter')}
         </label>
         <input
           id="coord-filter"
           className="sc-input"
-          placeholder="Name…"
+          placeholder={t('Name…')}
           value={filter}
           onChange={e => setFilter(e.target.value)}
         />
@@ -88,14 +92,18 @@ function Coordinates({
               <div
                 key={node.id}
                 className="sc-coord-row"
-                style={{ paddingLeft: depth * 18 }}
+                style={{ paddingInlineStart: depth * 18 }}
               >
                 {hasChildren ? (
                   <button
                     type="button"
                     className="sc-coord-caret"
                     aria-expanded={open}
-                    aria-label={`${open ? 'Collapse' : 'Expand'} ${node.name}`}
+                    aria-label={
+                      isHebrew
+                        ? `${open ? 'כיווץ' : 'הרחבת'} ${node.name}`
+                        : `${open ? 'Collapse' : 'Expand'} ${node.name}`
+                    }
                     onClick={() => toggle(node.id)}
                   >
                     {open ? '▾' : '▸'}
@@ -110,13 +118,15 @@ function Coordinates({
                   onClick={() => setPicked(node.id)}
                 >
                   <LevelBadge level={node.level} />
-                  {node.name}
+                  <bdi dir="ltr" translate="no">
+                    {node.name}
+                  </bdi>
                 </button>
               </div>
             );
           })}
         </div>
-        {!rows.length && <div className="sc-muted">Nothing matches.</div>}
+        {!rows.length && <div className="sc-muted">{t('Nothing matches.')}</div>}
       </nav>
       {selected && (
         <div className="sc-coord-main">
@@ -129,14 +139,19 @@ function Coordinates({
 }
 
 function Resolved({ nodes, node }: { nodes: NodeView[]; node: NodeView }) {
+  const { isHebrew, locale, t } = usePlutoLanguage();
   const rows = resolvedAt(nodes, node.id);
+  const keyCount = formatCount(
+    rows.length,
+    isHebrew,
+    { enOne: 'key', enMany: 'keys', heOne: 'מפתח אחד', heMany: 'מפתחות' },
+    locale,
+  );
   return (
     <Card className="sc-coord-panel">
       <CardHeader
-        title={`Resolved config at ${node.name}`}
-        description={`${rows.length} key${
-          rows.length === 1 ? '' : 's'
-        } · deeper levels win`}
+        title={t('Resolved config at {name}', { name: node.name })}
+        description={`${keyCount} · ${t('deeper levels win')}`}
         action={
           node.level === 'environment' && (
             <CopyQuery nodes={nodes} node={node} />
@@ -149,27 +164,40 @@ function Resolved({ nodes, node }: { nodes: NodeView[]; node: NodeView }) {
             <table className="sc-table sc-coord-table">
               <thead>
                 <tr>
-                  <th>Key</th>
-                  <th>Value</th>
-                  <th>Set at</th>
+                  <th>{t('Key')}</th>
+                  <th>{t('Value')}</th>
+                  <th>{t('Set at')}</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map(r => (
                   <tr key={r.key}>
-                    <td className="sc-mono">{r.key}</td>
+                    <td className="sc-mono">
+                      <bdi dir="ltr" translate="no">
+                        {r.key}
+                      </bdi>
+                    </td>
                     <td>
-                      <b>{show(r.value)}</b>
+                      <b>
+                        <bdi dir="ltr" translate="no">
+                          {show(r.value)}
+                        </bdi>
+                      </b>
                       {r.replaced && (
                         <>
                           {' '}
-                          <s className="sc-muted">{show(r.replaced.value)}</s>
+                          <s className="sc-muted">
+                            <bdi dir="ltr" translate="no">
+                              {show(r.replaced.value)}
+                            </bdi>
+                          </s>
                         </>
                       )}
                     </td>
                     <td className={r.replaced ? 'sc-coord-over' : 'sc-muted'}>
-                      {r.from}
-                      {r.replaced && ` · overrides ${r.replaced.from}`}
+                      {t(r.from)}
+                      {r.replaced &&
+                        ` · ${t('overrides {from}', { from: t(r.replaced.from) })}`}
                     </td>
                   </tr>
                 ))}
@@ -177,7 +205,7 @@ function Resolved({ nodes, node }: { nodes: NodeView[]; node: NodeView }) {
             </table>
           </div>
         ) : (
-          <div className="sc-muted">Nothing set on this path.</div>
+          <div className="sc-muted">{t('Nothing set on this path.')}</div>
         )}
       </CardBody>
     </Card>
@@ -193,8 +221,9 @@ function Naming({
   naming: NamingView[];
   node: NodeView;
 }) {
+  const { t } = usePlutoLanguage();
   const tokensOf = (n: NodeView) =>
-    naming.find(t => t.level === n.level && t.name === n.name)?.tokens;
+    naming.find(item => item.level === n.level && item.name === n.name)?.tokens;
   const path = pathTo(nodes, node.id).filter(n => n.level !== 'root');
   // A space's token is one bare value, its domain: it gets its own line.
   // Anything shaped like the other levels' tokens stays in the table.
@@ -204,10 +233,10 @@ function Naming({
   const rows = path
     .filter(n => !(hasDomain && n === space))
     .map(n => {
-      const t = tokensOf(n);
+      const tokens = tokensOf(n);
       return {
         node: n,
-        tokens: (t && typeof t === 'object' ? t : {}) as Record<
+        tokens: (tokens && typeof tokens === 'object' ? tokens : {}) as Record<
           string,
           unknown
         >,
@@ -217,17 +246,30 @@ function Naming({
 
   return (
     <Card className="sc-coord-panel">
-      <CardHeader title="Naming tokens on this path" />
+      <CardHeader title={t('Naming tokens on this path')} />
       <CardBody>
         {space && (
-          <div className="sc-coord-domain" role="group" aria-label="Domain">
-            <span className="sc-coord-domain-label">Domain</span>
+          <div
+            className="sc-coord-domain"
+            role="group"
+            aria-label={t('Domain')}
+          >
+            <span className="sc-coord-domain-label">{t('Domain')}</span>
             <span className="sc-coord-domain-value">
-              {hasDomain ? domain : <span className="sc-muted">none</span>}
+              {hasDomain ? (
+                <bdi dir="ltr" translate="no">
+                  {domain}
+                </bdi>
+              ) : (
+                <span className="sc-muted">{t('none')}</span>
+              )}
             </span>
             <span className="sc-coord-domain-of sc-muted">
               <LevelBadge level="space" />
-              space {space.name}
+              {t('space')}{' '}
+              <bdi dir="ltr" translate="no">
+                {space.name}
+              </bdi>
             </span>
           </div>
         )}
@@ -236,10 +278,14 @@ function Naming({
             <table className="sc-table sc-coord-table">
               <thead>
                 <tr>
-                  <th>Level</th>
-                  <th>Name</th>
+                  <th>{t('Level')}</th>
+                  <th>{t('Name')}</th>
                   {cols.map(c => (
-                    <th key={c}>{c}</th>
+                    <th key={c}>
+                      <bdi dir="ltr" translate="no">
+                        {c}
+                      </bdi>
+                    </th>
                   ))}
                 </tr>
               </thead>
@@ -249,14 +295,20 @@ function Naming({
                     <td>
                       <span className="sc-coord-level">
                         <LevelBadge level={r.node.level} />
-                        {r.node.level}
+                        {t(r.node.level)}
                       </span>
                     </td>
-                    <td>{r.node.name}</td>
+                    <td>
+                      <bdi dir="ltr" translate="no">
+                        {r.node.name}
+                      </bdi>
+                    </td>
                     {cols.map(c => (
                       <td key={c}>
                         {c in r.tokens ? (
-                          show(r.tokens[c])
+                          <bdi dir="ltr" translate="no">
+                            {show(r.tokens[c])}
+                          </bdi>
                         ) : (
                           <span className="sc-muted">—</span>
                         )}
@@ -275,6 +327,7 @@ function Naming({
 
 /** The query that returns this table from the API; the project is the caller's. */
 function CopyQuery({ nodes, node }: { nodes: NodeView[]; node: NodeView }) {
+  const { t } = usePlutoLanguage();
   const discovery = useApi(discoveryApiRef);
   const [copied, setCopied] = useState(false);
   const copy = async () => {
@@ -289,7 +342,7 @@ function CopyQuery({ nodes, node }: { nodes: NodeView[]; node: NodeView }) {
   };
   return (
     <Button variant="outline" size="sm" onClick={copy}>
-      {copied ? 'Copied' : 'Copy API query'}
+      {t(copied ? 'Copied' : 'Copy API query')}
     </Button>
   );
 }

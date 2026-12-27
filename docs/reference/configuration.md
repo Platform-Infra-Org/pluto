@@ -172,6 +172,30 @@ gitignored `app-config.local.yaml` that `scripts/backstage-up.sh` writes. With
 it off the route answers 404 naming this key, so an example that goes quiet
 explains itself.
 
+## `platform.quota`
+
+```yaml
+platform:
+  quota:
+    enabled: false   # default
+```
+
+Frontend-visible. Read once at startup, so restart after changing it. `true`
+turns quotas on: the Quota page, sidebar item, admin tab, request-page quota
+panel, `QuotaLimits` form field, tour step, the
+[quota routes](config-api.md#quota-routes), the usage sync, the `quota:set`
+internal action and the assistant's quota tools and actions.
+
+With it off:
+
+- `/quota` redirects to the home page and `/admin/quotas` to `/admin`.
+- The `QuotaLimits` field shows "Quotas are turned off".
+- The quota routes answer `404` and usage is not synced.
+- New `quota:set` requests are refused. Approving one that is still pending
+  fails, with an error naming this key.
+- The assistant and MCP have no `list_quota_projects` or `get_quota_summary`
+  tools, and the assistant offers no quota changes or links.
+
 ## `platform.config`
 
 ```yaml
@@ -248,11 +272,15 @@ aiChat:
     url: ${AI_CHAT_MODEL_URL}  # an OpenAI-compatible chat-completions URL
     name: ${AI_CHAT_MODEL}     # the model id the endpoint expects
     apiKey: ${AI_CHAT_API_KEY} # only if the endpoint needs one
+  topicModel:                  # optional; the topic check's own, smaller model
+    url: ${AI_CHAT_TOPIC_URL}
+    name: ${AI_CHAT_TOPIC_MODEL}
+    apiKey: ${AI_CHAT_TOPIC_API_KEY}
   history:
     retentionDays: 30            # must be above 0
     maxConversationsPerUser: 50  # one more deletes their oldest
   tools:
-    proxyAllowlist: ['/demo-options/']  # each must start and end with /
+    proxyAllowlist: ['/demo-options/']  # optional; each must start and end with /
     diagnosticsDeepRead: false
 ```
 
@@ -260,9 +288,11 @@ aiChat:
 |---|---|---|
 | `model.url`, `model.name` | unset | The model endpoint. Either one unset keeps the chat off. |
 | `model.apiKey` | unset | Bearer token for the endpoint. |
+| `topicModel.url`, `topicModel.name` | from `model` | The model that checks a message is about the platform. Use a small fast one: with both unset the main model is used and each turn may wait up to 3 s for it. A failed or late check lets the message through and logs a warning, at most once a minute. |
+| `topicModel.apiKey` | from `model` if `topicModel.url` is unset | Bearer token for `topicModel.url`. The main key is never sent to another URL. |
 | `history.retentionDays` | 30 | Days a saved conversation is kept after its last use. |
 | `history.maxConversationsPerUser` | 50 | Newest conversations kept per user. Each is also capped at 256 KB. |
-| `tools.proxyAllowlist` | `['/demo-options/']` | Proxy path prefixes a template's DynamicSelect may be resolved through. |
+| `tools.proxyAllowlist` | unset | Restricts the proxy path prefixes a template's DynamicSelect may be resolved through. Unset: any path a template the user can see declares. |
 | `tools.diagnosticsDeepRead` | `false` | Lets failure diagnosis read the request and workflow details, after confirming the request is the caller's own. |
 
 Turning the chat on or off is an admin setting in the app, not config. Which

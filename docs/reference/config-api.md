@@ -26,6 +26,10 @@ All `GET` unless noted. Coordinates are query parameters.
 
 ### Quota routes
 
+These routes exist only with
+[`platform.quota.enabled: true`](configuration.md#platformquota); otherwise they
+answer `404`.
+
 Per-project quotas, per island location. Members see their own projects;
 admins and service callers (including `externalAccess` tokens) see all. Only
 admin users and the requests plugin (`plugin:platform-requests`, applying an

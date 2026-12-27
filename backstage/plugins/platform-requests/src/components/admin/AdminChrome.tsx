@@ -72,7 +72,9 @@ export function AdminSubPage({
             <EmptyState
               sprite={TEMPLE}
               title={t('No coordinates loaded yet')}
-              hint='Pluto imports them once from config-api — see "Migrate from config-api" in the docs.'
+              hint={t(
+                'Pluto imports them once from config-api — see "Migrate from config-api" in the docs.',
+              )}
             />
           </CardBody>
         </Card>

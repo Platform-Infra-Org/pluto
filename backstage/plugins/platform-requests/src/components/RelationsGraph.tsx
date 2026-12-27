@@ -171,9 +171,9 @@ export function RelationsGraph() {
       />
       <CardBody>
         {edges.length === 0 ? (
-          <div className="sc-muted">No relations.</div>
+          <div className="sc-muted">{t('No relations.')}</div>
         ) : (
-          <div className="sc-graph-canvas" style={{ height: 300 }}>
+          <div className="sc-graph-canvas" dir="ltr" style={{ height: 300 }}>
             <ReactFlow
               nodes={nodes}
               edges={edges}

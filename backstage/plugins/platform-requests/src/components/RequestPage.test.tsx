@@ -61,10 +61,7 @@ function renderWith(
     <MemoryRouter>
       <TestApiProvider
         apis={[
-          [
-            requestsApiRef,
-            requestsApi as never,
-          ],
+          [requestsApiRef, requestsApi as never],
           [
             identityApiRef,
             {
@@ -76,7 +73,9 @@ function renderWith(
           ],
           [
             catalogApiRef,
-            { getEntitiesByRefs: jest.fn().mockResolvedValue({ items: [] }) } as never,
+            {
+              getEntitiesByRefs: jest.fn().mockResolvedValue({ items: [] }),
+            } as never,
           ],
           [configApiRef, new ConfigReader(config as never)],
           [platformConfigApiRef, platformConfigApi as never],
@@ -99,8 +98,12 @@ describe('Request checkpoints', () => {
     ['EXPIRED', 'Expired', [0]],
   ] as const)('shows actual progress for %s', async (state, label, reached) => {
     renderWith({}, { state, workflowName: undefined });
-    const list = await screen.findByRole('list', { name: 'Request checkpoints' });
-    expect(list.querySelector('[aria-current="step"]')).toHaveTextContent(label);
+    const list = await screen.findByRole('list', {
+      name: 'Request checkpoints',
+    });
+    expect(list.querySelector('[aria-current="step"]')).toHaveTextContent(
+      label,
+    );
     const completed = Array.from(list.children)
       .map((item, index) =>
         item.getAttribute('data-checkpoint') === 'reached' ? index : -1,
@@ -120,7 +123,9 @@ describe('RequestPage — Metrics card', () => {
         },
       },
     });
-    await waitFor(() => expect(screen.getByText('Metrics')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText('Metrics')).toBeInTheDocument(),
+    );
     const frame = document.querySelector('iframe');
     expect(frame).not.toBeNull();
     expect(frame!.getAttribute('src')).toBe(
@@ -133,7 +138,9 @@ describe('RequestPage — Metrics card', () => {
     renderWith({});
     // Something else on the page to prove it finished loading, so the absence
     // of "Metrics" below is a real assertion and not a race with the fetch.
-    await waitFor(() => expect(screen.getByText('Details')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText('Details')).toBeInTheDocument(),
+    );
     expect(screen.queryByText('Metrics')).toBeNull();
     expect(document.querySelector('iframe')).toBeNull();
   });
@@ -151,13 +158,17 @@ describe('RequestPage — Metrics card', () => {
     // Submitted, or approved and not yet submitted, but the 5s poll has not
     // seen a workflow: there is no run to plot.
     renderWith(GRAFANA, { state: 'IN_PROGRESS', workflowName: undefined });
-    await waitFor(() => expect(screen.getByText('my-resource')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText('my-resource')).toBeInTheDocument(),
+    );
     expect(screen.queryByText('Metrics')).toBeNull();
   });
 
   it('stays hidden before a workflow could exist', async () => {
     renderWith(GRAFANA, { state: 'PENDING_APPROVAL', workflowName: undefined });
-    await waitFor(() => expect(screen.getByText('my-resource')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText('my-resource')).toBeInTheDocument(),
+    );
     expect(screen.queryByText('Metrics')).toBeNull();
   });
 
@@ -165,17 +176,23 @@ describe('RequestPage — Metrics card', () => {
     // A suspended workflow is a live one, and the old state list dropped the
     // card exactly when someone was looking at a stuck run.
     renderWith(GRAFANA, { state: 'AWAITING_INPUT' });
-    await waitFor(() => expect(screen.getByText('Metrics')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText('Metrics')).toBeInTheDocument(),
+    );
   });
 
   it('shows while running', async () => {
     renderWith(GRAFANA, { state: 'IN_PROGRESS' });
-    await waitFor(() => expect(screen.getByText('Metrics')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText('Metrics')).toBeInTheDocument(),
+    );
   });
 
   it('shows after a failure', async () => {
     renderWith(GRAFANA, { state: 'FAILED' });
-    await waitFor(() => expect(screen.getByText('Metrics')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText('Metrics')).toBeInTheDocument(),
+    );
   });
 
   it('resolves request tokens into the frame src', async () => {
@@ -193,7 +210,9 @@ describe('RequestPage — Metrics card', () => {
         },
       },
     });
-    await waitFor(() => expect(screen.getByText('Metrics')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText('Metrics')).toBeInTheDocument(),
+    );
     const src = document.querySelector('iframe')!.getAttribute('src')!;
     expect(src).toContain('var-wf=git-ops-abc12');
     expect(src).toContain('var-req=42');
@@ -207,7 +226,9 @@ describe('RequestPage — Metrics card', () => {
         grafana: { ...GRAFANA.platform.grafana, requests: { enabled: false } },
       },
     });
-    await waitFor(() => expect(screen.getByText('my-resource')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText('my-resource')).toBeInTheDocument(),
+    );
     expect(screen.queryByText('Metrics')).toBeNull();
   });
 });
@@ -215,7 +236,9 @@ describe('RequestPage — Metrics card', () => {
 describe('RequestPage — failure row', () => {
   it('shows no failure row on a succeeded request carrying a stale error', async () => {
     renderWith({}, { state: 'SUCCEEDED', error: 'boom from the previous run' });
-    await waitFor(() => expect(screen.getByText('my-resource')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText('my-resource')).toBeInTheDocument(),
+    );
     expect(screen.queryByText(/boom from the previous run/)).toBeNull();
   });
 
@@ -229,38 +252,44 @@ describe('RequestPage — pending approver team', () => {
   it.each(['platform-team', 'cloudcore-team'])(
     'names the owning team (%s) in the pending status',
     async team => {
-      renderWith({}, {
-        state: 'PENDING_APPROVAL',
-        ownerGroup: `group:default/${team}`,
-        workflowName: undefined,
-      });
-      const name = team === 'platform-team' ? 'Platform Team' : 'Cloudcore Team';
-      expect(await screen.findByTitle(name))
-        .toBeInTheDocument();
+      renderWith(
+        {},
+        {
+          state: 'PENDING_APPROVAL',
+          ownerGroup: `group:default/${team}`,
+          workflowName: undefined,
+        },
+      );
+      const name =
+        team === 'platform-team' ? 'Platform Team' : 'Cloudcore Team';
+      expect(await screen.findByTitle(name)).toBeInTheDocument();
     },
   );
 
   it('names admins when no owning team is available', async () => {
     renderWith({}, { state: 'PENDING_APPROVAL', workflowName: undefined });
-    expect(await screen.findByTitle('Admins'))
-      .toBeInTheDocument();
+    expect(await screen.findByTitle('Admins')).toBeInTheDocument();
   });
 });
 
 describe('RequestPage — suspended input team', () => {
   it('names the workflow step approver in the awaiting-input status', async () => {
-    renderWith({}, {
-      state: 'AWAITING_INPUT',
-      suspendedNodes: [{
-        id: 'await-approval',
-        name: 'await-approval',
-        approverGroup: 'group:default/cloudcore',
-        inputs: [],
-        suppliedOutputs: [],
-      }],
-    });
-    expect(await screen.findByTitle('Cloudcore'))
-      .toBeInTheDocument();
+    renderWith(
+      {},
+      {
+        state: 'AWAITING_INPUT',
+        suspendedNodes: [
+          {
+            id: 'await-approval',
+            name: 'await-approval',
+            approverGroup: 'group:default/cloudcore',
+            inputs: [],
+            suppliedOutputs: [],
+          },
+        ],
+      },
+    );
+    expect(await screen.findByTitle('Cloudcore')).toBeInTheDocument();
   });
 });
 
@@ -382,6 +411,7 @@ describe('RequestPage — internal action', () => {
       },
     },
   };
+  const QUOTA_ON = { platform: { quota: { enabled: true } } };
   const configApi = (getQuotas: jest.Mock) => ({
     getQuotaLocations: async () => [{ label: 'eu › a', path: 'core/net/eu/a' }],
     getQuotas,
@@ -398,9 +428,25 @@ describe('RequestPage — internal action', () => {
   const row = (name: string) =>
     screen.getByRole('row', { name: new RegExp(`^${name}`) });
 
-  it('pending: compares the live quota ("Now") with the requested values', async () => {
+  it('quotas off: the request opens without the quota panel', async () => {
+    const getQuotas = jest.fn();
     renderWith(
       {},
+      { ...QUOTA_SET, state: 'PENDING_APPROVAL' },
+      [],
+      configApi(getQuotas),
+    );
+    expect(await screen.findByText('Params')).toBeInTheDocument();
+    expect(screen.queryByText('quota:set')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('columnheader', { name: 'Now' }),
+    ).not.toBeInTheDocument();
+    expect(getQuotas).not.toHaveBeenCalled();
+  });
+
+  it('pending: compares the live quota ("Now") with the requested values', async () => {
+    renderWith(
+      QUOTA_ON,
       { ...QUOTA_SET, state: 'PENDING_APPROVAL' },
       [],
       configApi(LIVE),
@@ -408,10 +454,12 @@ describe('RequestPage — internal action', () => {
     expect(
       await screen.findByRole('columnheader', { name: 'Now' }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText('quota:set').closest('b'),
-    ).toHaveTextContent('Applied on approval · quota:set');
-    expect(screen.getByText('eu › a').closest('.sc-muted')).toHaveTextContent('payments · eu › a');
+    expect(screen.getByText('quota:set').closest('b')).toHaveTextContent(
+      'Applied on approval · quota:set',
+    );
+    expect(screen.getByText('eu › a').closest('.sc-muted')).toHaveTextContent(
+      'payments · eu › a',
+    );
     expect(LIVE).toHaveBeenCalledWith('payments');
     expect(row('CPU')).toHaveTextContent('20 cores');
     expect(row('CPU')).toHaveTextContent('32 cores');
@@ -422,7 +470,7 @@ describe('RequestPage — internal action', () => {
 
   it('pending: shows only the requested values when the live quota is unreadable', async () => {
     renderWith(
-      {},
+      QUOTA_ON,
       { ...QUOTA_SET, state: 'PENDING_APPROVAL' },
       [],
       configApi(jest.fn().mockRejectedValue(new Error('config API 403'))),
@@ -447,7 +495,7 @@ describe('RequestPage — internal action', () => {
       },
     ]);
     renderWith(
-      {},
+      QUOTA_ON,
       { ...QUOTA_SET, state: 'PENDING_APPROVAL' },
       [],
       configApi(above),
@@ -467,7 +515,7 @@ describe('RequestPage — internal action', () => {
   it('succeeded: compares the recorded "Before" with what was applied', async () => {
     const getQuotas = jest.fn();
     renderWith(
-      {},
+      QUOTA_ON,
       {
         ...QUOTA_SET,
         state: 'SUCCEEDED',
@@ -488,7 +536,7 @@ describe('RequestPage — internal action', () => {
   it('rejected: shows only what was requested', async () => {
     const getQuotas = jest.fn();
     renderWith(
-      {},
+      QUOTA_ON,
       { ...QUOTA_SET, state: 'REJECTED' },
       [],
       configApi(getQuotas),

@@ -24,35 +24,6 @@ function validPath(path: unknown): path is string {
   );
 }
 
-export function getFieldAtPath(
-  schemaSteps: Json[],
-  fieldPath: string,
-): { field: Json; step: Json } {
-  if (!validPath(fieldPath))
-    throw new Error('Invalid field path. Example: metadata.region');
-  const parts = fieldPath.split('.');
-  for (const step of schemaSteps) {
-    let properties = step.schema?.properties;
-    let field: Json;
-    for (const part of parts) {
-      field = properties?.[part];
-      if (!field || typeof field !== 'object') break;
-      properties = field.properties;
-    }
-    if (
-      field &&
-      parts.length &&
-      parts.every((_part, i) => {
-        let node = step.schema;
-        for (let j = 0; j <= i; j++) node = node?.properties?.[parts[j]];
-        return Boolean(node);
-      })
-    )
-      return { field, step };
-  }
-  throw new Error(`Field ${fieldPath} is not declared in the template`);
-}
-
 export function schemaToFormPlan(template: Json) {
   if (!Array.isArray(template.steps))
     throw new Error('Invalid Scaffolder schema: missing steps');

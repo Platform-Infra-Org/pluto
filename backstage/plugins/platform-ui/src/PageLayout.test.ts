@@ -1,4 +1,14 @@
+import { isTemplateForm } from './AppLayoutContent';
 import { activeTab, backCrumb } from './PageLayout';
+
+describe('isTemplateForm', () => {
+  it('matches selected template wizard paths and excludes list/subpages', () => {
+    expect(isTemplateForm('/create/templates/default/drop-hidden-demo')).toBe(true);
+    expect(isTemplateForm('/create/templates')).toBe(false);
+    expect(isTemplateForm('/create/tasks')).toBe(false);
+    expect(isTemplateForm('/create/edit')).toBe(false);
+  });
+});
 
 describe('activeTab', () => {
   it('picks the longest tab that prefixes the path', () => {

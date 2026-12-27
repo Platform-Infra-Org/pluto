@@ -16,36 +16,54 @@ This decision covers every user-facing surface across `platform-ui`, `platform-r
 2. **English values inside RTL:**
    - Resource names, usernames, addresses, URLs, entity refs, paths, IDs, and code/JSON stay in English wrapped in `<bdi>` isolation so punctuation and slashes do not reorder.
    - Alignment (right vs. left) for English-only values inside Hebrew RTL layouts will be decided per surface during implementation review.
-3. **Impersonal / infinitive Hebrew voice:**
-   - Use impersonal and infinitive forms consistently (`בחירה`, `שליחה`, `מעקב`, `לצפייה`, `יש לבחור`) — eliminating mixed singular (`שלך`/`שלחת`) and plural (`בחרו`/`אתם`) phrasing.
-4. **Raw state labels stay exact:**
-   - Raw request state labels (`PENDING_APPROVAL`, `APPROVED`, `IN_PROGRESS`, `AWAITING_INPUT`, `SUCCEEDED`, `FAILED`, `REJECTED`, `EXPIRED`) stay **exact as they are** in English across both languages, preserving parity with the API, badges, and audit trail.
-5. **English-under-info-icon pattern:**
-   - Introduce a shared, accessible `TermWithInfo` / `InfoTooltip` component in `backstage/plugins/platform-ui/src/components.tsx` (hover + keyboard focus, RTL-aware placement, `<bdi dir="ltr">` English term) for translated technical and infrastructure terms where engineers also recognize the English term.
+3. **Hebrew voice:**
+   - Neutral Hebrew for system copy, friendly 1st-person possessive for user-owned views (`המשאבים שלי`, `הבקשות שלי`), and impersonal / infinitive forms for instructions and actions (`יש לבחור`, `לצפייה`, `שליחה`) — eliminating robotic `"למשתמש"` / `"בבעלות המשתמש"` phrasing and 2nd-person `ביקרת` / `בדקו` / `השתמשו`.
+4. **Request states & workflow phases in Hebrew:**
+   - Request states (`PENDING_APPROVAL`, `APPROVED`, `IN_PROGRESS`, `AWAITING_INPUT`, `SUCCEEDED`, `FAILED`, `REJECTED`, `EXPIRED`) display in **Hebrew** (`ממתינה לאישור`, `אושרה`, `בתהליך`, `ממתינה לתשובה`, `הסתיימה בהצלחה`, `נכשלה`, `נדחתה`, `פג תוקפה`), with the raw API code preserved in tooltip/accessibility metadata for parity with APIs and audit trails.
+   - Argo workflow phases display in masculine Hebrew matching `תהליך עבודה` (`פועל`, `ממתין`, `הסתיים בהצלחה`, `נכשל`, `שגיאה`, `מושהה`, `דולג`).
+5. **Clean Hebrew operations & English units/brands:**
+   - Cleanup and operation copy uses pure Hebrew (`בקשת מחיקה`, `אישור מחיקה`, `בקשת יצירה מקורית`, `נתוני המחיקה`) with no redundant `(DELETE)` / `ה־CREATE` mixing.
+   - Quota & resource metrics use **Hebrew labels + English units** (`מעבד` + `cores`, `זיכרון` + `GiB`, `אחסון` + `GiB`), removing repetitive `(i)` icons on individual values.
+   - Brand & technical nouns (`Pluto`, `Platform`, `Argo`, `Git`, `Grafana`, `Keycloak`, `Active Directory`, `Pod`, `Pod Logs`, `Secret`, `JSON`, `ID`) stay in English with `<bdi dir="ltr" translate="no">` isolation. Settings shows `זהות ב־Pluto` (never `Backstage`).
+6. **Scaffolder & native plugin language boundary:**
+   - Pluto's built-in forms (e.g., `Change quota`), Admin subpages (`Coordinates` = `עץ מיקומים`), and native Backstage plugins (`Scaffolder`, `Catalog`, `CoreComponents`, `Settings`, `TechDocs`, `Search`, `Org`, `API Explorer`, `Catalog Import`) are translated to Hebrew.
+   - Catalog-authored English templates render cleanly in `dir="ltr"` inside Hebrew chrome without randomly translating isolated fields (e.g., `Region` or `Cluster`) inside an English template.
+7. **Sidebar language toggle:**
+   - Displays the **target language** (`English` when in Hebrew; `עברית` when in English).
+8. **English-under-info-icon pattern:**
+   - Shared `TermWithInfo` / `InfoTooltip` component in `backstage/plugins/platform-ui/src/components.tsx` (hover + keyboard focus, RTL-aware placement, `<bdi dir="ltr">` English term) for complex translated concepts (`Payload`, `Cleanup registry`, `Registry key`, `Root resource`, `Child resource`, `Orphaned resources`, `Coordinates`).
+   - The Request Catalog uses the selected language for known category titles. Catalog-authored names keep their source text and reading direction.
 
 ### Locked Hebrew–English glossary
 
-#### Brand and external systems — keep in English
-- `Pluto`, `Platform`, `Argo`, `Git`, `Grafana`, `Keycloak`
+#### Brand and external systems — keep in English (with `<bdi dir="ltr" translate="no">`)
+- `Pluto`, `Platform`, `Argo`, `Git`, `Grafana`, `Keycloak`, `Active Directory`, `Pod`, `Pod Logs`, `Secret`, `JSON`, `ID`
 
-#### Operations and raw state labels
+#### Operations and states
 | Term | Hebrew UI | Notes |
 |---|---|---|
-| `CREATE` | `יצירה` | Translate |
-| `DELETE` | `מחיקה` | Translate |
-| `UPDATE` | `עדכון` | Translate |
-| `PENDING_APPROVAL`, `APPROVED`, `IN_PROGRESS`, `AWAITING_INPUT`, `SUCCEEDED`, `FAILED`, `REJECTED`, `EXPIRED` | Keep **exact as they are** (English) | Matches API, badges, and audit trail |
+| `CREATE` | `יצירה` | Pure Hebrew everywhere (no `(CREATE)`) |
+| `DELETE` | `מחיקה` | Pure Hebrew everywhere (no `(DELETE)`) |
+| `UPDATE` | `עדכון` | Pure Hebrew everywhere |
+| `PENDING_APPROVAL` | `ממתינה לאישור` | Raw API code in tooltip |
+| `APPROVED` | `אושרה` | Raw API code in tooltip |
+| `IN_PROGRESS` | `בתהליך` | Raw API code in tooltip |
+| `AWAITING_INPUT` | `ממתינה לתשובה` | Raw API code in tooltip |
+| `SUCCEEDED` | `הסתיימה בהצלחה` | Raw API code in tooltip |
+| `FAILED` | `נכשלה` | Raw API code in tooltip |
+| `REJECTED` | `נדחתה` | Raw API code in tooltip |
+| `EXPIRED` | `פג תוקפה` | Raw API code in tooltip |
 
 #### Workflow and cleanup terms
 | English term | Hebrew UI | English under info icon |
 |---|---|---|
 | `Workflow` | `תהליך עבודה` | No |
 | `Phase` | `שלב` | No |
-| `Pod` / `Pod logs` | Keep in **English** | — |
-| `Suspended` | `מושהה` | No |
+| `Pod` / `Pod Logs` | Keep in **English** (`Pod Logs`) | — |
+| `Suspended` / `Running` / `Pending` / `Succeeded` / `Failed` / `Error` / `Skipped` | `מושהה` / `פועל` / `ממתין` / `הסתיים בהצלחה` / `נכשל` / `שגיאה` / `דולג` | No |
 | `Exit handlers` | `פעולות סיום` | No |
-| `Payload` | `נתוני המחיקה` | **Yes** (`Payload`) |
-| `Params` / `Parameters` | `פרמטר` / `פרמטרים` | No |
+| `Payload` | `נתוני המחיקה` (cleanup) / `נתוני הבקשה` (general) | **Yes** (`Payload`) |
+| `Params` / `Parameters` | `פרמטרים` | No |
 | `Cleanup` | `ניקוי` | No |
 | `Cleanup registry` | `רישום ניקוי` | **Yes** (`Cleanup registry`) |
 | `Snapshot` | `עותק שמור` | No |
@@ -61,6 +79,10 @@ This decision covers every user-facing surface across `platform-ui`, `platform-r
 |---|---|
 | `Request` / `Requests` | `בקשה` / `בקשות` |
 | `Resource` / `Resources` | `משאב` / `משאבים` |
+| `Kind` (request action column) | `סוג פעולה` |
+| `Name A–Z` | `שם (A–Z)` |
+| `Coordinates` | `עץ מיקומים` |
+| `Location` | `מיקום` |
 | `Template` | `תבנית` |
 | `Catalog` | `קטלוג` |
 | `Project` | `פרויקט` |
@@ -77,21 +99,19 @@ This decision covers every user-facing surface across `platform-ui`, `platform-r
 | `Secret` | Keep in **English** |
 | `ID` | Keep in **English** |
 
-#### Infrastructure, categories, and units — translate with English under info icon
-| English term | Hebrew UI | English under info icon |
+#### Infrastructure, categories, and units
+| English term | Hebrew UI | Notes |
 |---|---|---|
-| `Virtual machines` / `VM` | `מכונות וירטואליות` | **Yes** (`VM` / `Virtual machines`) |
-| `Databases` / `DB` | `מסדי נתונים` | **Yes** (`DB` / `Databases`) |
-| `Directory & access` / `AD` | `משתמשים והרשאות` | **Yes** (`AD` / `Directory & access`) |
-| `OS` | `מערכת הפעלה` | **Yes** (`OS`) |
-| `Cluster` | `אשכול` | **Yes** (`Cluster`) |
-| `CPU` | `מעבד` | **Yes** (`CPU`) |
-| `Memory` | `זיכרון` | **Yes** (`Memory`) |
-| `Storage` | `אחסון` | **Yes** (`Storage`) |
-| `GiB` | `ג׳יגה-בייט` | **Yes** (`GiB`) |
-| `Replicas` | `עותקים` | **Yes** (`Replicas`) |
-| `Region` | `אזור` | **Yes** (`Region`) |
-| `Namespace` | `מרחב שמות` | **Yes** (`Namespace`) |
+| `Virtual machines` / `VM` | `מכונות וירטואליות` | Bilingual Request Catalog title |
+| `Databases` / `DB` | `מסדי נתונים` | Bilingual Request Catalog title |
+| `Directory & access` / `AD` | `משתמשים והרשאות` | Bilingual Request Catalog title |
+| `OS` | `מערכת הפעלה` | Info icon (`OS`) |
+| `Cluster` | `אשכול` | Info icon (`Cluster`) |
+| `CPU` / `Memory` / `Storage` | `מעבד` / `זיכרון` / `אחסון` | Hebrew labels |
+| `cores` / `GiB` | Keep in **English** (`cores`, `GiB`) | English units; no `(i)` spam |
+| `Replicas` | `עותקים` | Info icon (`Replicas`) |
+| `Region` | `אזור` | Info icon (`Region`) |
+| `Namespace` | `מרחב שמות` | Info icon (`Namespace`) |
 
 #### Navigation and onboarding
 | English term | Hebrew UI |

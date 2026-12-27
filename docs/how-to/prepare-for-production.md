@@ -118,7 +118,8 @@ Swagger entry to production by default.
   catalog location's `rules` (in `app-config.production.yaml` and the Helm
   `configmap-app-config.yaml`). The dev-only `file` location in
   `app-config.yaml` does not apply.
-- **Quotas.** Copy `deploy/dev/seed/software-templates/templates/change-quota/`
+- **Quotas.** Applies only with `platform.quota.enabled: true` (off by
+  default). Copy `deploy/dev/seed/software-templates/templates/change-quota/`
   into the production templates repo and list it in that repo's Location (the
   Quota page's "Request a change" button links to it by that name). Leave
   `platform.config.quotaUsage.source` unset until the clouds-team usage sync

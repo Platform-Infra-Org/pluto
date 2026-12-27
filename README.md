@@ -112,6 +112,12 @@ tool calls works. Its read-only tools are Backstage actions
 permissions; outside MCP clients reach the same tools at `/api/mcp-actions/v1`.
 Tool settings live under `aiChat.tools`.
 
+It drafts requests from a template's own form, with live choices and a per-field
+checklist; secrets and files are typed only in the embedded real form. It answers
+only platform topics (`aiChat.topicModel` can give that check a smaller model),
+in the language set in Pluto. See
+[Set up the AI assistant](docs/how-to/set-up-the-ai-assistant.md).
+
 Once a model is configured, admins turn the chat on or off for everyone in
 **Admin settings › AI assistant**, next to Maintenance mode. Every user's
 **Settings › AI Chat** tab shows the MCP address for connecting their own AI
@@ -157,6 +163,10 @@ Create → pick **Provision With Review** → fill the form → approve your own
 request as `admin` → watch the workflow suspend at its review gate → read the
 plan → resume it. That exercises the whole product: template, request,
 approval, Argo, the mid-run gate, and completion gating.
+
+Quotas (the Quota page, quota admin, the quota form field and the assistant's
+quota tools) are **off** by default. To see them, set `platform.quota.enabled: true` in your own
+`backstage/app-config.local.yaml`.
 
 ### Tearing it down
 

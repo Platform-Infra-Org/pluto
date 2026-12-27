@@ -25,6 +25,7 @@ Full guide, including the credential keys and the two production traps:
 | `oidc.*` / `ldap.*` / `bitbucket.*` | SSO, directory, Git |
 | `argo.*` | workflow engine; `proxyPath` keeps the token server-side |
 | `platform.*` | RBAC groups, per-request secrets, retention, home page |
+| `platform.quota.enabled` | turns quotas on: screens, form field, API routes, assistant tools (default `false`) |
 | `aiChat.model.*` | the AI chat's model endpoint; empty keeps the chat off |
 | `aiChat.history.retentionDays` | days a saved chat conversation is kept after its last use (default 30) |
 | `aiChat.history.maxConversationsPerUser` | newest conversations kept per user, each capped at 256 KB (default 50) |

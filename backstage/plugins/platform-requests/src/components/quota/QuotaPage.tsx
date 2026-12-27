@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { useApi } from '@backstage/core-plugin-api';
+import { configApiRef, useApi } from '@backstage/core-plugin-api';
+import { Navigate } from 'react-router-dom';
 import { ButtonLink, PluginHeader } from '@backstage/ui';
 import {
   Badge,
   Card,
   CardBody,
+  isQuotaEnabled,
   Page,
   usePlutoLanguage,
   usePlatformDataRevision,
@@ -22,15 +24,24 @@ export const changeQuotaUrl = (project: string, location: string) =>
 
 export const syncedAgo = (iso: string, now = Date.now(), locale = 'en-US') => {
   const min = Math.floor((now - new Date(iso).getTime()) / 60_000);
-  if (locale === 'he-IL') {
-    const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
-    return `סנכרון ${relative.format(-Math.max(0, min), 'minute')}`;
+  if (locale.startsWith('he')) {
+    if (min < 1) return 'סונכרן הרגע';
+    if (min === 1) return 'סונכרן לפני דקה';
+    return `סונכרן לפני ${min} דקות`;
   }
   return min < 1 ? 'synced just now' : `synced ${min} min ago`;
 };
 
 /** A project's quota per location, read-only; changes go through a request. */
 export function QuotaPage() {
+  // Quotas off: a typed or bookmarked URL goes home, as the nav entry is gone.
+  if (!isQuotaEnabled(useApi(configApiRef))) {
+    return <Navigate to="/" replace />;
+  }
+  return <Quotas />;
+}
+
+function Quotas() {
   const api = useApi(platformConfigApiRef);
   const { locale, t } = usePlutoLanguage();
   const dataRevision = usePlatformDataRevision();

@@ -32,6 +32,7 @@ spec:
             Only git-resource resources are listed — a batch is one kind, so the
             request has one resourceType and therefore one owning team.
           type: array
+          minItems: 1
           # MultiEntityPicker's declared output is array-of-string. Say so:
           # without it nothing between the form and the request enforces string
           # items, and a numeric-looking id arrives as a JSON number.
