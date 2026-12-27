@@ -346,3 +346,76 @@ it('submits a partial registry child using its captured request-json without cat
     resources: [{ data: payload }],
   });
 });
+
+it('matches regular DELETE metadata and uses saved state without fetching Git data', async () => {
+  const resource = {
+    ...entity({
+      'backstage.io/managed-by-location':
+        'url:https://git/org/resources/raw/branch/main/vm/catalog.yaml',
+      'platform.io/resource-data': 'dir:data.json',
+    }),
+    spec: { type: 'vm', owner: 'team-a' },
+  };
+  const readUrl = jest.fn(async () => ({
+    buffer: async () => Buffer.from('{"source":"git"}'),
+  }));
+  const { resolveResource } = createResourceResolver({
+    catalog: { getEntityByRef: async () => resource } as any,
+    urlReader: { readUrl } as any,
+    auth,
+    logger,
+  });
+  const submitSpec = jest
+    .fn()
+    .mockResolvedValue({ name: 'job', namespace: 'argo' });
+  const submit = createSubmitWorkflow({
+    argo: { submitSpec } as any,
+    store: { setWorkflow: jest.fn() } as any,
+    resolveResource,
+    logger,
+  });
+  const request = {
+    kind: 'DELETE',
+    id: 88,
+    resourceName: 'bucket-a',
+    resourceType: 'vm',
+    ownerGroup: 'team-b',
+    requester: 'alice',
+    params: {},
+    argoSubmit: {
+      workflowTemplate: 'git-ops',
+      entrypoint: 'delete',
+      parameters: { path: '<< resourcePath >>', data: '<< resourceData >>' },
+    },
+  };
+  await submit(request as any);
+  const state = { $: 'vm', partial: true };
+  await submit(
+    { ...request, parentCleanupId: 87, cleanupPayloadHash: 'snapshot' } as any,
+    state,
+  );
+  const [spec, ctx] = submitSpec.mock.calls[0];
+  expect(readUrl).toHaveBeenCalledTimes(1);
+  expect(ctx.resourcePath).toBe('vm/catalog.yaml');
+  expect(ctx.resourceDataPath).toBe('vm/data.json');
+  expect(submitSpec.mock.calls[1]).toEqual([
+    spec,
+    {
+      ...ctx,
+      requestJson: state,
+      resourceData: state,
+      resources: [{ ...ctx.resources[0], data: state }],
+    },
+  ]);
+});
+
+it('can use a saved state when the catalog has no resource', async () => {
+  const { resolveResource } = createResourceResolver({
+    catalog: { getEntityByRef: async () => undefined } as any,
+    urlReader: {} as any,
+    auth,
+    logger,
+  });
+  const state = { $: 'postgres', configured: false };
+  expect(await resolveResource('failed-db', state)).toEqual({ data: state });
+});

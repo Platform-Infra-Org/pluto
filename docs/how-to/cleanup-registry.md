@@ -9,8 +9,8 @@ or `platform.cleanup.enabled=true` in the Helm chart's values.
 
 ## Cleanup from failed provisioning
 
-Use the ConfigMap data key as the request name. Supply the DELETE WorkflowTemplate
-in `state-json.$`. The entry can describe a partial deployment with no catalog
+Use the ConfigMap data key as the request name. Supply the resource type or fallback
+WorkflowTemplate in `state-json.$`. The entry can describe a partial deployment with no catalog
 Resource, original workflow, or CREATE request.
 
 ```yaml
@@ -25,11 +25,22 @@ data:
     }
 ```
 
-After approval, Pluto submits one linked DELETE to `delete-stack` in the configured
-Argo namespace. The workflow receives the complete state object, including `$`,
-as its `request-json` parameter. The workflow handles all nested resources.
+After approval, Pluto creates one linked DELETE for the person who requested
+cleanup. It uses the registered Resource type when available, otherwise `$`.
+Pluto looks up the same `platform.io/verb-delete` mapping as a regular DELETE,
+including its workflow, entrypoint, namespace, parameters and result output.
+The template owner supplies `ownerGroup`. Only admins can approve cleanup.
+
+The linked DELETE has empty form parameters. Its `resourceData`, `requestJson`
+and single `resourcesJson` item’s data come from the complete saved state,
+including `$`. Catalog metadata supplies the entity, paths, title and owner when
+available. Workflows for unregistered resources must tolerate missing metadata.
+If there is no DELETE mapping, Pluto runs the WorkflowTemplate named by `$`
+with the state as `request-json`. A failed template lookup blocks import.
+
 Pluto accepts an object or a JSON-encoded object. Fields outside `state-json`
-are ignored. Changing the state or template invalidates the reviewed snapshot.
+are ignored. Changing the state, including `$`, invalidates the reviewed snapshot.
+Editing a catalog mapping does not retarget an existing request.
 Use a new key for a new attempt.
 
 A catalog-compatible `resource_id` optionally associates the target with a Resource.
@@ -209,7 +220,7 @@ as creation outputs become available. Keep credentials out of registry payloads.
 2. A project member or admin clicks **Request DELETE**. This records who submitted
    it and creates an admin approval notification, without launching workflows.
 3. An admin approves once. A `state-json.$` entry starts one linked DELETE using
-   the named WorkflowTemplate. Original workflow envelopes start one linked
+   the saved DELETE mapping or fallback workflow. Original workflow envelopes start one linked
    DELETE per root using the template for its type.
 4. The parent tracks every child. It succeeds only when all succeed; partial
    failures preserve successful child outcomes and identify the failed roots.

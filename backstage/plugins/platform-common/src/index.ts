@@ -252,6 +252,8 @@ export interface CleanupOrigin {
 }
 
 export interface CleanupTarget {
+  /** Supply saved state as DELETE resource data, keeping form params empty. */
+  useStateAsResourceData?: boolean;
   /** Exact root DELETE scheme captured from request-json. Absent on legacy entries. */
   requestJson?: Record<string, unknown>;
   resourceName: string;

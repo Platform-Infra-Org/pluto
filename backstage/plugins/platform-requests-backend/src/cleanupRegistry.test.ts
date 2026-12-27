@@ -583,6 +583,7 @@ describe('state-json DELETE workflows', () => {
     const { sync, store, originResolver, verbConfigResolver } = await setup(
       data,
     );
+    verbConfigResolver.mockResolvedValue(undefined as any);
     await sync.sync();
     await sync.sync();
     const rows = await store.list();
@@ -593,7 +594,7 @@ describe('state-json DELETE workflows', () => {
     expect(parent.cleanupRequestGroup).toBeUndefined();
     expect(parent.cleanupTargets).toHaveLength(1);
     expect(originResolver).not.toHaveBeenCalled();
-    expect(verbConfigResolver).not.toHaveBeenCalled();
+    expect(verbConfigResolver).toHaveBeenCalledWith('delete-stack', 'DELETE');
     data['failed-stack'] = JSON.stringify({
       'state-json': JSON.stringify(state),
     });
@@ -619,17 +620,19 @@ describe('state-json DELETE workflows', () => {
     expect(submitWorkflow).toHaveBeenCalledWith(
       expect.objectContaining({
         resourceName: 'failed-stack',
-        params: state,
+        params: {},
+        requester: 'admin',
         argoSubmit: {
           workflowTemplate: 'delete-stack',
           forwardParams: false,
           parameters: { 'request-json': '<< requestJson >>' },
         },
       }),
+      state,
     );
   });
 
-  it('uses optional catalog ownership while keeping the entry name and workflow', async () => {
+  it('keeps the entry name and uses the registered type’s regular DELETE mapping', async () => {
     const state = { $: 'delete-custom', resource_id: 'parent-vm' };
     const data = { attempt: JSON.stringify({ 'state-json': state }) };
     const { sync, store } = await setup(data);
@@ -639,7 +642,11 @@ describe('state-json DELETE workflows', () => {
     expect(request.cleanupTargets?.[0]).toMatchObject({
       resourceName: 'parent-vm',
       resourceOwnerRefs: ['group:default/cloudcore'],
-      argoSubmit: { workflowTemplate: 'delete-custom' },
+      ownerGroup: 'group:default/vm-service',
+      argoSubmit: {
+        workflowTemplate: 'mass-delete',
+        parameters: { resources: '<< resourcesJson >>' },
+      },
     });
     data.attempt = JSON.stringify({
       'state-json': { ...state, $: 'delete-other' },
@@ -657,4 +664,19 @@ describe('state-json DELETE workflows', () => {
     expect(sync.status().entries[0].reason).toContain('WorkflowTemplate');
     expect(await store.list()).toHaveLength(0);
   });
+});
+
+it('blocks cleanup if the DELETE mapping lookup fails instead of guessing a workflow', async () => {
+  const { sync, store, verbConfigResolver } = await setup({
+    attempt: JSON.stringify({ 'state-json': { $: 'postgres' } }),
+  });
+  verbConfigResolver.mockRejectedValueOnce(
+    new Error('Cannot resolve catalog DELETE configuration'),
+  );
+  await sync.sync();
+  expect(sync.status().entries[0]).toMatchObject({
+    status: 'blocked',
+    reason: 'Cannot resolve catalog DELETE configuration',
+  });
+  expect(await store.list()).toHaveLength(0);
 });

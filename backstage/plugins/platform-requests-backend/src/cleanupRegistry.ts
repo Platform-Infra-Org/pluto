@@ -205,6 +205,17 @@ export function createCleanupRegistrySync(deps: {
           resultOutput?: string;
         }>
       >();
+      const deleteConfig = (type: string) => {
+        let verb = types.get(type);
+        if (!verb) {
+          verb = Promise.all([
+            deps.ownerResolver(type),
+            deps.verbConfigResolver(type, 'DELETE'),
+          ]).then(([ownerGroup, config]) => ({ ownerGroup, ...config }));
+          types.set(type, verb);
+        }
+        return verb;
+      };
       const origins = new Map<string, Promise<ResolvedCleanupOrigin>>();
       const resolveOrigin = (name: string) => {
         let found = origins.get(name);
@@ -277,6 +288,18 @@ export function createCleanupRegistrySync(deps: {
             }
             const entity = await resourceFor(name);
             const refs = projectRefs(entity, []);
+            const type =
+              typeof entity?.spec?.type === 'string' && entity.spec.type
+                ? entity.spec.type
+                : workflowTemplate;
+            const verb = await deleteConfig(type);
+            const argoSubmit = (verb.argoSubmit as
+              | ArgoSubmitSpec
+              | undefined) ?? {
+              workflowTemplate,
+              forwardParams: false,
+              parameters: { 'request-json': '<< requestJson >>' },
+            };
             const created = await deps.store.create({
               kind: 'DELETE',
               cleanupKey,
@@ -290,17 +313,13 @@ export function createCleanupRegistrySync(deps: {
               cleanupTargets: [
                 {
                   resourceName: name,
-                  resourceType:
-                    typeof entity?.spec?.type === 'string'
-                      ? entity.spec.type
-                      : workflowTemplate,
+                  resourceType: type,
                   resourceOwnerRefs: refs,
+                  ownerGroup: verb.ownerGroup,
+                  resultOutput: verb.resultOutput,
                   requestJson: state,
-                  argoSubmit: {
-                    workflowTemplate,
-                    forwardParams: false,
-                    parameters: { 'request-json': '<< requestJson >>' },
-                  },
+                  useStateAsResourceData: true,
+                  argoSubmit,
                 },
               ],
             });
@@ -400,15 +419,7 @@ export function createCleanupRegistrySync(deps: {
                 throw new Error(
                   'Cannot determine DELETE resource type; use a typed root or a linked original CREATE workflow',
                 );
-              let verb = types.get(type);
-              if (!verb) {
-                verb = Promise.all([
-                  deps.ownerResolver(type),
-                  deps.verbConfigResolver(type, 'DELETE'),
-                ]).then(([ownerGroup, config]) => ({ ownerGroup, ...config }));
-                types.set(type, verb);
-              }
-              const config = await verb;
+              const config = await deleteConfig(type);
               if (!config.argoSubmit || typeof config.argoSubmit !== 'object')
                 throw new Error(
                   `No platform.io/verb-delete configured for ${type}`,
@@ -600,15 +611,7 @@ export function createCleanupRegistrySync(deps: {
             const type = entity.spec?.type;
             if (typeof type !== 'string' || !type)
               throw new Error(`Catalog Resource has no spec.type: ${name}`);
-            let resolved = types.get(type);
-            if (!resolved) {
-              resolved = Promise.all([
-                deps.ownerResolver(type),
-                deps.verbConfigResolver(type, 'DELETE'),
-              ]).then(([ownerGroup, verb]) => ({ ownerGroup, ...verb }));
-              types.set(type, resolved);
-            }
-            const verb = await resolved;
+            const verb = await deleteConfig(type);
             if (!verb.argoSubmit || typeof verb.argoSubmit !== 'object')
               throw new Error(
                 `No platform.io/verb-delete configured for ${name} (${type})`,

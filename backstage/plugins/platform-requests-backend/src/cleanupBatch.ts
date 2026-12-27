@@ -7,7 +7,10 @@ import type { ReconcileOutcome } from './plugin';
 export function createCleanupBatchController(deps: {
   store: RequestsStore;
   resolveResource: (name: string) => Promise<ResolvedResource>;
-  submitWorkflow: (request: Request) => Promise<void>;
+  submitWorkflow: (
+    request: Request,
+    state?: Record<string, unknown>,
+  ) => Promise<void>;
   reconcileChild: (request: Request) => Promise<ReconcileOutcome>;
 }) {
   const { store } = deps;
@@ -44,14 +47,16 @@ export function createCleanupBatchController(deps: {
         parentCleanupId: parent.id,
         resourceName: target.resourceName,
         resourceType: target.resourceType,
-        requester: parent.requester,
+        requester: target.useStateAsResourceData
+          ? parent.cleanupRequestedBy ?? parent.requester
+          : parent.requester,
         resourceRequester: parent.resourceRequester ?? target.resourceRequester,
         sourceRequestId: target.sourceRequestId,
         ownerGroup: target.ownerGroup,
         resourceOwnerRefs: target.resourceOwnerRefs,
         argoSubmit: target.argoSubmit,
         resultOutput: target.resultOutput,
-        params: target.requestJson ?? {},
+        params: target.useStateAsResourceData ? {} : target.requestJson ?? {},
         cleanupRequestGroup: parent.cleanupRequestGroup,
         cleanupOrigin: parent.cleanupOrigin,
         cleanupPayloadHash:
@@ -62,7 +67,13 @@ export function createCleanupBatchController(deps: {
       });
       if (!(await store.authorizeCleanupChild(child.id, parent))) continue;
       try {
-        await deps.submitWorkflow((await store.get(child.id))!);
+        const approved = (await store.get(child.id))!;
+        if (target.useStateAsResourceData) {
+          if (!target.requestJson) throw new Error('Missing cleanup state');
+          await deps.submitWorkflow(approved, target.requestJson);
+        } else {
+          await deps.submitWorkflow(approved);
+        }
         await store.setState(child.id, 'IN_PROGRESS');
       } catch (e) {
         await store.setWorkflow(child.id, {
