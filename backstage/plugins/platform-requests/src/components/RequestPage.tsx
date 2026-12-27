@@ -366,6 +366,11 @@ export function RequestPage() {
 
   const pending = request.state === 'PENDING_APPROVAL';
   const isCleanupRequest = cleanupEnabled && !!request.cleanupKey;
+  const capturedTargets = isCleanupRequest
+    ? request.cleanupTargets?.filter(
+        target => target.manualState || target.requestJson !== undefined,
+      )
+    : undefined;
   const approvalTeam = isCleanupRequest
     ? t('Platform admins')
     : request.ownerGroup?.split('/').pop() ?? t('— (admin only)');
@@ -782,13 +787,26 @@ export function RequestPage() {
                 </>
               )}
               <dt>{t('Params')}</dt>
-              <dd>
-                {/* The tree rather than a stringified one-liner: a template
-                    that dumps an object into a single param produced an
-                    unreadable escaped string that ran off the card's edge.
-                    JsonTree collapses it, parses an embedded document into a
-                    subtree, and offers raw/parsed. */}
-                <JsonTree data={request.params} />
+              <dd id="request-parameters">
+                {capturedTargets?.length ? (
+                  capturedTargets.map(target => (
+                    <div key={target.resourceName}>
+                      <bdi dir="ltr" translate="no">
+                        {capturedTargets.length > 1 && `${target.resourceName} · `}
+                        {request.cleanupOrigin ? 'request-json' : 'state-json'}
+                      </bdi>
+                      <JsonTree
+                        data={
+                          target.manualState
+                            ? target.manualState.value
+                            : target.requestJson
+                        }
+                      />
+                    </div>
+                  ))
+                ) : (
+                  <JsonTree data={request.params} />
+                )}
               </dd>
               {/* What the approver is actually authorising: the action runs
                   these params, not `params` above. */}

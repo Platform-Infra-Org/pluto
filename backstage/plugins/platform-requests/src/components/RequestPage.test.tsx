@@ -294,6 +294,29 @@ describe('RequestPage — suspended input team', () => {
 });
 
 describe('RequestPage — cleanup approval', () => {
+  it('shows saved state in Parameters without opening the review table', async () => {
+    renderWith(
+      { platform: { cleanup: { enabled: true } } },
+      {
+        kind: 'DELETE',
+        cleanupKey: 'registry/attempt',
+        cleanupTargets: [
+          {
+            resourceName: 'attempt',
+            resourceType: 'postgres',
+            resourceOwnerRefs: [],
+            argoSubmit: {},
+            requestJson: { $: 'delete-postgres', configured: false },
+          },
+        ],
+      },
+    );
+    const params = (await screen.findByText('state-json')).closest('dd');
+    expect(params).toHaveTextContent('delete-postgres');
+    expect(params).toHaveTextContent('configured');
+    expect(params).toHaveTextContent('false');
+  });
+
   it('requires resource review acknowledgement before DELETE starts cleanup workflows', async () => {
     const adminGroup = 'group:default/platform_platform-admins';
     const { requestsApi } = renderWith(
@@ -376,6 +399,7 @@ describe('RequestPage — cleanup approval', () => {
       [admin],
     );
     const choice = await screen.findByText('Choose a DELETE workflow');
+    expect(screen.getByText('state-json').closest('dd')).toHaveTextContent('[');
     expect(choice.closest('details')).not.toHaveAttribute('open');
     expect(screen.getByText(/missing or invalid/)).toBeVisible();
     fireEvent.click(choice);
