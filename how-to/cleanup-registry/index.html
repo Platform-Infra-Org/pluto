@@ -486,10 +486,38 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#entry-contract" class="md-nav__link">
+  <a href="#cleanup-from-failed-provisioning" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Entry contract
+        Cleanup from failed provisioning
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Cleanup from failed provisioning">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#when-the-state-has-no" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When the state has no $
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#original-workflow-envelope" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Original workflow envelope
       
     </span>
   </a>
@@ -1447,10 +1475,38 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#entry-contract" class="md-nav__link">
+  <a href="#cleanup-from-failed-provisioning" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Entry contract
+        Cleanup from failed provisioning
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Cleanup from failed provisioning">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#when-the-state-has-no" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When the state has no $
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#original-workflow-envelope" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Original workflow envelope
       
     </span>
   </a>
@@ -1520,12 +1576,71 @@
 
 <h1 id="cleanup-registry">Cleanup registry<a class="headerlink" href="#cleanup-registry" title="Permanent link">&para;</a></h1>
 <p>Pluto reads a named ConfigMap and creates one grouped cleanup per data entry.
-Project members request DELETE; only platform admins approve. Approval creates
-one linked DELETE request per top-level root and tracks every execution.</p>
+Project members or admins can request DELETE. Only platform admins approve.</p>
 <p>Cleanup is <strong>off by default</strong>: no registry polling, no Cleanup tab, no cleanup
 actions. Turn it on with <code>platform.cleanup.enabled: true</code> in <code>app-config.yaml</code>,
 or <code>platform.cleanup.enabled=true</code> in the Helm chart's values.</p>
-<h2 id="entry-contract">Entry contract<a class="headerlink" href="#entry-contract" title="Permanent link">&para;</a></h2>
+<h2 id="cleanup-from-failed-provisioning">Cleanup from failed provisioning<a class="headerlink" href="#cleanup-from-failed-provisioning" title="Permanent link">&para;</a></h2>
+<p>Use the ConfigMap data key as the request name. Supply the resource type or fallback
+WorkflowTemplate in <code>state-json.$</code>. The entry can describe a partial deployment with no catalog
+Resource, original workflow, or CREATE request.</p>
+<div class="language-yaml highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1</span>
+<span class="normal">2</span>
+<span class="normal">3</span>
+<span class="normal">4</span>
+<span class="normal">5</span>
+<span class="normal">6</span>
+<span class="normal">7</span>
+<span class="normal">8</span>
+<span class="normal">9</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nt">data</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">failed-stack-42</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">    </span><span class="no">{</span>
+<span class="w">      </span><span class="no">&quot;state-json&quot;: {</span>
+<span class="w">        </span><span class="no">&quot;$&quot;: &quot;delete-stack&quot;,</span>
+<span class="w">        </span><span class="no">&quot;resource_id&quot;: &quot;vm-42&quot;,</span>
+<span class="w">        </span><span class="no">&quot;disks&quot;: [{&quot;id&quot;: &quot;disk-7&quot;}]</span>
+<span class="w">      </span><span class="no">}</span>
+<span class="w">    </span><span class="no">}</span>
+</code></pre></div></td></tr></table></div>
+<p>After approval, Pluto creates one linked DELETE for the person who requested
+cleanup. It uses the registered Resource type when available, otherwise <code>$</code>.
+Pluto looks up the same <code>platform.io/verb-delete</code> mapping as a regular DELETE,
+including its workflow, entrypoint, namespace, parameters and result output.
+The template owner supplies <code>ownerGroup</code>. Only admins can approve cleanup.</p>
+<p>The linked DELETE has empty form parameters. Its <code>resourceData</code>, <code>requestJson</code>
+and single <code>resourcesJson</code> item’s data come from the complete saved state,
+including <code>$</code>. Catalog metadata supplies the entity, paths, title and owner when
+available. Workflows for unregistered resources must tolerate missing metadata.
+If there is no DELETE mapping, Pluto runs the WorkflowTemplate named by <code>$</code>
+with the state as <code>request-json</code>. A failed template lookup blocks import.</p>
+<p>Pluto accepts an object or a JSON-encoded object. Fields outside <code>state-json</code>
+are ignored. Changing the state, including <code>$</code>, invalidates the reviewed snapshot.
+Editing a catalog mapping does not retarget an existing request.
+Use a new key for a new attempt.</p>
+<p>A catalog-compatible <code>resource_id</code> optionally associates the target with a Resource.
+Otherwise Pluto looks up the entry key. Catalog ownership grants the corresponding
+project access. Unowned entries are admin-only. Restrict write access to this
+ConfigMap to trusted producers because they select the WorkflowTemplate.</p>
+<h3 id="when-the-state-has-no">When the state has no <code>$</code><a class="headerlink" href="#when-the-state-has-no" title="Permanent link">&para;</a></h3>
+<p>A new entry can still create a pending cleanup request, even if provisioning
+stopped before it wrote a resource ID or type.</p>
+<div class="language-yaml highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1</span>
+<span class="normal">2</span>
+<span class="normal">3</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nt">data</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">failed-attempt-18</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">    </span><span class="no">{&quot;state-json&quot;:{&quot;children&quot;:[],&quot;configured&quot;:false}}</span>
+</code></pre></div></td></tr></table></div>
+<p>An admin expands <strong>Choose a DELETE workflow</strong>, enters the exact WorkflowTemplate name in
+the configured Argo namespace and clicks <strong>Request DELETE</strong>. This saves the
+name for review. Approval is a separate step. A second submission cannot
+replace the selected template. Use a new key to correct an already submitted
+selection.</p>
+<p>The selected workflow receives the captured value as the JSON-serialized
+<code>request-json</code> parameter. Objects, arrays, strings, numbers, booleans and null
+are accepted. A string containing an encoded object or array is decoded once.
+The workflow must handle the supplied shape. A missing, blank or invalid <code>$</code> keeps the request pending for manual selection.
+Pluto never submits an invalid name automatically. Missing <code>state-json</code> continues to use the other registry formats.</p>
+<h2 id="original-workflow-envelope">Original workflow envelope<a class="headerlink" href="#original-workflow-envelope" title="Permanent link">&para;</a></h2>
 <p>Each ConfigMap <code>data</code> value is JSON with three root fields: <code>$</code>, <code>owner</code>, and <code>request-json</code>:</p>
 <div class="language-yaml highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"> 1</span>
 <span class="normal"> 2</span>
@@ -1698,7 +1813,7 @@ with the workflows) and the chart creates that <code>get</code> Role there for y
 <span class="l l-Scalar l-Scalar-Plain">independently of the ConfigMap namespace/context. Origin workflow lookups use</span>
 <span class="err">`</span><span class="l l-Scalar l-Scalar-Plain">platform.argo.namespace`.</span>
 
-<span class="c1">## Origin and project ownership</span>
+<span class="c1">## Origin and project ownership for original workflow envelopes</span>
 
 <span class="l l-Scalar l-Scalar-Plain">Pluto resolves `$` through the original workflow&#39;s `platform.io/request-id`</span>
 <span class="l l-Scalar l-Scalar-Plain">label and its stored CREATE request. Failed CREATE requests are supported.</span>
@@ -1721,7 +1836,7 @@ with the workflows) and the chart creates that <code>get</code> Role there for y
 <span class="l l-Scalar l-Scalar-Plain">a cleanup is pending; the captured DELETE inputs and workflow mapping remain</span>
 <span class="l l-Scalar l-Scalar-Plain">unchanged. Child DELETEs expose only their own root&#39;s project scope.</span>
 
-<span class="c1">## DELETE workflow contract</span>
+<span class="c1">## DELETE workflow contract for original workflow envelopes</span>
 
 <span class="l l-Scalar l-Scalar-Plain">The resource type&#39;s catalog Template declares `platform.io/verb-delete`</span><span class="p p-Indicator">:</span>
 
@@ -1759,8 +1874,9 @@ as creation outputs become available. Keep credentials out of registry payloads.
 <li>Discovery creates an awaiting-cleanup record, without child requests/workflows.</li>
 <li>A project member or admin clicks <strong>Request DELETE</strong>. This records who submitted
    it and creates an admin approval notification, without launching workflows.</li>
-<li>An admin approves once. Each root gets a linked DELETE request inheriting
-   that approval and using its own type's WorkflowTemplate.</li>
+<li>An admin approves once. A <code>state-json.$</code> entry starts one linked DELETE using
+   the saved DELETE mapping or fallback workflow. Original workflow envelopes start one linked
+   DELETE per root using the template for its type.</li>
 <li>The parent tracks every child. It succeeds only when all succeed; partial
    failures preserve successful child outcomes and identify the failed roots.</li>
 </ol>
@@ -1782,9 +1898,9 @@ have no catalog entities. Their Payments project access comes from the source
 CREATE request's <code>owner</code> parameter. This exercises failed-origin linkage, project
 submission, admin approval and DELETE payload delivery without Git data reads.</p>
 <h2 id="legacy-entries">Legacy entries<a class="headerlink" href="#legacy-entries" title="Permanent link">&para;</a></h2>
-<p>Previously imported <code>state-json</code> / direct resource-tree entries remain supported
+<p>Previously imported legacy <code>state-json</code> requests and direct resource-tree entries remain supported
 for compatibility and retain their linked Git DELETE behavior. The UI labels
-that payload source as legacy. Use the ownership envelope for new entries. A
+that payload source as legacy. A
 canonical envelope cannot silently replace an already-imported legacy snapshot
 under the same ConfigMap data key.</p>
 <p>The envelope's <code>owner</code> (or alias <code>requester</code>) must identify an existing catalog
