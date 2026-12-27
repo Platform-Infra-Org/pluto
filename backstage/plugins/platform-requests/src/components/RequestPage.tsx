@@ -17,6 +17,7 @@ import {
   CardBody,
   Button,
   Field,
+  Input,
   InlineError,
   Textarea,
   Dialog,
@@ -147,6 +148,15 @@ export function RequestPage() {
   // The viewer's own user entityRef. Stopping a run asks whether you filed it,
   // which group membership cannot answer.
   const [me, setMe] = useState<string>('');
+  const [manualChoice, setManualChoice] = useState<{
+    id: number;
+    name: string;
+  }>();
+  const manualTarget = request?.cleanupTargets?.find(
+    target => target.manualState,
+  );
+  const workflowName =
+    manualChoice?.id === Number(id) ? manualChoice?.name ?? '' : '';
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -238,7 +248,11 @@ export function RequestPage() {
     setBusy(true);
     setError(undefined);
     try {
-      setRequest(await api.requestCleanup(Number(id)));
+      setRequest(
+        manualTarget
+          ? await api.requestCleanup(Number(id), workflowName.trim())
+          : await api.requestCleanup(Number(id)),
+      );
     } catch (e) {
       setError(String(e));
     } finally {
@@ -380,6 +394,7 @@ export function RequestPage() {
     !!request.cleanupKey &&
     !request.parentCleanupId &&
     !request.cleanupRequestedAt &&
+    (!manualTarget || isAdmin) &&
     mayAccessCleanup(request, myGroups, me, isAdmin);
   const canApproveCleanup =
     pending &&
@@ -427,7 +442,7 @@ export function RequestPage() {
             {canRequestCleanup && (
               <Button
                 variant="destructive"
-                disabled={busy}
+                disabled={busy || (!!manualTarget && !workflowName.trim())}
                 onClick={requestCleanup}
               >
                 {t('Request DELETE')}
@@ -438,7 +453,53 @@ export function RequestPage() {
       />
       {isCleanupRequest && (
         <>
-          <CleanupWarning />
+          {manualTarget && (
+            <Card>
+              <CardBody>
+                {manualTarget.argoSubmit.workflowTemplate && (
+                  <strong>
+                    DELETE WorkflowTemplate ·{' '}
+                    <bdi dir="ltr">
+                      {manualTarget.argoSubmit.workflowTemplate}
+                    </bdi>
+                  </strong>
+                )}
+                {canRequestCleanup && (
+                  <Field
+                    label={
+                      isHebrew
+                        ? 'שם תבנית המחיקה ב-Argo'
+                        : 'DELETE WorkflowTemplate name'
+                    }
+                  >
+                    {({ id: fieldId }) => (
+                      <Input
+                        id={fieldId}
+                        dir="ltr"
+                        required
+                        disabled={busy}
+                        value={workflowName}
+                        onChange={event =>
+                          setManualChoice({
+                            id: Number(id),
+                            name: event.target.value,
+                          })
+                        }
+                      />
+                    )}
+                  </Field>
+                )}
+                {!manualTarget.argoSubmit.workflowTemplate && !canRequestCleanup && (
+                  <p>
+                    {isHebrew
+                      ? 'מנהל מערכת צריך לבחור תבנית מחיקה.'
+                      : 'A platform admin must select the DELETE workflow.'}
+                  </p>
+                )}
+              </CardBody>
+            </Card>
+          )}
+          <CleanupWarning manual={!!manualTarget} />
           <CleanupRelationships request={request} />
         </>
       )}
@@ -815,12 +876,19 @@ export function RequestPage() {
                               : t('Awaiting cleanup approval')}
                           </td>
                           <td>
-                            {target.requestJson !== undefined ? (
+                            {target.manualState ||
+                            target.requestJson !== undefined ? (
                               <details>
                                 <summary>
                                   {t('Review captured payload')}
                                 </summary>
-                                <JsonTree data={target.requestJson} />
+                                <JsonTree
+                                  data={
+                                    target.manualState
+                                      ? target.manualState.value
+                                      : target.requestJson
+                                  }
+                                />
                               </details>
                             ) : (
                               t('Linked Git data (legacy)')
@@ -895,6 +963,7 @@ export function RequestPage() {
               isCleanupRequest &&
               !request.parentCleanupId &&
               !request.cleanupRequestedAt &&
+              (!manualTarget || isAdmin) &&
               mayAccessCleanup(request, myGroups, me, isAdmin) && (
                 <div style={{ marginTop: 'var(--sc-space-4)' }}>
                   <p>
@@ -1217,6 +1286,12 @@ export function RequestPage() {
         <p style={{ marginTop: 0 }}>
           {t('By pressing DELETE, you approve deletion of the resources below and start their DELETE workflows. Confirm that you reviewed each resource and its captured payload.')}
         </p>
+        {manualTarget?.argoSubmit.workflowTemplate && (
+          <p>
+            DELETE WorkflowTemplate ·{' '}
+            <bdi dir="ltr">{manualTarget.argoSubmit.workflowTemplate}</bdi>
+          </p>
+        )}
         {request.cleanupTargets?.length ? (
           <ul className="sc-cleanup-confirm-list">
             {request.cleanupTargets.map(target => (

@@ -48,6 +48,29 @@ Otherwise Pluto looks up the entry key. Catalog ownership grants the correspondi
 project access. Unowned entries are admin-only. Restrict write access to this
 ConfigMap to trusted producers because they select the WorkflowTemplate.
 
+### When the state has no `$`
+
+A new entry can still create a pending cleanup request, even if provisioning
+stopped before it wrote a resource ID or type.
+
+```yaml
+data:
+  failed-attempt-18: |
+    {"state-json":{"children":[],"configured":false}}
+```
+
+An admin opens the request, enters the exact DELETE WorkflowTemplate name in
+the configured Argo namespace and clicks **Request DELETE**. This saves the
+name for review. Approval is a separate step. A second submission cannot
+replace the selected template. Use a new key to correct an already submitted
+selection.
+
+The selected workflow receives the captured value as the JSON-serialized
+`request-json` parameter. Objects, arrays, strings, numbers, booleans and null
+are accepted. A string containing an encoded object or array is decoded once.
+The workflow must handle the supplied shape. An explicit invalid `$` remains
+blocked. Missing `state-json` continues to use the other registry formats.
+
 ## Original workflow envelope
 
 Each ConfigMap `data` value is JSON with three root fields: `$`, `owner`, and `request-json`:
@@ -251,7 +274,7 @@ submission, admin approval and DELETE payload delivery without Git data reads.
 
 ## Legacy entries
 
-Older `state-json` entries without `$` and direct resource-tree entries remain supported
+Previously imported legacy `state-json` requests and direct resource-tree entries remain supported
 for compatibility and retain their linked Git DELETE behavior. The UI labels
 that payload source as legacy. A
 canonical envelope cannot silently replace an already-imported legacy snapshot

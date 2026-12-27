@@ -181,6 +181,52 @@ describe('createRouter', () => {
     expect(submit).toHaveBeenCalledTimes(1);
   });
 
+  it('requires an admin to pin a valid workflow before manual cleanup approval', async () => {
+    let admin = false;
+    const { app, store } = await makeApp({
+      result: AuthorizeResult.ALLOW,
+      principalResolver: async () => ({
+        isAdmin: admin,
+        groups: ['group:default/team'],
+      }),
+      cleanupRegistry: { verify: jest.fn() } as any,
+    });
+    const row = await store.create({
+      ...SINGLE_DELETE_BODY,
+      requester: 'registry',
+      cleanupKey: 'manual',
+      cleanupPayloadHash: 'hash',
+      cleanupRegistryEntry: 'entry',
+      cleanupTargets: [
+        {
+          resourceName: 'entry',
+          resourceType: 'unknown',
+          resourceOwnerRefs: ['group:default/team'],
+          argoSubmit: {},
+          manualState: { value: null },
+        },
+      ],
+    });
+    const submit = (workflowTemplate?: string) =>
+      request(app)
+        .post(`/requests/${row.id}/request-delete`)
+        .send({ workflowTemplate });
+    expect((await submit('delete-db')).status).toBe(403);
+    admin = true;
+    expect((await submit()).status).toBe(400);
+    expect((await submit('../invalid')).status).toBe(400);
+    expect(
+      (await request(app).post(`/requests/${row.id}/approve`).send({})).status,
+    ).toBe(400);
+    const selected = await submit('delete-db');
+    expect(selected.status).toBe(200);
+    expect(selected.body.cleanupTargets[0].argoSubmit.workflowTemplate).toBe(
+      'delete-db',
+    );
+    expect(selected.body.state).toBe('PENDING_APPROVAL');
+    expect((await submit('delete-other')).status).toBe(409);
+  });
+
   it('cannot submit or approve changed or unavailable registry snapshots', async () => {
     const verify = jest
       .fn<Promise<void>, [PlatformRequest]>()

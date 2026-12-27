@@ -40,7 +40,7 @@ export interface ResolveCtx {
    * Available as `<< resourceData >>` (full JSON) and `<< resourceData.field >>`.
    */
   resourceData?: Record<string, unknown>;
-  requestJson?: Record<string, unknown>;
+  requestJson?: unknown;
   /** Repo path of the resource's catalog file (`<< resourcePath >>`). */
   resourcePath?: string;
   /** Repo path of the resource's data file, from its ref (`<< resourceDataPath >>`). */
@@ -145,7 +145,9 @@ export function resolveTemplate(str: string, ctx: ResolveCtx): string {
         return JSON.stringify(ctx.params ?? {});
       case 'requestJson':
         return JSON.stringify(
-          ctx.requestJson ?? ctx.resourceData ?? ctx.params ?? {},
+          ctx.requestJson !== undefined
+            ? ctx.requestJson
+            : ctx.resourceData ?? ctx.params ?? {},
         );
       case 'resourceData':
         // Absent or empty resource data resolves to an empty JSON object.

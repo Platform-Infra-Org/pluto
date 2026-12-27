@@ -1,3 +1,4 @@
+import { validCleanupTemplate } from './cleanupEnvelope';
 import type { createCleanupRegistrySync } from './cleanupRegistry';
 import {
   BackstageCredentials,
@@ -851,7 +852,21 @@ export async function createRouter(
         );
       }
     }
-    const changed = await store.requestCleanup(row.id, actor);
+    const workflow = req.body?.workflowTemplate;
+    const manual = row.cleanupTargets?.some(target => target.manualState);
+    if (manual) {
+      if (!isAdmin)
+        throw new NotAllowedError('Only admins may select a cleanup workflow');
+      if (!validCleanupTemplate(workflow))
+        throw new InputError('Enter a valid DELETE WorkflowTemplate name');
+    } else if (workflow !== undefined) {
+      throw new InputError('Cannot override a configured cleanup workflow');
+    }
+    const changed = await store.requestCleanup(row.id, actor, workflow);
+    if (manual && !changed)
+      throw new ConflictError(
+        'Cleanup was already submitted. Refresh the request.',
+      );
     const updated = (await store.get(row.id))!;
     if (changed && options.onCreated) await options.onCreated(updated);
     res.json(updated);
@@ -1038,6 +1053,18 @@ export async function createRouter(
       // or Git review in between — the template's approver group is not enough.
       if (request.internalAction && !isAdmin)
         throw new NotAllowedError('Only admins approve this request');
+      if (
+        decision === 'approve' &&
+        request.cleanupTargets?.some(
+          target =>
+            target.manualState &&
+            !validCleanupTemplate(target.argoSubmit.workflowTemplate),
+        )
+      ) {
+        throw new InputError(
+          'Select a DELETE WorkflowTemplate before approval',
+        );
+      }
       if (decision === 'approve' && request.cleanupPayloadHash) {
         if (!options.cleanupRegistry)
           throw new InputError(

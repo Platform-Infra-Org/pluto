@@ -383,6 +383,7 @@ export class RequestsStore {
     await this.db.transaction(async trx => {
       const row = await trx<RequestRow>('platform_requests')
         .where({ id, state: 'PENDING_APPROVAL' })
+        .forUpdate()
         .first();
       if (!row?.cleanup_targets) return;
       const targets: CleanupTarget[] = JSON.parse(row.cleanup_targets);
@@ -426,17 +427,31 @@ export class RequestsStore {
   }
 
   /** Submitting cleanup records intent, never approves or starts a workflow. */
-  async requestCleanup(id: number, actor: string): Promise<boolean> {
-    return !!(await this.db('platform_requests')
-      .where({ id, state: 'PENDING_APPROVAL' })
-      .whereNotNull('cleanup_key')
-      .whereNull('parent_cleanup_id')
-      .whereNull('cleanup_requested_at')
-      .update({
-        cleanup_requested_at: new Date().toISOString(),
+  async requestCleanup(
+    id: number,
+    actor: string,
+    workflowTemplate?: string,
+  ): Promise<boolean> {
+    return this.db.transaction(async trx => {
+      const query = trx<RequestRow>('platform_requests')
+        .where({ id, state: 'PENDING_APPROVAL' })
+        .whereNotNull('cleanup_key')
+        .whereNull('parent_cleanup_id')
+        .whereNull('cleanup_requested_at');
+      const row = await query.clone().forUpdate().first();
+      if (!row) return false;
+      const targets: CleanupTarget[] = JSON.parse(row.cleanup_targets ?? '[]');
+      const manual = targets.find(target => target.manualState);
+      if (!!manual !== !!workflowTemplate) return false;
+      if (manual) manual.argoSubmit.workflowTemplate = workflowTemplate;
+      const now = new Date().toISOString();
+      return !!(await query.update({
+        ...(manual ? { cleanup_targets: JSON.stringify(targets) } : {}),
+        cleanup_requested_at: now,
         cleanup_requested_by: actor,
-        updated_at: new Date().toISOString(),
+        updated_at: now,
       }));
+    });
   }
 
   /** Atomically inherit approval once; repeated batch dispatch cannot submit twice. */

@@ -350,6 +350,46 @@ describe('RequestPage — cleanup approval', () => {
     );
   });
 
+  it('requires a workflow name for manual cleanup before requesting DELETE', async () => {
+    const admin = 'group:default/platform-admins';
+    const { requestsApi } = renderWith(
+      {
+        platform: {
+          cleanup: { enabled: true },
+          rbac: { adminGroups: [admin] },
+        },
+      },
+      {
+        kind: 'DELETE',
+        state: 'PENDING_APPROVAL',
+        cleanupKey: 'manual',
+        cleanupTargets: [
+          {
+            resourceName: 'entry',
+            resourceType: 'unknown',
+            resourceOwnerRefs: [],
+            manualState: { value: [] },
+            argoSubmit: {},
+          },
+        ],
+      },
+      [admin],
+    );
+    const field = await screen.findByRole('textbox', {
+      name: 'DELETE WorkflowTemplate name',
+    });
+    const button = screen.getByRole('button', { name: 'Request DELETE' });
+    expect(button).toBeDisabled();
+    fireEvent.change(field, { target: { value: 'delete-stack' } });
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(requestsApi.requestCleanup).toHaveBeenCalledWith(
+        42,
+        'delete-stack',
+      ),
+    );
+  });
+
   it('places Request DELETE in the page header for a project member', async () => {
     const { requestsApi } = renderWith(
       { platform: { cleanup: { enabled: true } } },

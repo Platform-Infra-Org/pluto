@@ -257,11 +257,19 @@ export function createCleanupRegistrySync(deps: {
           const cleanupKey = `cleanup-batch:${identity}`;
           const snapshot = parseCleanupState(value);
           const existing = await deps.store.cleanupRequest(cleanupKey);
-          if (snapshot) {
+          // Already imported legacy requests retain their original Git contract.
+          if (
+            snapshot &&
+            !(
+              existing &&
+              !existing.cleanupPayloadHash &&
+              !snapshot.workflowTemplate
+            )
+          ) {
             item.resourceName = key;
-            const { state, workflowTemplate, payloadHash } = snapshot;
+            const { data: state, workflowTemplate, payloadHash } = snapshot;
             const name =
-              typeof state.resource_id === 'string' &&
+              typeof state?.resource_id === 'string' &&
               /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}$/.test(state.resource_id)
                 ? state.resource_id
                 : key;
@@ -291,8 +299,8 @@ export function createCleanupRegistrySync(deps: {
             const type =
               typeof entity?.spec?.type === 'string' && entity.spec.type
                 ? entity.spec.type
-                : workflowTemplate;
-            const verb = await deleteConfig(type);
+                : workflowTemplate ?? 'unknown';
+            const verb = workflowTemplate ? await deleteConfig(type) : {};
             const argoSubmit = (verb.argoSubmit as
               | ArgoSubmitSpec
               | undefined) ?? {
@@ -317,8 +325,9 @@ export function createCleanupRegistrySync(deps: {
                   resourceOwnerRefs: refs,
                   ownerGroup: verb.ownerGroup,
                   resultOutput: verb.resultOutput,
-                  requestJson: state,
-                  useStateAsResourceData: true,
+                  ...(workflowTemplate
+                    ? { requestJson: state, useStateAsResourceData: true }
+                    : { manualState: { value: snapshot.state } }),
                   argoSubmit,
                 },
               ],

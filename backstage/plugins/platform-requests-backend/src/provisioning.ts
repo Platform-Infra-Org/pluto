@@ -178,7 +178,11 @@ export function createSubmitWorkflow(deps: {
 }) {
   const { argo, store, resolveResource, logger, secretStore, cipher } = deps;
 
-  return async (request: PlatformRequest, state?: Record<string, unknown>) => {
+  return async (
+    request: PlatformRequest,
+    state?: Record<string, unknown>,
+    manualState?: { value: unknown },
+  ) => {
     // CREATE has no existing resource yet; update/delete resolve the resource's
     // data + the git paths of its files (for git-ops). A bulk request resolves
     // every name it holds.
@@ -283,6 +287,7 @@ export function createSubmitWorkflow(deps: {
     const secretName =
       needsSecret && secretStore ? secretStore.newName(request.id) : undefined;
 
+    const snapshot = registryPayload ? r.data : undefined;
     const { name, namespace, uid } = await argo.submitSpec(request.argoSubmit, {
       requestId: request.id,
       resourceName: request.resourceName,
@@ -291,7 +296,7 @@ export function createSubmitWorkflow(deps: {
       ownerGroup: request.ownerGroup,
       params: request.params ?? {},
       resourceData: r.data,
-      requestJson: registryPayload ? r.data : undefined,
+      requestJson: manualState ? manualState.value : snapshot,
       resourcePath: r.resourcePath,
       resourceDataPath: r.dataPath,
       // Like the other scalar tokens: the first (and, for a single request,

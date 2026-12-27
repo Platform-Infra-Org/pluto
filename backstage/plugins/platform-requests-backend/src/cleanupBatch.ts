@@ -1,3 +1,4 @@
+import { validCleanupTemplate } from './cleanupEnvelope';
 import { Request, isTerminal } from '@internal/plugin-platform-common';
 import { RequestsStore } from './store';
 import { ResolvedResource } from './provisioning';
@@ -10,6 +11,7 @@ export function createCleanupBatchController(deps: {
   submitWorkflow: (
     request: Request,
     state?: Record<string, unknown>,
+    manualState?: { value: unknown },
   ) => Promise<void>;
   reconcileChild: (request: Request) => Promise<ReconcileOutcome>;
 }) {
@@ -22,12 +24,22 @@ export function createCleanupBatchController(deps: {
       throw new Error('Cleanup request has no deletion targets');
     if (!['APPROVED', 'IN_PROGRESS'].includes(parent.state))
       throw new Error('Cleanup must be approved before dispatch');
+    if (
+      targets.some(
+        target =>
+          target.manualState &&
+          !validCleanupTemplate(target.argoSubmit.workflowTemplate),
+      )
+    )
+      throw new Error('Missing manual DELETE workflow');
     // Read every linked payload before launching anything. Each child submit also
     // rechecks its entity, using exactly the normal DELETE submission path.
     const resolved = await Promise.all(
       targets.map(target =>
-        target.requestJson !== undefined
-          ? Promise.resolve({ data: target.requestJson } as ResolvedResource)
+        target.manualState || target.requestJson !== undefined
+          ? Promise.resolve<ResolvedResource>({
+              data: target.requestJson ?? {},
+            })
           : deps.resolveResource(target.resourceName),
       ),
     );
@@ -47,9 +59,10 @@ export function createCleanupBatchController(deps: {
         parentCleanupId: parent.id,
         resourceName: target.resourceName,
         resourceType: target.resourceType,
-        requester: target.useStateAsResourceData
-          ? parent.cleanupRequestedBy ?? parent.requester
-          : parent.requester,
+        requester:
+          target.manualState || target.useStateAsResourceData
+            ? parent.cleanupRequestedBy ?? parent.requester
+            : parent.requester,
         resourceRequester: parent.resourceRequester ?? target.resourceRequester,
         sourceRequestId: target.sourceRequestId,
         ownerGroup: target.ownerGroup,
@@ -60,7 +73,7 @@ export function createCleanupBatchController(deps: {
         cleanupRequestGroup: parent.cleanupRequestGroup,
         cleanupOrigin: parent.cleanupOrigin,
         cleanupPayloadHash:
-          target.requestJson !== undefined
+          target.manualState || target.requestJson !== undefined
             ? parent.cleanupPayloadHash
             : undefined,
         cleanupRegistryEntry: parent.cleanupRegistryEntry,
@@ -68,7 +81,9 @@ export function createCleanupBatchController(deps: {
       if (!(await store.authorizeCleanupChild(child.id, parent))) continue;
       try {
         const approved = (await store.get(child.id))!;
-        if (target.useStateAsResourceData) {
+        if (target.manualState) {
+          await deps.submitWorkflow(approved, undefined, target.manualState);
+        } else if (target.useStateAsResourceData) {
           if (!target.requestJson) throw new Error('Missing cleanup state');
           await deps.submitWorkflow(approved, target.requestJson);
         } else {

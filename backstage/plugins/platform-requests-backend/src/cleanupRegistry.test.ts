@@ -23,10 +23,8 @@ const entity: Entity = {
 async function setup(
   data: Record<string, string> = {
     parent: JSON.stringify({
-      'state-json': {
-        resource_id: 'parent-vm',
-        children: [{ resource_id: 'child-disk' }],
-      },
+      resource_id: 'parent-vm',
+      children: [{ resource_id: 'child-disk' }],
     }),
   },
 ) {
@@ -679,4 +677,91 @@ it('blocks cleanup if the DELETE mapping lookup fails instead of guessing a work
     reason: 'Cannot resolve catalog DELETE configuration',
   });
   expect(await store.list()).toHaveLength(0);
+});
+
+it('imports every JSON shape without $ and preserves the selection across scans', async () => {
+  const states = [
+    { resource_id: 'parent-vm' },
+    {},
+    [1, null],
+    false,
+    0,
+    'partial',
+    null,
+  ];
+  const data = Object.fromEntries(
+    states.map((value, i) => [
+      `entry-${i}`,
+      JSON.stringify({ 'state-json': value }),
+    ]),
+  );
+  const { store, sync, verbConfigResolver } = await setup(data);
+  await sync.sync();
+  expect(verbConfigResolver).not.toHaveBeenCalled();
+  const rows = await store.list();
+  expect(rows).toHaveLength(states.length);
+  for (const [i, state] of states.entries()) {
+    const row = rows.find(r => r.resourceName === `entry-${i}`)!;
+    expect(row.state).toBe('PENDING_APPROVAL');
+    expect(row.cleanupTargets?.[0].manualState).toEqual({ value: state });
+    expect(row.cleanupTargets?.[0].argoSubmit.workflowTemplate).toBeUndefined();
+    await sync.verify(row);
+  }
+  const row = rows[0];
+  expect(await store.requestCleanup(row.id, 'admin')).toBe(false);
+  expect(await store.requestCleanup(row.id, 'admin', 'delete-stack')).toBe(
+    true,
+  );
+  expect(await store.requestCleanup(row.id, 'admin', 'delete-other')).toBe(
+    false,
+  );
+  await sync.sync();
+  expect(
+    (await store.get(row.id))?.cleanupTargets?.[0].argoSubmit.workflowTemplate,
+  ).toBe('delete-stack');
+  data[row.resourceName] = JSON.stringify({ 'state-json': { changed: true } });
+  await expect(sync.verify(row)).rejects.toThrow('changed');
+});
+
+it('submits the selected manual workflow with the complete state only after approval', async () => {
+  const state = [{ partial: true }, null];
+  const { sync, store } = await setup({
+    attempt: JSON.stringify({ 'state-json': state }),
+  });
+  await sync.sync();
+  const [row] = await store.list();
+  const submitWorkflow = jest.fn();
+  const resolveResource = jest.fn();
+  const controller = createCleanupBatchController({
+    store,
+    submitWorkflow,
+    resolveResource,
+    reconcileChild: jest.fn(),
+  });
+  await store.requestCleanup(row.id, 'admin', 'delete-stack');
+  await expect(controller.start((await store.get(row.id))!)).rejects.toThrow(
+    'approved',
+  );
+  expect(submitWorkflow).not.toHaveBeenCalled();
+  await store.addApproval(row.id, {
+    approver: 'other-admin',
+    decision: 'approve',
+    at: new Date().toISOString(),
+  });
+  await store.setState(row.id, 'APPROVED');
+  await controller.start((await store.get(row.id))!);
+  expect(resolveResource).not.toHaveBeenCalled();
+  expect(submitWorkflow).toHaveBeenCalledWith(
+    expect.objectContaining({
+      requester: 'admin',
+      params: {},
+      argoSubmit: {
+        workflowTemplate: 'delete-stack',
+        forwardParams: false,
+        parameters: { 'request-json': '<< requestJson >>' },
+      },
+    }),
+    undefined,
+    { value: state },
+  );
 });

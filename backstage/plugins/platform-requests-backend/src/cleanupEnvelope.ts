@@ -58,31 +58,39 @@ const root = (payload: unknown, type?: string, index = 0): RegistryRoot => {
   };
 };
 
-/** A failed provision can leave state without a CREATE workflow or catalog entity. */
-export function parseCleanupState(raw: string) {
-  let entry: unknown;
-  try {
-    entry = JSON.parse(raw);
-  } catch {
-    throw new Error('Invalid JSON in registry entry');
-  }
-  if (!isObject(entry) || !('state-json' in entry)) return undefined;
-  const field = entry['state-json'];
-  const state: unknown = typeof field === 'string' ? JSON.parse(field) : field;
-  if (!isObject(state) || !('$' in state)) return undefined;
-  const workflowTemplate = state.$;
-  if (
-    typeof workflowTemplate !== 'string' ||
-    workflowTemplate.length > 253 ||
-    !workflowTemplate
+export function validCleanupTemplate(name: unknown): name is string {
+  return (
+    typeof name === 'string' &&
+    name.length <= 253 &&
+    name
       .split('.')
       .every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))
-  )
+  );
+}
+
+/** Missing workflow metadata requires an explicit admin decision. */
+export function parseCleanupState(raw: string) {
+  const entry: unknown = JSON.parse(raw);
+  if (!isObject(entry) || !('state-json' in entry)) return undefined;
+  const field = entry['state-json'];
+  let state: unknown = field;
+  if (typeof field === 'string') {
+    try {
+      const decoded: unknown = JSON.parse(field);
+      if (isObject(decoded) || Array.isArray(decoded)) state = decoded;
+    } catch {
+      // A plain JSON string is also a valid state value.
+    }
+  }
+  const data = isObject(state) ? state : undefined;
+  const workflowTemplate = data?.$;
+  if (workflowTemplate !== undefined && !validCleanupTemplate(workflowTemplate))
     throw new Error(
       'state-json.$ must name a valid Argo DELETE WorkflowTemplate',
     );
   return {
     workflowTemplate,
+    data,
     state,
     payloadHash: createHash('sha256')
       .update(JSON.stringify(stable({ 'state-json': state })))
