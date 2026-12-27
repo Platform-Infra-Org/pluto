@@ -83,13 +83,9 @@ export function parseCleanupState(raw: string) {
     }
   }
   const data = isObject(state) ? state : undefined;
-  const workflowTemplate = data?.$;
-  if (workflowTemplate !== undefined && !validCleanupTemplate(workflowTemplate))
-    throw new Error(
-      'state-json.$ must name a valid Argo DELETE WorkflowTemplate',
-    );
+  // Preserve incomplete state for review without dispatching an invalid name.
   return {
-    workflowTemplate,
+    workflowTemplate: validCleanupTemplate(data?.$) ? data.$ : undefined,
     data,
     state,
     payloadHash: createHash('sha256')

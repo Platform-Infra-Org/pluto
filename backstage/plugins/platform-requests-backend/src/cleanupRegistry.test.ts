@@ -654,13 +654,34 @@ describe('state-json DELETE workflows', () => {
     expect(sync.status().entries[0].status).toBe('blocked');
   });
 
-  it('rejects invalid template names before dispatch', async () => {
-    const { sync, store } = await setup({
+  it('keeps incomplete entries pending while resolving valid workflows in the same scan', async () => {
+    const { sync, store, verbConfigResolver } = await setup({
       bad: JSON.stringify({ 'state-json': { $: '../bad' } }),
+      missing: JSON.stringify({ 'state-json': {} }),
+      blank: JSON.stringify({ 'state-json': { $: ' ' } }),
+      wrongType: JSON.stringify({ 'state-json': { $: null } }),
+      good: JSON.stringify({ 'state-json': { $: 'postgres' } }),
     });
     await sync.sync();
-    expect(sync.status().entries[0].reason).toContain('WorkflowTemplate');
-    expect(await store.list()).toHaveLength(0);
+    const rows = await store.list();
+    expect(rows).toHaveLength(5);
+    expect(sync.status().error).toBeUndefined();
+    expect(
+      sync.status().entries.every(entry => entry.status === 'pending'),
+    ).toBe(true);
+    expect(verbConfigResolver).toHaveBeenCalledTimes(1);
+    expect(verbConfigResolver).toHaveBeenCalledWith('postgres', 'DELETE');
+    const good = rows.find(row => row.resourceName === 'good')!;
+    expect(good.cleanupTargets![0].manualState).toBeUndefined();
+    expect(good.cleanupTargets![0].argoSubmit.workflowTemplate).toBe(
+      'mass-delete',
+    );
+    for (const row of rows.filter(item => item.id !== good.id)) {
+      const target = row.cleanupTargets![0];
+      expect(target.manualState).toBeDefined();
+      expect(target.argoSubmit.workflowTemplate).toBeUndefined();
+      expect(await store.requestCleanup(row.id, 'admin')).toBe(false);
+    }
   });
 });
 

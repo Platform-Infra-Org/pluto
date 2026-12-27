@@ -59,7 +59,7 @@ data:
     {"state-json":{"children":[],"configured":false}}
 ```
 
-An admin opens the request, enters the exact DELETE WorkflowTemplate name in
+An admin expands **Choose a DELETE workflow**, enters the exact WorkflowTemplate name in
 the configured Argo namespace and clicks **Request DELETE**. This saves the
 name for review. Approval is a separate step. A second submission cannot
 replace the selected template. Use a new key to correct an already submitted
@@ -68,8 +68,8 @@ selection.
 The selected workflow receives the captured value as the JSON-serialized
 `request-json` parameter. Objects, arrays, strings, numbers, booleans and null
 are accepted. A string containing an encoded object or array is decoded once.
-The workflow must handle the supplied shape. An explicit invalid `$` remains
-blocked. Missing `state-json` continues to use the other registry formats.
+The workflow must handle the supplied shape. A missing, blank or invalid `$` keeps the request pending for manual selection.
+Pluto never submits an invalid name automatically. Missing `state-json` continues to use the other registry formats.
 
 ## Original workflow envelope
 

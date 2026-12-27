@@ -375,6 +375,10 @@ describe('RequestPage — cleanup approval', () => {
       },
       [admin],
     );
+    const choice = await screen.findByText('Choose a DELETE workflow');
+    expect(choice.closest('details')).not.toHaveAttribute('open');
+    expect(screen.getByText(/missing or invalid/)).toBeVisible();
+    fireEvent.click(choice);
     const field = await screen.findByRole('textbox', {
       name: 'DELETE WorkflowTemplate name',
     });

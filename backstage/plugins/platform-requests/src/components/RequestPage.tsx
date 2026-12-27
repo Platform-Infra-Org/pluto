@@ -464,37 +464,42 @@ export function RequestPage() {
                     </bdi>
                   </strong>
                 )}
-                {canRequestCleanup && (
-                  <Field
-                    label={
-                      isHebrew
-                        ? 'שם תבנית המחיקה ב-Argo'
-                        : 'DELETE WorkflowTemplate name'
-                    }
-                  >
-                    {({ id: fieldId }) => (
-                      <Input
-                        id={fieldId}
-                        dir="ltr"
-                        required
-                        disabled={busy}
-                        value={workflowName}
-                        onChange={event =>
-                          setManualChoice({
-                            id: Number(id),
-                            name: event.target.value,
-                          })
-                        }
-                      />
-                    )}
-                  </Field>
-                )}
-                {!manualTarget.argoSubmit.workflowTemplate && !canRequestCleanup && (
+                {!manualTarget.argoSubmit.workflowTemplate && (
                   <p>
                     {isHebrew
-                      ? 'מנהל מערכת צריך לבחור תבנית מחיקה.'
-                      : 'A platform admin must select the DELETE workflow.'}
+                      ? 'הערך $ חסר או לא תקין. הבקשה תישאר בהמתנה עד שמנהל מערכת יבחר תבנית מחיקה.'
+                      : 'The $ field is missing or invalid. Cleanup stays pending until an admin selects a DELETE workflow.'}
                   </p>
+                )}
+                {canRequestCleanup && (
+                  <details>
+                    <summary>
+                      {isHebrew ? 'בחירת תבנית מחיקה' : 'Choose a DELETE workflow'}
+                    </summary>
+                    <Field
+                      label={
+                        isHebrew
+                          ? 'שם תבנית המחיקה ב-Argo'
+                          : 'DELETE WorkflowTemplate name'
+                      }
+                    >
+                      {({ id: fieldId }) => (
+                        <Input
+                          id={fieldId}
+                          dir="ltr"
+                          required
+                          disabled={busy}
+                          value={workflowName}
+                          onChange={event =>
+                            setManualChoice({
+                              id: Number(id),
+                              name: event.target.value,
+                            })
+                          }
+                        />
+                      )}
+                    </Field>
+                  </details>
                 )}
               </CardBody>
             </Card>
