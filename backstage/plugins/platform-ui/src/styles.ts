@@ -15,6 +15,8 @@ import { egyptianCss } from './egyptian';
 import { STARFIELD } from './starfield';
 import { Z_INDEX_CSS } from './zIndex';
 
+import { SCAFFOLDER_FORM_CSS } from './scaffolder/formStyles';
+
 export const SHADCN_CSS = `
 /* GitHub's product typeface is bundled locally so every Pluto installation
    renders consistently. Heebo supplies the Hebrew glyphs Mona Sans lacks. */
@@ -4658,4 +4660,5 @@ button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); ou
   .sc-picker-inv { width: min(240px, calc(100vw - 16px)); }
   .sc .sc-term-info button, .sc-picker-toggle, .sc-inv-potion { min-width: 48px; min-height: 48px; }
 }
+${SCAFFOLDER_FORM_CSS}
 `;
