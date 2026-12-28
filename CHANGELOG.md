@@ -9,10 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Multi-draft chat, live fixes and lint for the AI plugins
+- Support cleanup of unregistered resources from saved state
 - Let admins choose a DELETE workflow for cleanup state without $
+
+### Changed
+
+- Keep only the two newest AI chat upgrade backups
 
 ### Fixed
 
+- Align cleanup dispatch with regular DELETE request fields
 - Keep incomplete cleanup entries pending for manual workflow selection
 - Show captured cleanup state in request parameters
 
@@ -20,16 +27,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Support cleanup of unregistered resources from saved state
 - Draft complex requests, add the quota switch, and merge the Pluto UI updates (#50)
 
 ### Changed
 
 - Use pod credentials for in-cluster cleanup and log sanitized sync failures (#44)
-
-### Fixed
-
-- Align cleanup dispatch with regular DELETE request fields
 
 ## [1.15.1] - 2026-12-23
 
@@ -47,9 +49,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Integrate Pluto Universal MCP with independent releases
 - Add a Redis config demo template (#37)
+- Improve bilingual Pluto interface and design system
 - Improve Pluto bilingual UI and design foundations (#36)
 - Add the platform AI assistant and make the backend safe for multiple replicas (#38)
+
+### Changed
+
+- Ilay changes
+
+### Fixed
+
+- Align sidebar tests with merged navigation
+- Include request checkpoint component in UI PR
+- Align Pluto controls, page titles, and Hebrew Catalog
 
 ## [1.12.1] - 2026-12-15
 
@@ -196,13 +210,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.9.1] - 2026-11-30
 
-### Fixed
-
-- Resolve PR validation failures
-- Consistent template form labels, stepper numbers and catalog identity pickers (#29)
-
-## [1.9.0] - 2026-11-29
-
 ### Added
 
 - Discover orphaned resources and gate DELETE workflows
@@ -212,6 +219,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Initial commit
 - Adjust sidebar sign-out and admin group membership
+
+### Fixed
+
+- Resolve PR validation failures
+- Consistent template form labels, stepper numbers and catalog identity pickers (#29)
+
+## [1.9.0] - 2026-11-29
+
+### Added
+
+- Add AI chat and streamline platform navigation
 
 ### Removed
 
