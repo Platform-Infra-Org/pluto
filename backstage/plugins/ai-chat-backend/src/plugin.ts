@@ -24,7 +24,8 @@ import { registerToolActions } from './tools/actions';
 import { createOptionCache } from './fields/optionCache';
 import { type ProgressKey, progressText } from './progressText';
 import { continueAfterSubmission, type ModelConfig, withTurn } from './agent';
-import { MAX_DRAFTS, draftTabs, switchDraft } from './draftSet';
+import { MAX_DRAFTS, draftTabs, startNewDraft, switchDraft } from './draftSet';
+import { draftRefAllowed } from './draft-policy';
 import { runSmartAgentTurn } from './smart-agent';
 import { ensureConversationTable, Session, Sessions } from './sessions';
 import { overview, track, simulate } from './operations';
@@ -38,6 +39,7 @@ import {
 } from './action-intelligence';
 import { permissionScopedMcp } from './scope';
 import {
+  ownList,
   readTemplateSchema,
   updateDraft,
   upgradeStoredDraft,
@@ -432,7 +434,8 @@ export const aiChatPlugin = createBackendPlugin({
           );
           if (
             !draft ||
-            (Array.isArray(draft.pages) && !(listed && !draft.repeat))
+            (Array.isArray(draft.pages) &&
+              !(listed && !draft.repeat && !draft.list))
           )
             return draft ?? null;
           return updateDraft({
@@ -717,6 +720,24 @@ export const aiChatPlugin = createBackendPlugin({
               language,
               req.body?.closeDraft === true,
             );
+            // The numbers of the requests submitted from here, so "the same
+            // again" names one. Not there yet: looked up again next turn.
+            if (session.state.submitted?.some(s => !s.requestId))
+              session.state.submitted = await Promise.all(
+                session.state.submitted.map(async s =>
+                  s.requestId
+                    ? s
+                    : {
+                        ...s,
+                        requestId: await track(actionIO(ctx, ''), {
+                          taskId: s.taskId,
+                        }).then(
+                          t => t.items[0]?.id,
+                          () => undefined,
+                        ),
+                      },
+                ),
+              );
             await actions.clear(principal, session.id);
             res.status(200).set({
               'Content-Type': 'application/x-ndjson; charset=utf-8',
@@ -752,7 +773,11 @@ export const aiChatPlugin = createBackendPlugin({
                 onModelProgress: () => progress('model'),
                 onTool: name => {
                   if (name.startsWith('agent_degraded_'))
-                    logger.warn(`AI response degraded: ${name}`);
+                    logger.warn(
+                      `AI response degraded: ${name} conversation=${
+                        session!.id
+                      }`,
+                    );
                   else progress('reading');
                 },
               });
@@ -868,7 +893,12 @@ export const aiChatPlugin = createBackendPlugin({
               let values = asRecord(fromForm ? body.formData : body.values);
               const item = asRecord(body.item);
               if (!fromForm && item === body.item) {
-                const list = current.values[String(item.path)];
+                const stored = current.values[String(item.path)];
+                // The index after the last adds one, to the list items are asked for.
+                const list =
+                  current.list?.path === item.path
+                    ? [...(Array.isArray(stored) ? stored : []), {}]
+                    : stored;
                 const index = Number(item.index);
                 if (
                   !Array.isArray(list) ||
@@ -880,11 +910,19 @@ export const aiChatPlugin = createBackendPlugin({
                   return;
                 }
                 values = {
-                  [String(item.path)]: list.map((it, i) =>
-                    i === index
-                      ? { ...asRecord(it), ...asRecord(item.values) }
-                      : it,
-                  ),
+                  [String(item.path)]: list
+                    .map((it, i) =>
+                      i === index
+                        ? { ...asRecord(it), ...asRecord(item.values) }
+                        : it,
+                    )
+                    .slice(
+                      0,
+                      Math.max(
+                        index + 1,
+                        Array.isArray(stored) ? stored.length : 0,
+                      ),
+                    ),
                 };
               }
               const clearFields = fromForm ? [] : body.clearFields ?? [];
@@ -923,22 +961,27 @@ export const aiChatPlugin = createBackendPlugin({
         // those fields is dropped, never stored.
         router.post('/draft/sync', draftWrite(true));
 
-        // One of up to five drafts becomes the one the draft routes work on.
+        // One of up to five drafts becomes the one the draft routes work on: by
+        // slot, or by template, which starts one unless it is already open.
         // A submitted draft is closed first, the way the next chat turn closes it.
         router.post('/draft/switch', async (req, res) => {
           let session: Session | undefined;
           try {
             const ctx = await context(req);
             const body = asRecord(req.body);
+            const picked = draftRefAllowed(body.templateRef)
+              ? body.templateRef
+              : undefined;
             const slot = Number(body.slot);
             if (
               typeof body.sessionId !== 'string' ||
               body.sessionId.length > 80 ||
-              !Number.isInteger(slot) ||
-              slot < 1 ||
-              slot > MAX_DRAFTS
+              (!picked &&
+                (!Number.isInteger(slot) || slot < 1 || slot > MAX_DRAFTS))
             ) {
-              res.status(400).json({ error: 'sessionId and slot required' });
+              res
+                .status(400)
+                .json({ error: 'sessionId and slot or templateRef required' });
               return;
             }
             try {
@@ -954,17 +997,33 @@ export const aiChatPlugin = createBackendPlugin({
               language,
               body.closeDraft === true,
             );
-            if (draftTabs(state).some(d => d.slot === slot))
-              state = switchDraft(state, slot);
-            else {
+            const target = picked
+              ? [
+                  ...(state.draft
+                    ? [{ slot: state.draftSlot ?? 1, draft: state.draft }]
+                    : []),
+                  ...(state.drafts ?? []),
+                ].find(d => d.draft.templateRef === picked)?.slot
+              : slot;
+            if (target && draftTabs(state).some(d => d.slot === target))
+              state = switchDraft(state, target);
+            else if (picked) {
+              const parked = startNewDraft(state);
+              if (!parked) {
+                res.status(409).json({ error: 'draft_limit' });
+                return;
+              }
+              state = parked;
+            } else {
               res.status(404).json({ error: 'draft_not_found' });
               return;
             }
-            const draft = state.draft
+            const templateRef = state.draft?.templateRef ?? picked;
+            const draft = templateRef
               ? await updateDraft({
                   ...ctx.drafts(language),
                   current: state.draft,
-                  templateRef: state.draft.templateRef,
+                  templateRef,
                 })
               : undefined;
             session.state = { ...state, draft };
@@ -983,6 +1042,92 @@ export const aiChatPlugin = createBackendPlugin({
             res
               .status(errorStatus(e, 400))
               .json({ error: 'Draft switch rejected' });
+          } finally {
+            if (session) await sessions.finish(session);
+          }
+        });
+
+        // The user finished a draft on Pluto's creation page: the chat page saw
+        // the task it became. Believed only when that task is this user's, of
+        // the draft's template, and newer than the draft.
+        router.post('/draft/submitted', async (req, res) => {
+          let session: Session | undefined;
+          try {
+            const ctx = await context(req);
+            const { sessionId, slot, taskId, language } = asRecord(req.body);
+            if (
+              typeof sessionId !== 'string' ||
+              sessionId.length > 80 ||
+              !Number.isInteger(slot) ||
+              typeof taskId !== 'string' ||
+              !/^[a-zA-Z0-9-]{8,100}$/.test(taskId)
+            ) {
+              res
+                .status(400)
+                .json({ error: 'sessionId, slot and taskId required' });
+              return;
+            }
+            try {
+              session = await acquire(ctx.principal, sessionId);
+            } catch (e) {
+              const x = safeSessionError(e);
+              res.status(x.status).json({ error: x.message });
+              return;
+            }
+            const lang = speak(session, language);
+            const known =
+              session.state.submission?.taskId === taskId ||
+              session.state.submitted?.some(s => s.taskId === taskId);
+            if (!known) {
+              let state = continueAfterSubmission(session.state, lang);
+              if (!draftTabs(state).some(d => d.slot === slot)) {
+                res.status(404).json({ error: 'draft_not_found' });
+                return;
+              }
+              state = switchDraft(state, Number(slot));
+              const draft = state.draft!;
+              const task = asRecord(
+                await ctx
+                  .drafts(lang)
+                  .client.json(`/api/scaffolder/v2/tasks/${taskId}`),
+              );
+              const spec = asRecord(task.spec);
+              // A minute's grace: the two times come from different clocks.
+              const since = Date.parse(draft.checkedAt) - 60_000;
+              if (
+                asRecord(spec.templateInfo).entityRef !== draft.templateRef ||
+                asRecord(spec.user).ref !== ctx.principal ||
+                Date.parse(String(task.createdAt)) < since
+              ) {
+                res.status(409).json({ error: 'not_this_draft' });
+                return;
+              }
+              session.state = {
+                ...state,
+                review: undefined,
+                submissionChallenge: undefined,
+                submissionAttempted: true,
+                submission: {
+                  taskId,
+                  templateRef: draft.templateRef,
+                  submittedAt: new Date().toISOString(),
+                },
+              };
+            }
+            res.json({
+              draft: session.state.draft ?? null,
+              drafts: draftTabs(session.state),
+              submission: session.state.submission ?? null,
+            });
+          } catch (e) {
+            logger.warn(
+              `AI draft submission not recorded: ${
+                e instanceof Error ? e.name : 'UnknownError'
+              }`,
+            );
+            res
+              .status(errorStatus(e, 409))
+              .json({ error: 'Submission not recorded' });
           } finally {
             if (session) await sessions.finish(session);
           }
@@ -1041,9 +1186,11 @@ export const aiChatPlugin = createBackendPlugin({
             access.client,
             stored.templateRef,
           );
+          // A list item's field (`machines.os`) is described in the list's place.
+          const list = ownList(schema);
           const spec = describeTemplate(
             stored.templateRef,
-            schema,
+            list && field.startsWith(`${list.path}.`) ? list.schema : schema,
             values,
           ).fields.find(f => f.path === field && f.active);
           const handler = spec && handlerFor(spec, { quotaEnabled });
@@ -1555,7 +1702,7 @@ export const aiChatPlugin = createBackendPlugin({
         });
         httpRouter.use(router);
         logger.info(
-          'ai-chat v1.3.1 user-scoped MCP bearer registered (no chat persistence or audit)',
+          'ai-chat v1.3.1 user-scoped MCP bearer registered (chats are saved per user)',
         );
       },
     });

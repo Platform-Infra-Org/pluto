@@ -9,6 +9,7 @@ import {
   PointerEvent as ReactPointerEvent,
   useCallback,
   useEffect,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -25,6 +26,8 @@ export const DRAWER_MIN = 360;
 export const DRAWER_DEFAULT = 472;
 const DRAWER_MAX = 960;
 const WIDTH_KEY = 'platform-ai-w';
+/** Per tab: opening the creation page is a full page load. */
+const OPEN_KEY = 'platform-ai-open';
 
 export function clampDrawerWidth(px: number, viewport: number) {
   const max = Math.max(DRAWER_MIN, Math.min(DRAWER_MAX, viewport * 0.6));
@@ -43,7 +46,20 @@ export function AiChatShell() {
   const discovery = useApi(discoveryApiRef);
   const fetchApi = useApi(fetchApiRef);
   const [enabled, setEnabled] = useState(false);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(() => {
+    try {
+      return sessionStorage.getItem(OPEN_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(OPEN_KEY, open ? '1' : '');
+    } catch {
+      /* storage disabled: it just opens closed */
+    }
+  }, [open]);
   const [width, setWidth] = useState(() => {
     try {
       const stored = Number(localStorage.getItem(WIDTH_KEY));
@@ -98,10 +114,9 @@ export function AiChatShell() {
       if (!response.ok) throw new Error('Availability not accessible');
       const data = (await response.json()) as ChatAvailability;
       setEnabled(data.enabled === true);
-      if (data.enabled !== true) setOpen(false);
     } catch {
+      // Hidden, not closed: one failed check must not lose the user's place.
       setEnabled(false);
-      setOpen(false);
     }
   }, [discovery, fetchApi]);
   useEffect(() => {
@@ -121,14 +136,30 @@ export function AiChatShell() {
       window.removeEventListener('platform-ai-availability-changed', onFocus);
     };
   }, [refresh]);
+  const drawer = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!open) return undefined;
+    // Escape on the page belongs to the page (a dropdown, a dialog). The body
+    // is the target when nothing has focus, as right after opening the chat.
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
+      const target = event.target as Node;
+      if (
+        event.key === 'Escape' &&
+        !event.defaultPrevented &&
+        (target === document.body || drawer.current?.contains(target))
+      )
+        setOpen(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
+  // On the root, so the page can make room for the open drawer (chat.css).
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty('--ai-drawer-w', `${width}px`);
+    root.classList.toggle('platform-ai-open', open && enabled);
+    return () => root.classList.remove('platform-ai-open');
+  }, [open, enabled, width]);
   if (!enabled) return null;
   return (
     <div className="platform-ai-widget">
@@ -162,12 +193,12 @@ export function AiChatShell() {
         </button>
       )}
       <aside
+        ref={drawer}
         className={`platform-ai-drawer${open ? ' is-open' : ''}${
           dragging ? ' is-resizing' : ''
         }`}
         aria-label={copy('Platform assistant', 'עוזר הפלטפורמה')}
         aria-hidden={!open}
-        style={{ ['--ai-drawer-w' as string]: `${width}px` }}
       >
         <div
           className="platform-ai-resize"

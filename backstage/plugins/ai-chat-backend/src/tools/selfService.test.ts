@@ -1,6 +1,7 @@
 import type { JsonClient } from './backstageClient';
 import {
   listMyRequests,
+  reasonOf,
   getMyRequestStatus,
   listActionableRequests,
   listVisibleResources,
@@ -197,4 +198,15 @@ describe('unusual platform states (mocked)', () => {
     const r: any = await getMyRequestStatus(oddClient, 2);
     expect(r.request.state).toBe('FAILED');
   });
+});
+
+test.each([
+  [
+    'timed out waiting for the condition: failed to put file: Get "http://minio:9000/b": dial tcp 10.0.0.1:9000: connect: connection refused',
+    'CONNECTIVITY',
+  ],
+  ['connection timed out', 'TIMEOUT'],
+  ['context deadline exceeded', 'TIMEOUT'],
+])('names the cause over the wait it led to: %s', (raw, category) => {
+  expect(reasonOf(raw)).toBe(category);
 });

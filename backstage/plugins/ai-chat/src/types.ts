@@ -78,6 +78,16 @@ export type RequestDraft = {
     /** Per item, its fields still empty or not one of the allowed values. */
     open?: string[][];
   };
+  /**
+   * A list whose items have fields of their own ("Machines"): what one item asks
+   * for, by dotted path (`machines.cpu`), and per item what is still open.
+   */
+  list?: {
+    path: string;
+    item?: string;
+    fields: (DraftFieldView & { required: boolean })[];
+    open: string[][];
+  };
 };
 export type DraftReview = { fingerprint: string; confirmedAt: string };
 export type SubmissionReceipt = {

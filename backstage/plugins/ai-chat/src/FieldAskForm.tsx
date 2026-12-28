@@ -34,7 +34,7 @@ export const asSaved = (kind: FieldKind, v: unknown) =>
 export const formOnly = (kind: FieldKind) =>
   ['secret', 'file', 'object'].includes(kind);
 
-/** One field's real control. Reused by the draft checklist. */
+/** One field's real control. */
 export function FieldControl({
   field,
   sessionId,
@@ -334,9 +334,14 @@ export function FieldAskForm({
   const list = into && current?.values[into.path];
   const items = Array.isArray(list) ? (list as Record<string, unknown>[]) : [];
   const item = into ? items[into.index] ?? {} : undefined;
+  /** `machines.cpu` is `cpu` inside its item. */
+  const keyOf = (path: string) =>
+    into && path.startsWith(`${into.path}.`)
+      ? path.slice(into.path.length + 1)
+      : path;
   /** This form's own value: the item's, or the main field's. */
   const ownValue = (path: string) =>
-    item ? item[path] : current?.values[path];
+    item ? item[keyOf(path)] : current?.values[path];
   // An item's fields share paths with the main ones: their views are not its.
   const viewOf = (path: string) =>
     item ? undefined : current?.fields.find(f => f.path === path);
@@ -385,7 +390,7 @@ export function FieldAskForm({
       // An untouched required switch reads "off", so that is what is saved.
       if (!(f.path in local)) {
         if (f.kind === 'boolean' && f.required && stateOf(f) === 'missing')
-          values[f.path] = false;
+          values[keyOf(f.path)] = false;
         continue;
       }
       const v = local[f.path];
@@ -399,7 +404,7 @@ export function FieldAskForm({
           clearFields.push(f.path);
         continue;
       }
-      values[f.path] = asSaved(f.kind, v);
+      values[keyOf(f.path)] = asSaved(f.kind, v);
     }
     if (!Object.keys(values).length && !clearFields.length) return;
     setBusy(true);

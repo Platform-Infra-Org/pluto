@@ -6,6 +6,7 @@ import {
 } from '@backstage/core-plugin-api';
 import { MockConfigApi, TestApiProvider } from '@backstage/test-utils';
 import { AiChatPage } from './AiChatPage';
+import { openCreateForm } from './createForm';
 import type { RequestDraft } from './types';
 
 /** The first reply whose path ending matches, else {}. */
@@ -16,34 +17,8 @@ jest.mock('@internal/plugin-platform-ui', () => ({
   ...jest.requireActual('@internal/plugin-platform-ui'),
   usePlutoLanguage: () => ({ isHebrew: false, t: (s: string) => s }),
 }));
-// The real form is DraftFullForm's own test; here only who it locks out.
-jest.mock('./DraftFullForm', () => ({
-  DraftFullForm: ({
-    mode,
-    onBusy,
-    onSubmitted,
-  }: {
-    mode: string;
-    onBusy: (busy: boolean) => void;
-    onSubmitted: (r: object) => void;
-  }) => {
-    // Submitting: the form says it is busy from the start.
-    require('react').useEffect(() => onBusy(mode === 'submit'), [mode, onBusy]);
-    return (
-      <>
-        <p data-testid="full-form">{mode}</p>
-        <button
-          type="button"
-          onClick={() =>
-            onSubmitted({ taskId: 'task-9', templateRef: 'template:default/x' })
-          }
-        >
-          fake form submit
-        </button>
-      </>
-    );
-  },
-}));
+// It leaves the page: only that it is asked to.
+jest.mock('./createForm', () => ({ openCreateForm: jest.fn() }));
 // Any way back to the form from the chat, whether or not it honours disabled.
 jest.mock('./GuidedNextStep', () => ({
   GuidedNextStep: ({ onOpenForm }: { onOpenForm: (path: string) => void }) => (
@@ -80,7 +55,6 @@ function setup() {
   const fetch = jest.fn(async (input: string) => {
     const path = new URL(input).pathname;
     const body = byPath(path, [
-      ['/capabilities', { submissionEnabled: true }],
       [
         '/conversations/c-1',
         { transcript: [], draft: secretDraft, submission: null },
@@ -103,84 +77,47 @@ function setup() {
       <AiChatPage />
     </TestApiProvider>,
   );
+  return fetch;
 }
 
-afterEach(() => localStorage.clear());
+afterEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+  window.history.replaceState(null, '', '/');
+});
 
-describe('AiChatPage with the real form', () => {
-  it('goes back to the chat after a submit', async () => {
-    setup();
-    fireEvent.click(await screen.findByRole('tab', { name: /Draft/ }));
-    fireEvent.click(
-      await screen.findByRole('button', {
-        name: 'Review and submit in the form',
-      }),
-    );
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'fake form submit' }),
-    );
-    expect(
-      (await screen.findByRole('tab', { name: /Chat/ })).getAttribute(
-        'aria-selected',
-      ),
-    ).toBe('true');
-    expect(
-      await screen.findByRole('region', { name: 'Submitted request' }),
-    ).toBeTruthy();
+it('has no Draft tab: the request is finished on the creation page', async () => {
+  setup();
+  fireEvent.click(await screen.findByRole('button', { name: 'open the form' }));
+  expect(openCreateForm).toHaveBeenCalledWith(secretDraft);
+  expect(JSON.parse(sessionStorage.getItem('platform-ai-handoff')!)).toEqual({
+    sessionId: 'c-1',
+    slot: 1,
   });
+  expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual([
+    'Chat',
+    'History',
+  ]);
+});
 
-  it('locks the composer while the form submits the draft', async () => {
-    setup();
-    fireEvent.click(await screen.findByRole('tab', { name: /Draft/ }));
-    fireEvent.click(
-      await screen.findByRole('button', {
-        name: 'Review and submit in the form',
-      }),
-    );
-    expect((await screen.findByTestId('full-form')).textContent).toBe('submit');
-    fireEvent.click(screen.getByRole('tab', { name: /Chat/ }));
-    const composer = screen.getByRole('textbox', { name: 'Write a message' });
-    expect((composer as HTMLTextAreaElement).disabled).toBe(true);
-  });
-
-  it('never swaps the form out while it submits', async () => {
-    setup();
-    fireEvent.click(await screen.findByRole('tab', { name: /Draft/ }));
-    fireEvent.click(
-      await screen.findByRole('button', {
-        name: 'Review and submit in the form',
-      }),
-    );
-    await screen.findByTestId('full-form');
-    fireEvent.click(screen.getByRole('tab', { name: /Chat/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'open the form' }));
-    fireEvent.click(screen.getByRole('tab', { name: /Draft/ }));
-    expect(screen.getByTestId('full-form').textContent).toBe('submit');
-  });
-
-  it('keeps an unrecorded form submission across a reload, and the chat open', async () => {
-    localStorage.setItem(
-      'platform-ai-unrecorded:c-1',
-      JSON.stringify({
-        taskId: 'task-0001-abcd',
-        templateRef: secretDraft.templateRef,
-        submittedAt: '2026-12-23T00:00:00.000Z',
-        unrecorded: true,
-      }),
-    );
-    setup();
-    fireEvent.click(await screen.findByRole('tab', { name: /Draft/ }));
-    await screen.findByText(/the assistant could not record it/);
-    const composer = screen.queryByRole('textbox', { name: 'Write a message' });
-    fireEvent.click(screen.getByRole('tab', { name: /Chat/ }));
-    expect(
-      (
-        screen.getByRole('textbox', {
-          name: 'Write a message',
-        }) as HTMLTextAreaElement
-      ).disabled,
-    ).toBe(false);
-    expect(composer).toBeNull();
+it('reports the task the creation page ended in, once', async () => {
+  sessionStorage.setItem(
+    'platform-ai-handoff',
+    JSON.stringify({ sessionId: 'c-1', slot: 1 }),
+  );
+  window.history.replaceState(null, '', '/create/tasks/task-0077');
+  const fetch = setup();
+  await waitFor(() =>
+    expect(sessionStorage.getItem('platform-ai-handoff')).toBeNull(),
+  );
+  const calls = fetch.mock.calls.filter(([url]) =>
+    String(url).endsWith('/draft/submitted'),
+  ) as unknown as [string, RequestInit][];
+  expect(calls).toHaveLength(1);
+  expect(JSON.parse(String(calls[0][1].body))).toMatchObject({
+    sessionId: 'c-1',
+    slot: 1,
+    taskId: 'task-0077',
   });
 });
 
@@ -338,6 +275,61 @@ describe('AiChatPage after a submission', () => {
   });
 });
 
+it('starts a draft from a template picked in the list', async () => {
+  localStorage.setItem('platform-ai-conversation', 'c-1');
+  const ref = secretDraft.templateRef;
+  const fetch = jest.fn(async (input: string, _init?: RequestInit) => {
+    const path = new URL(input).pathname;
+    const body = byPath(path, [
+      ['/draft/switch', { draft: secretDraft, drafts: [] }],
+      [
+        '/conversations/c-1',
+        {
+          transcript: [
+            {
+              role: 'assistant',
+              content: 'Here they are',
+              view: {
+                kind: 'template-list',
+                items: [{ ref, title: 'Linux machine', description: '' }],
+                source: 'Catalog',
+              },
+            },
+          ],
+          draft: null,
+          submission: null,
+        },
+      ],
+      ['/conversations', { conversations: [] }],
+    ]);
+    return new Response(JSON.stringify(body));
+  });
+  render(
+    <TestApiProvider
+      apis={[
+        [fetchApiRef, { fetch: fetch as any }],
+        [configApiRef, new MockConfigApi({})],
+        [
+          discoveryApiRef,
+          { getBaseUrl: async () => 'http://localhost/api/ai-chat' },
+        ],
+      ]}
+    >
+      <AiChatPage />
+    </TestApiProvider>,
+  );
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Choose Linux machine' }),
+  );
+  // The guide for the new draft (mocked above) takes over in the chat.
+  await screen.findByRole('button', { name: 'open the form' });
+  const call = fetch.mock.calls.find(([u]) => u.endsWith('/draft/switch'))!;
+  expect(JSON.parse(String(call[1]!.body))).toMatchObject({
+    sessionId: 'c-1',
+    templateRef: ref,
+  });
+});
+
 it('shows a tab per draft and opens the one picked', async () => {
   localStorage.setItem('platform-ai-conversation', 'c-1');
   const tabs = (active: number) =>
@@ -350,7 +342,6 @@ it('shows a tab per draft and opens the one picked', async () => {
   const fetch = jest.fn(async (input: string, _init?: RequestInit) => {
     const path = new URL(input).pathname;
     const body = byPath(path, [
-      ['/capabilities', { submissionEnabled: true }],
       [
         '/conversations/c-1',
         {
@@ -382,10 +373,9 @@ it('shows a tab per draft and opens the one picked', async () => {
       <AiChatPage />
     </TestApiProvider>,
   );
-  fireEvent.click(await screen.findByRole('tab', { name: /^Draft$/ }));
   const second = await screen.findByRole(
     'tab',
-    { name: 'Draft 2' },
+    { name: /^2\. / },
     { timeout: 4000 },
   );
   expect(second.getAttribute('aria-selected')).toBe('false');
@@ -394,7 +384,7 @@ it('shows a tab per draft and opens the one picked', async () => {
     () =>
       expect(
         screen
-          .getByRole('tab', { name: /^Draft 2/ })
+          .getByRole('tab', { name: /^2\. / })
           .getAttribute('aria-selected'),
       ).toBe('true'),
     { timeout: 4000 },
@@ -450,5 +440,58 @@ describe('AiChatPage reading a reply', () => {
     fireEvent.change(composer, { target: { value: 'hello' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
     expect(await screen.findByText('No newline here')).toBeTruthy();
+  });
+});
+
+describe('AiChatPage showing a reply the model did not finish', () => {
+  const view = {
+    kind: 'request-list',
+    items: [],
+    evidence: [],
+  };
+  const notice = 'The model did not finish its reply.';
+  const page = (fetch: jest.Mock) =>
+    render(
+      <TestApiProvider
+        apis={[
+          [fetchApiRef, { fetch: fetch as any }],
+          [configApiRef, new MockConfigApi({})],
+          [
+            discoveryApiRef,
+            { getBaseUrl: async () => 'http://localhost/api/ai-chat' },
+          ],
+        ]}
+      >
+        <AiChatPage />
+      </TestApiProvider>,
+    );
+  const saved = (degraded?: boolean) =>
+    jest.fn(async (input: string) => {
+      const path = new URL(input).pathname;
+      return new Response(
+        JSON.stringify(
+          path.endsWith('/conversations/c-1')
+            ? {
+                transcript: [
+                  { role: 'assistant', content: notice, view, degraded },
+                ],
+              }
+            : { conversations: [] },
+        ),
+      );
+    });
+  beforeEach(() => localStorage.setItem('platform-ai-conversation', 'c-1'));
+  afterEach(() => localStorage.removeItem('platform-ai-conversation'));
+
+  it('shows the notice without a click, also after a reload', async () => {
+    page(saved(true));
+    const text = await screen.findByText(notice);
+    expect(text.closest('details')).toBeNull();
+  });
+
+  it('still folds the prose of a finished reply', async () => {
+    page(saved());
+    const text = await screen.findByText(notice);
+    expect(text.closest('details')).not.toBeNull();
   });
 });

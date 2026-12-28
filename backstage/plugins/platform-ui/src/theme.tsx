@@ -396,7 +396,8 @@ function makeTheme(mode: 'light' | 'dark', t: Tone) {
           // breakpoint, which otherwise wins and misaligns the content
           // against our 240px nav.
           paddingInlineStart: 'var(--sc-nav-w) !important',
-          paddingInlineEnd: '0 !important',
+          // An open side panel (the assistant) takes its width from the page.
+          paddingInlineEnd: 'var(--sc-side-panel-w, 0px) !important',
           transition: 'none',
           '@media (max-width: 600px)': {
             paddingInlineStart: '0 !important',

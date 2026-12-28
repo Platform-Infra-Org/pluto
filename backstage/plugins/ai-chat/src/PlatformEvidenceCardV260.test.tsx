@@ -66,3 +66,42 @@ it('says nothing was changed when quotas were turned off before confirming', asy
     await screen.findByText('Quotas are turned off. Nothing was changed.'),
   ).toBeInTheDocument();
 });
+
+it.each([
+  ['group:default/checkout', 'checkout'],
+  ['group:partners/checkout', 'partners/checkout'],
+])('names the team of a request, not its catalog ref: %s', (ref, name) => {
+  const item = {
+    id: 46,
+    state: 'PENDING_APPROVAL',
+    resource: 'git-resource/linux-demo',
+    ownerGroup: ref,
+  };
+  render(
+    <TestApiProvider apis={[[configApiRef, new ConfigReader({})]]}>
+      <PlatformEvidenceCard
+        view={{ kind: 'request-list', items: [item], source: 'Pluto' } as never}
+      />
+    </TestApiProvider>,
+  );
+  expect(screen.getByText(name)).toBeInTheDocument();
+});
+
+it('names the owner of a template, not its catalog ref', () => {
+  const item = {
+    ref: 'template:default/linux',
+    title: 'Linux',
+    description: '',
+    owner: 'group:default/checkout',
+  };
+  render(
+    <TestApiProvider apis={[[configApiRef, new ConfigReader({})]]}>
+      <PlatformEvidenceCard
+        view={
+          { kind: 'template-list', items: [item], source: 'Catalog' } as never
+        }
+      />
+    </TestApiProvider>,
+  );
+  expect(screen.getByText('checkout')).toBeInTheDocument();
+});

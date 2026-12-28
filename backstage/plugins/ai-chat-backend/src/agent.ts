@@ -51,6 +51,8 @@ export type TranscriptEntry = {
   at: string;
   tools?: string[];
   view?: unknown;
+  /** The model did not finish this reply. */
+  degraded?: boolean;
   /** The reply's mini form, without its option lists. */
   ask?: unknown;
   /** A submitted request whose live status the chat shows at this point. */
@@ -72,6 +74,8 @@ export type ConversationState = {
   submission?: SubmissionReceipt;
   submissionAttempted?: boolean;
   submissionChallenge?: SubmissionChallenge;
+  /** The last requests submitted from this chat, oldest first. */
+  submitted?: { title: string; taskId: string; requestId?: number }[];
 };
 // platform-ai-v230-natural-draft
 const prompt = `Conversation style: Write fluent, concise Hebrew like a helpful colleague. Use consistent neutral phrasing, proofread spelling and grammar, and preserve English technical identifiers. Do not translate option labels literally or invent names. Address the current request and its relevant parts; don't revive unrelated topics from history. For forms, ask only for missing required fields and show relevant verified options; mention optional fields only when useful. Avoid repeating the form, narrating internals, or listing irrelevant limitations. Never claim a draft was saved or an operation completed without a verified result. Mention human submission at final review or when relevant, not in every reply. No credentials or sensitive values in chat. Never use canned answers.
@@ -231,6 +235,19 @@ const slimAsk = ({ templateRef, fields }: FieldAsk) => ({
 });
 
 /**
+ * A closed draft's slot is used again: "copied from request #44" belonged to
+ * the draft that was in it, not to the next one.
+ */
+export function forgetCopy(memory: unknown, slot: number) {
+  const mem = obj(memory) as {
+    copies?: number[];
+    copyFrom?: Record<string, string>;
+  };
+  if (mem.copies) mem.copies = mem.copies.filter(s => s !== slot);
+  if (mem.copyFrom) delete mem.copyFrom[slot];
+}
+
+/**
  * The conversation goes on after a submission: the submitted draft is closed
  * (dropped, so it can never be edited or sent again), the model is told, and
  * the transcript gets the request's live status at this point. `closeDraft`
@@ -262,6 +279,10 @@ export function continueAfterSubmission(
     submissionChallenge: _challenge,
     ...rest
   } = state;
+  const memory = structuredClone(
+    (rest as { platformAgentV2?: unknown }).platformAgentV2,
+  );
+  forgetCopy(memory, state.draftSlot ?? 1);
   // The next waiting draft, if any, opens in its place.
   const after = promoteNext<ConversationState>(rest);
   const left = after.draft
@@ -275,6 +296,15 @@ export function continueAfterSubmission(
     : '';
   return {
     ...after,
+    ...(memory ? { platformAgentV2: memory } : {}),
+    ...(receipt
+      ? {
+          submitted: [
+            ...(state.submitted ?? []),
+            { title, taskId: receipt.taskId },
+          ].slice(-5),
+        }
+      : {}),
     messages: [...state.messages, { role: 'assistant', content: note + left }],
     transcript: [
       ...(state.transcript ?? []),
@@ -301,6 +331,7 @@ export function withTurn(
     reply: string;
     toolsUsed?: string[];
     view?: unknown;
+    degraded?: boolean;
     ask?: FieldAsk;
   },
   now = new Date(),
@@ -317,6 +348,7 @@ export function withTurn(
         at,
         ...(out.toolsUsed?.length ? { tools: out.toolsUsed } : {}),
         ...(out.view ? { view: out.view } : {}),
+        ...(out.degraded ? { degraded: true } : {}),
         ...(out.ask ? { ask: slimAsk(out.ask) } : {}),
       },
     ],

@@ -408,6 +408,132 @@ describe('draft endpoints', () => {
     ).toBe('item_not_found');
   });
 
+  it('fills a list of machines item by item, adding one at the end', async () => {
+    const schema = plainSchema();
+    (schema.steps[1].schema as any).properties.machines = {
+      type: 'array',
+      title: 'Machines',
+      minItems: 1,
+      items: {
+        type: 'object',
+        title: 'Machine',
+        required: ['size', 'image'],
+        properties: {
+          size: { type: 'integer', minimum: 1 },
+          image: { type: 'string', enum: ['a', 'b'] },
+        },
+      },
+    };
+    (schema.steps[1].schema as any).required = ['machines'];
+    const { post, stored } = await setup({ schema }, {});
+    const save = (index: number, values: object) =>
+      post('/draft/edit', {
+        values: {},
+        item: { path: 'machines', index, values },
+      });
+    await post('/draft/edit', { values: { cpu: 2 } });
+    expect((await stored()).draft?.list).toMatchObject({
+      path: 'machines',
+      item: 'Machine',
+      fields: [
+        { path: 'machines.size', required: true },
+        { path: 'machines.image', required: true },
+      ],
+      open: [],
+    });
+
+    expect((await save(0, { size: 4 })).status).toBe(200);
+    expect((await stored()).draft?.list?.open).toEqual([['machines.image']]);
+    expect((await stored()).draft?.readyForReview).toBe(false);
+    await save(0, { image: 'a' });
+    await save(1, { size: 8, image: 'b' });
+    const { draft } = await stored();
+    expect(draft?.values.machines).toEqual([
+      { size: 4, image: 'a' },
+      { size: 8, image: 'b' },
+    ]);
+    expect(draft?.list?.open).toEqual([[], []]);
+    expect((await save(5, { size: 1 })).body.error).toBe('item_not_found');
+  });
+
+  it('closes a draft submitted on the creation page, only for its own task', async () => {
+    const { post, stored, fake } = await setup(
+      { schema: plainSchema() },
+      { cpu: 4 },
+    );
+    await post('/draft/edit', { values: { cpu: 6 } });
+    const linux = fake.respond;
+    const task = {
+      createdAt: new Date().toISOString(),
+      spec: { templateInfo: { entityRef: LINUX }, user: { ref: USER } },
+    };
+    let shown: object = task;
+    fake.respond = url =>
+      url.pathname.endsWith('/v2/tasks/task-0077') ? shown : linux(url);
+    const submitted = () =>
+      post('/draft/submitted', { slot: 1, taskId: 'task-0077' });
+
+    for (const wrong of [
+      { ...task, createdAt: '2020-01-01T00:00:00Z' },
+      { ...task, spec: { ...task.spec, user: { ref: 'user:default/eve' } } },
+      {
+        ...task,
+        spec: {
+          ...task.spec,
+          templateInfo: { entityRef: 'template:default/other' },
+        },
+      },
+    ]) {
+      shown = wrong;
+      expect((await submitted()).status).toBe(409);
+      expect((await stored()).submission).toBeUndefined();
+    }
+
+    shown = task;
+    expect((await submitted()).body.submission.taskId).toBe('task-0077');
+    // Reported twice (a reload of the task page): nothing new.
+    expect((await submitted()).status).toBe(200);
+    // The next request starts clean, not on the finished draft.
+    const next = await post('/draft/switch', { templateRef: LINUX });
+    expect(next.body.drafts).toHaveLength(1);
+    expect(next.body.draft.values.cpu).not.toBe(6);
+    expect((await stored()).submitted).toEqual([
+      expect.objectContaining({ taskId: 'task-0077' }),
+    ]);
+  });
+
+  it('starts a draft of a picked template beside the open one', async () => {
+    const { post, fake } = await setup({ schema: plainSchema() }, { cpu: 4 });
+    const linux = fake.respond;
+    fake.respond = url =>
+      linux(new URL(url.href.replaceAll('other-machine', 'linux-machine')));
+    const pick = (name: string) =>
+      post('/draft/switch', { templateRef: `template:default/${name}` });
+
+    const started = await pick('other-machine');
+    expect(started.status).toBe(200);
+    expect(started.body.draft.templateRef).toBe(
+      'template:default/other-machine',
+    );
+    expect(started.body.drafts).toHaveLength(2);
+
+    // Picked again: the open draft, with its values, not a second copy.
+    const back = await pick('linux-machine');
+    expect(back.body.draft.values.cpu).toBe(4);
+    expect(back.body.drafts).toHaveLength(2);
+  });
+
+  it('keeps the open draft when the picked template is not available', async () => {
+    const { post, stored } = await setup({ schema: plainSchema() }, { cpu: 4 });
+    for (const templateRef of ['template:default/nope', 'not-a-ref'])
+      expect(
+        (await post('/draft/switch', { templateRef })).status,
+      ).toBeGreaterThanOrEqual(400);
+    const state = await stored();
+    expect(state.draft!.templateRef).toBe(LINUX);
+    expect(state.drafts ?? []).toEqual([]);
+  });
+
   it('refuses a form saved for another draft tab', async () => {
     const { post } = await setup({ schema: plainSchema() });
     const res = await post('/draft/edit', { values: { cpu: 4 }, draftSlot: 2 });

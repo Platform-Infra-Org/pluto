@@ -1,9 +1,10 @@
+import { useState } from 'react';
 import { useAiLanguage } from './language';
 import { FieldAskForm, formOnly } from './FieldAskForm';
 import type { RequestDraft } from './types';
 
 /**
- * The next missing field, inside the conversation: a one-field mini form, so
+ * The next field to complete, inside the conversation: a one-field mini form, so
  * edits go through /draft/edit like every other one.
  */
 export function GuidedNextStep({
@@ -11,26 +12,38 @@ export function GuidedNextStep({
   sessionId,
   disabled,
   onChange,
-  onOpenDraft,
   onOpenForm,
 }: {
   draft: RequestDraft;
   sessionId: string;
   disabled: boolean;
   onChange: (next: RequestDraft) => void;
-  onOpenDraft: () => void;
   onOpenForm: (path?: string) => void;
 }) {
   const { copy } = useAiLanguage();
   const pages = draft.pages ?? [];
   const filled = pages.reduce((n, p) => n + p.filled, 0);
   const total = pages.reduce((n, p) => n + p.total, 0);
+  const { repeat, list } = draft;
+  const [adding, setAdding] = useState<number>();
+  // A refused value is asked again like an empty one, and so is an optional
+  // field that another one waits for. The list is asked item by item below.
   const next = draft.fields
-    .filter(f => f.state === 'missing' && !formOnly(f.kind))
+    .filter(
+      f =>
+        !formOnly(f.kind) &&
+        f.path !== repeat?.path &&
+        f.path !== list?.path &&
+        (f.state === 'missing' ||
+          (f.state === 'invalid' && f.kind !== 'unknown') ||
+          (f.state === 'optional' &&
+            draft.fields.some(
+              w => w.state === 'waiting' && w.waitingFor?.includes(f.path),
+            ))),
+    )
     .sort((a, b) => a.page - b.page)[0];
   // Then each item of a list for more of the same (an extra machine) still
   // missing its own values, asked like the main fields are.
-  const repeat = draft.repeat;
   const items = repeat ? draft.values[repeat.path] : undefined;
   const index =
     !next && repeat && Array.isArray(items)
@@ -66,8 +79,33 @@ export function GuidedNextStep({
             : [];
         })
       : [];
-  const listTitle =
-    repeat && draft.fields.find(f => f.path === repeat.path)?.title;
+  // A list whose items have their own fields: the first, any unfinished one, or
+  // one more when asked for.
+  const listItems = list ? draft.values[list.path] : undefined;
+  const count = Array.isArray(listItems) ? listItems.length : 0;
+  const openItem = list ? list.open.findIndex(o => o.length) : -1;
+  const needsFirst =
+    !count &&
+    draft.fields.some(f => f.path === list?.path && f.state !== 'optional');
+  let listIndex = -1;
+  if (!next && list) {
+    if (openItem >= 0) listIndex = openItem;
+    else if (needsFirst || adding === count) listIndex = count;
+  }
+  // Last, what the chat has no control for: the full form, at that field.
+  const inForm = draft.fields.find(
+    f => f.state !== 'filled' && f.state !== 'optional',
+  );
+  const ask = next ?? (inForm && { ...inForm, state: 'needs-form' as const });
+  const titleOf = (path?: string) =>
+    draft.fields.find(f => f.path === path)?.title;
+  const listTitle = titleOf(repeat?.path);
+  const itemName = list?.item ?? copy('Item', 'פריט');
+  const addAnother = list && (
+    <button type="button" disabled={disabled} onClick={() => setAdding(count)}>
+      {copy(`Add another: ${itemName}`, `הוספה: ${itemName}`)}
+    </button>
+  );
   const nextStep = () => {
     if (itemFields.length)
       return (
@@ -86,20 +124,54 @@ export function GuidedNextStep({
             onOpenForm={onOpenForm}
           />
           <div className="platform-ai-guide-actions">
-            <button type="button" onClick={onOpenDraft}>
-              {copy('Show full draft', 'הצג טיוטה מלאה')}
+            <button type="button" onClick={() => onOpenForm()}>
+              {copy('Continue in the full form', 'המשך בטופס המלא')}
             </button>
           </div>
         </>
       );
-    if (next)
+    if (list && listIndex >= 0)
+      return (
+        <>
+          <span className="platform-ai-guide-eyebrow">
+            {titleOf(list.path)} · {itemName} {listIndex + 1}
+          </span>
+          <FieldAskForm
+            key={`${list.path}.${listIndex}`}
+            ask={{
+              templateRef: draft.templateRef,
+              fields: list.fields.map(f => ({
+                ...f,
+                dependsOn: f.dependsOn ?? [],
+              })),
+            }}
+            into={{ path: list.path, index: listIndex }}
+            sessionId={sessionId}
+            draft={draft}
+            disabled={disabled}
+            onDraft={onChange}
+            onOpenForm={onOpenForm}
+          />
+          <div className="platform-ai-guide-actions">
+            {listIndex === count && count > 0 && (
+              <button type="button" onClick={() => setAdding(undefined)}>
+                {copy('Cancel', 'ביטול')}
+              </button>
+            )}
+            <button type="button" onClick={() => onOpenForm()}>
+              {copy('Continue in the full form', 'המשך בטופס המלא')}
+            </button>
+          </div>
+        </>
+      );
+    if (ask)
       return (
         <>
           <FieldAskForm
-            key={next.path}
+            key={ask.path}
             ask={{
               templateRef: draft.templateRef,
-              fields: [{ ...next, required: true, dependsOn: [] }],
+              fields: [{ ...ask, required: true, dependsOn: [] }],
             }}
             sessionId={sessionId}
             draft={draft}
@@ -108,8 +180,8 @@ export function GuidedNextStep({
             onOpenForm={onOpenForm}
           />
           <div className="platform-ai-guide-actions">
-            <button type="button" onClick={onOpenDraft}>
-              {copy('Show full draft', 'הצג טיוטה מלאה')}
+            <button type="button" onClick={() => onOpenForm()}>
+              {copy('Continue in the full form', 'המשך בטופס המלא')}
             </button>
           </div>
         </>
@@ -117,24 +189,23 @@ export function GuidedNextStep({
     return (
       <div className="platform-ai-guide-complete">
         <strong>
-          {draft.readyForReview
-            ? copy('All required fields are complete', 'כל שדות החובה מולאו')
-            : copy('Some fields need a look', 'יש שדות שדורשים בדיקה')}
+          {copy('All required fields are complete', 'כל שדות החובה מולאו')}
         </strong>
         <p>
-          {draft.readyForReview
-            ? copy(
-                'Review the draft. No request has been submitted.',
-                'עבור לסקירת הטיוטה. לא נשלחה בקשה ולא הופעל שום שירות.',
-              )
-            : copy(
-                'The draft shows what is left.',
-                'בטיוטה מוצג מה נשאר להשלים.',
-              )}
+          {copy(
+            'Review and submit it in the form. Nothing has been submitted yet.',
+            'יש לבדוק ולהגיש בטופס. עדיין לא נשלחה בקשה.',
+          )}
         </p>
-        <button type="button" onClick={onOpenDraft}>
-          {copy('Open draft', 'עבור לטיוטה')}
+        {list && (
+          <p>
+            {titleOf(list.path)}: {count}
+          </p>
+        )}
+        <button type="button" onClick={() => onOpenForm()}>
+          {copy('Review and submit', 'לבדיקה ולהגשה')}
         </button>
+        {addAnother}
       </div>
     );
   };

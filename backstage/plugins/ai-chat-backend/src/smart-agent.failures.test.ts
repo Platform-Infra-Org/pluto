@@ -78,6 +78,44 @@ describe('the model provider fails', () => {
     expect(out.reply).toMatch(NOTHING_DONE);
   });
 
+  it('asks once more for a shorter reply when the request is too large', async () => {
+    const { out, sent } = await turn([
+      new Response('{}', { status: 413 }),
+      reply({ content: 'You have no requests.' }),
+    ]);
+    expect(sent[1].max_tokens).toBeLessThan(sent[0].max_tokens);
+    expect(out.degraded).toBe(false);
+    expect(out.reply).toContain('You have no requests.');
+  });
+
+  it('gives up after that second request is too large as well', async () => {
+    const { calls } = await turn([new Response('{}', { status: 413 })]);
+    expect(calls).toBe(2);
+  });
+
+  it('says the request is too large on 413, and does not ask to just retry', async () => {
+    const { out } = await turn([new Response('{}', { status: 413 })]);
+    expect(out.degraded).toBe(true);
+    expect(out.reply).toMatch(/too large/i);
+    expect(out.reply).toMatch(NOTHING_DONE);
+    expect(out.reply).not.toMatch(/try again/i);
+  });
+
+  it.each([
+    ['40', 'about 40 seconds'],
+    ['600', 'about 10 minutes'],
+  ])('says how long to wait on 429 with retry-after %s', async (after, wait) => {
+    const { out } = await turn([
+      new Response('{}', { status: 429, headers: { 'retry-after': after } }),
+    ]);
+    expect(out.reply).toContain(wait);
+  });
+
+  it('gives no wait time when the provider sent none', async () => {
+    const { out } = await turn([new Response('{}', { status: 429 })]);
+    expect(out.reply).toMatch(/once the limit resets/);
+  });
+
   it('retries one 503 and then answers normally', async () => {
     const { out, calls } = await turn([
       new Response('{}', { status: 503 }),

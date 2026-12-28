@@ -41,7 +41,7 @@ The tour includes the assistant only while it is on.
   own and their teams' requests and resources, the templates they can use, and
   the platform's status.
 - **Request drafts.** The assistant fills in a template's form from the
-  conversation; the user reviews the draft and submits it themselves. It then
+  conversation; the user reviews and submits it on the creation page. It then
   goes through the normal approval. See [Request drafts](#4-request-drafts).
 - **Only platform topics.** Anything else gets one fixed line. See
   [Topic limit](#5-topic-limit).
@@ -73,17 +73,20 @@ template.
 - **Mini form.** When it needs values, its reply holds real controls for a few
   fields at a time, with live choices. A dependent field unlocks once its parent
   is chosen. **Add to draft** saves them.
-- **Checklist.** The draft lists every field, grouped by page, with its state
-  (filled, missing, invalid, optional, fill in the form, waiting) and the reason.
-  A draft is saved however incomplete it is.
-- **Full form.** **Open the full form** shows the template's real Scaffolder form
-  inside the draft, prefilled, starting on its first page. **Save to draft**
-  brings the changes back and they are checked again. A deployment's own custom
-  fields work here only if they are registered in its Pluto build.
-- **Secrets and files** are only ever typed in that embedded form, never in the
-  chat. A draft that has any is submitted from the browser with the Scaffolder's
-  own submit, so the value never passes through the assistant or the model. The
-  server checks every other field first.
+- **Picking a template.** A list of templates has a **Choose** button on each
+  row. It starts that request in the chat without calling the model; one already
+  open is shown again, with its values. A chat holds up to five.
+- **Lists.** A list whose items have their own fields (machines) is filled one
+  item at a time, with a button to add another. Items with conditional, nested or
+  secret required fields are left to the creation page.
+- **The creation page.** The chat has no form of its own. **Continue in the full
+  form** opens the template's normal creation page, prefilled, and the user
+  reviews and submits there. The chat stays open
+  beside it. Changes made there are not seen by the chat, but the submission is:
+  the draft closes, its request is followed in the chat, and "the same again"
+  copies that request.
+- **Secrets and files** are only ever typed on the creation page, never in the
+  chat, so the value never passes through the assistant or the model.
 
 Choices are read as the signed-in user, from the template's own `proxyPath`,
 `pluginPath`, same-origin `/api/...` `url` or the catalog, and cached per user
