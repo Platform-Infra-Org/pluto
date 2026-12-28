@@ -1,4 +1,4 @@
-import { parseCleanupEnvelope } from './cleanupEnvelope';
+import { parseCleanupEnvelope, parseCleanupState } from './cleanupEnvelope';
 import type { ResolvedCleanupOrigin } from './cleanupOrigin';
 import { createHash } from 'crypto';
 import { CoreV1Api, KubeConfig } from '@kubernetes/client-node';
@@ -205,6 +205,17 @@ export function createCleanupRegistrySync(deps: {
           resultOutput?: string;
         }>
       >();
+      const deleteConfig = (type: string) => {
+        let verb = types.get(type);
+        if (!verb) {
+          verb = Promise.all([
+            deps.ownerResolver(type),
+            deps.verbConfigResolver(type, 'DELETE'),
+          ]).then(([ownerGroup, config]) => ({ ownerGroup, ...config }));
+          types.set(type, verb);
+        }
+        return verb;
+      };
       const origins = new Map<string, Promise<ResolvedCleanupOrigin>>();
       const resolveOrigin = (name: string) => {
         let found = origins.get(name);
@@ -240,16 +251,97 @@ export function createCleanupRegistrySync(deps: {
         const item: RegistryEntryStatus = { key, status: 'blocked' };
         entries.push(item);
         try {
+          const identity = createHash('sha256')
+            .update(JSON.stringify([deps.source, key]))
+            .digest('hex');
+          const cleanupKey = `cleanup-batch:${identity}`;
+          const snapshot = parseCleanupState(value);
+          const existing = await deps.store.cleanupRequest(cleanupKey);
+          // Already imported legacy requests retain their original Git contract.
+          if (
+            snapshot &&
+            !(
+              existing &&
+              !existing.cleanupPayloadHash &&
+              !snapshot.workflowTemplate
+            )
+          ) {
+            item.resourceName = key;
+            const { data: state, workflowTemplate, payloadHash } = snapshot;
+            const name =
+              typeof state?.resource_id === 'string' &&
+              /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}$/.test(state.resource_id)
+                ? state.resource_id
+                : key;
+            if (existing) {
+              item.requestId = existing.id;
+              if (existing.cleanupPayloadHash !== payloadHash)
+                throw new Error(
+                  'Registry payload changed; use a new entry for a new attempt',
+                );
+              if (existing.state === 'PENDING_APPROVAL') {
+                const refs = projectRefs(await resourceFor(name), []);
+                await deps.store.refreshCleanupProjects(existing.id, {
+                  [name]: refs,
+                });
+              }
+              item.status =
+                existing.state === 'PENDING_APPROVAL' ? 'pending' : 'tracked';
+              continue;
+            }
+            const active = await deps.store.activeDeletion(name);
+            if (active) {
+              item.requestId = active.id;
+              throw new Error(`A DELETE request already exists for ${name}`);
+            }
+            const entity = await resourceFor(name);
+            const refs = projectRefs(entity, []);
+            const type =
+              typeof entity?.spec?.type === 'string' && entity.spec.type
+                ? entity.spec.type
+                : workflowTemplate ?? 'unknown';
+            const verb = workflowTemplate ? await deleteConfig(type) : {};
+            const argoSubmit = (verb.argoSubmit as
+              | ArgoSubmitSpec
+              | undefined) ?? {
+              workflowTemplate,
+              forwardParams: false,
+              parameters: { 'request-json': '<< requestJson >>' },
+            };
+            const created = await deps.store.create({
+              kind: 'DELETE',
+              cleanupKey,
+              cleanupRegistryEntry: key,
+              cleanupPayloadHash: payloadHash,
+              resourceName: key,
+              resourceType: 'cleanup-batch',
+              requester: `cleanup-registry:${deps.config.namespace}/${deps.config.configMap}`,
+              resourceOwnerRefs: refs,
+              params: {},
+              cleanupTargets: [
+                {
+                  resourceName: name,
+                  resourceType: type,
+                  resourceOwnerRefs: refs,
+                  ownerGroup: verb.ownerGroup,
+                  resultOutput: verb.resultOutput,
+                  ...(workflowTemplate
+                    ? { requestJson: state, useStateAsResourceData: true }
+                    : { manualState: { value: snapshot.state } }),
+                  argoSubmit,
+                },
+              ],
+            });
+            item.requestId = created.id;
+            item.status = 'pending';
+            await deps.onCreated?.(created);
+            continue;
+          }
           const envelope = parseCleanupEnvelope(value);
           if (envelope) {
             item.originWorkflow = envelope.originWorkflow;
             const names = envelope.roots.map(target => target.name);
             item.resourceName = names.join(', ');
-            const keyHash = createHash('sha256')
-              .update(JSON.stringify([deps.source, key]))
-              .digest('hex');
-            const cleanupKey = `cleanup-batch:${keyHash}`;
-            const existing = await deps.store.cleanupRequest(cleanupKey);
             if (envelope.requestGroup) {
               const group = await deps.catalog.getEntityByRef(
                 envelope.requestGroup,
@@ -336,15 +428,7 @@ export function createCleanupRegistrySync(deps: {
                 throw new Error(
                   'Cannot determine DELETE resource type; use a typed root or a linked original CREATE workflow',
                 );
-              let verb = types.get(type);
-              if (!verb) {
-                verb = Promise.all([
-                  deps.ownerResolver(type),
-                  deps.verbConfigResolver(type, 'DELETE'),
-                ]).then(([ownerGroup, config]) => ({ ownerGroup, ...config }));
-                types.set(type, verb);
-              }
-              const config = await verb;
+              const config = await deleteConfig(type);
               if (!config.argoSubmit || typeof config.argoSubmit !== 'object')
                 throw new Error(
                   `No platform.io/verb-delete configured for ${type}`,
@@ -421,11 +505,6 @@ export function createCleanupRegistrySync(deps: {
           }
           const names = cleanupRootIds(value, deps.config.resourceIdPath);
           item.resourceName = names.join(', ');
-          const identity = createHash('sha256')
-            .update(JSON.stringify([deps.source, key]))
-            .digest('hex');
-          const cleanupKey = `cleanup-batch:${identity}`;
-          const existing = await deps.store.cleanupRequest(cleanupKey);
           if (existing) {
             item.requestId = existing.id;
             const previous = existing.cleanupTargets
@@ -541,15 +620,7 @@ export function createCleanupRegistrySync(deps: {
             const type = entity.spec?.type;
             if (typeof type !== 'string' || !type)
               throw new Error(`Catalog Resource has no spec.type: ${name}`);
-            let resolved = types.get(type);
-            if (!resolved) {
-              resolved = Promise.all([
-                deps.ownerResolver(type),
-                deps.verbConfigResolver(type, 'DELETE'),
-              ]).then(([ownerGroup, verb]) => ({ ownerGroup, ...verb }));
-              types.set(type, resolved);
-            }
-            const verb = await resolved;
+            const verb = await deleteConfig(type);
             if (!verb.argoSubmit || typeof verb.argoSubmit !== 'object')
               throw new Error(
                 `No platform.io/verb-delete configured for ${name} (${type})`,
@@ -664,7 +735,7 @@ export function createCleanupRegistrySync(deps: {
         request.cleanupRegistryEntry && data[request.cleanupRegistryEntry];
       if (!value)
         throw new Error('Cleanup registry entry is no longer present');
-      const current = parseCleanupEnvelope(value);
+      const current = parseCleanupState(value) ?? parseCleanupEnvelope(value);
       if (current?.payloadHash !== request.cleanupPayloadHash)
         throw new Error(
           'Cleanup registry payload changed; approval cannot execute an outdated snapshot',

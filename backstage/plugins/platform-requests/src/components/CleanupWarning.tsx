@@ -4,7 +4,13 @@ import { useCleanupEntities } from '../useCleanupEntities';
 import { Request } from '@internal/plugin-platform-common';
 import { TermWithInfo, usePlutoLanguage } from '@internal/plugin-platform-ui';
 
-export function CleanupWarning({ compact = false }: { compact?: boolean }) {
+export function CleanupWarning({
+  compact = false,
+  manual = false,
+}: {
+  compact?: boolean;
+  manual?: boolean;
+}) {
   const { isHebrew, t } = usePlutoLanguage();
   const explanation = (
     <>
@@ -32,14 +38,19 @@ export function CleanupWarning({ compact = false }: { compact?: boolean }) {
             <>
               לכל משאב ראשי שנבחר יופעל תהליך מחיקה נפרד, שיטפל גם במשאבי המשנה
               הכלולים בנתוני המחיקה שלו. לפני בקשת ניקוי יש לבדוק את הקשרים בין
-              המשאבים. הצוות שבבעלותו המשאבים יכול לבקש מחיקה.
+              המשאבים.{' '}
+              {manual
+                ? 'רק מנהל מערכת יכול לבחור תבנית ולבקש מחיקה.'
+                : 'הצוות שבבעלותו המשאבים יכול לבקש מחיקה.'}
             </>
           ) : (
             <>
               A separate DELETE workflow runs for each selected root resource
               and handles its child resources from the captured payload. Review
-              resource relationships before requesting cleanup. The owning team
-              can request deletion.
+              resource relationships before requesting cleanup.{' '}
+              {manual
+                ? 'Only a platform admin can select a workflow and request deletion.'
+                : 'The owning team can request deletion.'}
             </>
           )}
         </p>
@@ -173,10 +184,10 @@ export function CleanupRelationships({
   request: Pick<Request, 'cleanupTargets' | 'cleanupOrigin'>;
 }) {
   const { isHebrew } = usePlutoLanguage();
-  const roots = (request.cleanupTargets ?? []).map(target => ({
-    target,
-    children: target.requestJson ? relatedChildren(target.requestJson) : [],
-  }));
+  const roots = (request.cleanupTargets ?? []).map(target => {
+    const data = target.manualState?.value ?? target.requestJson;
+    return { target, children: record(data) ? relatedChildren(data) : [] };
+  });
   const childIds = (nodes: Child[]): string[] =>
     nodes.flatMap(node => [
       ...(node.id ? [node.id] : []),
@@ -235,7 +246,7 @@ export function CleanupRelationships({
       <ul className="sc-cleanup-roots">
         {roots.map(({ target, children }) => {
           let childHint: string;
-          if (target.requestJson) {
+          if (target.requestJson || target.manualState) {
             childHint = isHebrew
               ? 'לא מופיעים משאבי משנה בנתוני המחיקה של משאב זה.'
               : 'No child resources are listed in this resource’s captured DELETE payload.';

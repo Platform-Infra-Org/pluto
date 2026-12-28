@@ -1220,3 +1220,9 @@ describe('registry origin and payload contract', () => {
     expect(JSON.stringify(origin)).not.toContain('do-not-return');
   });
 });
+
+it('preserves null as the manual request-json value', () => {
+  expect(
+    resolveTemplate('<< requestJson >>', { ...ctx, requestJson: null }),
+  ).toBe('null');
+});

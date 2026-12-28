@@ -442,6 +442,7 @@ export const platformRequestsPlugin = createBackendPlugin({
         const verbConfigResolver = async (
           resourceType: string,
           kind: string,
+          requireSuccessfulLookup = false,
         ): Promise<
           { argoSubmit?: unknown; resultOutput?: string } | undefined
         > => {
@@ -464,6 +465,14 @@ export const platformRequestsPlugin = createBackendPlugin({
             const raw = tpl?.metadata.annotations?.[key];
             if (!raw) return undefined;
             const parsed = JSON.parse(raw);
+            if (
+              requireSuccessfulLookup &&
+              (!parsed.argoSubmit ||
+                typeof parsed.argoSubmit !== 'object' ||
+                Array.isArray(parsed.argoSubmit))
+            ) {
+              throw new Error('Invalid DELETE workflow configuration');
+            }
             return {
               argoSubmit: parsed.argoSubmit,
               resultOutput: parsed.resultOutput,
@@ -472,6 +481,9 @@ export const platformRequestsPlugin = createBackendPlugin({
             logger.warn(
               `verbConfigResolver failed for '${resourceType}'/${kind}: ${e}`,
             );
+            // A failed lookup must never redirect a cleanup to a different workflow.
+            if (requireSuccessfulLookup)
+              throw new Error('Cannot resolve catalog DELETE configuration');
             return undefined;
           }
         };
@@ -660,7 +672,8 @@ export const platformRequestsPlugin = createBackendPlugin({
             store,
             logger,
             ownerResolver,
-            verbConfigResolver,
+            verbConfigResolver: (type, kind) =>
+              verbConfigResolver(type, kind, true),
             provenanceResolver,
             originResolver: createCleanupOriginResolver({
               store,
