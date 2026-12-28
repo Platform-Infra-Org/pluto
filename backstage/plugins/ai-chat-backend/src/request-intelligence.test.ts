@@ -87,6 +87,7 @@ describe.each(['en', 'he'] as const)('evidence cards in %s', language => {
     expect(HEBREW.test(JSON.stringify(view))).toBe(language === 'he');
   };
 
+  // eslint-disable-next-line jest/expect-expect -- check() asserts
   it.each(cards)('%s', (name, payload) => {
     check(presentSelfServiceView(name, payload, language));
   });
@@ -99,6 +100,7 @@ describe.each(['en', 'he'] as const)('evidence cards in %s', language => {
     expect(team).toContain('FAILED: 1');
   });
 
+  // eslint-disable-next-line jest/expect-expect -- check() asserts
   it('writes the history and simulation cards', async () => {
     const io = {
       isAdmin: async () => false,

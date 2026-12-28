@@ -1,5 +1,5 @@
 import { useAiLanguage } from './language';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { formCanSubmit } from '@internal/plugin-platform-common';
 import { RequestTracker, type OperationRequest } from './OperationsV300';
 import { asSaved, FieldControl, formOnly } from './FieldAskForm';
@@ -9,6 +9,7 @@ import type {
   RequestDraft,
   SubmissionReceipt as Receipt,
 } from './types';
+
 type Preview = {
   confirmationToken: string;
   expiresInSeconds: number;
@@ -29,7 +30,7 @@ const isSet = (v: unknown) =>
   v !== undefined && v !== '' && !(Array.isArray(v) && !v.length);
 export const formLink = (ref: string) =>
   /^template:[a-z0-9._-]+\/[a-z0-9._-]+$/i.test(ref) && !ref.includes('..')
-    ? '/create/templates/' + ref.slice(9)
+    ? `/create/templates/${ref.slice(9)}`
     : '/create';
 /** JSON with sorted keys: equal values give equal strings. */
 const canonical = (v: unknown): string => {
@@ -70,23 +71,23 @@ function TaskStatus({
   receipt: Receipt;
 }) {
   const { copy } = useAiLanguage();
-  const [status, setStatus] = useState(''),
-    [failed, setFailed] = useState(false),
-    [cycle, setCycle] = useState(0);
+  const [status, setStatus] = useState('');
+  const [failed, setFailed] = useState(false);
+  const [cycle, setCycle] = useState(0);
   useEffect(() => {
-    if (!sessionId) return;
-    let live = true,
-      busy = false,
-      done = false;
+    if (!sessionId) return undefined;
+    let live = true;
+    let busy = false;
+    let done = false;
     const started = Date.now();
+    let last = 0;
     setStatus('');
     setFailed(false);
     const poll = async () => {
       if (!live || busy || done || document.hidden) return;
-      if (Date.now() - started >= 300000) {
-        done = true;
-        return;
-      }
+      // A queued task can wait: after five minutes, check once a minute.
+      if (Date.now() - started >= 300000 && Date.now() - last < 60000) return;
+      last = Date.now();
       busy = true;
       try {
         const out = object(
@@ -124,14 +125,14 @@ function TaskStatus({
   return (
     <div className="pa302-result">
       <div
-        className={
-          'pa302-status ' +
-          (status === 'failed'
-            ? 'pa302-bad'
-            : status === 'completed'
-            ? 'pa302-good'
-            : '')
-        }
+        className={`pa302-status ${
+          (
+            { failed: 'pa302-bad', completed: 'pa302-good' } as Record<
+              string,
+              string
+            >
+          )[status ?? ''] ?? ''
+        }`}
         role="status"
       >
         {failed
@@ -160,9 +161,9 @@ function TaskStatus({
       <div className="pa302-actions">
         <a
           className="pa302-button pa302-secondary"
-          href={'/create/tasks/' + encodeURIComponent(receipt.taskId)}
+          href={`/create/tasks/${encodeURIComponent(receipt.taskId)}`}
         >
-          {copy('Open Scaffolder task', 'למשימת Scaffolder') + ' '}
+          {`${copy('Open Scaffolder task', 'למשימת Scaffolder')} `}
         </a>
         <button
           type="button"
@@ -203,19 +204,19 @@ export function DraftWorkspaceV302({
   onOpenForm: (path?: string, review?: boolean) => void;
 }) {
   const { copy } = useAiLanguage();
-  const [editing, setEditing] = useState<string | null>(null),
-    [local, setLocal] = useState<Record<string, unknown>>({}),
-    [pending, setPending] = useState(false),
-    [error, setError] = useState(''),
-    // Outlives the new draft it arrived with, unlike `error`.
-    [changed, setChanged] = useState(false),
-    [preview, setPreview] = useState<Preview | null>(null),
-    [expiry, setExpiry] = useState(0),
-    [native, setNative] = useState(false),
-    [uncertain, setUncertain] = useState(false);
-  const guard = useRef(false),
-    active = useRef(true),
-    labels = useRef(new Map<string, string>());
+  const [editing, setEditing] = useState<string | null>(null);
+  const [local, setLocal] = useState<Record<string, unknown>>({});
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  // Outlives the new draft it arrived with, unlike `error`.
+  const [changed, setChanged] = useState(false);
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [expiry, setExpiry] = useState(0);
+  const [native, setNative] = useState(false);
+  const [uncertain, setUncertain] = useState(false);
+  const guard = useRef(false);
+  const active = useRef(true);
+  const labels = useRef(new Map<string, string>());
   useEffect(() => {
     active.current = true;
     return () => {
@@ -259,7 +260,7 @@ export function DraftWorkspaceV302({
     review?.confirmedAt,
   ]);
   useEffect(() => {
-    if (!preview) return;
+    if (!preview) return undefined;
     const timer = window.setTimeout(() => {
       setPreview(null);
       setError(
@@ -270,7 +271,7 @@ export function DraftWorkspaceV302({
       );
     }, Math.max(0, expiry - Date.now()));
     return () => window.clearTimeout(timer);
-  }, [preview, expiry]);
+  }, [preview, expiry, copy]);
   async function run(fn: () => Promise<void>, fallback: string) {
     if (guard.current || disabled || !sessionId || uncertain) return;
     guard.current = true;
@@ -300,9 +301,9 @@ export function DraftWorkspaceV302({
     }
   }
   function applyResult(raw: unknown, expectReview: boolean) {
-    const data = object(raw),
-      next = object(data.draft),
-      r = object(data.review);
+    const data = object(raw);
+    const next = object(data.draft);
+    const r = object(data.review);
     if (
       next.templateRef !== draft.templateRef ||
       !Array.isArray(next.fields) ||
@@ -383,12 +384,12 @@ export function DraftWorkspaceV302({
     void run(async () => {
       try {
         const out = object(
-            await request('/draft/submit', {
-              sessionId,
-              confirmationToken: preview.confirmationToken,
-            }),
-          ),
-          r = object(out.submission);
+          await request('/draft/submit', {
+            sessionId,
+            confirmationToken: preview.confirmationToken,
+          }),
+        );
+        const r = object(out.submission);
         if (
           typeof r.taskId !== 'string' ||
           r.templateRef !== draft.templateRef ||
@@ -426,27 +427,24 @@ export function DraftWorkspaceV302({
   }
   const locked = disabled || pending || !!receipt || uncertain;
   // A submitted draft saved in the old shape has no pages.
-  const fields = draft.fields ?? [],
-    pages = draft.pages ?? [];
+  const fields = draft.fields ?? [];
+  const pages = draft.pages ?? [];
   const missing = fields.filter(
     f => f.state !== 'filled' && f.state !== 'optional',
   ).length;
-  const state = receipt
-    ? copy('Task created', 'משימה נוצרה')
-    : preview
-    ? copy('Final confirmation', 'אישור סופי')
-    : review
-    ? copy('Details confirmed', 'פרטים אושרו')
-    : draft.readyForReview
-    ? copy('Ready for review', 'מוכנה לסקירה')
-    : missing
-    ? copy(`Missing fields: ${missing}`, `שדות חסרים: ${missing}`)
-    : copy('Incomplete', 'דורשת השלמה');
+  let state = copy('Incomplete', 'דורשת השלמה');
+  if (receipt) state = copy('Task created', 'משימה נוצרה');
+  else if (preview) state = copy('Final confirmation', 'אישור סופי');
+  else if (review) state = copy('Details confirmed', 'פרטים אושרו');
+  else if (draft.readyForReview)
+    state = copy('Ready for review', 'מוכנה לסקירה');
+  else if (missing)
+    state = copy(`Missing fields: ${missing}`, `שדות חסרים: ${missing}`);
   const titleOf = (path: string) =>
     fields.find(f => f.path === path)?.title ?? path;
   const editable = !receipt && !preview && !uncertain;
 
-  function shown(f: DraftFieldView) {
+  function shown(f: DraftFieldView): ReactNode {
     if (f.state === 'needs-form') return '';
     if (!isSet(f.value))
       return f.state === 'optional'
@@ -459,6 +457,20 @@ export function DraftWorkspaceV302({
     if (label) return label;
     if (typeof f.value === 'boolean')
       return f.value ? copy('Yes', 'כן') : copy('No', 'לא');
+    // A list of items (more machines): one line each, named like the form's fields.
+    if (
+      Array.isArray(f.value) &&
+      f.value.some(v => v !== null && typeof v === 'object')
+    )
+      return f.value.map((item, i) => (
+        <Fragment key={i}>
+          {i > 0 && <br />}
+          {`${i + 1}. `}
+          {Object.entries((item ?? {}) as Record<string, unknown>)
+            .map(([k, v]) => `${titleOf(k)} ${String(v)}`)
+            .join(' · ') || copy('Empty', 'לא מולא')}
+        </Fragment>
+      ));
     if (Array.isArray(f.value)) return f.value.map(String).join(', ');
     return typeof f.value === 'object'
       ? copy('entered', 'הוזן')
@@ -515,9 +527,9 @@ export function DraftWorkspaceV302({
         {/* "Waiting" is said by the control itself. */}
         {f.reason && f.state !== 'needs-form' && f.state !== 'waiting' && (
           <p
-            className={
-              'pa302-reason' + (f.state === 'invalid' ? ' pa302-bad' : '')
-            }
+            className={`pa302-reason${
+              f.state === 'invalid' ? ' pa302-bad' : ''
+            }`}
           >
             {f.reason}
           </p>
@@ -588,6 +600,145 @@ export function DraftWorkspaceV302({
       </div>
     );
   }
+  const footerAction = () => {
+    if (uncertain)
+      return (
+        <>
+          <p>
+            {copy(
+              'Check whether a task was created before resubmitting.',
+              'אין לבצע הגשה חוזרת עד שבודקים אם נוצרה משימה.',
+            )}
+          </p>
+          <a className="pa302-button pa302-secondary" href="/create/tasks">
+            {copy('Check tasks', 'בדוק משימות')}
+          </a>
+          <a className="pa302-button pa302-link" href="/requests">
+            {copy('Check requests', 'בדוק בקשות')}
+          </a>
+        </>
+      );
+    if (preview)
+      return (
+        <>
+          <div className="pa302-confirm">
+            <strong>{copy('Submit the request?', 'להגיש את הבקשה?')}</strong>
+            <p>
+              {copy(
+                "Submission starts the template and follows Pluto's usual approval process.",
+                'ההגשה תתחיל את התבנית ותעבור בתהליך האישורים הרגיל של Pluto.',
+              )}
+            </p>
+            {preview.summary.kind && (
+              <span dir="ltr">
+                {preview.summary.kind}
+                {preview.summary.resourceType
+                  ? ` · ${preview.summary.resourceType}`
+                  : ''}
+              </span>
+            )}
+          </div>
+          <div className="pa302-actions">
+            <button
+              type="button"
+              className="pa302-button pa302-primary"
+              disabled={locked}
+              onClick={submit}
+            >
+              {pending
+                ? copy('Submitting…', 'מגיש…')
+                : copy('Submit request', 'הגש בקשה')}
+            </button>
+            <button
+              type="button"
+              className="pa302-button pa302-secondary"
+              disabled={locked}
+              onClick={() => setPreview(null)}
+            >
+              {copy('Back to draft', 'חזור לטיוטה')}
+            </button>
+          </div>
+        </>
+      );
+    if (draft.needsBrowserSubmit)
+      return (
+        <>
+          <p>
+            {enabled
+              ? copy(
+                  'Secrets and files are entered and submitted in the form, not in chat.',
+                  'סודות וקבצים מוזנים ונשלחים בטופס, לא בצ׳אט.',
+                )
+              : copy(
+                  'Chat submission is unavailable for this user.',
+                  'הגשה דרך הצ׳אט אינה זמינה למשתמש זה.',
+                )}
+          </p>
+          {enabled && (
+            <button
+              type="button"
+              className="pa302-button pa302-primary pa302-wide"
+              disabled={locked || !formCanSubmit(draft.fields) || !!editing}
+              onClick={() => onOpenForm(undefined, true)}
+            >
+              {copy('Review and submit in the form', 'סקירה והגשה בטופס')}
+            </button>
+          )}
+        </>
+      );
+    if (!review)
+      return (
+        <>
+          <p>
+            {draft.readyForReview
+              ? copy(
+                  'Review the details before continuing.',
+                  'בדוק את הפרטים לפני המשך להגשה.',
+                )
+              : copy(
+                  'Complete required fields. Special fields can be completed in the original form.',
+                  'השלם את השדות הנדרשים. שדות מיוחדים ניתן למלא בטופס המקורי.',
+                )}
+          </p>
+          <button
+            type="button"
+            className="pa302-button pa302-primary pa302-wide"
+            disabled={locked || !draft.readyForReview || !!editing}
+            onClick={approveReview}
+          >
+            {pending
+              ? copy('Checking…', 'בודק…')
+              : copy('Confirm details and continue', 'אשר פרטים והמשך')}
+          </button>
+        </>
+      );
+    if (native || !enabled)
+      return (
+        <p>
+          {native
+            ? copy(
+                'The original form is required to submit.',
+                'נדרש הטופס המקורי להשלמת ההגשה.',
+              )
+            : copy(
+                'Chat submission is unavailable for this user.',
+                'הגשה דרך הצ׳אט אינה זמינה למשתמש זה.',
+              )}
+        </p>
+      );
+    return (
+      <button
+        type="button"
+        className="pa302-button pa302-primary pa302-wide"
+        disabled={locked || !!editing}
+        onClick={prepare}
+      >
+        {pending
+          ? copy('Verifying…', 'מאמת…')
+          : copy('Continue to confirmation', 'המשך לאישור הגשה')}
+      </button>
+    );
+  };
   return (
     <section
       className="pa302-draft"
@@ -597,7 +748,7 @@ export function DraftWorkspaceV302({
         <div>
           <h3 dir="auto">{draft.title}</h3>
           <span
-            className={'pa302-state ' + (review || receipt ? 'pa302-good' : '')}
+            className={`pa302-state ${review || receipt ? 'pa302-good' : ''}`}
           >
             {state}
           </span>
@@ -671,135 +822,7 @@ export function DraftWorkspaceV302({
         </>
       ) : (
         <div className="pa302-footer">
-          {uncertain ? (
-            <>
-              <p>
-                {copy(
-                  'Check whether a task was created before resubmitting.',
-                  'אין לבצע הגשה חוזרת עד שבודקים אם נוצרה משימה.',
-                )}
-              </p>
-              <a className="pa302-button pa302-secondary" href="/create/tasks">
-                {copy('Check tasks', 'בדוק משימות')}
-              </a>
-              <a className="pa302-button pa302-link" href="/requests">
-                {copy('Check requests', 'בדוק בקשות')}
-              </a>
-            </>
-          ) : preview ? (
-            <>
-              <div className="pa302-confirm">
-                <strong>
-                  {copy('Submit the request?', 'להגיש את הבקשה?')}
-                </strong>
-                <p>
-                  {copy(
-                    "Submission starts the template and follows Pluto's usual approval process.",
-                    'ההגשה תתחיל את התבנית ותעבור בתהליך האישורים הרגיל של Pluto.',
-                  )}
-                </p>
-                {preview.summary.kind && (
-                  <span dir="ltr">
-                    {preview.summary.kind}
-                    {preview.summary.resourceType
-                      ? ' · ' + preview.summary.resourceType
-                      : ''}
-                  </span>
-                )}
-              </div>
-              <div className="pa302-actions">
-                <button
-                  type="button"
-                  className="pa302-button pa302-primary"
-                  disabled={locked}
-                  onClick={submit}
-                >
-                  {pending
-                    ? copy('Submitting…', 'מגיש…')
-                    : copy('Submit request', 'הגש בקשה')}
-                </button>
-                <button
-                  type="button"
-                  className="pa302-button pa302-secondary"
-                  disabled={locked}
-                  onClick={() => setPreview(null)}
-                >
-                  {copy('Back to draft', 'חזור לטיוטה')}
-                </button>
-              </div>
-            </>
-          ) : draft.needsBrowserSubmit ? (
-            <>
-              <p>
-                {enabled
-                  ? copy(
-                      'Secrets and files are entered and submitted in the form, not in chat.',
-                      'סודות וקבצים מוזנים ונשלחים בטופס, לא בצ׳אט.',
-                    )
-                  : copy(
-                      'Chat submission is unavailable for this user.',
-                      'הגשה דרך הצ׳אט אינה זמינה למשתמש זה.',
-                    )}
-              </p>
-              {enabled && (
-                <button
-                  type="button"
-                  className="pa302-button pa302-primary pa302-wide"
-                  disabled={locked || !formCanSubmit(draft.fields) || !!editing}
-                  onClick={() => onOpenForm(undefined, true)}
-                >
-                  {copy('Review and submit in the form', 'סקירה והגשה בטופס')}
-                </button>
-              )}
-            </>
-          ) : !review ? (
-            <>
-              <p>
-                {draft.readyForReview
-                  ? copy(
-                      'Review the details before continuing.',
-                      'בדוק את הפרטים לפני המשך להגשה.',
-                    )
-                  : copy(
-                      'Complete required fields. Special fields can be completed in the original form.',
-                      'השלם את השדות הנדרשים. שדות מיוחדים ניתן למלא בטופס המקורי.',
-                    )}
-              </p>
-              <button
-                type="button"
-                className="pa302-button pa302-primary pa302-wide"
-                disabled={locked || !draft.readyForReview || !!editing}
-                onClick={approveReview}
-              >
-                {pending
-                  ? copy('Checking…', 'בודק…')
-                  : copy('Confirm details and continue', 'אשר פרטים והמשך')}
-              </button>
-            </>
-          ) : native || !enabled ? (
-            <p>
-              {native
-                ? copy(
-                    'The original form is required to submit.',
-                    'נדרש הטופס המקורי להשלמת ההגשה.',
-                  )
-                : copy(
-                    'Chat submission is unavailable for this user.',
-                    'הגשה דרך הצ׳אט אינה זמינה למשתמש זה.',
-                  )}
-            </p>
-          ) : (
-            <button
-              type="button"
-              className="pa302-button pa302-primary pa302-wide"
-              disabled={locked || !!editing}
-              onClick={prepare}
-            >
-              {pending
-                ? copy('Verifying…', 'מאמת…')
-                : copy('Continue to confirmation', 'המשך לאישור הגשה')}
-            </button>
-          )}
+          {footerAction()}
           {!preview && !uncertain && (
             <button
               type="button"

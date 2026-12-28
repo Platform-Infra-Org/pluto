@@ -30,7 +30,7 @@ spec:
           ui:field: DynamicSelect
           ui:options:
             {
-              proxyPath: /demo-options/linux-tree,
+              pluginPath: config/coordinates/tree,
               treePath: coordinates,
               intervalMs: 30000,
             }
@@ -40,7 +40,7 @@ spec:
           ui:field: DynamicSelect
           ui:options:
             {
-              proxyPath: /demo-options/linux-tree,
+              pluginPath: config/coordinates/tree,
               treePath: coordinates,
               intervalMs: 30000,
               dependsOn: [space],
@@ -51,7 +51,7 @@ spec:
           ui:field: DynamicSelect
           ui:options:
             {
-              proxyPath: /demo-options/linux-tree,
+              pluginPath: config/coordinates/tree,
               treePath: coordinates,
               intervalMs: 30000,
               dependsOn: [space, network],
@@ -62,7 +62,7 @@ spec:
           ui:field: DynamicSelect
           ui:options:
             {
-              proxyPath: /demo-options/linux-tree,
+              pluginPath: config/coordinates/tree,
               treePath: coordinates,
               intervalMs: 30000,
               dependsOn: [space, network, region],
@@ -73,29 +73,29 @@ spec:
           ui:field: DynamicSelect
           ui:options:
             {
-              proxyPath: /demo-options/linux-tree,
+              pluginPath: config/coordinates/tree,
               treePath: coordinates,
               intervalMs: 30000,
               dependsOn: [space, network, region, island],
             }
     - title: Machine
-      required: [cpu, memoryGib, os, diskPolicy, adminPassword]
+      required: [cpu, memoryGib, os, diskPolicy]
       properties:
-        cpu:
+        cpu: &cpu
           type: integer
           title: CPU cores
           minimum: 1
           maximum: 32
-        memoryGib:
+        memoryGib: &memoryGib
           type: integer
           title: Memory (GiB)
           enum: [4, 8, 16, 32]
-        os:
+        os: &os
           type: string
           title: Operating system
           enum: [ubuntu-24.04, rhel-9, debian-12]
           enumNames: [Ubuntu 24.04 LTS, Red Hat Enterprise Linux 9, Debian 12]
-        diskPolicy:
+        diskPolicy: &diskPolicy
           type: string
           title: Disk policy
           ui:field: DynamicSelect
@@ -106,10 +106,21 @@ spec:
               intervalMs: 30000,
               dependsOn: [environment],
             }
-        adminPassword:
-          type: string
-          title: Admin password
-          ui:field: PlatformSecret
+        # More machines in the same request, sharing everything on page 1.
+        additionalMachines:
+          type: array
+          title: Additional machines
+          description: Each one gets the same group, space, network, region, island and environment.
+          default: []
+          items:
+            type: object
+            title: Machine
+            required: [cpu, memoryGib, os, diskPolicy]
+            properties:
+              cpu: *cpu
+              memoryGib: *memoryGib
+              os: *os
+              diskPolicy: *diskPolicy
         notes:
           type: string
           title: Notes
@@ -133,15 +144,12 @@ spec:
           memoryGib: ${{ parameters.memoryGib }}
           os: ${{ parameters.os }}
           diskPolicy: ${{ parameters.diskPolicy }}
+          additionalMachines: ${{ parameters.additionalMachines }}
           notes: ${{ parameters.notes }}
         argoSubmit:
           namespace: argo
           workflowTemplate: param-echo
           entrypoint: echo-params
-        secrets:
-          - name: adminPassword
-            source: provided
-            value: ${{ secrets.adminPassword }}
   output:
     links:
       - title: Open request

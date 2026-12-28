@@ -40,8 +40,8 @@ export interface ChatAvailability {
 /** Mounted once at app-root level, so SPA navigation does not remount the chat. */
 export function AiChatShell() {
   const { copy, isHebrew } = useAiLanguage();
-  const discovery = useApi(discoveryApiRef),
-    fetchApi = useApi(fetchApiRef);
+  const discovery = useApi(discoveryApiRef);
+  const fetchApi = useApi(fetchApiRef);
   const [enabled, setEnabled] = useState(false);
   const [open, setOpen] = useState(false);
   const [width, setWidth] = useState(() => {
@@ -122,7 +122,7 @@ export function AiChatShell() {
     };
   }, [refresh]);
   useEffect(() => {
-    if (!open) return;
+    if (!open) return undefined;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setOpen(false);
     };
@@ -194,7 +194,7 @@ export function AiChatShell() {
             <strong>{copy('Platform Assistant', 'עוזר הפלטפורמה')}</strong>
             <span>
               <i className="platform-ai-status-dot" />
-              {' ' + copy('Available', 'זמין לעזרה') + ' '}
+              {` ${copy('Available', 'זמין לעזרה')} `}
             </span>
           </div>
           <button

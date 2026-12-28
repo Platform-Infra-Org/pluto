@@ -48,6 +48,14 @@ export type RequestDraft = {
   firstIncompletePage: number | null;
   notes: string[];
   checkedAt: string;
+  /** The form's list for more of the same, so the chat can fill each item. */
+  repeat?: {
+    path: string;
+    keys: string[];
+    item?: string;
+    /** Per item, its fields still empty or not one of the allowed values. */
+    open?: string[][];
+  };
 };
 
 /** What a secret or file entered in the embedded form is stored as. */
@@ -112,6 +120,52 @@ export async function readTemplateSchema(
   if (schema.templateRef !== templateRef)
     throw new Error('Backstage returned a different template');
   return schema;
+}
+
+/**
+ * A list field whose items repeat this form's own top-level fields, such as
+ * "Additional machines": more of the same thing in one request.
+ */
+/** The item properties of a list field, wherever its page is. */
+function itemProps(schema: Json, path: string): Json {
+  for (const s of Array.isArray(schema.steps) ? schema.steps : []) {
+    const p =
+      isObject(s) && isObject(s.schema) && isObject(s.schema.properties)
+        ? s.schema.properties[path]
+        : undefined;
+    if (isObject(p) && isObject(p.items) && isObject(p.items.properties))
+      return p.items.properties;
+  }
+  return {};
+}
+export function repeatList(
+  schema: Json,
+): { path: string; keys: string[]; item?: string } | undefined {
+  const steps = Array.isArray(schema.steps) ? schema.steps : [];
+  const props = steps.flatMap(s =>
+    isObject(s) && isObject(s.schema) && isObject(s.schema.properties)
+      ? Object.entries(s.schema.properties)
+      : [],
+  );
+  const top = new Set(props.map(([k]) => k));
+  for (const [path, p] of props) {
+    const items =
+      isObject(p) &&
+      p.type === 'array' &&
+      isObject(p.items) &&
+      isObject(p.items.properties)
+        ? Object.keys(p.items.properties)
+        : [];
+    if (items.length && items.every(k => top.has(k))) {
+      const item = isObject(p) && isObject(p.items) ? p.items.title : undefined;
+      return {
+        path,
+        keys: items,
+        ...(typeof item === 'string' ? { item } : {}),
+      };
+    }
+  }
+  return undefined;
 }
 
 /**
@@ -411,6 +465,72 @@ export async function updateDraft({
   for (let i = 0; i < MAX_SETTLE_ROUNDS && settle(); i++) form = describe(next);
   if (sweepHidden(next, form, fromForm, refused, lang)) form = describe(next);
 
+  // A required field with one possible choice is taken, as a person would,
+  // and the next one comes up; a parent picked this way can unlock another.
+  // Only cheap lookups (shortcut: the same pickers the missing view probes).
+  for (let round = 0; round < MAX_SETTLE_ROUNDS; round++) {
+    let picked = false;
+    for (const f of form.fields) {
+      if (!f.active || !f.required || has(next, f.path) || cleared.has(f.path))
+        continue;
+      if (f.dependsOn.some(dep => !has(next, dep) || next[dep] === ''))
+        continue;
+      const handler = handlerFor(f, { quotaEnabled });
+      const kind = handler.kind(f);
+      if (
+        !handler.choices ||
+        !['choice', 'entity'].includes(kind) ||
+        (f.uiField &&
+          f.uiField !== 'MyGroupsPicker' &&
+          f.uiField !== 'DynamicSelect')
+      )
+        continue;
+      const result = await handler
+        .choices(f, { ...ctx, values: next })
+        .catch(() => undefined);
+      if (
+        result?.status === 'ok' &&
+        !result.truncated &&
+        result.choices.length === 1
+      ) {
+        next[f.path] = result.choices[0].value;
+        notes.push(
+          reason(
+            lang,
+            'onlyChoice',
+            `${shownTitle(f)}|${result.choices[0].label}`,
+          ),
+        );
+        picked = true;
+      }
+    }
+    if (!picked) break;
+    form = describe(next);
+  }
+
+  const listed = repeatList(schema);
+  const repeat = listed && {
+    ...listed,
+    open: (Array.isArray(next[listed.path])
+      ? (next[listed.path] as unknown[])
+      : []
+    ).map(it => {
+      const item = isObject(it) ? it : {};
+      const props = itemProps(schema, listed.path);
+      return listed.keys.filter(k => {
+        const v = item[k];
+        const allowed =
+          isObject(props[k]) && Array.isArray(props[k].enum)
+            ? props[k].enum
+            : undefined;
+        return (
+          v === undefined ||
+          v === '' ||
+          (allowed !== undefined && !allowed.includes(v))
+        );
+      });
+    }),
+  };
   const fieldCtx = { ...ctx, values: next };
   const fields = await Promise.all(
     form.fields
@@ -441,6 +561,7 @@ export async function updateDraft({
     firstIncompletePage: incomplete.length ? Math.min(...incomplete) : null,
     notes: [...new Set(notes)],
     checkedAt: new Date().toISOString(),
+    ...(repeat ? { repeat } : {}),
   };
 }
 
@@ -520,11 +641,54 @@ export function draftSnapshot(draft?: RequestDraft): Record<string, unknown> {
     values: Object.fromEntries(
       Object.entries(draft.values).filter(([path]) => !hidden.has(path)),
     ),
-    pages: draft.pages,
-    fields: draft.fields.map(({ value, ...f }) => f),
+    // Pages counted from 1, as the form shows them (the model said "Page 0").
+    pages: draft.pages.map(p => ({ ...p, index: p.index + 1 })),
+    fields: draft.fields.map(({ value, ...f }) => ({ ...f, page: f.page + 1 })),
     readyForReview: draft.readyForReview,
     needsBrowserSubmit: draft.needsBrowserSubmit,
-    firstIncompletePage: draft.firstIncompletePage,
+    firstIncompletePage:
+      draft.firstIncompletePage === null ? null : draft.firstIncompletePage + 1,
+    // Which items of the list for more still lack values, by position (main = 1).
+    ...(draft.repeat
+      ? {
+          list: {
+            path: draft.repeat.path,
+            item: draft.repeat.item,
+            missing: (draft.repeat.open ?? []).map((o, i) => ({
+              position: i + 2,
+              fields: o,
+            })),
+          },
+        }
+      : {}),
     notes: draft.notes,
   };
+}
+
+const unmasked = (o: Json): Json =>
+  Object.fromEntries(
+    Object.entries(o)
+      // A secret comes back from Scaffolder as a mask; never copy it as "entered".
+      .filter(([, v]) => !(typeof v === 'string' && /^\*+$/.test(v)))
+      .map(([k, v]) => [k, isObject(v) ? unmasked(v) : v]),
+  );
+
+/**
+ * The form values of one of the user's earlier requests, read as that user:
+ * Pluto decides visibility, Scaffolder keeps the template and the values typed.
+ */
+export async function requestValues(
+  client: BackstageClient,
+  id: number,
+): Promise<{ templateRef: string; values: Json }> {
+  const request = await client.json(`/api/platform-requests/requests/${id}`);
+  const taskId = isObject(request) ? request.scaffolderTaskId : undefined;
+  if (typeof taskId !== 'string' || !/^[\w-]{1,80}$/.test(taskId))
+    throw new Error('request_values_unavailable');
+  const task = await client.json(`/api/scaffolder/v2/tasks/${taskId}`);
+  const spec = isObject(task) && isObject(task.spec) ? task.spec : {};
+  const ref = isObject(spec.templateInfo) ? spec.templateInfo.entityRef : '';
+  if (typeof ref !== 'string' || !isObject(spec.parameters))
+    throw new Error('request_values_unavailable');
+  return { templateRef: ref, values: unmasked(spec.parameters) };
 }

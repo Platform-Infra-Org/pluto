@@ -114,7 +114,7 @@ Tool settings live under `aiChat.tools`.
 
 It drafts requests from a template's own form, with live choices and a per-field
 checklist; secrets and files are typed only in the embedded real form. It answers
-only platform topics (`aiChat.topicModel` can give that check a smaller model),
+only platform topics,
 in the language set in Pluto. See
 [Set up the AI assistant](docs/how-to/set-up-the-ai-assistant.md).
 
@@ -140,18 +140,6 @@ AI_CHAT_API_KEY=<api-token>   # a Cloudflare API token with Workers AI read acce
 
 and start with `set -a; source .env; set +a; yarn start`. In production the
 Helm chart sets these from `aiChat.*` values and a key in the chart's Secret.
-
-### Optional standalone Universal MCP
-
-The independent `pluto-universal-mcp/` component can also be started from
-its directory with `npm ci` and `npm start`. The built-in AI chat uses
-Backstage actions, and the standalone server remains available for MCP clients.
-See the [MCP README](pluto-universal-mcp/README.md) and
-[optional Helm component](deploy/prod/helm/platform/README.md#optional-pluto-universal-mcp).
-
-The two components release independently. MCP publishes the
-`pluto-universal-mcp` image with `mcp-vX.Y.Z` tags; Pluto publishes its
-`backstage` image with `vX.Y.Z` tags. Pin each image version separately in Helm.
 
 To run the **production image** instead of the dev build — same dev stack, one
 container on :7007, minified bundle — use `bash scripts/prod-image-up.sh`. See

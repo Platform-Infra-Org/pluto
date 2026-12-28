@@ -13,6 +13,7 @@ import { describeTemplate } from './fields/form';
 import { handlerFor } from './fields/handlers';
 import type { TemplateForm } from './fields/types';
 import { fingerprint, type DraftReview } from './review';
+
 export type SubmissionReceipt = {
   taskId: string;
   templateRef: string;
@@ -94,22 +95,20 @@ export function assertSubmissionTemplate(
   resourceType: string;
   emptySecrets: Record<string, string>;
 } {
-  const e = rec(entity),
-    meta = rec(e.metadata),
-    spec = rec(e.spec);
+  const e = rec(entity);
+  const meta = rec(e.metadata);
+  const spec = rec(e.spec);
   if (
     !validDraftRef(draft.templateRef) ||
     String(e.kind).toLowerCase() !== 'template' ||
-    'template:' +
-      String(meta.namespace ?? 'default').toLowerCase() +
-      '/' +
-      String(meta.name).toLowerCase() !==
-      draft.templateRef.toLowerCase()
+    `template:${String(meta.namespace ?? 'default').toLowerCase()}/${String(
+      meta.name,
+    ).toLowerCase()}` !== draft.templateRef.toLowerCase()
   )
     throw Error('Template identity mismatch');
-  const steps = array(spec.steps),
-    step = rec(steps[0]),
-    input = rec(step.input);
+  const steps = array(spec.steps);
+  const step = rec(steps[0]);
+  const input = rec(step.input);
   if (
     steps.length !== 1 ||
     step.action !== 'platform:request:submit' ||
@@ -121,12 +120,10 @@ export function assertSubmissionTemplate(
   )
     native();
   // No custom executable steps.
-  const raw = spec.parameters,
-    sections = Array.isArray(raw)
-      ? raw
-      : raw && typeof raw === 'object'
-      ? [raw]
-      : [];
+  const raw = spec.parameters;
+  let sections: unknown[] = [];
+  if (Array.isArray(raw)) sections = raw;
+  else if (raw && typeof raw === 'object') sections = [raw];
   let form: TemplateForm;
   try {
     form = describeTemplate(
@@ -156,8 +153,8 @@ export function assertSubmissionTemplate(
       )
       .map(f => f.path),
   );
-  const secrets = rec(spec.secrets),
-    secretSchema = rec(secrets.schema);
+  const secrets = rec(spec.secrets);
+  const secretSchema = rec(secrets.schema);
   if (spec.secrets !== undefined) {
     if (
       !Object.keys(secretSchema).length ||
@@ -195,8 +192,8 @@ export function assertSubmissionTemplate(
     if (!m || !optionalSecrets.has(m[1])) native();
     // Native PlatformSecret sends an empty string for an unfilled optional field.
     // Match that behavior only when the declared secret schema accepts blank.
-    const key = m![1],
-      rule = rec(rec(secretSchema.properties)[key]);
+    const key = m![1];
+    const rule = rec(rec(secretSchema.properties)[key]);
     if (!pathOK(key) || key.includes('.')) native();
     const pattern = rule.pattern;
     const supported = Object.keys(rule).every(k =>
@@ -295,7 +292,7 @@ export async function createScaffolderTask({
     )
   )
     throw Error('Nonempty or invalid secret placeholder');
-  const url = new URL(baseUrl.replace(/\/$/, '') + '/v2/tasks');
+  const url = new URL(`${baseUrl.replace(/\/$/, '')}/v2/tasks`);
   if (
     url.username ||
     url.password ||
@@ -314,15 +311,15 @@ export async function createScaffolderTask({
     headers: {
       'Content-Type': 'application/json',
       Accept: 'application/json',
-      Authorization: 'Bearer ' + token,
+      Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify({ templateRef, values, secrets: emptySecrets }),
     signal: AbortSignal.timeout(30000),
   });
   if (response.status !== 201)
-    throw Error('Scaffolder submission HTTP ' + response.status);
-  const data = rec(await response.json()),
-    id = data.id;
+    throw Error(`Scaffolder submission HTTP ${response.status}`);
+  const data = rec(await response.json());
+  const id = data.id;
   if (typeof id !== 'string' || !/^[a-zA-Z0-9-]{8,100}$/.test(id))
     throw Error('Invalid task ID');
   return id;
@@ -343,7 +340,7 @@ export async function readScaffolderTaskStatus({
   if (!token || !/^[a-zA-Z0-9-]{8,100}$/.test(taskId))
     throw Error('Invalid task identity');
   const url = new URL(
-    baseUrl.replace(/\/$/, '') + '/v2/tasks/' + encodeURIComponent(taskId),
+    `${baseUrl.replace(/\/$/, '')}/v2/tasks/${encodeURIComponent(taskId)}`,
   );
   if (
     url.username ||
@@ -360,13 +357,13 @@ export async function readScaffolderTaskStatus({
   const response = await fetchImpl(url, {
     method: 'GET',
     redirect: 'error',
-    headers: { Accept: 'application/json', Authorization: 'Bearer ' + token },
+    headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
     signal: AbortSignal.timeout(10000),
   });
   if (!response.ok)
-    throw Error('Scaffolder task status HTTP ' + response.status);
-  const data = rec(await response.json()),
-    status = data.status;
+    throw Error(`Scaffolder task status HTTP ${response.status}`);
+  const data = rec(await response.json());
+  const status = data.status;
   return typeof status === 'string' &&
     ['open', 'processing', 'completed', 'failed', 'cancelled'].includes(status)
     ? status

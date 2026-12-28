@@ -334,3 +334,126 @@ it('guides to the next missing field on the new shape', () => {
   expect(screen.getByRole('combobox', { name: 'Space' })).toBeTruthy();
   expect(screen.getByText('2/4')).toBeTruthy();
 });
+
+it('shows each item of a list on its own line, named like the form fields', () => {
+  setup(
+    draft({
+      fields: [
+        field('cpu', { title: 'CPU cores', value: 8 }),
+        field('more', {
+          title: 'Additional machines',
+          kind: 'object',
+          value: [{ cpu: 8 }, { cpu: 16 }] as any,
+        }),
+      ],
+    }),
+  );
+  const text = document.body.textContent ?? '';
+  expect(text).toContain('CPU cores 8');
+  expect(text).toContain('CPU cores 16');
+  expect(text).not.toContain('object Object');
+});
+
+it('asks for an extra machine’s own values in the chat and saves them into it', async () => {
+  const fetch = jest.fn(async (input: string, init?: RequestInit) => ({
+    ok: true,
+    json: async () =>
+      String(input).includes('/draft/edit')
+        ? { draft: JSON.parse(String(init?.body)) }
+        : { status: 'ok', truncated: false, choices: [] },
+  }));
+  const current = draft({
+    values: { cpu: 8, more: [{}] },
+    fields: [
+      field('cpu', { title: 'CPU cores', kind: 'number' as any, value: 8 }),
+      field('more', {
+        title: 'Additional machines',
+        kind: 'object',
+        state: 'invalid',
+        value: [{}] as any,
+      }),
+    ],
+    repeat: { path: 'more', keys: ['cpu'], item: 'Machine' },
+  });
+  render(
+    <TestApiProvider apis={apis(fetch)}>
+      <GuidedNextStep
+        draft={current}
+        sessionId="s-1"
+        disabled={false}
+        onChange={jest.fn()}
+        onOpenDraft={jest.fn()}
+        onOpenForm={jest.fn()}
+      />
+    </TestApiProvider>,
+  );
+  expect(screen.getByText(/Additional machines · Machine 1/)).toBeTruthy();
+  const cpu = screen.getByLabelText(/CPU cores/) as HTMLInputElement;
+  // Empty: the main machine's 8 is not this one's.
+  expect(cpu.value).toBe('');
+  fireEvent.change(cpu, { target: { value: '16' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Add to draft' }));
+  await waitFor(() =>
+    expect(
+      fetch.mock.calls.some(([u]) => String(u).includes('/draft/edit')),
+    ).toBe(true),
+  );
+  const [, init] = fetch.mock.calls.find(([u]) =>
+    String(u).includes('/draft/edit'),
+  )!;
+  // Only this machine's values: the server merges them into the list as it is.
+  expect(JSON.parse(String(init!.body))).toMatchObject({
+    values: {},
+    item: { path: 'more', index: 0, values: { cpu: 16 } },
+  });
+});
+
+it('loads an extra machine’s dependent choices under the parent it depends on', async () => {
+  const fetch = jest.fn(async (_input: string) => ({
+    ok: true,
+    json: async () => ({ status: 'ok', truncated: false, choices: [] }),
+  }));
+  const current = draft({
+    values: { environment: 'prod', diskPolicy: 'fast', more: [{}] },
+    fields: [
+      field('environment', { title: 'Environment', value: 'prod' }),
+      field('diskPolicy', {
+        title: 'Disk policy',
+        kind: 'choice',
+        value: 'fast',
+        dependsOn: ['environment'],
+      }),
+      field('more', {
+        title: 'Additional machines',
+        kind: 'object',
+        state: 'invalid',
+        value: [{}] as any,
+      }),
+    ],
+    repeat: { path: 'more', keys: ['diskPolicy'], item: 'Machine' },
+  });
+  render(
+    <TestApiProvider apis={apis(fetch)}>
+      <GuidedNextStep
+        draft={current}
+        sessionId="s-1"
+        disabled={false}
+        onChange={jest.fn()}
+        onOpenDraft={jest.fn()}
+        onOpenForm={jest.fn()}
+      />
+    </TestApiProvider>,
+  );
+  await waitFor(() =>
+    expect(
+      fetch.mock.calls.some(([u]) => String(u).includes('/draft/choices')),
+    ).toBe(true),
+  );
+  const [url] = fetch.mock.calls.find(([u]) =>
+    String(u).includes('/draft/choices'),
+  )!;
+  // The shared environment, as the main machine's choices would be.
+  expect(
+    JSON.parse(new URL(url, 'http://x').searchParams.get('values')!),
+  ).toEqual({ environment: 'prod' });
+});

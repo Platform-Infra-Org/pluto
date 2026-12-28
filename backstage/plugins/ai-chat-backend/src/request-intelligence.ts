@@ -1,6 +1,8 @@
 /** Local, authorized request metadata and card presentation. No remote provider calls. */
 import type { Language } from './fields/types';
+
 const safeText = (s: unknown, n = 90): string =>
+  // eslint-disable-next-line no-control-regex -- control characters are matched on purpose
   typeof s === 'string' ? s.replace(/[\x00-\x1f\x7f]/g, ' ').slice(0, n) : '';
 /** Request states are records: shown by their own names in every language. */
 const STATES = [
@@ -72,12 +74,12 @@ export type RequestPage = {
 const count = (v: unknown) =>
   typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? v : undefined;
 export function requestMetadata(r: Record<string, unknown>): RequestMeta {
-  const a = rec(r.approval),
-    g = rec(r.gates);
-  const granted = count(a.granted),
-    required = count(a.required),
-    remaining = count(a.remaining),
-    gateCount = count(g.count);
+  const a = rec(r.approval);
+  const g = rec(r.gates);
+  const granted = count(a.granted);
+  const required = count(a.required);
+  const remaining = count(a.remaining);
+  const gateCount = count(g.count);
   const group = (v: unknown) =>
     typeof v === 'string' &&
     /^group:[a-z0-9._-]+\/[a-z0-9._-]+$/i.test(v) &&
@@ -148,21 +150,45 @@ export function requestMetadata(r: Record<string, unknown>): RequestMeta {
         : undefined,
   };
 }
+/** Whose requests a list read covers. */
+export function requestScope(tool: string, scope: unknown) {
+  if (tool === 'list_actionable_requests') return 'actionable';
+  if (tool !== 'list_visible_requests') return 'mine';
+  return scope === 'admin' ? 'admin' : 'visible';
+}
+const day = (v: unknown) =>
+  typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined;
+/** The time filter a request list used, in words. */
+function dateFilterText(f: Record<string, unknown>, language: Language) {
+  if (count(f.olderThanHours))
+    return say(
+      language,
+      `Request age: at least ${f.olderThanHours} hours`,
+      `גיל בקשה: לפחות ${f.olderThanHours} שעות`,
+    );
+  if (count(f.lastDays))
+    return say(
+      language,
+      `Last ${f.lastDays} days (UTC)`,
+      `אחרונים: ${f.lastDays} ימים (UTC)`,
+    );
+  if (day(f.from) || day(f.to))
+    return `${day(f.from) ?? '…'} — ${day(f.to) ?? '…'} (UTC)`;
+  return undefined;
+}
 export function requestPage(
   payload: Record<string, unknown>,
   /** For `dateFilter`; the model's own summary reads it in English. */
   language: Language = 'en',
 ): RequestPage {
-  const raw = rec(payload.counts),
-    counts: Record<string, number> = {};
+  const raw = rec(payload.counts);
+  const counts: Record<string, number> = {};
   for (const state of STATES) {
     const n = count(raw[state]);
     if (n !== undefined) counts[state] = n;
   }
   const matched = count(payload.matched);
   const f = rec(payload.filter);
-  const day = (v: unknown) =>
-    typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined;
   return {
     matched,
     countExact: payload.countExact === true,
@@ -172,30 +198,12 @@ export function requestPage(
         ? counts
         : undefined,
     scope:
-      payload.scope === 'actionable'
-        ? 'actionable'
-        : payload.scope === 'visible'
-        ? 'visible'
-        : payload.scope === 'admin'
-        ? 'admin'
-        : 'mine',
+      (['actionable', 'visible', 'admin'] as const).find(
+        s => s === payload.scope,
+      ) ?? 'mine',
     offset: count(payload.offset),
     nextOffset: payload.nextOffset === null ? null : count(payload.nextOffset),
-    dateFilter: count(f.olderThanHours)
-      ? say(
-          language,
-          `Request age: at least ${f.olderThanHours} hours`,
-          `גיל בקשה: לפחות ${f.olderThanHours} שעות`,
-        )
-      : count(f.lastDays)
-      ? say(
-          language,
-          `Last ${f.lastDays} days (UTC)`,
-          `אחרונים: ${f.lastDays} ימים (UTC)`,
-        )
-      : day(f.from) || day(f.to)
-      ? `${day(f.from) ?? '…'} — ${day(f.to) ?? '…'} (UTC)`
-      : undefined,
+    dateFilter: dateFilterText(f, language),
   };
 }
 export type AdminOverview = {
@@ -344,6 +352,17 @@ const fmt = (language: Language, v: unknown) =>
 const named = (v: unknown) => safeText(v, 180) || '—';
 const displayRef = (v: unknown) =>
   named(v).replace(/^(group|user):default\//, '');
+/** "Visible teams", "Visible members of X" or "Visible users". */
+const directoryTitle = (d: Record<string, unknown>, language: Language) => {
+  if (d.entityKind === 'group')
+    return say(language, 'Visible teams', 'צוותים גלויים');
+  if (d.groupRef)
+    return (
+      say(language, 'Visible members of ', 'חברים גלויים ב־') +
+      displayRef(d.groupRef)
+    );
+  return say(language, 'Visible users', 'משתמשים גלויים');
+};
 function quotaDetails(
   row: Record<string, unknown>,
   language: Language,
@@ -388,21 +407,14 @@ function quotaDetails(
       } as Record<string, string>
     )[String(m.status)];
     out.push(
-      label +
-        ': ' +
-        fmt(language, m.used) +
-        ' / ' +
-        fmt(language, m.limit) +
-        ' ' +
-        unit +
-        (typeof m.percent === 'number'
-          ? ' · ' + fmt(language, m.percent) + '%'
-          : '') +
-        (status ? ' · ' + status : '') +
-        (typeof m.remaining === 'number'
+      `${label}: ${fmt(language, m.used)} / ${fmt(language, m.limit)} ${unit}${
+        typeof m.percent === 'number' ? ` · ${fmt(language, m.percent)}%` : ''
+      }${status ? ` · ${status}` : ''}${
+        typeof m.remaining === 'number'
           ? say(language, ' · calculated remaining ', ' · יתרה מחושבת ') +
             fmt(language, m.remaining)
-          : ''),
+          : ''
+      }`,
     );
   }
   return out;
@@ -479,7 +491,7 @@ function operatorCard(
         .slice(0, 25)
         .map(rec)
         .map(r => ({
-          label: named(r.project) + ' · ' + named(r.label),
+          label: `${named(r.project)} · ${named(r.label)}`,
           details: quotaDetails(r, language),
         })),
       note:
@@ -501,13 +513,7 @@ function operatorCard(
     return {
       ...base,
       source: 'Catalog',
-      title:
-        d.entityKind === 'group'
-          ? say(language, 'Visible teams', 'צוותים גלויים')
-          : d.groupRef
-          ? say(language, 'Visible members of ', 'חברים גלויים ב־') +
-            displayRef(d.groupRef)
-          : say(language, 'Visible users', 'משתמשים גלויים'),
+      title: directoryTitle(d, language),
       metrics: [
         metric(
           exact
@@ -538,11 +544,10 @@ function operatorCard(
         {
           label: say(language, 'Access to admin data', 'גישה לנתוני אדמין'),
           value:
-            d.admin === 'yes'
-              ? say(language, 'Verified', 'מאומתת')
-              : d.admin === 'no'
-              ? say(language, 'Denied', 'נדחתה')
-              : say(language, 'Unknown', 'לא ידוע'),
+            {
+              yes: say(language, 'Verified', 'מאומתת'),
+              no: say(language, 'Denied', 'נדחתה'),
+            }[String(d.admin)] ?? say(language, 'Unknown', 'לא ידוע'),
         },
       ],
       rows: [
@@ -573,13 +578,13 @@ function operatorCard(
             ? ''
             : say(language, ' (partial)', ' (חלקי)'))
         : say(language, 'Unavailable', 'לא זמין');
-    const r = rec(d.requests),
-      q = rec(d.quota);
+    const r = rec(d.requests);
+    const q = rec(d.quota);
     const rows = [
       {
         label: say(language, 'Team requests', 'בקשות צוות'),
         details: d.requests
-          ? STATES.map(k => k + ': ' + fmt(language, rec(r.counts)[k]))
+          ? STATES.map(k => `${k}: ${fmt(language, rec(r.counts)[k])}`)
           : [say(language, 'Unavailable', 'לא זמין')],
       },
       ...(d.quota === undefined
@@ -654,8 +659,8 @@ function present(
   if (name === 'get_admin_overview') {
     if (payload.scope !== 'admin' || typeof payload.maintenance !== 'boolean')
       return undefined;
-    const r = rec(payload.requests),
-      c = rec(payload.cleanup);
+    const r = rec(payload.requests);
+    const c = rec(payload.cleanup);
     if (typeof c.enabled !== 'boolean') return undefined;
     const checked = (value: unknown, keys: string[]) =>
       Object.fromEntries(
@@ -664,9 +669,9 @@ function present(
           return n === undefined ? [] : [[k, n]];
         }),
       );
-    const counts = checked(r.counts, STATES),
-      cleanupCounts = checked(c.counts, ['pending', 'tracked', 'blocked']),
-      matched = count(r.matched);
+    const counts = checked(r.counts, STATES);
+    const cleanupCounts = checked(c.counts, ['pending', 'tracked', 'blocked']);
+    const matched = count(r.matched);
     return {
       kind: 'admin-overview',
       source: 'Pluto',
@@ -688,9 +693,9 @@ function present(
     };
   }
   if (name === 'diagnose_failed_request') {
-    const r = rec(payload.request),
-      d = rec(payload.diagnosis),
-      src = rec(payload.sources);
+    const r = rec(payload.request);
+    const d = rec(payload.diagnosis);
+    const src = rec(payload.sources);
     if (!Number.isSafeInteger(r.id)) return undefined;
     return {
       kind: 'diagnosis',
@@ -761,18 +766,11 @@ function present(
         })),
       source: 'Pluto',
       ...requestPage(payload, language),
-      scope:
-        name === 'list_actionable_requests'
-          ? 'actionable'
-          : name === 'list_visible_requests'
-          ? payload.scope === 'admin'
-            ? 'admin'
-            : 'visible'
-          : 'mine',
+      scope: requestScope(name, payload.scope),
     };
   if (name === 'get_resource_summary') {
-    const r = rec(payload.resource),
-      ref = safeText(r.ref, 190);
+    const r = rec(payload.resource);
+    const ref = safeText(r.ref, 190);
     return /^resource:[a-z0-9._-]+\/[a-z0-9._-]+$/i.test(ref)
       ? {
           kind: 'resource-list',

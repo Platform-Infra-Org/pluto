@@ -302,6 +302,13 @@
   inset-inline-end: 0;
   border-radius: 2px 2px 0 0;
 }
+/* The chat's own tabs, for its drafts: same type, colours and underline. */
+.platform-ai-draft-tabs {
+  flex-wrap: wrap;
+  min-height: var(--sc-space-12);
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--ai-border);
+}
 .platform-ai-tab-dot {
   display: block;
   width: 5px;
@@ -973,7 +980,8 @@
   .platform-ai-view-tabs {
     padding: 0 16px;
   }
-  .platform-ai-context-strip {
+  .platform-ai-context-strip,
+  .platform-ai-context-actions {
     padding: 8px 16px;
   }
   .platform-ai-transcript,
@@ -1250,27 +1258,16 @@
   display: block;
   opacity: 0.7;
 }
+/* Same insets and divider as .platform-ai-context-strip above it. */
 .platform-ai-context-actions {
+  flex: 0 0 auto;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 8px;
+  padding: 8px 24px;
+  background: var(--ai-bg);
+  border-bottom: 1px solid var(--ai-border);
 }
-.platform-ai-context-action {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--sc-button-compact-height);
-  border: 1px solid hsl(var(--sc-border));
-  background: transparent;
-  border-radius: var(--sc-radius-sm);
-  color: inherit;
-  padding: 0 var(--sc-space-2);
-  cursor: pointer;
-  font: inherit;
-  font-size: var(--sc-type-control-size);
-  font-weight: var(--sc-font-weight-semibold);
-}
-.platform-ai-context-action:focus-visible,
 .platform-ai-evidence a:focus-visible {
   outline: 2px solid hsl(var(--sc-ring));
   outline-offset: 2px;

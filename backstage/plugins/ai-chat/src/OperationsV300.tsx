@@ -1,6 +1,9 @@
 import { useAiLanguage } from './language';
 import { useEffect, useRef, useState } from 'react';
 import { StateBadge } from './StateBadge';
+import { RequestCheckpoints } from '@internal/plugin-platform-ui';
+import type { RequestState } from '@internal/plugin-platform-common';
+
 export type OperationRequest = (
   path: string,
   body?: unknown,
@@ -25,7 +28,7 @@ const obj = (v: unknown): Record<string, unknown> =>
     : {};
 const formLink = (ref: string) =>
   /^template:[a-z0-9._-]+\/[a-z0-9._-]+$/i.test(ref) && !ref.includes('..')
-    ? '/create/templates/' + ref.slice(9)
+    ? `/create/templates/${ref.slice(9)}`
     : '/create';
 export function SubmissionV300({
   request,
@@ -47,14 +50,14 @@ export function SubmissionV300({
   onSubmission: (r: Receipt) => void;
 }) {
   const { copy } = useAiLanguage();
-  const [preview, setPreview] = useState<Preview | null>(null),
-    [pending, setPending] = useState(false),
-    [error, setError] = useState(''),
-    [native, setNative] = useState(false),
-    [uncertain, setUncertain] = useState(false),
-    [expires, setExpires] = useState(0);
-  const guard = useRef(false),
-    active = useRef(true);
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const [native, setNative] = useState(false);
+  const [uncertain, setUncertain] = useState(false);
+  const [expires, setExpires] = useState(0);
+  const guard = useRef(false);
+  const active = useRef(true);
   useEffect(() => {
     active.current = true;
     return () => {
@@ -62,7 +65,7 @@ export function SubmissionV300({
     };
   }, []);
   useEffect(() => {
-    if (!preview) return;
+    if (!preview) return undefined;
     const clock = window.setTimeout(() => {
       setPreview(null);
       setError(
@@ -73,7 +76,7 @@ export function SubmissionV300({
       );
     }, Math.max(0, expires - Date.now()));
     return () => window.clearTimeout(clock);
-  }, [preview, expires]);
+  }, [preview, expires, copy]);
   async function prepare() {
     if (
       guard.current ||
@@ -176,7 +179,7 @@ export function SubmissionV300({
             'יצירת המשאב תלויה בביצוע ובאישורים של Pluto.',
           )}
         </p>
-        <a href={'/create/tasks/' + encodeURIComponent(receipt.taskId)}>
+        <a href={`/create/tasks/${encodeURIComponent(receipt.taskId)}`}>
           {copy('Open task', 'מעבר למשימה')}
         </a>
         <RequestTracker request={request} taskId={receipt.taskId} />
@@ -193,33 +196,27 @@ export function SubmissionV300({
         </a>
       </div>
     );
-  return (
-    <section
-      className="platform-ai-evidence"
-      aria-label={copy('Submit draft', 'הגשת טיוטה')}
-    >
-      <header>
-        <strong>
-          {copy('Submit', 'הגשת') + ' '}
-          {draft.title}
-        </strong>
-      </header>
-      {error && <p role="alert">{error}</p>}
-      {native ? (
+  const submitBody = () => {
+    if (native)
+      return (
         <p>
           {copy(
             'This template requires the official Backstage form to complete special fields and submit.',
             'לתבנית זו נדרש הטופס הרשמי של Backstage. ניתן להשלים בו את השדות המיוחדים ולהגיש לפי הרשאותיך.',
           )}
         </p>
-      ) : !enabled ? (
+      );
+    if (!enabled)
+      return (
         <p>
           {copy(
             'Chat submission is not authorized.',
             'אין כרגע הרשאת הגשה דרך הצ׳אט.',
           )}
         </p>
-      ) : preview ? (
+      );
+    if (preview)
+      return (
         <>
           <p>
             {copy(
@@ -259,19 +256,34 @@ export function SubmissionV300({
             </button>
           </div>
         </>
-      ) : (
-        !uncertain && (
-          <button
-            type="button"
-            disabled={pending || disabled}
-            onClick={() => void prepare()}
-          >
-            {pending
-              ? copy('Verifying draft…', 'מאמת טיוטה…')
-              : copy('Continue to confirmation', 'המשך לאישור הגשה')}
-          </button>
-        )
-      )}
+      );
+    return (
+      !uncertain && (
+        <button
+          type="button"
+          disabled={pending || disabled}
+          onClick={() => void prepare()}
+        >
+          {pending
+            ? copy('Verifying draft…', 'מאמת טיוטה…')
+            : copy('Continue to confirmation', 'המשך לאישור הגשה')}
+        </button>
+      )
+    );
+  };
+  return (
+    <section
+      className="platform-ai-evidence"
+      aria-label={copy('Submit draft', 'הגשת טיוטה')}
+    >
+      <header>
+        <strong>
+          {`${copy('Submit', 'הגשת')} `}
+          {draft.title}
+        </strong>
+      </header>
+      {error && <p role="alert">{error}</p>}
+      {submitBody()}
       <footer className="platform-ai-evidence-footer">
         <a href={formLink(draft.templateRef)}>
           {copy('Open original form', 'פתח טופס מקורי')}
@@ -287,6 +299,14 @@ type Row = { id: number; state: string; recovery?: string };
 type Tracking = { items: Row[]; taskMatched: boolean; truncated: boolean };
 
 const terminal = new Set(['SUCCEEDED', 'FAILED', 'REJECTED', 'EXPIRED']);
+/** States the request page's 4-step tracker knows. */
+export const steps = new Set<string>([
+  ...terminal,
+  'PENDING_APPROVAL',
+  'APPROVED',
+  'IN_PROGRESS',
+  'AWAITING_INPUT',
+]);
 export function RequestTracker({
   request,
   ids,
@@ -297,28 +317,27 @@ export function RequestTracker({
   taskId?: string;
 }) {
   const { copy } = useAiLanguage();
-  const [tracking, setTracking] = useState<Tracking | null>(null),
-    [error, setError] = useState(false),
-    [finished, setFinished] = useState(false),
-    [cycle, setCycle] = useState(0);
+  const [tracking, setTracking] = useState<Tracking | null>(null);
+  const [error, setError] = useState(false);
+  const [finished, setFinished] = useState(false);
+  const [cycle, setCycle] = useState(0);
   const key = ids?.join(',') ?? '';
   useEffect(() => {
-    if (!key && !taskId) return;
-    let live = true,
-      busy = false,
-      done = false,
-      lastMatched = '';
+    if (!key && !taskId) return undefined;
+    let live = true;
+    let busy = false;
+    let done = false;
+    let lastMatched = '';
     const started = Date.now();
+    let last = 0;
     setTracking(null);
     setError(false);
     setFinished(false);
     const poll = async () => {
       if (!live || done || busy || document.hidden) return;
-      if (Date.now() - started >= 300000) {
-        done = true;
-        setFinished(true);
-        return;
-      }
+      // Approval can take hours: after five minutes, check once a minute.
+      if (Date.now() - started >= 300000 && Date.now() - last < 60000) return;
+      last = Date.now();
       busy = true;
       try {
         const expected = key ? key.split(',').map(Number) : undefined;
@@ -332,7 +351,7 @@ export function RequestTracker({
         setError(false);
         if (taskId && data.taskMatched && data.items.length) {
           const next = data.items
-            .map(r => r.id + ':' + r.state)
+            .map(r => `${r.id}:${r.state}`)
             .sort()
             .join(',');
           if (next !== lastMatched) {
@@ -388,11 +407,11 @@ export function RequestTracker({
       >
         <strong>{copy('Pluto request status', 'מצב הבקשה ב־Pluto')}</strong>
         <small role="status" className="sc-muted">
-          {finished
-            ? copy('Tracking complete', 'מעקב הסתיים')
-            : error
-            ? copy('Unavailable', 'לא זמין כרגע')
-            : copy('Updating automatically', 'מתעדכן אוטומטית')}
+          {finished && copy('Tracking complete', 'מעקב הסתיים')}
+          {!finished &&
+            (error
+              ? copy('Unavailable', 'לא זמין כרגע')
+              : copy('Updating automatically', 'מתעדכן אוטומטית'))}
         </small>
       </div>
       {tracking?.items.length ? (
@@ -400,19 +419,23 @@ export function RequestTracker({
           {tracking.items.map(r => (
             <li key={r.id}>
               <div className="platform-ai-evidence-item-title">
-                <a dir="ltr" href={'/requests/' + r.id}>
+                <a dir="ltr" href={`/requests/${r.id}`}>
                   #{r.id}
                 </a>
                 {r.recovery && (
                   <small>
-                    {r.recovery === 'inspect_workflow'
-                      ? copy(
+                    {(
+                      {
+                        inspect_workflow: copy(
                           'Inspect the workflow before retrying',
                           'בדוק Workflow לפני ניסיון חוזר',
-                        )
-                      : r.recovery === 'inspect_submission'
-                      ? copy('No associated workflow', 'לא נמצא Workflow משויך')
-                      : copy('Input required', 'נדרש קלט להמשך')}
+                        ),
+                        inspect_submission: copy(
+                          'No associated workflow',
+                          'לא נמצא Workflow משויך',
+                        ),
+                      } as Record<string, string>
+                    )[r.recovery] ?? copy('Input required', 'נדרש קלט להמשך')}
                   </small>
                 )}
               </div>
@@ -422,18 +445,22 @@ export function RequestTracker({
         </ul>
       ) : (
         <p className="platform-ai-evidence-caution" role="status">
-          {error
-            ? copy(
-                'Request status is unavailable.',
-                'לא ניתן לבדוק את הבקשה כרגע.',
-              )
-            : tracking
-            ? copy(
-                'No associated visible request found yet.',
-                'עדיין לא נמצאה בקשה משויכת וגלויה.',
-              )
-            : copy('Checking request status…', 'בודק את מצב הבקשה…')}
+          {error &&
+            copy(
+              'Request status is unavailable.',
+              'לא ניתן לבדוק את הבקשה כרגע.',
+            )}
+          {!error &&
+            (tracking
+              ? copy(
+                  'No associated visible request found yet.',
+                  'עדיין לא נמצאה בקשה משויכת וגלויה.',
+                )
+              : copy('Checking request status…', 'בודק את מצב הבקשה…'))}
         </p>
+      )}
+      {tracking?.items.length === 1 && steps.has(tracking.items[0].state) && (
+        <RequestCheckpoints state={tracking.items[0].state as RequestState} />
       )}
       {tracking?.truncated && (
         <small>{copy('Partial results', 'תוצאות חלקיות')}</small>

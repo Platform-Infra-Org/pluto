@@ -2301,7 +2301,14 @@ describe('createRouter', () => {
         expect.arrayContaining(['prod-il', 'prod-eu']),
       );
       expect(environments.length).toBeGreaterThan(0);
-      for (const environment of environments) {
+      // The template reads the config API's tree too (deploy/dev/config-api).
+      for (const environment of [
+        ...environments,
+        'production',
+        'staging',
+        'dev',
+        'sandbox',
+      ]) {
         expect(policies.body.byEnvironment[environment]).not.toHaveLength(0);
       }
     });

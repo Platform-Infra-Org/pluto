@@ -33,9 +33,7 @@ function parseTemplateRef(input: string) {
   const match =
     /^template:([a-z0-9][a-z0-9._-]*)\/([a-z0-9][a-z0-9._-]*)$/i.exec(input);
   if (!match || match[1].includes('..') || match[2].includes('..')) {
-    throw new Error(
-      'Use template:<namespace>/<name>, e.g. template:default/demo-resource',
-    );
+    throw new Error('Use template:<namespace>/<name>');
   }
   return { namespace: match[1].toLowerCase(), name: match[2].toLowerCase() };
 }
@@ -152,7 +150,8 @@ export class BackstageClient implements JsonClient {
       seenCursors.add(next);
       cursor = next;
     }
-    const q = query.trim().toLocaleLowerCase();
+    // Each word scores on its own: "linux vm" finds "Linux machine" tagged vm.
+    const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
     const scored = templates
       .map(item => {
         const title = item.title.toLocaleLowerCase();
@@ -160,10 +159,15 @@ export class BackstageClient implements JsonClient {
         const other = `${item.description} ${item.tags.join(' ')} ${
           item.type
         } ${item.resourceType || ''}`.toLocaleLowerCase();
-        const score = q
-          ? (title.includes(q) ? 5 : 0) +
-            (name.includes(q) ? 5 : 0) +
-            (other.includes(q) ? 2 : 0)
+        const score = words.length
+          ? words.reduce(
+              (sum, q) =>
+                sum +
+                (title.includes(q) ? 5 : 0) +
+                (name.includes(q) ? 5 : 0) +
+                (other.includes(q) ? 2 : 0),
+              0,
+            )
           : 1;
         return { item, score };
       })

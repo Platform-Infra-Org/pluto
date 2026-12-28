@@ -3,6 +3,7 @@
 import { randomUUID, createHash } from 'node:crypto';
 import type { Knex } from 'knex';
 import type { Language } from './fields/types';
+
 type Obj = Record<string, unknown>;
 export type ActionKind =
   | 'approve'
@@ -75,6 +76,7 @@ const rec = (x: unknown): Obj =>
   x !== null && typeof x === 'object' && !Array.isArray(x) ? (x as Obj) : {};
 const arr = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
 const safe = (x: unknown, n = 180) =>
+  // eslint-disable-next-line no-control-regex -- control characters are matched on purpose
   typeof x === 'string' ? x.replace(/[\x00-\x1f\x7f]/g, ' ').slice(0, n) : '';
 const fingerprint = (x: unknown) =>
   createHash('sha256').update(JSON.stringify(x)).digest('hex');
@@ -102,20 +104,13 @@ const names: Record<ActionKind, [en: string, he: string]> = {
 const say = (io: { language?: Language }, en: string, he: string) =>
   io.language === 'he' ? he : en;
 export const ACTION_KINDS = Object.keys(names) as ActionKind[];
-const allUsers = new Set<ActionKind>([
-  'retry',
-  'bulk_retry',
-  'complete_gate_inputs',
-]);
+// Everything else, retry included, is admin only.
+const allUsers = new Set<ActionKind>(['complete_gate_inputs']);
 const quotaKeys = ['cpuCores', 'memoryGib', 'storageGib'] as const;
 const quotaAction = (k: ActionKind) =>
-  k === 'set_cpu'
-    ? 'cpuCores'
-    : k === 'set_memory'
-    ? 'memoryGib'
-    : k === 'set_storage'
-    ? 'storageGib'
-    : undefined;
+  ({ set_cpu: 'cpuCores', set_memory: 'memoryGib', set_storage: 'storageGib' }[
+    k as string
+  ] as (typeof quotaKeys)[number] | undefined);
 const requestAction = (k: ActionKind) =>
   [
     'approve',
@@ -127,17 +122,22 @@ const requestAction = (k: ActionKind) =>
     'bulk_reject',
     'bulk_retry',
   ].includes(k);
+/** A note giving a secret's value ("password: x", "token for prod = x") or a token itself. */
+const secretInNote = (v: string) =>
+  /(?:password|passwd|secret|token|credential|api.?key|private.?key|authorization)[^\n=:]{0,30}[=:]\s*\S/i.test(
+    v,
+  ) || /bearer\s+\S{8,}|\bsk-[\w-]{8,}|-----BEGIN [^-]*PRIVATE KEY/i.test(v);
 const sensitive = (v: string) =>
   /password|passwd|secret|token|credential|api.?key|private.?key|certificate|authorization/i.test(
     v,
   );
-function fail(code: string): never {
-  throw new ActionError(code);
-}
 export class ActionError extends Error {
   constructor(public readonly code: string) {
     super(code);
   }
+}
+function fail(code: string): never {
+  throw new ActionError(code);
 }
 export class UpstreamError extends Error {
   constructor(public readonly status: number | undefined) {
@@ -175,7 +175,7 @@ function validated(input: ActionInput): ActionInput {
     input.note !== undefined &&
     (typeof input.note !== 'string' ||
       input.note.length > 500 ||
-      (sensitive(input.note) && /[=:]/.test(input.note)))
+      secretInNote(input.note))
   )
     fail('invalid_note');
   if (requestAction(input.action)) {
@@ -222,8 +222,7 @@ function validated(input: ActionInput): ActionInput {
 async function adminFor(io: ActionIO, k: ActionKind) {
   const admin = await io.isAdmin();
   if (!allUsers.has(k) && !admin) fail('admin_required');
-  // Retry is available in the chat to all users. The actual Pluto POST is
-  // the authority for Retry permission; never impersonate a different user.
+  // Pluto's own POST still decides; the assistant never acts as another user.
   if (
     [
       'approve',
@@ -242,8 +241,8 @@ function gateFields(node: Obj): ActionField[] {
   if (!Array.isArray(node.suppliedOutputs)) fail('gate_schema_unavailable');
   if (node.suppliedOutputs.length > 30) fail('gate_schema_too_large');
   const fields = node.suppliedOutputs.map(raw => {
-    const f = rec(raw),
-      name = f.name;
+    const f = rec(raw);
+    const name = f.name;
     if (
       typeof name !== 'string' ||
       !/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,119}$/.test(name) ||
@@ -300,10 +299,10 @@ const op = (
   changed,
 });
 async function build(io: ActionIO, input: ActionInput): Promise<Prepared> {
-  const k = input.action,
-    admin = await adminFor(io, k);
-  const operations: Operation[] = [],
-    details: string[] = [];
+  const k = input.action;
+  const admin = await adminFor(io, k);
+  const operations: Operation[] = [];
+  const details: string[] = [];
   let fields: ActionField[] = [];
   let warning: string | undefined;
   if (requestAction(k)) {
@@ -315,11 +314,12 @@ async function build(io: ActionIO, input: ActionInput): Promise<Prepared> {
     for (const id of ids) {
       const matches = rows.filter(r => r.id === id);
       if (matches.length !== 1) fail('request_not_visible');
-      const r = matches[0],
-        label =
-          '#' + id + (safe(r.resourceName) ? ' · ' + safe(r.resourceName) : '');
-      details.push(label + ' · ' + safe(r.state, 40));
-      const prefix = '/requests/' + id;
+      const r = matches[0];
+      const label = `#${id}${
+        safe(r.resourceName) ? ` · ${safe(r.resourceName)}` : ''
+      }`;
+      details.push(`${label} · ${safe(r.state, 40)}`);
+      const prefix = `/requests/${id}`;
       const common = {
         id,
         state: r.state,
@@ -343,22 +343,16 @@ async function build(io: ActionIO, input: ActionInput): Promise<Prepared> {
         operations.push(
           op(
             'platform-requests',
-            prefix + '/' + decision,
+            `${prefix}/${decision}`,
             'POST',
             input.note ? { note: input.note } : {},
-            'request:' + id,
+            `request:${id}`,
             label,
             common,
             id,
           ),
         );
       } else if (k === 'retry' || k === 'bulk_retry') {
-        if (!admin)
-          warning = say(
-            io,
-            'In the current Pluto code only admins may retry. Unless that was changed in Pluto the run will be refused; the assistant does not bypass permissions.',
-            'לפי קוד Pluto הנוכחי, Retry מורשה לאדמינים בלבד. אם ההרשאה לא שונתה ב־Pluto, הביצוע יידחה; העוזר אינו עוקף הרשאות.',
-          );
         if (
           r.state !== 'FAILED' ||
           typeof r.workflowName !== 'string' ||
@@ -366,8 +360,11 @@ async function build(io: ActionIO, input: ActionInput): Promise<Prepared> {
         )
           fail('no_failed_workflow');
         const graph = rec(
-          await io.get('platform-requests', prefix + '/workflow'),
+          await io.get('platform-requests', `${prefix}/workflow`),
         );
+        // Argo removes old workflows: then there is nothing left to retry.
+        if (graph.requestIdLabel === undefined)
+          fail('workflow_no_longer_in_argo_submit_a_new_request');
         if (
           graph.requestIdLabel !== String(id) ||
           !['Failed', 'Error'].includes(String(graph.phase))
@@ -376,10 +373,10 @@ async function build(io: ActionIO, input: ActionInput): Promise<Prepared> {
         operations.push(
           op(
             'platform-requests',
-            prefix + '/workflow/retry',
+            `${prefix}/workflow/retry`,
             'POST',
             {},
-            'request:' + id,
+            `request:${id}`,
             label,
             {
               ...common,
@@ -397,14 +394,13 @@ async function build(io: ActionIO, input: ActionInput): Promise<Prepared> {
         )
           fail('request_not_waiting_for_input');
         const gates = arr(r.suspendedNodes).map(rec);
-        const matches =
-          input.gateName !== undefined
-            ? gates.filter(g => g.name === input.gateName)
-            : input.gateIndex !== undefined
-            ? [gates[input.gateIndex - 1]].filter(Boolean)
-            : gates;
-        if (matches.length !== 1) fail('select_one_workflow_gate');
-        const node = matches[0];
+        let chosen = gates;
+        if (input.gateName !== undefined)
+          chosen = gates.filter(g => g.name === input.gateName);
+        else if (input.gateIndex !== undefined)
+          chosen = [gates[input.gateIndex - 1]].filter(Boolean);
+        if (chosen.length !== 1) fail('select_one_workflow_gate');
+        const node = chosen[0];
         if (
           typeof node.id !== 'string' ||
           !node.id ||
@@ -423,8 +419,10 @@ async function build(io: ActionIO, input: ActionInput): Promise<Prepared> {
           say(io, 'Step: ', 'שלב: ') + safe(node.name),
           say(io, 'Approver group: ', 'קבוצת אישור: ') +
             safe(
-              (node.approverGroup ?? r.ownerGroup) ||
-                say(io, 'admins only', 'אדמין בלבד'),
+              // The same rule as mayAnswer: null (not unset) means admins only.
+              (node.approverGroup === undefined
+                ? r.ownerGroup
+                : node.approverGroup) || say(io, 'admins only', 'אדמין בלבד'),
             ),
         );
         warning = say(
@@ -435,13 +433,16 @@ async function build(io: ActionIO, input: ActionInput): Promise<Prepared> {
         operations.push(
           op(
             'platform-requests',
-            prefix + '/resume',
+            `${prefix}/resume`,
             'POST',
             { nodeId: node.id, ...(input.note ? { note: input.note } : {}) },
-            'request:' + id,
+            `request:${id}`,
             label,
             {
               ...common,
+              // The status poll moves updatedAt every 5s while a step waits;
+              // the step itself (node, fields, state) is what must not change.
+              updatedAt: undefined,
               nodeId: node.id,
               approverGroup: node.approverGroup,
               fields,
@@ -453,13 +454,10 @@ async function build(io: ActionIO, input: ActionInput): Promise<Prepared> {
     }
     if (input.note) details.push(say(io, 'Note: ', 'הערה: ') + input.note);
   } else if (quotaAction(k)) {
-    const project = input.project!,
-      raw = rec(
-        await io.get(
-          'config',
-          '/quotas?project=' + encodeURIComponent(project),
-        ),
-      );
+    const project = input.project!;
+    const raw = rec(
+      await io.get('config', `/quotas?project=${encodeURIComponent(project)}`),
+    );
     if (raw.project !== project || !Array.isArray(raw.quotas))
       fail('quota_unavailable');
     const matches = raw.quotas
@@ -471,11 +469,11 @@ async function build(io: ActionIO, input: ActionInput): Promise<Prepared> {
           r.label === input.location,
       );
     if (matches.length !== 1) fail('select_one_quota_location');
-    const row = matches[0],
-      location = row.location,
-      limits = rec(row.limits),
-      used = rec(row.used),
-      key = quotaAction(k)!;
+    const row = matches[0];
+    const location = row.location;
+    const limits = rec(row.limits);
+    const used = rec(row.used);
+    const key = quotaAction(k)!;
     if (
       typeof location !== 'string' ||
       !location ||
@@ -495,9 +493,7 @@ async function build(io: ActionIO, input: ActionInput): Promise<Prepared> {
     details.push(
       say(io, 'Project: ', 'פרויקט: ') + project,
       say(io, 'Location: ', 'מיקום: ') + safe(row.label ?? location, 300),
-      ...quotaKeys.map(
-        q => q + ': ' + String(limits[q]) + ' → ' + String(after[q]),
-      ),
+      ...quotaKeys.map(q => `${q}: ${String(limits[q])} → ${String(after[q])}`),
     );
     if (
       used[key] === null ||
@@ -512,8 +508,8 @@ async function build(io: ActionIO, input: ActionInput): Promise<Prepared> {
     else
       warning = say(
         io,
-        'Recorded usage: ' + String(used[key]) + ' (not a live measurement).',
-        'ניצול שמור: ' + String(used[key]) + ' (לא מדידה חיה).',
+        `Recorded usage: ${String(used[key])} (not a live measurement).`,
+        `ניצול שמור: ${String(used[key])} (לא מדידה חיה).`,
       );
     operations.push(
       op(
@@ -521,8 +517,8 @@ async function build(io: ActionIO, input: ActionInput): Promise<Prepared> {
         '/quotas',
         'PUT',
         { project, location, ...after },
-        'quota:' + JSON.stringify([project, location]),
-        project + ' · ' + safe(row.label ?? location),
+        `quota:${JSON.stringify([project, location])}`,
+        `${project} · ${safe(row.label ?? location)}`,
         { project, location, limits, used, usageStale: row.usageStale },
         undefined,
         limits[key] !== input.value,
@@ -560,12 +556,12 @@ async function build(io: ActionIO, input: ActionInput): Promise<Prepared> {
   }
   return { input, operations, details, fields, warning };
 }
-function validateValues(fields: ActionField[], values: unknown): Obj {
-  if (values === undefined) values = {};
+function validateValues(fields: ActionField[], given: unknown): Obj {
+  const values = given === undefined ? {} : given;
   if (!values || typeof values !== 'object' || Array.isArray(values))
     fail('invalid_gate_values');
-  const r = rec(values),
-    out: Obj = Object.create(null);
+  const r = rec(values);
+  const out: Obj = Object.create(null);
   if (Object.keys(r).some(k => !fields.some(f => f.name === k)))
     fail('unknown_gate_field');
   for (const f of fields) {
@@ -577,6 +573,7 @@ function validateValues(fields: ActionField[], values: unknown): Obj {
     if (
       typeof v !== 'string' ||
       v.length > 500 ||
+      // eslint-disable-next-line no-control-regex -- control characters are matched on purpose
       /[\x00\x01-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(v) ||
       (f.options && !f.options.includes(v))
     )
@@ -587,32 +584,32 @@ function validateValues(fields: ActionField[], values: unknown): Obj {
 }
 const resultDetail = (
   io: ActionIO,
-  op: Operation,
+  operation: Operation,
   x: unknown,
 ): { status: 'completed' | 'unchanged' | 'unknown'; detail: string } => {
   const r = rec(x);
-  if (op.path.endsWith('/resume'))
-    return r.resumed === true
-      ? { status: 'completed', detail: say(io, 'Step released', 'השלב שוחרר') }
-      : r.resumed === false
-      ? {
-          status: 'unchanged',
-          detail: say(
-            io,
-            'The step is no longer waiting',
-            'השלב כבר אינו ממתין',
-          ),
-        }
-      : {
-          status: 'unknown',
-          detail: say(
-            io,
-            'The release result was not verified',
-            'תוצאת השחרור לא אומתה',
-          ),
-        };
-  if (op.path === '/maintenance')
-    return r.enabled === op.body.enabled
+  if (operation.path.endsWith('/resume')) {
+    if (r.resumed === true)
+      return {
+        status: 'completed',
+        detail: say(io, 'Step released', 'השלב שוחרר'),
+      };
+    if (r.resumed === false)
+      return {
+        status: 'unchanged',
+        detail: say(io, 'The step is no longer waiting', 'השלב כבר אינו ממתין'),
+      };
+    return {
+      status: 'unknown',
+      detail: say(
+        io,
+        'The release result was not verified',
+        'תוצאת השחרור לא אומתה',
+      ),
+    };
+  }
+  if (operation.path === '/maintenance')
+    return r.enabled === operation.body.enabled
       ? {
           status: 'completed',
           detail: say(io, 'Maintenance mode updated', 'מצב התחזוקה עודכן'),
@@ -625,11 +622,11 @@ const resultDetail = (
             'התשובה לא תאמה למצב המבוקש',
           ),
         };
-  if (op.path === '/quotas') {
+  if (operation.path === '/quotas') {
     const limits = rec(r.limits);
-    return r.project === op.body.project &&
-      r.location === op.body.location &&
-      quotaKeys.every(k => limits[k] === op.body[k])
+    return r.project === operation.body.project &&
+      r.location === operation.body.location &&
+      quotaKeys.every(k => limits[k] === operation.body[k])
       ? {
           status: 'completed',
           detail: say(io, 'Quota updated', 'המכסה עודכנה'),
@@ -643,9 +640,9 @@ const resultDetail = (
           ),
         };
   }
-  if (op.path.endsWith('/retry')) {
+  if (operation.path.endsWith('/retry')) {
     const req = rec(r.request);
-    return req.id === op.requestId && typeof r.phase === 'string'
+    return req.id === operation.requestId && typeof r.phase === 'string'
       ? {
           status: 'completed',
           detail:
@@ -660,7 +657,7 @@ const resultDetail = (
           detail: say(io, 'Check the request state', 'יש לבדוק את מצב הבקשה'),
         };
   }
-  return r.id === op.requestId && typeof r.state === 'string'
+  return r.id === operation.requestId && typeof r.state === 'string'
     ? {
         status: 'completed',
         detail:
@@ -805,8 +802,8 @@ export class ActionManager {
     // so this only bites someone preparing across many conversations.
     if ((await this.tickets.count(io.principal)) >= 20)
       fail('too_many_pending_actions');
-    const challengeId = randomUUID(),
-      expires = this.now() + 5 * 60_000;
+    const challengeId = randomUUID();
+    const expires = this.now() + 5 * 60_000;
     const preview: ActionPreview = {
       kind: 'action-preview',
       challengeId,
@@ -849,12 +846,27 @@ export class ActionManager {
     // goes on, so two clicks (or two replicas) never both run it, and network
     // errors never automatically replay.
     const params = validateValues(t.prepared.fields, values);
-    if (!(await this.tickets.take(id))) fail('action_unavailable');
     const locked = t.prepared.operations.map(x => x.key);
+    // Busy is checked before the ticket is used up, so the card still works.
     if (locked.some(k => this.locks.has(k))) fail('action_busy');
+    // Locked in the same tick as the check: a second card waiting on its own
+    // take() must already see these keys.
     locked.forEach(k => this.locks.add(k));
     try {
-      const fresh = await build(io, t.prepared.input);
+      if (!(await this.tickets.take(id))) fail('action_unavailable');
+    } catch (e) {
+      locked.forEach(k => this.locks.delete(k));
+      throw e;
+    }
+    try {
+      let fresh: Prepared;
+      try {
+        fresh = await build(io, t.prepared.input);
+      } catch (e) {
+        // Nothing was written yet: the card stays usable for another try.
+        await this.tickets.put(t);
+        throw e;
+      }
       if (
         fresh.operations.length !== t.prepared.operations.length ||
         fresh.operations.some(
@@ -918,10 +930,11 @@ export class ActionManager {
             label: o.label,
             status: known ? 'rejected' : 'unknown',
             detail: known
-              ? say(io, 'Pluto refused the action', 'Pluto דחה את הפעולה') +
-                ' (HTTP ' +
-                (e as UpstreamError).status +
-                ')'
+              ? `${say(
+                  io,
+                  'Pluto refused the action',
+                  'Pluto דחה את הפעולה',
+                )} (HTTP ${(e as UpstreamError).status})`
               : say(
                   io,
                   'Uncertain result; check in Pluto before trying again',
@@ -1006,7 +1019,7 @@ export function createPlutoActionTransport(
       response = await fetchImpl(endpoint, {
         method,
         headers: {
-          Authorization: 'Bearer ' + token,
+          Authorization: `Bearer ${token}`,
           Accept: 'application/json',
           ...(body ? { 'Content-Type': 'application/json' } : {}),
         },

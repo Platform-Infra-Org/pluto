@@ -1,3 +1,5 @@
+/* eslint-disable jsx-a11y/no-redundant-roles, jsx-a11y/no-interactive-element-to-noninteractive-role --
+   Explicit table roles preserve semantics when responsive CSS turns rows into grids. */
 import { useAiLanguage } from './language';
 import { Fragment, type ReactNode } from 'react';
 import { cleanTemplateRefs, cleanTableHeading } from './templateDisplay';
@@ -68,8 +70,8 @@ export function parseMessage(text: string): Block[] {
     }
     const first = listLine.exec(line);
     if (first) {
-      const ordered = !!first[2],
-        lines: string[] = [];
+      const ordered = !!first[2];
+      const lines: string[] = [];
       const start = ordered ? Math.min(100000, Number(first[2])) : undefined;
       while (i < ls.length) {
         const m = listLine.exec(ls[i]);
@@ -108,8 +110,8 @@ function inline(text: string, depth = 0): ReactNode[] {
   const out: ReactNode[] = [];
   let pos = 0;
   for (const match of text.matchAll(tokens)) {
-    const index = match.index ?? 0,
-      part = match[0];
+    const index = match.index ?? 0;
+    const part = match[0];
     if (index > pos) out.push(text.slice(pos, index));
     if (part.startsWith('`')) {
       const code = part.slice(1, -1);
@@ -271,7 +273,7 @@ export function VerifiedSource({ tools }: { tools?: string[] }) {
   return tools?.some(t => readTools.has(t)) ? (
     <div className="platform-ai-source-note">
       <span aria-hidden="true">✓</span>
-      {' ' + copy('Verified data from Pluto', 'נתונים שנקראו מ־Pluto')}
+      {` ${copy('Verified data from Pluto', 'נתונים שנקראו מ־Pluto')}`}
     </div>
   ) : null;
 }

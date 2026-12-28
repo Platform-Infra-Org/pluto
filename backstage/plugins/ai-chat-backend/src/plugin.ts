@@ -22,11 +22,10 @@ import { Router, json, type Request, type Response } from 'express';
 import { createActionsToolClientFactory } from './actionsClient';
 import { registerToolActions } from './tools/actions';
 import { createOptionCache } from './fields/optionCache';
-import { routeSelfServiceIntent } from './self-service-chat';
 import { type ProgressKey, progressText } from './progressText';
-import { type ModelConfig, withTurn } from './agent';
-import { MAX_TURNS, runSmartAgentTurn } from './smart-agent';
-import { checkTopic, OFF_TOPIC_TEXT } from './topicCheck';
+import { continueAfterSubmission, type ModelConfig, withTurn } from './agent';
+import { MAX_DRAFTS, draftTabs, switchDraft } from './draftSet';
+import { runSmartAgentTurn } from './smart-agent';
 import { ensureConversationTable, Session, Sessions } from './sessions';
 import { overview, track, simulate } from './operations';
 import {
@@ -86,11 +85,36 @@ const languageOf = (v: unknown, stored?: Language): Language =>
 /** languageOf, remembered on the conversation. */
 const speak = (session: Session, v: unknown): Language =>
   (session.state.language = languageOf(v, session.state.language));
+/** 401 for a sign-in problem, 403 for a refusal, else `otherwise`. */
+const errorStatus = (e: unknown, otherwise: number) => {
+  if (authError(e)) return 401;
+  if (denied(e)) return 403;
+  return otherwise;
+};
+const SESSION_STATUS: Record<string, number> = {
+  SESSION_FORBIDDEN: 403,
+  SESSION_BUSY: 409,
+};
+/** A refused chat action: 403 when only an admin or approver may do it. */
+const actionErrorStatus = (code: string) =>
+  [
+    'admin_required',
+    'pluto_retry_admin_only',
+    'pluto_approval_permission_required',
+  ].includes(code)
+    ? 403
+    : 409;
+/** What a failed submit may log: the HTTP status line, else only the error's name. */
+const submitErrorLabel = (e: unknown) => {
+  if (!(e instanceof Error)) return 'UnknownError';
+  return /^Scaffolder submission HTTP [1-5][0-9]{2}$/.test(e.message)
+    ? e.message
+    : e.name;
+};
 const safeSessionError = (error: unknown) => {
   const code = error instanceof Error ? error.message : '';
   return {
-    status:
-      code === 'SESSION_FORBIDDEN' ? 403 : code === 'SESSION_BUSY' ? 409 : 410,
+    status: SESSION_STATUS[code] ?? 410,
     // Busy is temporary: another message in this conversation is still being
     // answered (possibly on the other replica). Waiting is the fix, not a new chat.
     message:
@@ -165,6 +189,11 @@ export const aiChatPlugin = createBackendPlugin({
         // The embedded form sends all of its data at once.
         router.use('/draft/sync', json({ limit: '64kb' }));
         router.use(json({ limit: '8kb' }));
+        // Draft answers carry one user's values and task ids: never cached.
+        router.use('/draft', (_req, res, next) => {
+          res.setHeader('Cache-Control', 'no-store');
+          next();
+        });
         const db = await database.getClient();
         await ensureConversationTable(db);
         // Both in the database, so any replica can serve any request.
@@ -214,18 +243,10 @@ export const aiChatPlugin = createBackendPlugin({
                 apiUrl: modelUrl,
                 model: modelName,
                 apiKey: config.getOptionalString('aiChat.model.apiKey') ?? '',
+                thinking: config.getOptionalBoolean('aiChat.model.thinking'),
               }
             : undefined;
         const chatConfigured = () => Boolean(modelConfig);
-        // The topic check's model: aiChat.topicModel, field by field over the
-        // main one. The main key is never sent to another URL.
-        const topic = (key: 'url' | 'name' | 'apiKey') =>
-          config.getOptionalString(`aiChat.topicModel.${key}`)?.trim();
-        const topicConfig: ModelConfig | undefined = modelConfig && {
-          apiUrl: topic('url') || modelConfig.apiUrl,
-          model: topic('name') || modelConfig.model,
-          apiKey: topic('apiKey') ?? (topic('url') ? '' : modelConfig.apiKey),
-        };
         // Same group-based authorization as platform-requests PUT /maintenance.
         // Backend enforces it independently of whether Settings renders a button.
         async function isAdmin(
@@ -405,7 +426,15 @@ export const aiChatPlugin = createBackendPlugin({
           draft: RequestDraft | undefined,
           language: Language,
         ): Promise<RequestDraft | null> {
-          if (!draft || Array.isArray(draft.pages)) return draft ?? null;
+          // Re-read: the old shape, or a list saved before drafts named it (repeat).
+          const listed = Object.values(draft?.values ?? {}).some(
+            v => Array.isArray(v) && v.some(i => !!i && typeof i === 'object'),
+          );
+          if (
+            !draft ||
+            (Array.isArray(draft.pages) && !(listed && !draft.repeat))
+          )
+            return draft ?? null;
           return updateDraft({
             ...ctx.drafts(language),
             current: draft,
@@ -416,35 +445,6 @@ export const aiChatPlugin = createBackendPlugin({
          * The whole turn for a message off the platform's topics: the fixed
          * line, no tools, no main model, the draft as it was.
          */
-        async function offTopic(
-          ctx: Awaited<ReturnType<typeof context>>,
-          state: Session['state'],
-          message: string,
-          language: Language,
-        ) {
-          // At the limit the agent refuses every message alike.
-          if (state.turns >= MAX_TURNS) return undefined;
-          const verdict = await checkTopic({
-            message,
-            recent: (state.transcript ?? [])
-              .filter(t => t.role === 'user')
-              .map(t => t.content),
-            draftTemplate: state.draft?.templateRef,
-            model: topicConfig!,
-            warn: line => logger.warn(line),
-          });
-          if (verdict === 'in') return undefined;
-          const draft = await shownDraft(ctx, state.draft, language);
-          return {
-            reply: OFF_TOPIC_TEXT[language],
-            state: { ...state, turns: state.turns + 1 },
-            shownDraft: draft,
-            toolsUsed: [],
-            view: undefined,
-            ask: undefined,
-            degraded: undefined,
-          };
-        }
         function actionIO(
           ctx: Awaited<ReturnType<typeof context>>,
           sessionId: string,
@@ -567,15 +567,7 @@ export const aiChatPlugin = createBackendPlugin({
           } catch (e) {
             const code = safeActionError(e);
             res
-              .status(
-                authError(e)
-                  ? 401
-                  : code === 'admin_required' ||
-                    code === 'pluto_retry_admin_only' ||
-                    code === 'pluto_approval_permission_required'
-                  ? 403
-                  : 409,
-              )
+              .status(authError(e) ? 401 : actionErrorStatus(code))
               .json({ error: code });
           } finally {
             if (session) await sessions.finish(session);
@@ -665,6 +657,7 @@ export const aiChatPlugin = createBackendPlugin({
               id,
               transcript: state.transcript ?? [],
               draft,
+              drafts: draftTabs(state),
               review: state.review ?? null,
               submission: state.submission ?? null,
               submitted,
@@ -687,125 +680,6 @@ export const aiChatPlugin = createBackendPlugin({
             res
               .status(authError(e) ? 401 : 503)
               .json({ error: 'Capabilities unavailable' });
-          }
-        });
-
-        router.post('/chat/diagnose-stream', async (req, res) => {
-          let session: Session | undefined;
-          let language = languageOf(req.body?.language);
-          try {
-            const ctx = await context(req);
-            const { principal, mcp } = ctx;
-            const message = req.body?.message;
-            const sessionId = req.body?.sessionId;
-            if (
-              typeof message !== 'string' ||
-              !message.trim() ||
-              message.length > 2000 ||
-              (sessionId !== undefined &&
-                (typeof sessionId !== 'string' || sessionId.length > 80))
-            ) {
-              res
-                .status(400)
-                .json({ error: 'Invalid diagnostic message/session' });
-              return;
-            }
-            const intent = routeSelfServiceIntent(message);
-            if (intent?.name !== 'diagnose_failed_request') {
-              res
-                .status(400)
-                .json({ error: 'Only diagnostic questions are accepted here' });
-              return;
-            }
-            try {
-              session = await sessions.acquire(principal, sessionId);
-            } catch (e) {
-              const x = safeSessionError(e);
-              res.status(x.status).json({ error: x.message });
-              return;
-            }
-            if (session.state.submissionAttempted || session.state.submission) {
-              await sessions.finish(session);
-              session = undefined;
-              res.status(409).json({
-                error:
-                  'This draft already had a submission attempt; start a new chat',
-              });
-              return;
-            }
-            language = speak(session, req.body?.language);
-            await actions.clear(principal, session.id);
-            res.status(200).set({
-              'Content-Type': 'application/x-ndjson; charset=utf-8',
-              'Cache-Control': 'no-store, no-transform',
-              'X-Content-Type-Options': 'nosniff',
-              'X-Accel-Buffering': 'no',
-            });
-            res.flushHeaders();
-            const progress = (key: ProgressKey) => {
-              const label = progressText(key, language);
-              if (!res.destroyed && !res.writableEnded)
-                res.write(JSON.stringify({ type: 'progress', label }) + '\n');
-            };
-            progress('identity');
-            progress('checking');
-            // v1.6.1 configured-model auto agent; no results sent to public LLM
-            {
-              if (!modelConfig) throw new Error('AI provider not configured');
-              const config = modelConfig;
-              const out = await runSmartAgentTurn({
-                mcp,
-                config,
-                state: session.state,
-                userMessage: message,
-                quotaEnabled,
-                drafts: ctx.drafts(language),
-                language,
-                onTool: name => {
-                  if (name.startsWith('agent_degraded_'))
-                    logger.warn('AI response degraded: ' + name);
-                  else progress('reading');
-                },
-              });
-              const id = session.id;
-              await sessions.finish(
-                session,
-                withTurn(session.state, message, out),
-              );
-              session = undefined;
-              progress('done');
-              res.write(
-                JSON.stringify({
-                  type: 'result',
-                  payload: {
-                    reply: out.reply,
-                    sessionId: id,
-                    toolsUsed: out.toolsUsed,
-                    view: out.view,
-                    ask: out.ask,
-                    degraded: out.degraded,
-                    draft: out.state.draft ?? null,
-                    review: null,
-                    submission: null,
-                  },
-                }) + '\n',
-              );
-              res.end();
-              return;
-            }
-          } catch (e) {
-            if (session) await sessions.finish(session);
-            if (!res.headersSent)
-              res.status(503).json({ error: 'Diagnosis unavailable' });
-            else {
-              res.write(
-                JSON.stringify({
-                  type: 'error',
-                  message: progressText('diagnoseError', language),
-                }) + '\n',
-              );
-              res.end();
-            }
           }
         });
 
@@ -836,16 +710,13 @@ export const aiChatPlugin = createBackendPlugin({
               res.status(x.status).json({ error: x.message });
               return;
             }
-            if (session.state.submissionAttempted || session.state.submission) {
-              await sessions.finish(session);
-              session = undefined;
-              res.status(409).json({
-                error:
-                  'This draft already had a submission attempt; start a new chat',
-              });
-              return;
-            }
             language = speak(session, req.body?.language);
+            // A submitted draft is closed here; the conversation goes on.
+            session.state = continueAfterSubmission(
+              session.state,
+              language,
+              req.body?.closeDraft === true,
+            );
             await actions.clear(principal, session.id);
             res.status(200).set({
               'Content-Type': 'application/x-ndjson; charset=utf-8',
@@ -857,38 +728,34 @@ export const aiChatPlugin = createBackendPlugin({
             const progress = (key: ProgressKey) => {
               const label = progressText(key, language);
               if (!res.destroyed && !res.writableEnded)
-                res.write(JSON.stringify({ type: 'progress', label }) + '\n');
+                res.write(`${JSON.stringify({ type: 'progress', label })}\n`);
             };
             progress('identity');
             progress('processing');
             // v1.6.1 configured-model auto agent; no results sent to public LLM
             {
               if (!modelConfig) throw new Error('AI provider not configured');
-              const config = modelConfig;
-              const off = await offTopic(ctx, session.state, message, language);
-              const out =
-                off ??
-                (await runSmartAgentTurn({
-                  mcp,
-                  config,
-                  state: session.state,
-                  userMessage: message,
-                  quotaEnabled,
-                  drafts: ctx.drafts(language),
-                  language,
-                  operationalIO: actionIO(ctx, '', language),
-                  prepareAction: input =>
-                    actions.prepare(
-                      actionIO(ctx, session!.id, language),
-                      input,
-                    ),
-                  onModelProgress: () => progress('model'),
-                  onTool: name => {
-                    if (name.startsWith('agent_degraded_'))
-                      logger.warn('AI response degraded: ' + name);
-                    else progress('reading');
-                  },
-                }));
+              const out = await runSmartAgentTurn({
+                mcp,
+                config: modelConfig,
+                state: session.state,
+                userMessage: message,
+                quotaEnabled,
+                drafts: ctx.drafts(language),
+                language,
+                operationalIO: actionIO(ctx, '', language),
+                admin: await actionIO(ctx, '', language)
+                  .isAdmin()
+                  .catch(() => undefined),
+                prepareAction: input =>
+                  actions.prepare(actionIO(ctx, session!.id, language), input),
+                onModelProgress: () => progress('model'),
+                onTool: name => {
+                  if (name.startsWith('agent_degraded_'))
+                    logger.warn(`AI response degraded: ${name}`);
+                  else progress('reading');
+                },
+              });
               const id = session.id;
               await sessions.finish(
                 session,
@@ -897,7 +764,7 @@ export const aiChatPlugin = createBackendPlugin({
               session = undefined;
               progress('done');
               res.write(
-                JSON.stringify({
+                `${JSON.stringify({
                   type: 'result',
                   payload: {
                     reply: out.reply,
@@ -906,11 +773,12 @@ export const aiChatPlugin = createBackendPlugin({
                     view: out.view,
                     ask: out.ask,
                     degraded: out.degraded,
-                    draft: off ? off.shownDraft : out.state.draft ?? null,
+                    draft: out.state.draft ?? null,
+                    drafts: draftTabs(out.state),
                     review: null,
                     submission: null,
                   },
-                }) + '\n',
+                })}\n`,
               );
               res.end();
               return;
@@ -923,107 +791,20 @@ export const aiChatPlugin = createBackendPlugin({
                 .json({ error: 'Chat unavailable' });
             else {
               res.write(
-                JSON.stringify({
+                `${JSON.stringify({
                   type: 'error',
-                  message: progressText('chatError', language),
-                }) + '\n',
+                  // A pasted secret is the user's to fix: say so.
+                  message: progressText(
+                    e instanceof Error &&
+                      e.message === 'Credentials are not accepted in chat'
+                      ? 'credentials'
+                      : 'chatError',
+                    language,
+                  ),
+                })}\n`,
               );
               res.end();
             }
-          }
-        });
-
-        router.post('/chat', async (req, res) => {
-          let session: Session | undefined;
-          try {
-            const ctx = await context(req);
-            const { principal, mcp } = ctx;
-            const message = req.body?.message;
-            const requestedSession = req.body?.sessionId;
-            if (
-              typeof message !== 'string' ||
-              !message.trim() ||
-              message.length > 2000 ||
-              (requestedSession !== undefined &&
-                (typeof requestedSession !== 'string' ||
-                  requestedSession.length > 80))
-            ) {
-              res.status(400).json({
-                error: 'Expected message (1–2000 chars) and optional sessionId',
-              });
-              return;
-            }
-            // Unified model-driven conversation and local validated drafts.
-            // User-scoped MCP reads and separate human submission remain mandatory.
-            if (!modelConfig) {
-              res.status(503).json({ error: 'AI provider not configured' });
-              return;
-            }
-            const config = modelConfig;
-            try {
-              session = await sessions.acquire(principal, requestedSession);
-            } catch (e) {
-              const x = safeSessionError(e);
-              res.status(x.status).json({ error: x.message });
-              return;
-            }
-            if (session.state.submissionAttempted || session.state.submission) {
-              await sessions.finish(session);
-              session = undefined;
-              res
-                .status(409)
-                .json({ error: 'Session already submitted; start a new chat' });
-              return;
-            }
-            const id = session.id;
-            await actions.clear(principal, id);
-            const language = speak(session, req.body?.language);
-            const off = await offTopic(ctx, session.state, message, language);
-            const out =
-              off ??
-              (await runSmartAgentTurn({
-                mcp,
-                config,
-                state: session.state,
-                userMessage: message,
-                quotaEnabled,
-                drafts: ctx.drafts(language),
-                language,
-                operationalIO: actionIO(ctx, '', language),
-                prepareAction: input =>
-                  actions.prepare(actionIO(ctx, id, language), input),
-                onTool: name => {
-                  if (name.startsWith('agent_degraded_'))
-                    logger.warn('AI response degraded: ' + name);
-                },
-              }));
-            await sessions.finish(
-              session,
-              withTurn(session.state, message, out),
-            );
-            session = undefined;
-            res.json({
-              reply: out.reply,
-              sessionId: id,
-              toolsUsed: out.toolsUsed,
-              view: out.view,
-              ask: out.ask,
-              degraded: out.degraded,
-              draft: off ? off.shownDraft : out.state.draft ?? null,
-              review: null,
-              submission: null,
-            });
-            return;
-          } catch (e) {
-            if (session) await sessions.finish(session);
-            logger.warn(
-              `AI chat failure: ${
-                e instanceof Error ? e.name : 'UnknownError'
-              }`,
-            );
-            res
-              .status(authError(e) ? 401 : 503)
-              .json({ error: 'AI chat unavailable or authentication failed' });
           }
         });
 
@@ -1071,12 +852,47 @@ export const aiChatPlugin = createBackendPlugin({
                   .json({ error: 'Start a request draft in chat first' });
                 return;
               }
+              // A form for another draft tab must not write into this one.
+              if (
+                typeof body.draftSlot === 'number' &&
+                body.draftSlot !== (session.state.draftSlot ?? 1)
+              ) {
+                res.status(409).json({
+                  error: 'draft_switched',
+                  slot: body.draftSlot,
+                });
+                return;
+              }
+              // One item of a list (an extra machine): merged into the list as
+              // it is now, so a change made meanwhile is kept.
+              let values = asRecord(fromForm ? body.formData : body.values);
+              const item = asRecord(body.item);
+              if (!fromForm && item === body.item) {
+                const list = current.values[String(item.path)];
+                const index = Number(item.index);
+                if (
+                  !Array.isArray(list) ||
+                  !Number.isInteger(index) ||
+                  index < 0 ||
+                  index >= list.length
+                ) {
+                  res.status(409).json({ error: 'item_not_found' });
+                  return;
+                }
+                values = {
+                  [String(item.path)]: list.map((it, i) =>
+                    i === index
+                      ? { ...asRecord(it), ...asRecord(item.values) }
+                      : it,
+                  ),
+                };
+              }
               const clearFields = fromForm ? [] : body.clearFields ?? [];
               const next = await updateDraft({
                 ...ctx.drafts(speak(session, body.language)),
                 current,
                 templateRef: current.templateRef,
-                values: asRecord(fromForm ? body.formData : body.values),
+                values,
                 clearFields: Array.isArray(clearFields) ? clearFields : [null],
                 fromForm,
               });
@@ -1093,7 +909,7 @@ export const aiChatPlugin = createBackendPlugin({
                   e instanceof Error ? e.name : 'UnknownError'
                 }`,
               );
-              res.status(authError(e) ? 401 : denied(e) ? 403 : 400).json({
+              res.status(errorStatus(e, 400)).json({
                 error:
                   'Draft edit rejected; check the field names and that the template is available to you',
               });
@@ -1106,6 +922,71 @@ export const aiChatPlugin = createBackendPlugin({
         // and, in place of a file, `__secret_entered__`; anything else in
         // those fields is dropped, never stored.
         router.post('/draft/sync', draftWrite(true));
+
+        // One of up to five drafts becomes the one the draft routes work on.
+        // A submitted draft is closed first, the way the next chat turn closes it.
+        router.post('/draft/switch', async (req, res) => {
+          let session: Session | undefined;
+          try {
+            const ctx = await context(req);
+            const body = asRecord(req.body);
+            const slot = Number(body.slot);
+            if (
+              typeof body.sessionId !== 'string' ||
+              body.sessionId.length > 80 ||
+              !Number.isInteger(slot) ||
+              slot < 1 ||
+              slot > MAX_DRAFTS
+            ) {
+              res.status(400).json({ error: 'sessionId and slot required' });
+              return;
+            }
+            try {
+              session = await acquire(ctx.principal, body.sessionId);
+            } catch (e) {
+              const x = safeSessionError(e);
+              res.status(x.status).json({ error: x.message });
+              return;
+            }
+            const language = speak(session, body.language);
+            let state = continueAfterSubmission(
+              session.state,
+              language,
+              body.closeDraft === true,
+            );
+            if (draftTabs(state).some(d => d.slot === slot))
+              state = switchDraft(state, slot);
+            else {
+              res.status(404).json({ error: 'draft_not_found' });
+              return;
+            }
+            const draft = state.draft
+              ? await updateDraft({
+                  ...ctx.drafts(language),
+                  current: state.draft,
+                  templateRef: state.draft.templateRef,
+                })
+              : undefined;
+            session.state = { ...state, draft };
+            res.json({
+              draft: draft ?? null,
+              review: null,
+              submission: null,
+              drafts: draftTabs(session.state),
+            });
+          } catch (e) {
+            logger.warn(
+              `AI draft switch rejected: ${
+                e instanceof Error ? e.name : 'UnknownError'
+              }`,
+            );
+            res
+              .status(errorStatus(e, 400))
+              .json({ error: 'Draft switch rejected' });
+          } finally {
+            if (session) await sessions.finish(session);
+          }
+        });
 
         /** `?values=` as an object: {} if absent, undefined if it isn't one. */
         function jsonObject(raw: unknown): object | undefined {
@@ -1182,7 +1063,7 @@ export const aiChatPlugin = createBackendPlugin({
             }`,
           );
           res
-            .status(authError(e) ? 401 : denied(e) ? 403 : 503)
+            .status(errorStatus(e, 503))
             .json({ error: 'Choices unavailable' });
         };
         router.get('/draft/choices', async (req, res) => {
@@ -1246,7 +1127,7 @@ export const aiChatPlugin = createBackendPlugin({
                 e instanceof Error ? e.name : 'UnknownError'
               }`,
             );
-            res.status(authError(e) ? 401 : denied(e) ? 403 : 409).json({
+            res.status(errorStatus(e, 409)).json({
               error:
                 'Review blocked; ensure the draft is valid and available to your user',
             });
@@ -1283,7 +1164,14 @@ export const aiChatPlugin = createBackendPlugin({
               res.status(400).json({ error: 'Existing sessionId required' });
               return;
             }
-            session = await acquire(principal, req.body.sessionId);
+            try {
+              session = await acquire(principal, req.body.sessionId);
+            } catch (e) {
+              // Busy or gone is said as such, not as "not permitted".
+              const x = safeSessionError(e);
+              res.status(x.status).json({ error: x.message });
+              return;
+            }
             if (session.state.submissionAttempted || session.state.submission)
               throw new Error('Already attempted');
             const verified = await validateSubmissionDraft(
@@ -1469,14 +1357,22 @@ export const aiChatPlugin = createBackendPlugin({
               return;
             }
             logger.warn(
-              `AI Scaffolder submit blocked/failed: ${
-                e instanceof Error
-                  ? /^Scaffolder submission HTTP [1-5][0-9]{2}$/.test(e.message)
-                    ? e.message
-                    : e.name
-                  : 'UnknownError'
-              }`,
+              `AI Scaffolder submit blocked/failed: ${submitErrorLabel(e)}`,
             );
+            // A clear refusal created no task: the draft can be fixed and sent again.
+            const refused =
+              e instanceof Error &&
+              /^Scaffolder submission HTTP (400|401|403|404|422|429)$/.exec(
+                e.message,
+              );
+            if (refused && session) {
+              session.state.submissionAttempted = false;
+              res.status(Number(refused[1]) === 429 ? 429 : 422).json({
+                code: 'submission_refused',
+                error: `The Scaffolder refused this request (HTTP ${refused[1]}); nothing was submitted. Check the draft and try again.`,
+              });
+              return;
+            }
             // After an upstream attempt a timeout might have created a task.
             const attempted = session?.state.submissionAttempted === true;
             res.status(attempted ? 502 : 403).json({
@@ -1562,7 +1458,7 @@ export const aiChatPlugin = createBackendPlugin({
                 e instanceof Error ? e.name : 'UnknownError'
               }`,
             );
-            res.status(authError(e) ? 401 : denied(e) ? 403 : 409).json({
+            res.status(errorStatus(e, 409)).json({
               error:
                 'Submission not permitted or draft unavailable; check it again',
             });

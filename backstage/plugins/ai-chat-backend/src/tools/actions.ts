@@ -5,9 +5,8 @@
  * with the caller's own credentials; see ./transport.ts for how those reach the
  * plugins the tools read.
  *
- * Names, descriptions and input limits are carried over from the former
- * pluto-universal-mcp service so model prompts and saved conversations keep
- * working.
+ * Names, descriptions and input limits are stable: model prompts and saved
+ * conversations refer to them.
  */
 import type {
   AuthService,
@@ -97,11 +96,7 @@ const requestId = (z: Zod) =>
   z.object({ requestId: z.number().int().positive().max(2147483647) });
 const templateRef = (z: Zod) =>
   z.object({
-    templateRef: z
-      .string()
-      .describe(
-        'Exact Backstage entity ref, e.g. template:default/demo-resource',
-      ),
+    templateRef: z.string().describe('Exact Backstage entity ref'),
   });
 const operatorPage = (z: Zod) => ({
   offset: z.number().int().min(0).max(20000).optional(),

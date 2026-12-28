@@ -41,7 +41,12 @@ export type AskField = {
   truncated?: boolean;
   waitingFor?: string[];
 };
-export type FieldAsk = { templateRef: string; fields: AskField[] };
+export type FieldAsk = {
+  templateRef: string;
+  fields: AskField[];
+  /** The draft tab the form is for. */
+  slot?: number;
+};
 export type DraftFieldView = {
   path: string;
   page: number;
@@ -65,6 +70,14 @@ export type RequestDraft = {
   firstIncompletePage: number | null;
   notes: string[];
   checkedAt: string;
+  /** The form's list for more of the same ("Additional machines"). */
+  repeat?: {
+    path: string;
+    keys: string[];
+    item?: string;
+    /** Per item, its fields still empty or not one of the allowed values. */
+    open?: string[][];
+  };
 };
 export type DraftReview = { fingerprint: string; confirmedAt: string };
 export type SubmissionReceipt = {
@@ -73,4 +86,12 @@ export type SubmissionReceipt = {
   submittedAt: string;
   /** Submitted from the form, but the assistant's server never recorded it. */
   unrecorded?: boolean;
+};
+
+/** One of up to five open drafts in a chat (the server's draftTabs). */
+export type DraftTab = {
+  slot: number;
+  title: string;
+  ready: boolean;
+  active: boolean;
 };

@@ -553,6 +553,7 @@ export async function createRouter(
         production: ['mirrored', 'mirrored-with-snapshots'],
         staging: ['single', 'mirrored'],
         dev: ['single', 'ephemeral'],
+        sandbox: ['ephemeral', 'single'],
       },
     },
   };

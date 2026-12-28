@@ -296,13 +296,13 @@ it('fetches a child’s choices again after its parent is changed and saved', as
 });
 
 it('drops the reply’s choices when the draft’s parent has moved on', async () => {
-  const space = field('space', { title: 'Space', state: 'filled' });
+  const parentField = field('space', { title: 'Space', state: 'filled' });
   const child = field('network', {
     title: 'Network',
     dependsOn: ['space'],
     choices: [{ value: 'il-1', label: 'il-1' }],
   });
-  const { redraft, urls } = setup([space, child], {
+  const { redraft, urls } = setup([parentField, child], {
     current: { ...draft(), values: { space: 'prod-il' } },
     choices: { network: [{ value: 'eu-1', label: 'eu-1' }] },
   });

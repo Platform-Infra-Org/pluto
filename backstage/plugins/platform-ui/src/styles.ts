@@ -3039,6 +3039,10 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
   font-variant-numeric: tabular-nums;
 }
 .sc .sc-request-checkpoint-label { font-weight: var(--sc-font-weight-strong); }
+.sc .sc-request-checkpoint-spinner {
+  display: none; inline-size: 14px; block-size: 14px; border-radius: 50%;
+  border: 2px solid currentColor; border-block-start-color: transparent;
+}
 .sc-request-checkpoints [data-checkpoint="reached"]::before { border-color: hsl(var(--sc-primary)); }
 .sc .sc-request-checkpoints [data-checkpoint="reached"] .sc-request-checkpoint-node { border-color: hsl(var(--sc-primary)); color: hsl(var(--sc-primary)); }
 .sc .sc-request-checkpoints [aria-current] .sc-request-checkpoint-node {
@@ -3878,6 +3882,10 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
   .MuiCircularProgress-root::after { animation: sc-gear 1s steps(8) infinite; }
   /* The gear turns in quarter steps, like a four-frame sprite sheet. */
   .sc-state-ic.spinning { animation: sc-gear 1s steps(4) infinite; }
+  /* A running step swaps its number for a spinner; the label still says "In progress". */
+  .sc .sc-request-checkpoint-node .sc-request-checkpoint-spinner { display: block; }
+  .sc .sc-request-checkpoint-node:has(.sc-request-checkpoint-spinner) .sc-request-checkpoint-number { display: none; }
+  .sc-request-checkpoint-spinner { animation: sc-gear 0.9s steps(60) infinite; }
   .sc-flash { animation: sc-flash .4s steps(2) 2; }
   .sc-shake { animation: sc-shake .2s steps(2) 2; }
   /* Bottles knock in their slots while the shelf is being carried.

@@ -1,0 +1,170 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: windows-machine-demo
+  title: Windows machine (demo)
+  description: >
+    Request a Windows Server virtual machine. Two pages: where it lives (your
+    group and the real coordinate tree from pluto's config API), then the
+    machine itself. Creates nothing: the workflow only echoes the parameters.
+  tags:
+    - create
+    - vm
+    - windows
+  # No platform.io/resource-type: this template must not shadow a real owner.
+spec:
+  owner: group:default/checkout
+  type: demo
+  parameters:
+    - title: Metadata
+      required: [project, space, network, region, island, environment]
+      properties:
+        project:
+          type: string
+          title: Groups
+          ui:field: MyGroupsPicker
+          ui:options: { title: Groups }
+        # The real coordinate tree (/api/config/coordinates/tree), read with the
+        # user's own token, so edits to the config show up here and in the chat.
+        space:
+          type: string
+          title: Space
+          ui:field: DynamicSelect
+          ui:options:
+            { pluginPath: config/coordinates/tree, treePath: coordinates }
+        network:
+          type: string
+          title: Network
+          ui:field: DynamicSelect
+          ui:options:
+            {
+              pluginPath: config/coordinates/tree,
+              treePath: coordinates,
+              dependsOn: [space],
+            }
+        region:
+          type: string
+          title: Region
+          ui:field: DynamicSelect
+          ui:options:
+            {
+              pluginPath: config/coordinates/tree,
+              treePath: coordinates,
+              dependsOn: [space, network],
+            }
+        island:
+          type: string
+          title: Island
+          ui:field: DynamicSelect
+          ui:options:
+            {
+              pluginPath: config/coordinates/tree,
+              treePath: coordinates,
+              dependsOn: [space, network, region],
+            }
+        environment:
+          type: string
+          title: Environment
+          ui:field: DynamicSelect
+          ui:options:
+            {
+              pluginPath: config/coordinates/tree,
+              treePath: coordinates,
+              dependsOn: [space, network, region, island],
+            }
+    - title: Machine
+      required:
+        [hostname, windowsVersion, edition, cpu, memoryGib, systemDiskGib, adminUsername]
+      properties:
+        hostname:
+          type: string
+          title: Hostname
+          description: Up to 15 characters (the Windows computer-name limit).
+          minLength: 1
+          maxLength: 15
+          pattern: '^[a-z0-9]([a-z0-9-]*[a-z0-9])?$'
+          ui:placeholder: app-web-01
+        windowsVersion:
+          type: string
+          title: Windows version
+          enum: [server-2019, server-2022, server-2025]
+          enumNames: [Windows Server 2019, Windows Server 2022, Windows Server 2025]
+          default: server-2022
+        edition:
+          type: string
+          title: Edition
+          enum: [standard, datacenter]
+          enumNames: [Standard, Datacenter]
+          default: standard
+        cpu:
+          type: integer
+          title: CPU cores
+          minimum: 2
+          maximum: 64
+          default: 4
+        memoryGib:
+          type: integer
+          title: Memory (GiB)
+          enum: [4, 8, 16, 32, 64]
+          default: 8
+        systemDiskGib:
+          type: integer
+          title: System disk (GiB)
+          minimum: 64
+          maximum: 1024
+          default: 128
+        dataDiskGib:
+          type: integer
+          title: Data disk (GiB)
+          description: 0 for no data disk.
+          minimum: 0
+          maximum: 4096
+          default: 0
+        domainJoin:
+          type: boolean
+          title: Join the domain
+          default: false
+        adminUsername:
+          type: string
+          title: Admin username
+          description: Not "Administrator"; that account is disabled on the image.
+          minLength: 1
+          maxLength: 20
+          pattern: '^(?![Aa][Dd][Mm][Ii][Nn][Ii][Ss][Tt][Rr][Aa][Tt][Oo][Rr]$)[A-Za-z][A-Za-z0-9_-]*$'
+        notes:
+          type: string
+          title: Notes
+          ui:widget: textarea
+  steps:
+    - id: submit
+      name: Submit request
+      action: platform:request:submit
+      input:
+        resourceType: git-resource
+        resourceName: windows-${{ parameters.hostname }}-demo
+        kind: CREATE
+        params:
+          project: ${{ parameters.project }}
+          space: ${{ parameters.space }}
+          network: ${{ parameters.network }}
+          region: ${{ parameters.region }}
+          island: ${{ parameters.island }}
+          environment: ${{ parameters.environment }}
+          hostname: ${{ parameters.hostname }}
+          windowsVersion: ${{ parameters.windowsVersion }}
+          edition: ${{ parameters.edition }}
+          cpu: ${{ parameters.cpu }}
+          memoryGib: ${{ parameters.memoryGib }}
+          systemDiskGib: ${{ parameters.systemDiskGib }}
+          dataDiskGib: ${{ parameters.dataDiskGib }}
+          domainJoin: ${{ parameters.domainJoin }}
+          adminUsername: ${{ parameters.adminUsername }}
+          notes: ${{ parameters.notes }}
+        argoSubmit:
+          namespace: argo
+          workflowTemplate: param-echo
+          entrypoint: echo-params
+  output:
+    links:
+      - title: Open request
+        url: /requests/${{ steps.submit.output.requestId }}

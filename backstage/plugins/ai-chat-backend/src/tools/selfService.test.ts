@@ -153,3 +153,48 @@ test('catalog page cursor loops are bounded and report truncation', async () => 
   expect(data.truncated).toBe(true);
   expect(count).toBeLessThanOrEqual(3);
 });
+test('an empty filtered page still says how many there are in all', async () => {
+  const result = await listMyRequests(client, { states: ['EXPIRED'] });
+  expect(result.requests.length).toBe(0);
+  expect(result.totalBeforeFilters).toBe(3);
+});
+
+describe('unusual platform states (mocked)', () => {
+  const at = '2026-12-01T10:00:00.000Z';
+  const odd = [
+    {
+      id: 1,
+      kind: 'CREATE',
+      state: 'SOMETHING_NEW',
+      createdAt: at,
+      updatedAt: at,
+    },
+    { id: 2, kind: 'CREATE', state: 'FAILED' },
+    {
+      id: 3,
+      kind: 'CREATE',
+      state: 'FAILED',
+      createdAt: at,
+      updatedAt: at,
+      resourceName: 'x'.repeat(300),
+    },
+    ...Array.from({ length: 497 }, (_, i) => ({
+      id: 10 + i,
+      kind: 'CREATE',
+      state: 'PENDING_APPROVAL',
+      createdAt: at,
+      updatedAt: at,
+    })),
+  ];
+  const oddClient: JsonClient = { json: async () => odd };
+  it('counts every state, an unknown one included, and pages a big list', async () => {
+    const r: any = await listMyRequests(oddClient, { maxResults: 20 });
+    expect(r.requests.length).toBe(20);
+    expect(r.totalBeforeFilters).toBe(500);
+    expect(JSON.stringify(r)).not.toContain('x'.repeat(300));
+  });
+  it('reads a request with missing metadata', async () => {
+    const r: any = await getMyRequestStatus(oddClient, 2);
+    expect(r.request.state).toBe('FAILED');
+  });
+});

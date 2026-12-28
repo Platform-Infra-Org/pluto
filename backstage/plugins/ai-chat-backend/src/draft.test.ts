@@ -77,7 +77,8 @@ describe('updateDraft', () => {
     const next = await edit({ current: first, values: { space: 's2' } });
     expect(next.values).not.toHaveProperty('network');
     expect(next.values).not.toHaveProperty('region');
-    expect(next.values).not.toHaveProperty('subnet');
+    // s2 has a single subnet: it is picked again for the new space.
+    expect(next.values.subnet).toBe('10.0.2.0/24');
     expect(field(next, 'network').state).toBe('missing');
     expect(field(next, 'region')).toMatchObject({
       state: 'waiting',
@@ -101,11 +102,12 @@ describe('updateDraft', () => {
   it('seeds schema defaults as the real form does', async () => {
     const { edit } = setup();
     const draft = await edit();
-    expect(draft.values).toEqual({ cpu: 2 });
+    // The one group the user is in is picked, as the only choice.
+    expect(draft.values).toEqual({ cpu: 2, project: 'group:default/team-a' });
     expect(field(draft, 'cpu').state).toBe('filled');
     // Cleared on purpose, it stays cleared for that update.
     const cleared = await edit({ current: draft, clearFields: ['cpu'] });
-    expect(cleared.values).toEqual({});
+    expect(cleared.values).toEqual({ project: 'group:default/team-a' });
   });
 
   it('takes a group by its name from chat, when exactly one matches', async () => {
@@ -397,6 +399,8 @@ describe('stored drafts', () => {
     expect(draft.values).not.toHaveProperty('zone');
     expect(draft.notes).toEqual([
       'zone was dropped: the template no longer has this field',
+      'Project: set to the only choice, team-a',
+      'subnet: set to the only choice, 10.0.1.0/24',
     ]);
     expect(field(draft, 'space').state).toBe('filled');
   });
@@ -420,4 +424,73 @@ describe('draftSnapshot', () => {
     });
     expect(draftSnapshot(undefined)).toMatchObject({ status: 'no_draft' });
   });
+});
+
+it('leaves the items of a list for more of the same as the user set them', async () => {
+  const schema = linuxSchema();
+  (schema.steps[1].schema.properties as any).more = {
+    type: 'array',
+    items: {
+      type: 'object',
+      properties: { cpu: { type: 'integer' }, os: { type: 'string' } },
+    },
+  };
+  const { edit } = setup({ schema });
+  const start = await edit({ values: { more: [{}, { cpu: 16 }] } });
+  const next = await edit({ current: start, values: { cpu: 4, os: 'ubuntu' } });
+  expect(next.values.more).toEqual([{}, { cpu: 16 }]);
+});
+
+it('says which item of a list still needs which field', async () => {
+  const schema = linuxSchema();
+  (schema.steps[1].schema.properties as any).more = {
+    type: 'array',
+    items: {
+      type: 'object',
+      title: 'Machine',
+      required: ['cpu'],
+      properties: { cpu: { type: 'integer', title: 'CPU cores' } },
+    },
+  };
+  const { edit } = setup({ schema });
+  const draft = await edit({ values: { more: [{ cpu: 2 }, {}] } });
+  expect(field(draft, 'more')).toMatchObject({
+    state: 'invalid',
+    reason: 'Machine 2 still needs CPU cores',
+  });
+});
+
+it('picks a field with one choice by itself, and the next one it unlocks', async () => {
+  const { edit } = setup({ groups: ['team-a'] });
+  const draft = await edit({ values: { space: 's1' } });
+  expect(draft.values).toMatchObject({
+    project: 'group:default/team-a',
+    subnet: '10.0.1.0/24',
+  });
+  expect(draft.notes).toContain('Project: set to the only choice, team-a');
+});
+
+it('leaves a field with several choices to the user', async () => {
+  const { edit } = setup({ groups: ['team-a', 'team-b'] });
+  const draft = await edit();
+  expect(draft.values).not.toHaveProperty('project');
+  expect(field(draft, 'project').state).toBe('missing');
+});
+
+it('names each extra machine’s empty fields and values that are not allowed', async () => {
+  const schema = linuxSchema();
+  const mem = { type: 'integer', enum: [4, 8] };
+  (schema.steps[1].schema.properties as any).memoryGib = mem;
+  (schema.steps[1].schema.properties as any).more = {
+    type: 'array',
+    items: {
+      type: 'object',
+      properties: { cpu: { type: 'integer' }, memoryGib: mem },
+    },
+  };
+  const { edit } = setup({ schema });
+  const draft = await edit({
+    values: { more: [{ cpu: 4, memoryGib: 2 }, { cpu: 4, memoryGib: 8 }, {}] },
+  });
+  expect(draft.repeat?.open).toEqual([['memoryGib'], [], ['cpu', 'memoryGib']]);
 });

@@ -21,6 +21,10 @@ export const PROGRESS = {
     en: 'The chat is unavailable right now',
     he: 'הצ’אט לא זמין כרגע',
   },
+  credentials: {
+    en: 'Passwords, keys and tokens are not accepted in chat, and this message was not sent. Enter secrets only in the form.',
+    he: 'סיסמאות, מפתחות וטוקנים לא מתקבלים בצ׳אט, וההודעה הזאת לא נשלחה. יש להזין סודות רק בטופס.',
+  },
   diagnoseError: {
     en: 'Diagnosis is unavailable right now',
     he: 'אבחון לא זמין כרגע',

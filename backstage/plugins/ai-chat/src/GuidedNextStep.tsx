@@ -28,6 +28,116 @@ export function GuidedNextStep({
   const next = draft.fields
     .filter(f => f.state === 'missing' && !formOnly(f.kind))
     .sort((a, b) => a.page - b.page)[0];
+  // Then each item of a list for more of the same (an extra machine) still
+  // missing its own values, asked like the main fields are.
+  const repeat = draft.repeat;
+  const items = repeat ? draft.values[repeat.path] : undefined;
+  const index =
+    !next && repeat && Array.isArray(items)
+      ? items.findIndex(
+          (it, i) =>
+            // The server's view (empty or not allowed), else empty only.
+            (
+              repeat.open?.[i] ??
+              repeat.keys.filter(k => {
+                const v = (it as Record<string, unknown> | null)?.[k];
+                return v === undefined || v === '';
+              })
+            ).length > 0,
+        )
+      : -1;
+  const itemFields =
+    index >= 0
+      ? repeat!.keys.flatMap(k => {
+          const main = draft.fields.find(f => f.path === k);
+          return main && !formOnly(main.kind)
+            ? [
+                {
+                  ...main,
+                  state: 'missing' as const,
+                  value: undefined,
+                  reason: undefined,
+                  waitingFor: undefined,
+                  required: true,
+                  // Kept: a parent comes from the item, else from the shared value.
+                  dependsOn: main.dependsOn ?? [],
+                },
+              ]
+            : [];
+        })
+      : [];
+  const listTitle =
+    repeat && draft.fields.find(f => f.path === repeat.path)?.title;
+  const nextStep = () => {
+    if (itemFields.length)
+      return (
+        <>
+          <span className="platform-ai-guide-eyebrow">
+            {listTitle} · {repeat!.item ?? copy('Item', 'פריט')} {index + 1}
+          </span>
+          <FieldAskForm
+            key={`${repeat!.path}.${index}`}
+            ask={{ templateRef: draft.templateRef, fields: itemFields }}
+            into={{ path: repeat!.path, index }}
+            sessionId={sessionId}
+            draft={draft}
+            disabled={disabled}
+            onDraft={onChange}
+            onOpenForm={onOpenForm}
+          />
+          <div className="platform-ai-guide-actions">
+            <button type="button" onClick={onOpenDraft}>
+              {copy('Show full draft', 'הצג טיוטה מלאה')}
+            </button>
+          </div>
+        </>
+      );
+    if (next)
+      return (
+        <>
+          <FieldAskForm
+            key={next.path}
+            ask={{
+              templateRef: draft.templateRef,
+              fields: [{ ...next, required: true, dependsOn: [] }],
+            }}
+            sessionId={sessionId}
+            draft={draft}
+            disabled={disabled}
+            onDraft={onChange}
+            onOpenForm={onOpenForm}
+          />
+          <div className="platform-ai-guide-actions">
+            <button type="button" onClick={onOpenDraft}>
+              {copy('Show full draft', 'הצג טיוטה מלאה')}
+            </button>
+          </div>
+        </>
+      );
+    return (
+      <div className="platform-ai-guide-complete">
+        <strong>
+          {draft.readyForReview
+            ? copy('All required fields are complete', 'כל שדות החובה מולאו')
+            : copy('Some fields need a look', 'יש שדות שדורשים בדיקה')}
+        </strong>
+        <p>
+          {draft.readyForReview
+            ? copy(
+                'Review the draft. No request has been submitted.',
+                'עבור לסקירת הטיוטה. לא נשלחה בקשה ולא הופעל שום שירות.',
+              )
+            : copy(
+                'The draft shows what is left.',
+                'בטיוטה מוצג מה נשאר להשלים.',
+              )}
+        </p>
+        <button type="button" onClick={onOpenDraft}>
+          {copy('Open draft', 'עבור לטיוטה')}
+        </button>
+      </div>
+    );
+  };
   return (
     <section
       className="platform-ai-guide"
@@ -54,49 +164,7 @@ export function GuidedNextStep({
       >
         <span style={{ width: `${total ? (filled / total) * 100 : 100}%` }} />
       </div>
-      {next ? (
-        <>
-          <FieldAskForm
-            key={next.path}
-            ask={{
-              templateRef: draft.templateRef,
-              fields: [{ ...next, required: true, dependsOn: [] }],
-            }}
-            sessionId={sessionId}
-            draft={draft}
-            disabled={disabled}
-            onDraft={onChange}
-            onOpenForm={onOpenForm}
-          />
-          <div className="platform-ai-guide-actions">
-            <button type="button" onClick={onOpenDraft}>
-              {copy('Show full draft', 'הצג טיוטה מלאה')}
-            </button>
-          </div>
-        </>
-      ) : (
-        <div className="platform-ai-guide-complete">
-          <strong>
-            {draft.readyForReview
-              ? copy('All required fields are complete', 'כל שדות החובה מולאו')
-              : copy('Some fields need a look', 'יש שדות שדורשים בדיקה')}
-          </strong>
-          <p>
-            {draft.readyForReview
-              ? copy(
-                  'Review the draft. No request has been submitted.',
-                  'עבור לסקירת הטיוטה. לא נשלחה בקשה ולא הופעל שום שירות.',
-                )
-              : copy(
-                  'The draft shows what is left.',
-                  'בטיוטה מוצג מה נשאר להשלים.',
-                )}
-          </p>
-          <button type="button" onClick={onOpenDraft}>
-            {copy('Open draft', 'עבור לטיוטה')}
-          </button>
-        </div>
-      )}
+      {nextStep()}
     </section>
   );
 }

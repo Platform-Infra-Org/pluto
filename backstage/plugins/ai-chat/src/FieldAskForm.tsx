@@ -65,8 +65,8 @@ export function FieldControl({
   onChange: (value: unknown, label?: string) => void;
 }) {
   const { copy } = useAiLanguage();
-  const discovery = useApi(discoveryApiRef),
-    api = useApi(fetchApiRef);
+  const discovery = useApi(discoveryApiRef);
+  const api = useApi(fetchApiRef);
   const id = useId();
   const blocked = blockedBy.length > 0;
   const hasChoices =
@@ -311,8 +311,11 @@ export function FieldAskForm({
   disabled,
   onDraft,
   onOpenForm,
+  into,
 }: {
   ask: FieldAsk;
+  /** Fill one item of a list (an extra machine) instead of the main fields. */
+  into?: { path: string; index: number };
   sessionId: string;
   /** The conversation's draft now: fresher than what the reply carried. */
   draft?: RequestDraft;
@@ -321,14 +324,22 @@ export function FieldAskForm({
   onOpenForm: (path?: string) => void;
 }) {
   const { copy } = useAiLanguage();
-  const discovery = useApi(discoveryApiRef),
-    api = useApi(fetchApiRef);
+  const discovery = useApi(discoveryApiRef);
+  const api = useApi(fetchApiRef);
   const [local, setLocal] = useState<Record<string, unknown>>({});
   const [saved, setSaved] = useState<RequestDraft>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const current = [draft, saved].find(d => d?.templateRef === ask.templateRef);
-  const viewOf = (path: string) => current?.fields.find(f => f.path === path);
+  const list = into && current?.values[into.path];
+  const items = Array.isArray(list) ? (list as Record<string, unknown>[]) : [];
+  const item = into ? items[into.index] ?? {} : undefined;
+  /** This form's own value: the item's, or the main field's. */
+  const ownValue = (path: string) =>
+    item ? item[path] : current?.values[path];
+  // An item's fields share paths with the main ones: their views are not its.
+  const viewOf = (path: string) =>
+    item ? undefined : current?.fields.find(f => f.path === path);
   const stateOf = (f: AskField) =>
     f.state === 'needs-form' ? f.state : viewOf(f.path)?.state ?? f.state;
   const needsForm = (f: AskField) =>
@@ -342,7 +353,7 @@ export function FieldAskForm({
       .filter(dep => {
         if (dep in local) return !isSet(local[dep]);
         const parent = ask.fields.find(p => p.path === dep);
-        if (isSet(current?.values[dep])) return false;
+        if (isSet(ownValue(dep)) || isSet(current?.values[dep])) return false;
         return parent
           ? stateOf(parent) !== 'filled'
           : !!waitingFor?.includes(dep);
@@ -381,6 +392,7 @@ export function FieldAskForm({
       if (v === '') {
         // Emptied by hand. A changed parent's children are the server's to void.
         if (
+          !item &&
           isSet(current?.values[f.path]) &&
           !f.dependsOn.some(dep => dep in local)
         )
@@ -399,22 +411,37 @@ export function FieldAskForm({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           sessionId,
-          values,
+          // An item is merged by the server into the list as it is now.
+          ...(into && item
+            ? { values: {}, item: { ...into, values } }
+            : { values }),
+          ...(ask.slot ? { draftSlot: ask.slot } : {}),
           ...(clearFields.length ? { clearFields } : {}),
           language: copy('en', 'he'),
         }),
       });
-      if (!response.ok) throw new Error(String(response.status));
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(
+          body.error === 'draft_switched'
+            ? copy(
+                `This form is for Draft ${body.slot}. Open that draft first.`,
+                `הטופס הזה שייך לטיוטה ${body.slot}. יש לפתוח אותה קודם.`,
+              )
+            : '',
+        );
+      }
       const next: RequestDraft = (await response.json()).draft;
       setSaved(next);
       setLocal({});
       onDraft(next);
-    } catch {
+    } catch (e) {
       setError(
-        copy(
-          'Could not add to the draft. Try again.',
-          'לא ניתן להוסיף לטיוטה. נסו שוב.',
-        ),
+        (e instanceof Error && e.message) ||
+          copy(
+            'Could not add to the draft. Try again.',
+            'לא ניתן להוסיף לטיוטה. נסו שוב.',
+          ),
       );
     } finally {
       setBusy(false);
@@ -458,13 +485,13 @@ export function FieldAskForm({
               <FieldControl
                 field={f}
                 sessionId={sessionId}
-                value={
-                  f.path in local ? local[f.path] : current?.values[f.path]
-                }
+                value={f.path in local ? local[f.path] : ownValue(f.path)}
                 parents={Object.fromEntries(
                   f.dependsOn.map(dep => [
                     dep,
-                    dep in local ? local[dep] : current?.values[dep],
+                    dep in local
+                      ? local[dep]
+                      : ownValue(dep) ?? current?.values[dep],
                   ]),
                 )}
                 blockedBy={blocked}
