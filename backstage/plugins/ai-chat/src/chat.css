@@ -1957,3 +1957,22 @@
     padding: 16px;
   }
 }
+
+/* The template's real form for one field. One step: its step header says nothing. */
+.platform-ai-real-form [class*='MuiStepper-root'] {
+  display: none;
+}
+.platform-ai-real-form [class*='MuiStepper-root'] + div {
+  padding: 0;
+}
+/* One page: nothing to go back to. */
+.platform-ai-real-form button:disabled[class*='backButton'] {
+  display: none;
+}
+/* An item's move, duplicate and remove buttons in one row under it. */
+.platform-ai-real-form.sc-route-create
+  [class*='MuiStepper-root']
+  + div
+  .MuiGrid-item:has(> .MuiIconButton-root) {
+  flex-direction: row !important;
+}

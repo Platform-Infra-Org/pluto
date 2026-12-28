@@ -79,15 +79,14 @@ export type RequestDraft = {
     open?: string[][];
   };
   /**
-   * A list whose items have fields of their own ("Machines"): what one item asks
-   * for, by dotted path (`machines.cpu`), and per item what is still open.
+   * Lists whose items have fields of their own ("Machines"), and what is still
+   * open inside them at any depth, by indexed path (`machines[0].disks[1].size`).
    */
-  list?: {
+  lists?: {
     path: string;
     item?: string;
-    fields: (DraftFieldView & { required: boolean })[];
-    open: string[][];
-  };
+    open: Pick<DraftFieldView, 'path' | 'title' | 'state' | 'reason'>[];
+  }[];
 };
 export type DraftReview = { fingerprint: string; confirmedAt: string };
 export type SubmissionReceipt = {

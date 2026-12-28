@@ -39,7 +39,7 @@ import {
 } from './action-intelligence';
 import { permissionScopedMcp } from './scope';
 import {
-  ownList,
+  fieldPage,
   readTemplateSchema,
   updateDraft,
   upgradeStoredDraft,
@@ -435,7 +435,7 @@ export const aiChatPlugin = createBackendPlugin({
           if (
             !draft ||
             (Array.isArray(draft.pages) &&
-              !(listed && !draft.repeat && !draft.list))
+              !(listed && !draft.repeat && !draft.lists))
           )
             return draft ?? null;
           return updateDraft({
@@ -893,12 +893,7 @@ export const aiChatPlugin = createBackendPlugin({
               let values = asRecord(fromForm ? body.formData : body.values);
               const item = asRecord(body.item);
               if (!fromForm && item === body.item) {
-                const stored = current.values[String(item.path)];
-                // The index after the last adds one, to the list items are asked for.
-                const list =
-                  current.list?.path === item.path
-                    ? [...(Array.isArray(stored) ? stored : []), {}]
-                    : stored;
+                const list = current.values[String(item.path)];
                 const index = Number(item.index);
                 if (
                   !Array.isArray(list) ||
@@ -910,19 +905,11 @@ export const aiChatPlugin = createBackendPlugin({
                   return;
                 }
                 values = {
-                  [String(item.path)]: list
-                    .map((it, i) =>
-                      i === index
-                        ? { ...asRecord(it), ...asRecord(item.values) }
-                        : it,
-                    )
-                    .slice(
-                      0,
-                      Math.max(
-                        index + 1,
-                        Array.isArray(stored) ? stored.length : 0,
-                      ),
-                    ),
+                  [String(item.path)]: list.map((it, i) =>
+                    i === index
+                      ? { ...asRecord(it), ...asRecord(item.values) }
+                      : it,
+                  ),
                 };
               }
               const clearFields = fromForm ? [] : body.clearFields ?? [];
@@ -933,6 +920,7 @@ export const aiChatPlugin = createBackendPlugin({
                 values,
                 clearFields: Array.isArray(clearFields) ? clearFields : [null],
                 fromForm,
+                fromControl: !fromForm && body.fromControl === true,
               });
               session.state = {
                 ...session.state,
@@ -1186,11 +1174,9 @@ export const aiChatPlugin = createBackendPlugin({
             access.client,
             stored.templateRef,
           );
-          // A list item's field (`machines.os`) is described in the list's place.
-          const list = ownList(schema);
           const spec = describeTemplate(
             stored.templateRef,
-            list && field.startsWith(`${list.path}.`) ? list.schema : schema,
+            schema,
             values,
           ).fields.find(f => f.path === field && f.active);
           const handler = spec && handlerFor(spec, { quotaEnabled });
@@ -1220,6 +1206,40 @@ export const aiChatPlugin = createBackendPlugin({
             if ('error' in out)
               res.status(out.error).json({ error: out.message });
             else res.json(out.result);
+          } catch (e) {
+            choicesFailed(res, e);
+          }
+        });
+        // One field as a page of the real form, for what the chat's own controls
+        // can't hold (lists of objects, custom fields). Read as the caller.
+        router.get('/draft/field', async (req, res) => {
+          res.setHeader('Cache-Control', 'no-store');
+          try {
+            const ctx = await context(req);
+            const { sessionId, field } = req.query;
+            if (
+              typeof sessionId !== 'string' ||
+              sessionId.length > 80 ||
+              typeof field !== 'string' ||
+              field.length > 200
+            ) {
+              res.status(400).json({ error: 'sessionId and field required' });
+              return;
+            }
+            const state = await sessions.read(ctx.principal, sessionId);
+            const stored = upgradeStoredDraft(state?.draft);
+            const schema =
+              stored &&
+              fieldPage(
+                await readTemplateSchema(
+                  ctx.drafts('en').client,
+                  stored.templateRef,
+                ),
+                stored,
+                field,
+              );
+            if (schema) res.json({ schema });
+            else res.status(404).json({ error: 'Field has no form here' });
           } catch (e) {
             choicesFailed(res, e);
           }

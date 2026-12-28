@@ -1680,3 +1680,84 @@ describe('a long chat', () => {
     expect(text).not.toContain('44');
   });
 });
+
+describe('a list of objects with lists inside', () => {
+  const crews = () =>
+    ({
+      title: 'Expedition',
+      steps: [
+        {
+          title: 'Crews',
+          schema: {
+            required: ['crews'],
+            properties: {
+              crews: {
+                type: 'array',
+                title: 'Crews',
+                items: {
+                  type: 'object',
+                  title: 'Crew',
+                  required: ['size'],
+                  properties: {
+                    size: { type: 'integer', title: 'Size' },
+                    tents: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        required: ['beds'],
+                        properties: {
+                          beds: { type: 'integer', title: 'Beds' },
+                          color: { type: 'string', default: 'green' },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      ],
+    } as unknown as ReturnType<typeof linuxSchema>);
+  const DRAFT = 'update_request_draft';
+  const values = { crews: [{ size: 4, tents: [{ beds: 2 }] }, { size: 6 }] };
+
+  it('changes one value inside, and is told what is still open', async () => {
+    const { out, sent } = await turn(
+      [
+        [DRAFT, { values: { 'crews[1].tents[0]': {}, 'crews[1].size': 9 } }],
+        [DRAFT, { values: { 'crews[1].tents[0].beds': 3 } }],
+      ],
+      { schema: crews(), values, message: 'crew 2: size 9 and a 3 beds tent' },
+    );
+    expect(out.state.draft?.values.crews).toEqual([
+      { size: 4, tents: [{ beds: 2, color: 'green' }] },
+      { size: 9, tents: [{ beds: 3, color: 'green' }] },
+    ]);
+    expect(JSON.stringify(sent[1].messages.at(-1))).toContain(
+      'crews[1].tents[0].beds',
+    );
+    expect(out.state.draft?.readyForReview).toBe(true);
+  });
+
+  it('tells the model to use a path when its list would drop items', async () => {
+    const { out, sent } = await turn(
+      [[DRAFT, { values: { crews: [{ size: 5 }] } }]],
+      { schema: crews(), values, message: 'make the first crew 5' },
+    );
+    expect(out.state.draft?.values.crews).toHaveLength(2);
+    expect(JSON.stringify(sent[1].messages.at(-1))).toContain(
+      'list_edit_refused',
+    );
+  });
+
+  it('puts several in one draft, not one draft each', async () => {
+    const { out } = await turn([[DRAFT, { count: 3 }]], {
+      schema: crews(),
+      values: {},
+      message: 'i need 3 crews',
+    });
+    expect(out.state.draft?.values.crews).toEqual([{}, {}, {}]);
+    expect(out.state.drafts ?? []).toHaveLength(0);
+  });
+});

@@ -408,52 +408,38 @@ describe('draft endpoints', () => {
     ).toBe('item_not_found');
   });
 
-  it('fills a list of machines item by item, adding one at the end', async () => {
+  it('serves one field as a form page and saves it unfinished', async () => {
     const schema = plainSchema();
-    (schema.steps[1].schema as any).properties.machines = {
+    const machines = {
       type: 'array',
       title: 'Machines',
-      minItems: 1,
       items: {
         type: 'object',
-        title: 'Machine',
-        required: ['size', 'image'],
-        properties: {
-          size: { type: 'integer', minimum: 1 },
-          image: { type: 'string', enum: ['a', 'b'] },
-        },
+        required: ['size'],
+        properties: { size: { type: 'integer', minimum: 1 } },
       },
     };
+    (schema.steps[1].schema as any).properties.machines = machines;
     (schema.steps[1].schema as any).required = ['machines'];
-    const { post, stored } = await setup({ schema }, {});
-    const save = (index: number, values: object) =>
-      post('/draft/edit', {
-        values: {},
-        item: { path: 'machines', index, values },
-      });
+    const { get, post, stored } = await setup({ schema }, {});
     await post('/draft/edit', { values: { cpu: 2 } });
-    expect((await stored()).draft?.list).toMatchObject({
-      path: 'machines',
-      item: 'Machine',
-      fields: [
-        { path: 'machines.size', required: true },
-        { path: 'machines.image', required: true },
-      ],
-      open: [],
+    const page = await get('/draft/field', { field: 'machines' });
+    expect(page.body.schema).toMatchObject({
+      required: ['machines'],
+      properties: { machines },
     });
-
-    expect((await save(0, { size: 4 })).status).toBe(200);
-    expect((await stored()).draft?.list?.open).toEqual([['machines.image']]);
-    expect((await stored()).draft?.readyForReview).toBe(false);
-    await save(0, { image: 'a' });
-    await save(1, { size: 8, image: 'b' });
+    expect((await get('/draft/field', { field: 'nope' })).status).toBe(404);
+    const saved = await post('/draft/edit', {
+      values: { machines: [{ size: 4 }, {}] },
+      fromControl: true,
+    });
+    expect(saved.status).toBe(200);
     const { draft } = await stored();
-    expect(draft?.values.machines).toEqual([
-      { size: 4, image: 'a' },
-      { size: 8, image: 'b' },
+    expect(draft?.values.machines).toEqual([{ size: 4 }, {}]);
+    expect(draft?.lists?.[0].open).toMatchObject([
+      { path: 'machines[1].size', state: 'missing' },
     ]);
-    expect(draft?.list?.open).toEqual([[], []]);
-    expect((await save(5, { size: 1 })).body.error).toBe('item_not_found');
+    expect(draft?.readyForReview).toBe(false);
   });
 
   it('closes a draft submitted on the creation page, only for its own task', async () => {

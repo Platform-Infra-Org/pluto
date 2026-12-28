@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { discoveryApiRef, fetchApiRef } from '@backstage/core-plugin-api';
+import { formFieldsApiRef } from '@backstage/plugin-scaffolder-react/alpha';
 import { TestApiProvider } from '@backstage/test-utils';
 import { GuidedNextStep } from './GuidedNextStep';
 import type { DraftFieldView, RequestDraft } from './types';
@@ -23,11 +24,12 @@ const field = (
 
 function setup(fields: DraftFieldView[], extra: Partial<RequestDraft> = {}) {
   const onOpenForm = jest.fn();
-  render(
+  const { unmount } = render(
     <TestApiProvider
       apis={[
         [discoveryApiRef, { getBaseUrl: async () => 'http://x/api/ai-chat' }],
-        [fetchApiRef, { fetch: jest.fn() as any }],
+        [fetchApiRef, { fetch: jest.fn(() => new Promise(() => {})) as any }],
+        [formFieldsApiRef, { loadFormFields: async () => [] }],
       ]}
     >
       <GuidedNextStep
@@ -51,7 +53,7 @@ function setup(fields: DraftFieldView[], extra: Partial<RequestDraft> = {}) {
       />
     </TestApiProvider>,
   );
-  return { onOpenForm };
+  return { onOpenForm, unmount };
 }
 const deadEnd = () => screen.queryByText('Some fields need a look');
 
@@ -97,46 +99,43 @@ it('asks a refused list item by item, not as one field', () => {
   expect(screen.getByRole('textbox', { name: /cpu/ })).toBeTruthy();
 });
 
-describe('a list whose items have fields of their own', () => {
-  const machines = (values: object[], open: string[][]) => ({
-    values: { machines: values },
-    list: {
-      path: 'machines',
-      item: 'Machine',
-      fields: [
-        {
-          ...field('machines.cpu', { title: 'CPU', kind: 'number' }),
-          state: 'missing' as const,
-          required: true,
-        },
-      ],
-      open,
-    },
-  });
-  const list = (state: DraftFieldView['state']) => [
-    field('machines', { title: 'Machines', kind: 'object', state }),
-  ];
-  const cpu = () => screen.queryByRole('textbox', { name: /CPU/ });
+const realForm = (title: string) =>
+  screen.queryByRole('region', { name: title });
 
-  it('asks for the first machine in the chat, not in the form', () => {
-    setup(list('missing'), machines([], []));
-    expect(screen.getByText('Machines · Machine 1')).toBeTruthy();
-    expect(cpu()).toBeTruthy();
-    expect(screen.queryByText('Fill this in the full form')).toBeNull();
+it('asks a list of objects in the chat, in page order', () => {
+  const machines = field('machines', {
+    title: 'Machines',
+    kind: 'object',
+    state: 'missing',
+    page: 1,
   });
+  const { unmount } = setup([
+    field('owner', { state: 'missing' }),
+    machines,
+    field('note', { state: 'missing', page: 2 }),
+  ]);
+  expect(screen.getByRole('textbox', { name: /owner/ })).toBeTruthy();
+  expect(realForm('Machines')).toBeNull();
+  unmount();
+  setup([
+    field('owner'),
+    machines,
+    field('note', { state: 'missing', page: 2 }),
+  ]);
+  expect(realForm('Machines')).toBeTruthy();
+  expect(screen.queryByText('Fill this in the full form')).toBeNull();
+});
 
-  it('comes back to an unfinished machine', () => {
-    setup(list('invalid'), machines([{ cpu: 2 }, {}], [[], ['machines.cpu']]));
-    expect(screen.getByText('Machines · Machine 2')).toBeTruthy();
-  });
-
-  it('offers another machine once all are complete', () => {
-    setup(list('filled'), machines([{ cpu: 2 }], [[]]));
-    expect(cpu()).toBeNull();
-    fireEvent.click(screen.getByText('Add another: Machine'));
-    expect(screen.getByText('Machines · Machine 2')).toBeTruthy();
-    expect(cpu()).toBeTruthy();
-    fireEvent.click(screen.getByText('Cancel'));
-    expect(cpu()).toBeNull();
-  });
+it('reopens a complete list, and offers an optional one', () => {
+  setup(
+    [
+      field('machines', { title: 'Machines', kind: 'object' }),
+      field('extras', { title: 'Extras', kind: 'object', state: 'optional' }),
+    ],
+    { values: { machines: [{}, {}] } },
+  );
+  expect(screen.getByText('Review and submit')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Add Extras' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Edit Machines (2)' }));
+  expect(realForm('Machines')).toBeTruthy();
 });

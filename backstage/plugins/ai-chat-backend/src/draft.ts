@@ -37,6 +37,10 @@ export type DraftFieldView = {
   dependsOn: string[];
   waitingFor?: string[];
 };
+export type OpenField = Pick<
+  DraftFieldView,
+  'path' | 'title' | 'state' | 'reason'
+>;
 export type RequestDraft = {
   templateRef: string;
   title: string;
@@ -57,15 +61,10 @@ export type RequestDraft = {
     open?: string[][];
   };
   /**
-   * A list whose items have fields of their own ("Machines"): what one item asks
-   * for, by dotted path (`machines.cpu`), and per item what is still open.
+   * Lists whose items have fields of their own ("Machines"), and what is still
+   * open inside them at any depth, by indexed path (`machines[0].disks[1].size`).
    */
-  list?: {
-    path: string;
-    item?: string;
-    fields: (DraftFieldView & { required: boolean })[];
-    open: string[][];
-  };
+  lists?: { path: string; item?: string; open: OpenField[] }[];
 };
 
 /** What a secret or file entered in the embedded form is stored as. */
@@ -73,6 +72,16 @@ export const SECRET_ENTERED = '__secret_entered__';
 const MAX_VALUE_BYTES = 16 * 1024;
 // ponytail: a schema whose defaults keep toggling its own branches stops here.
 const MAX_SETTLE_ROUNDS = 5;
+/** Items with any of these can't be asked with the main form's own controls. */
+const CONDITIONAL = [
+  'dependencies',
+  'dependentSchemas',
+  'dependentRequired',
+  'if',
+  'allOf',
+  'oneOf',
+  'anyOf',
+];
 const DANGEROUS_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
 
 type Json = Record<string, unknown>;
@@ -148,6 +157,15 @@ function itemProps(schema: Json, path: string): Json {
   }
   return {};
 }
+const flatItems = (list: unknown) => {
+  const items = isObject(list) && isObject(list.items) ? list.items : {};
+  return (
+    !CONDITIONAL.some(k => has(items, k)) &&
+    Object.values(isObject(items.properties) ? items.properties : {}).every(
+      f => !isObject(f) || !(isObject(f.properties) || isObject(f.items)),
+    )
+  );
+};
 export function repeatList(
   schema: Json,
 ): { path: string; keys: string[]; item?: string } | undefined {
@@ -166,7 +184,7 @@ export function repeatList(
       isObject(p.items.properties)
         ? Object.keys(p.items.properties)
         : [];
-    if (items.length && items.every(k => top.has(k))) {
+    if (items.length && items.every(k => top.has(k)) && flatItems(p)) {
       const item = isObject(p) && isObject(p.items) ? p.items.title : undefined;
       return {
         path,
@@ -178,53 +196,139 @@ export function repeatList(
   return undefined;
 }
 
-/**
- * The first list whose items have fields of their own, and the schema with one
- * item in the list's place: its fields then read as `machines.cpu`, and find
- * their siblings and the main form's fields like any other field does.
- */
-export function ownList(
-  schema: Json,
-): { path: string; item?: string; schema: Json } | undefined {
-  const steps = Array.isArray(schema.steps) ? schema.steps : [];
-  const repeated = repeatList(schema)?.path;
-  for (const [i, step] of steps.entries()) {
-    const page = isObject(step) && isObject(step.schema) ? step.schema : {};
-    for (const [path, p] of Object.entries(
-      isObject(page.properties) ? page.properties : {},
-    )) {
-      if (path === repeated || !isObject(p) || p.type !== 'array') continue;
-      if (p['ui:field'] || !isObject(p.items) || !isObject(p.items.properties))
-        continue;
-      const { title } = p.items;
-      return {
-        path,
-        ...(typeof title === 'string' ? { item: title } : {}),
-        schema: {
-          ...schema,
-          steps: steps.map((s, at) =>
-            at === i
-              ? {
-                  ...(s as Json),
-                  schema: {
-                    ...page,
-                    required: [
-                      ...(Array.isArray(page.required) ? page.required : []),
-                      path,
-                    ],
-                    properties: {
-                      ...(page.properties as Json),
-                      [path]: p.items,
-                    },
-                  },
-                }
-              : s,
-          ),
-        },
-      };
+/** The schema of one item, for a list of objects the standard form renders. */
+export const itemSchema = (spec: FieldSpec): Json | undefined =>
+  spec.uiField && spec.uiField !== 'PlatformDropHidden'
+    ? undefined
+    : spec.declarations
+        .filter(d => d.type === 'array')
+        .map(d => d.items)
+        .find((i): i is Json => isObject(i) && isObject(i.properties));
+
+type Step = string | number;
+const getAt = (o: unknown, at: Step[]): unknown =>
+  at.reduce<unknown>(
+    (v, k) =>
+      isObject(v) || Array.isArray(v) ? (v as Json)[k as string] : undefined,
+    o,
+  );
+/** Sets one place inside a value the caller owns; undefined removes it. */
+function setAt(o: Json | unknown[], at: Step[], value: unknown) {
+  let into = o as Json;
+  for (const [i, k] of at.slice(0, -1).entries()) {
+    if (!into[k] || typeof into[k] !== 'object') {
+      if (value === undefined) return;
+      into[k] = typeof at[i + 1] === 'number' ? [] : {};
     }
+    into = into[k] as Json;
   }
-  return undefined;
+  const last = at[at.length - 1];
+  if (value !== undefined) into[last] = value;
+  else if (Array.isArray(into)) into.splice(Number(last), 1);
+  else delete into[last];
+}
+
+/** `machines[1].disks[0].size` as steps; undefined for a path with no index. */
+function indexed(path: string): Step[] | undefined {
+  if (!/^[^[\]]+\[\d+\]/.test(path)) return undefined;
+  if (!/^[\w.-]+(?:\[\d{1,3}\](?:\.[\w.-]+)?)+$/.test(path))
+    throw new Error('Invalid field path');
+  const [root] = path.split('[', 1);
+  const rest = path.slice(root.length).match(/\[\d+\]|[\w-]+/g) ?? [];
+  assertPath(root);
+  return [
+    root,
+    ...rest.map(k => {
+      if (k.startsWith('[')) return Number(k.slice(1, -1));
+      assertPath(k);
+      return k;
+    }),
+  ];
+}
+
+const isItems = (v: unknown): v is Json[] =>
+  Array.isArray(v) && v.length > 0 && v.every(isObject);
+/** What the chat sent over what is there, so a value it left out is kept. */
+function merged(old: unknown, sent: unknown, path: string): unknown {
+  if (isItems(old) && Array.isArray(sent) && sent.every(isObject)) {
+    if (sent.length < old.length)
+      throw new Error(
+        `list_would_shrink: ${path} has ${old.length} items. Set one value with ${path}[<index from 0>].<field>; remove an item with clearFields ["${path}[<index>]"].`,
+      );
+    return sent.map((v, i) => merged(old[i], v, `${path}[${i}]`));
+  }
+  if (!isObject(old) || !isObject(sent)) return sent;
+  return {
+    ...old,
+    ...Object.fromEntries(
+      Object.entries(sent).map(([k, v]) => [
+        k,
+        merged(old[k], v, `${path}.${k}`),
+      ]),
+    ),
+  };
+}
+
+/**
+ * The model's edit with every list of objects written whole: an indexed path
+ * (`machines[1].cpu`) changes that one place, and a list sent whole keeps what
+ * its items had. Indexes count from 0; the one after the last adds an item.
+ */
+export function wholeLists(
+  values: Json,
+  clearFields: string[],
+  current: DraftValues,
+  schema: Json,
+): { values: Json; clearFields: string[] } {
+  const declared = new Set(
+    describeTemplate('', schema, current).fields.map(f => f.path),
+  );
+  // The list for more of the same: its length is Pluto's (count, addOne).
+  const repeat = repeatList(schema)?.path;
+  const out: Json = {};
+  for (const [path, v] of Object.entries(values))
+    if (!indexed(path))
+      out[path] = path === repeat ? v : merged(current[path], v, path);
+  const list = (at: Step[]) => {
+    const root = at[0] as string;
+    if (!declared.has(root)) throw new Error(`Undeclared form field: ${root}`);
+    // Copied once: the draft as it is stays as it is.
+    out[root] = structuredClone(out[root] ?? current[root] ?? []);
+    at.forEach((k, i) => {
+      if (typeof k !== 'number') return;
+      const items = getAt(out, at.slice(0, i)) ?? [];
+      if (!Array.isArray(items) || k > items.length)
+        throw new Error(
+          `no_such_item: ${at.slice(0, i).join('.')} has ${
+            Array.isArray(items) ? items.length : 0
+          } items, counted from 0`,
+        );
+    });
+  };
+  for (const [path, v] of Object.entries(values)) {
+    const at = indexed(path);
+    if (!at) continue;
+    list(at);
+    setAt(out, at, merged(getAt(out, at), v, path));
+  }
+  const removed = clearFields.flatMap(path => {
+    const at = typeof path === 'string' ? indexed(path) : undefined;
+    return at ? [at] : [];
+  });
+  // From the end, so an earlier removal does not move a later one.
+  removed.sort((a, b) => {
+    const i = a.findIndex((k, n) => k !== b[n]);
+    const [x, y] = [a[i], b[i]];
+    return typeof x === 'number' && typeof y === 'number' ? y - x : 0;
+  });
+  for (const at of removed) {
+    list(at);
+    setAt(out, at, undefined);
+  }
+  return {
+    values: out,
+    clearFields: clearFields.filter(p => typeof p !== 'string' || !indexed(p)),
+  };
 }
 
 /**
@@ -275,6 +379,9 @@ export const shownTitle = (spec: FieldSpec) =>
   spec.declarations.some(d => sensitiveField(spec.path, d))
     ? spec.path.slice(spec.path.lastIndexOf('.') + 1)
     : spec.title;
+
+const isOpen = (f: Pick<DraftFieldView, 'state'>) =>
+  f.state !== 'filled' && f.state !== 'optional';
 
 async function view(
   spec: FieldSpec,
@@ -336,75 +443,6 @@ async function view(
   return problem ? as('invalid', { reason: problem }) : as('filled');
 }
 
-/** What the chat asks for each item of that list; undefined: the form's job. */
-async function listView(
-  templateRef: string,
-  schema: Json,
-  ctx: FieldContext,
-  quotaEnabled: boolean,
-): Promise<RequestDraft['list']> {
-  const list = ownList(schema);
-  if (!list) return undefined;
-  const { path } = list;
-  const stored = ctx.values[path];
-  const items = Array.isArray(stored) ? stored : [];
-  const viewItem = async (item: unknown) => {
-    const values: DraftValues = { ...ctx.values };
-    delete values[path];
-    for (const [k, v] of Object.entries(isObject(item) ? item : {}))
-      if (isDraftValue(v)) values[`${path}.${k}`] = v;
-    const specs = describeTemplate(
-      templateRef,
-      list.schema,
-      values,
-    ).fields.filter(f => f.path.startsWith(`${path}.`));
-    return Promise.all(
-      specs.map(async spec => ({
-        spec,
-        view: await view(spec, { ...ctx, values }, quotaEnabled),
-      })),
-    );
-  };
-  try {
-    const blank = await viewItem({});
-    const chat = blank.filter(
-      ({ spec, view: v }) =>
-        !needsForm(spec, v.kind) && !['object', 'unknown'].includes(v.kind),
-    );
-    // shortcut: an item with conditional, nested or secret required fields is
-    // left to the form; ask those here if a template needs it.
-    if (
-      !chat.length ||
-      blank.some(
-        b => !b.spec.active || (b.spec.required && !chat.includes(b)),
-      ) ||
-      chat.some(({ spec }) => spec.path.split('.').length > 2)
-    )
-      return undefined;
-    const open = await Promise.all(
-      items.map(async item =>
-        (await viewItem(item))
-          .filter(
-            ({ view: v }) => v.state !== 'filled' && v.state !== 'optional',
-          )
-          .map(({ view: v }) => v.path),
-      ),
-    );
-    return {
-      path,
-      ...(list.item ? { item: list.item } : {}),
-      fields: chat.map(({ spec, view: v }) => ({
-        ...v,
-        required: spec.required,
-      })),
-      open,
-    };
-  } catch {
-    // Too large or odd to split up: the draft still works, through the form.
-    return undefined;
-  }
-}
-
 /** Kinds whose values come from a list the chat model sees by label. */
 const NAMEABLE = new Set<FieldKind>([
   'choice',
@@ -444,6 +482,141 @@ async function byName(
   return Array.isArray(value) ? value.map(one) : one(value);
 }
 
+/** Stands for the item among the main form's fields, so both can be named. */
+const ITEM = 'item_';
+
+/**
+ * Every item of a list, at any depth, brought to what the real form would hold
+ * (defaults in, switched-off branches out) and judged field by field like the
+ * main form. `from` is set for a chat edit: the list before it.
+ */
+async function settleItems(
+  schema: Json,
+  list: { path: string; items: Json; value: unknown[] },
+  ctx: FieldContext,
+  quotaEnabled: boolean,
+  notes: string[],
+  from?: unknown,
+  depth = 0,
+): Promise<{ value: DraftValue[]; views: DraftFieldView[] }> {
+  if (depth > MAX_DEPTH)
+    throw new Error('Form is too complex for draft preview');
+  const lang = ctx.language;
+  const one = {
+    ...schema,
+    steps: [
+      { schema: { required: [ITEM], properties: { [ITEM]: list.items } } },
+      ...(schema.steps as unknown[]),
+    ],
+  };
+  const views: DraftFieldView[] = [];
+  const value: DraftValue[] = [];
+  for (const [i, raw] of list.value.entries()) {
+    const at = `${list.path}[${i}]`;
+    if (!isObject(raw)) {
+      value.push(raw as DraftValue); // the list's own check refuses it
+      continue;
+    }
+    let item = structuredClone(raw);
+    const described = (values: DraftValues) =>
+      describeTemplate('', one, values).fields.filter(f =>
+        f.path.startsWith(`${ITEM}.`),
+      );
+    const declared = new Map(described(ctx.values).map(f => [f.path, f]));
+    const extra = !!list.items.additionalProperties;
+    const own = (strict: boolean) =>
+      byField({ [ITEM]: item }, declared, !strict);
+    if (!extra) {
+      // A key the template does not have: the chat hears of it, else it goes.
+      const known = own(!!from);
+      item = {};
+      for (const [p, v] of known)
+        if (v !== undefined && v !== null)
+          setAt(item, p.split('.').slice(1), v);
+    }
+    const read = () => {
+      const values: DraftValues = { ...ctx.values };
+      for (const [p, v] of own(false)) if (isDraftValue(v)) values[p] = v;
+      return { fields: described(values), values };
+    };
+    const place = (f: FieldSpec) => f.path.split('.').slice(1);
+    let now = read();
+    for (let round = 0; round < MAX_SETTLE_ROUNDS; round++) {
+      let moved = false;
+      for (const f of now.fields) {
+        const present = has(now.values, f.path);
+        if (!f.active && present) {
+          setAt(item, place(f), undefined);
+          notes.push(reason(lang, 'inactive', `${at}.${place(f).join('.')}`));
+          moved = true;
+        } else if (f.active && !present) {
+          const preset = firstDefault(f);
+          if (preset === undefined) continue;
+          setAt(item, place(f), structuredClone(preset));
+          moved = true;
+        }
+      }
+      if (!moved) break;
+      now = read();
+    }
+    for (const f of now.fields.filter(x => x.active)) {
+      const sub = place(f);
+      const path = `${at}.${sub.join('.')}`;
+      const kind = handlerFor(f, { quotaEnabled }).kind(f);
+      let v = now.values[f.path];
+      let refused: string | undefined;
+      if (from && v !== undefined) {
+        const had = (Array.isArray(from) ? from : []).some(
+          o => JSON.stringify(getAt(o, sub)) === JSON.stringify(v),
+        );
+        if (!had && unfillable(f, kind)) {
+          // Its own control decides what is valid, as for a main field.
+          v = undefined as unknown as DraftValue;
+          delete now.values[f.path];
+          refused = reason(lang, 'useForm');
+        } else
+          v = await byName(f, v, { ...ctx, values: now.values }, quotaEnabled);
+        if (v !== undefined) now.values[f.path] = v;
+        setAt(item, sub, v);
+      }
+      const inner = itemSchema(f);
+      let nested: DraftFieldView[] = [];
+      if (inner && Array.isArray(v)) {
+        const settled = await settleItems(
+          schema,
+          { path, items: inner, value: v },
+          ctx,
+          quotaEnabled,
+          notes,
+          from && (getAt(from, [i, ...sub]) ?? []),
+          depth + 1,
+        );
+        nested = settled.views;
+        now.values[f.path] = settled.value;
+        setAt(item, sub, settled.value);
+      }
+      const seen = await view(
+        f,
+        { ...ctx, values: now.values },
+        quotaEnabled,
+        refused,
+      );
+      // What is open inside says it better than the list around it.
+      if (!nested.some(isOpen))
+        views.push({
+          ...seen,
+          path,
+          ...(seen.reason
+            ? { reason: seen.reason.split(`${ITEM}.`).join('') }
+            : {}),
+        });
+      views.push(...nested);
+    }
+    value.push(item as DraftValue);
+  }
+  return { value, views };
+}
+
 /** Who drafts: the user's own client and field context. */
 export type DraftAccess = {
   client: BackstageClient;
@@ -460,6 +633,7 @@ export async function updateDraft({
   values = {},
   clearFields = [],
   fromForm = false,
+  fromControl = false,
   quotaEnabled = false,
 }: DraftAccess & {
   current?: RequestDraft;
@@ -468,6 +642,8 @@ export async function updateDraft({
   clearFields?: string[];
   /** The embedded form's whole data: replaces the values, masks become markers. */
   fromForm?: boolean;
+  /** Typed into the field's real control, shown in the chat: not a guess. */
+  fromControl?: boolean;
 }): Promise<RequestDraft> {
   if (!draftRefAllowed(templateRef))
     throw new Error('Template is not enabled for chat drafting');
@@ -522,7 +698,11 @@ export async function updateDraft({
         cleared.add(path);
         if (!fromForm) refused.set(path, reason(lang, 'useForm'));
       }
-    } else if (!fromForm && unfillable(specs.get(path)!, kindOf(path))) {
+    } else if (
+      !fromForm &&
+      !fromControl &&
+      unfillable(specs.get(path)!, kindOf(path))
+    ) {
       // Its own control decides what a valid value is; the chat would guess.
       cleared.add(path);
       refused.set(path, reason(lang, 'useForm'));
@@ -538,7 +718,7 @@ export async function updateDraft({
 
   // The form sends real values; the chat may name one. In field order, so a
   // parent is resolved before its dependants' choices are read.
-  if (!fromForm)
+  if (!fromForm && !fromControl)
     for (const f of form.fields)
       if (input.has(f.path) && has(next, f.path))
         next[f.path] = await byName(
@@ -659,30 +839,82 @@ export async function updateDraft({
       });
     }),
   };
+  // Before the fields are judged: a list is judged as it is stored.
+  const lists: NonNullable<RequestDraft['lists']> = [];
+  const inside = new Map<string, DraftFieldView[]>();
+  for (const f of form.fields) {
+    const items = itemSchema(f);
+    if (
+      !f.active ||
+      !items ||
+      f.path === repeat?.path ||
+      isHidden(kindOf(f.path))
+    )
+      continue;
+    const given = next[f.path];
+    const settled = Array.isArray(given)
+      ? await settleItems(
+          schema,
+          { path: f.path, items, value: given },
+          { ...ctx, values: next },
+          quotaEnabled,
+          notes,
+          fromForm || fromControl || !input.has(f.path)
+            ? undefined
+            : before[f.path] ?? [],
+        ).catch(e => {
+          // Too large or odd to split up: its own schema still checks it.
+          if (/too (?:complex|many)|schema/.test(String(e))) return undefined;
+          throw e;
+        })
+      : undefined;
+    if (settled) next[f.path] = settled.value;
+    const views = settled?.views ?? [];
+    inside.set(f.path, views);
+    lists.push({
+      path: f.path,
+      ...(typeof items.title === 'string' ? { item: items.title } : {}),
+      open: views.filter(isOpen).map(({ path, title, state, reason: why }) => ({
+        path,
+        title,
+        state,
+        ...(why ? { reason: why } : {}),
+      })),
+    });
+  }
   const fieldCtx = { ...ctx, values: next };
   const fields = await Promise.all(
     form.fields
       .filter(f => f.active)
       .map(f => view(f, fieldCtx, quotaEnabled, refused.get(f.path))),
   );
-  const list = await listView(templateRef, schema, fieldCtx, quotaEnabled);
   // The list's own check knows no live choices; its items' checks do.
-  const listField = fields.find(f => f.path === list?.path);
-  if (listField?.state === 'filled' && list!.open.some(o => o.length)) {
-    listField.state = 'invalid';
-    listField.reason = reason(lang, 'invalid');
+  for (const { path, item, open } of lists) {
+    const list = fields.find(f => f.path === path)!;
+    if (!open.length) continue;
+    const [first] = open;
+    const label = `${item ?? list.title} ${
+      Number(/\[(\d+)\]/.exec(first.path)![1]) + 1
+    }`;
+    list.state = 'invalid';
+    list.reason =
+      first.state === 'missing'
+        ? reason(lang, 'itemNeeds', `${label}|${first.title}`)
+        : `${label}, ${first.title}: ${
+            first.reason ?? reason(lang, 'invalid')
+          }`;
   }
-  const done = (f: DraftFieldView) =>
-    f.state === 'filled' || f.state === 'optional';
-  const incomplete = fields.filter(f => !done(f)).map(f => f.page);
+  const incomplete = fields.filter(isOpen).map(f => f.page);
   return {
     templateRef,
     title: form.title,
     values: next,
     pages: form.pages.map(({ index, title }) => {
-      const counted = fields.filter(
-        f => f.page === index && f.state !== 'optional',
-      );
+      const counted = fields
+        .filter(f => f.page === index)
+        // A list counts as itself and every required field in its items.
+        .flatMap(f => [f, ...(inside.get(f.path) ?? [])])
+        .filter(f => f.state !== 'optional');
       return {
         index,
         title,
@@ -691,13 +923,13 @@ export async function updateDraft({
       };
     }),
     fields,
-    readyForReview: fields.every(done),
+    readyForReview: !fields.some(isOpen),
     needsBrowserSubmit: fields.some(f => isHidden(f.kind)),
     firstIncompletePage: incomplete.length ? Math.min(...incomplete) : null,
     notes: [...new Set(notes)],
     checkedAt: new Date().toISOString(),
     ...(repeat ? { repeat } : {}),
-    ...(list ? { list } : {}),
+    ...(lists.length ? { lists } : {}),
   };
 }
 
@@ -797,6 +1029,8 @@ export function draftSnapshot(draft?: RequestDraft): Record<string, unknown> {
           },
         }
       : {}),
+    // Inside the lists, by the path that sets each one.
+    ...(draft.lists?.length ? { lists: draft.lists } : {}),
     notes: draft.notes,
   };
 }
@@ -827,4 +1061,35 @@ export async function requestValues(
   if (typeof ref !== 'string' || !isObject(spec.parameters))
     throw new Error('request_values_unavailable');
   return { templateRef: ref, values: unmasked(spec.parameters) };
+}
+
+/**
+ * One field alone, as a page the real form can render: its own declaration,
+ * with every widget, condition and rule the template gave it. Undefined for
+ * what never enters the chat (secrets, files) or can't be told apart.
+ */
+export function fieldPage(
+  schema: Json,
+  draft: { templateRef: string; values: DraftValues },
+  path: string,
+): Json | undefined {
+  const spec = describeTemplate(
+    draft.templateRef,
+    schema,
+    draft.values,
+  ).fields.find(f => f.path === path && f.active);
+  if (
+    !spec ||
+    hiddenHandler.matches(spec) ||
+    spec.uiField === '__unevaluable__'
+  )
+    return undefined;
+  return path.split('.').reduceRight<Json>(
+    (inner, key) => ({
+      type: 'object',
+      ...(spec.required ? { required: [key] } : {}),
+      properties: { [key]: inner },
+    }),
+    Object.assign({}, ...spec.declarations),
+  );
 }

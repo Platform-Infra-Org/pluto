@@ -1,7 +1,12 @@
 import { useState } from 'react';
 import { useAiLanguage } from './language';
 import { FieldAskForm, formOnly } from './FieldAskForm';
-import type { RequestDraft } from './types';
+import { RealFieldForm } from './RealFieldForm';
+import type { DraftFieldView, RequestDraft } from './types';
+
+/** Filled with the template's real control: objects, lists of them, custom ones. */
+const realOnly = (f: DraftFieldView) =>
+  f.kind === 'object' || f.kind === 'unknown';
 
 /**
  * The next field to complete, inside the conversation: a one-field mini form, so
@@ -18,24 +23,25 @@ export function GuidedNextStep({
   sessionId: string;
   disabled: boolean;
   onChange: (next: RequestDraft) => void;
-  onOpenForm: (path?: string) => void;
+  onOpenForm: (path?: string, draft?: RequestDraft) => void;
 }) {
   const { copy } = useAiLanguage();
   const pages = draft.pages ?? [];
   const filled = pages.reduce((n, p) => n + p.filled, 0);
   const total = pages.reduce((n, p) => n + p.total, 0);
-  const { repeat, list } = draft;
-  const [adding, setAdding] = useState<number>();
+  const { repeat } = draft;
+  // The real form stays open until it is saved, whatever the draft says meanwhile.
+  const [editing, setEditing] = useState<string>();
   // A refused value is asked again like an empty one, and so is an optional
-  // field that another one waits for. The list is asked item by item below.
+  // field that another one waits for.
   const next = draft.fields
     .filter(
       f =>
         !formOnly(f.kind) &&
+        !realOnly(f) &&
         f.path !== repeat?.path &&
-        f.path !== list?.path &&
         (f.state === 'missing' ||
-          (f.state === 'invalid' && f.kind !== 'unknown') ||
+          f.state === 'invalid' ||
           (f.state === 'optional' &&
             draft.fields.some(
               w => w.state === 'waiting' && w.waitingFor?.includes(f.path),
@@ -79,34 +85,41 @@ export function GuidedNextStep({
             : [];
         })
       : [];
-  // A list whose items have their own fields: the first, any unfinished one, or
-  // one more when asked for.
-  const listItems = list ? draft.values[list.path] : undefined;
-  const count = Array.isArray(listItems) ? listItems.length : 0;
-  const openItem = list ? list.open.findIndex(o => o.length) : -1;
-  const needsFirst =
-    !count &&
-    draft.fields.some(f => f.path === list?.path && f.state !== 'optional');
-  let listIndex = -1;
-  if (!next && list) {
-    if (openItem >= 0) listIndex = openItem;
-    else if (needsFirst || adding === count) listIndex = count;
-  }
-  // Last, what the chat has no control for: the full form, at that field.
-  const inForm = draft.fields.find(
+  // Last, secrets and files: the full form, at that field.
+  const open = draft.fields.filter(
     f => f.state !== 'filled' && f.state !== 'optional',
   );
+  // What needs its real control is asked here too, in page order.
+  const due = open.find(f => realOnly(f) && f.path !== repeat?.path);
+  const real =
+    draft.fields.find(f => f.path === editing) ??
+    (index >= 0 || (next && due && next.page <= due.page) ? undefined : due);
+  const inForm = open[0];
   const ask = next ?? (inForm && { ...inForm, state: 'needs-form' as const });
   const titleOf = (path?: string) =>
     draft.fields.find(f => f.path === path)?.title;
   const listTitle = titleOf(repeat?.path);
-  const itemName = list?.item ?? copy('Item', 'פריט');
-  const addAnother = list && (
-    <button type="button" disabled={disabled} onClick={() => setAdding(count)}>
-      {copy(`Add another: ${itemName}`, `הוספה: ${itemName}`)}
-    </button>
-  );
+  const count = (f: DraftFieldView) => {
+    const value = draft.values[f.path];
+    return Array.isArray(value) ? ` (${value.length})` : '';
+  };
   const nextStep = () => {
+    if (real)
+      return (
+        <RealFieldForm
+          key={real.path}
+          field={real}
+          draft={draft}
+          sessionId={sessionId}
+          disabled={disabled}
+          onDraft={saved => {
+            setEditing(real.path);
+            onChange(saved);
+          }}
+          onDone={() => setEditing(undefined)}
+          onOpenForm={onOpenForm}
+        />
+      );
     if (itemFields.length)
       return (
         <>
@@ -124,40 +137,6 @@ export function GuidedNextStep({
             onOpenForm={onOpenForm}
           />
           <div className="platform-ai-guide-actions">
-            <button type="button" onClick={() => onOpenForm()}>
-              {copy('Continue in the full form', 'המשך בטופס המלא')}
-            </button>
-          </div>
-        </>
-      );
-    if (list && listIndex >= 0)
-      return (
-        <>
-          <span className="platform-ai-guide-eyebrow">
-            {titleOf(list.path)} · {itemName} {listIndex + 1}
-          </span>
-          <FieldAskForm
-            key={`${list.path}.${listIndex}`}
-            ask={{
-              templateRef: draft.templateRef,
-              fields: list.fields.map(f => ({
-                ...f,
-                dependsOn: f.dependsOn ?? [],
-              })),
-            }}
-            into={{ path: list.path, index: listIndex }}
-            sessionId={sessionId}
-            draft={draft}
-            disabled={disabled}
-            onDraft={onChange}
-            onOpenForm={onOpenForm}
-          />
-          <div className="platform-ai-guide-actions">
-            {listIndex === count && count > 0 && (
-              <button type="button" onClick={() => setAdding(undefined)}>
-                {copy('Cancel', 'ביטול')}
-              </button>
-            )}
             <button type="button" onClick={() => onOpenForm()}>
               {copy('Continue in the full form', 'המשך בטופס המלא')}
             </button>
@@ -197,15 +176,23 @@ export function GuidedNextStep({
             'יש לבדוק ולהגיש בטופס. עדיין לא נשלחה בקשה.',
           )}
         </p>
-        {list && (
-          <p>
-            {titleOf(list.path)}: {count}
-          </p>
-        )}
         <button type="button" onClick={() => onOpenForm()}>
           {copy('Review and submit', 'לבדיקה ולהגשה')}
         </button>
-        {addAnother}
+        {draft.fields.filter(realOnly).map(f => (
+          <button
+            key={f.path}
+            type="button"
+            disabled={disabled}
+            onClick={() => setEditing(f.path)}
+          >
+            {count(f) === ' (0)' || f.state === 'optional'
+              ? copy('Add', 'הוספה')
+              : copy('Edit', 'עריכה')}{' '}
+            <bdi>{f.title}</bdi>
+            {count(f)}
+          </button>
+        ))}
       </div>
     );
   };

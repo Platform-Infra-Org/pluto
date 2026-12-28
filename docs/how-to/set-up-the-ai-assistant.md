@@ -76,11 +76,15 @@ template.
 - **Picking a template.** A list of templates has a **Choose** button on each
   row. It starts that request in the chat without calling the model; one already
   open is shown again, with its values. A chat holds up to five.
-- **Lists.** A list whose items have their own fields (machines) is filled one
-  item at a time, with a button to add another. Items with conditional, nested or
-  secret required fields are left to the creation page.
-- **The creation page.** The chat has no form of its own. **Continue in the full
-  form** opens the template's normal creation page, prefilled, and the user
+- **Lists and objects.** A field that is an object or a list of objects
+  (machines, each with its own extra disks, to any depth) opens as the
+  template's real form inside the chat: conditions, defaults, custom fields and
+  a duplicate button included. The user can also just say it ("the second disk
+  of the second machine is 250"). Leaving the form saves what is there. Only a
+  field that holds a password or a file, or conditions the assistant can't
+  evaluate, still needs the full form; a list with a password inside counts.
+- **The creation page.** A request is submitted there, not from the chat.
+  **Continue in the full form** opens the template's normal creation page, prefilled, and the user
   reviews and submits there. The chat stays open
   beside it. Changes made there are not seen by the chat, but the submission is:
   the draft closes, its request is followed in the chat, and "the same again"
