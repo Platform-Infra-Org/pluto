@@ -2111,19 +2111,11 @@ are never deleted regardless of configuration. See
 <span class="normal"> 8</span>
 <span class="normal"> 9</span>
 <span class="normal">10</span>
-<span class="normal">11</span>
-<span class="normal">12</span>
-<span class="normal">13</span>
-<span class="normal">14</span>
-<span class="normal">15</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nt">aiChat</span><span class="p">:</span>
+<span class="normal">11</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nt">aiChat</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">model</span><span class="p">:</span><span class="w">                       </span><span class="c1"># the chat is off unless url and name are set</span>
 <span class="w">    </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${AI_CHAT_MODEL_URL}</span><span class="w">  </span><span class="c1"># an OpenAI-compatible chat-completions URL</span>
 <span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${AI_CHAT_MODEL}</span><span class="w">     </span><span class="c1"># the model id the endpoint expects</span>
 <span class="w">    </span><span class="nt">apiKey</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${AI_CHAT_API_KEY}</span><span class="w"> </span><span class="c1"># only if the endpoint needs one</span>
-<span class="w">  </span><span class="nt">topicModel</span><span class="p">:</span><span class="w">                  </span><span class="c1"># optional; the topic check&#39;s own, smaller model</span>
-<span class="w">    </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${AI_CHAT_TOPIC_URL}</span>
-<span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${AI_CHAT_TOPIC_MODEL}</span>
-<span class="w">    </span><span class="nt">apiKey</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${AI_CHAT_TOPIC_API_KEY}</span>
 <span class="w">  </span><span class="nt">history</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">retentionDays</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span><span class="w">            </span><span class="c1"># must be above 0</span>
 <span class="w">    </span><span class="nt">maxConversationsPerUser</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">50</span><span class="w">  </span><span class="c1"># one more deletes their oldest</span>
@@ -2149,16 +2141,6 @@ are never deleted regardless of configuration. See
 <td><code>model.apiKey</code></td>
 <td>unset</td>
 <td>Bearer token for the endpoint.</td>
-</tr>
-<tr>
-<td><code>topicModel.url</code>, <code>topicModel.name</code></td>
-<td>from <code>model</code></td>
-<td>The model that checks a message is about the platform. Use a small fast one: with both unset the main model is used and each turn may wait up to 3 s for it. A failed or late check lets the message through and logs a warning, at most once a minute.</td>
-</tr>
-<tr>
-<td><code>topicModel.apiKey</code></td>
-<td>from <code>model</code> if <code>topicModel.url</code> is unset</td>
-<td>Bearer token for <code>topicModel.url</code>. The main key is never sent to another URL.</td>
 </tr>
 <tr>
 <td><code>history.retentionDays</code></td>

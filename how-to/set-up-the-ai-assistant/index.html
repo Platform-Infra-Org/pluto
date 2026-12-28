@@ -1668,23 +1668,10 @@ template.</p>
 for 30 seconds. The model names fields; it never supplies a URL.</p>
 <h2 id="5-topic-limit">5. Topic limit<a class="headerlink" href="#5-topic-limit" title="Permanent link">&para;</a></h2>
 <p>The assistant answers only about Pluto and practical questions about the kinds
-of resources it provisions. Before each turn a short model call classifies the
-message; out of scope gets one fixed line and no tools run.</p>
-<p>That call can use its own model. A small, fast one is recommended:</p>
-<div class="language-yaml highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1</span>
-<span class="normal">2</span>
-<span class="normal">3</span>
-<span class="normal">4</span>
-<span class="normal">5</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nt">aiChat</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">topicModel</span><span class="p">:</span><span class="w">            </span><span class="c1"># optional; unset keys come from aiChat.model</span>
-<span class="w">    </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://llm.acme.internal/v1/chat/completions</span>
-<span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">qwen3-4b</span>
-<span class="w">    </span><span class="nt">apiKey</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${AI_CHAT_TOPIC_API_KEY}</span>
-</code></pre></div></td></tr></table></div>
-<p>Without <code>topicModel</code> the main model does the check, and each turn may wait up to
-3 seconds for it. If the check fails or times out, the message is let through
-(the system prompt states the same rule) and the backend logs a warning, at most
-once a minute. It keeps the assistant focused; it is not a security boundary.</p>
+of resources it provisions. Its instructions say so, and an out-of-scope message
+gets one fixed line. No separate classifier call runs before each turn: it
+doubled the model calls per message and often timed out on models that think
+before answering. It keeps the assistant focused; it is not a security boundary.</p>
 <h2 id="6-storage-limits">6. Storage limits<a class="headerlink" href="#6-storage-limits" title="Permanent link">&para;</a></h2>
 <p>Conversations are stored in the plugin's Postgres database. That is also what
 lets any backend replica continue any conversation.</p>
