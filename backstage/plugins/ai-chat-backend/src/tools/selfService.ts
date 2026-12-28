@@ -53,6 +53,9 @@ export function reasonOf(raw: unknown) {
   // Error text is untrusted and may contain tokens, credentials or sensitive
   // resource values: expose only an established broad failure category.
   if (typeof raw !== 'string' || !raw) return null;
+  // Before TIMEOUT: a wait often times out because of one of these, and the
+  // message then holds both.
+  if (/refused|unreachable|no such host/i.test(raw)) return 'CONNECTIVITY';
   if (/timeout|timed? out|deadline/i.test(raw)) return 'TIMEOUT';
   if (/unauthoriz|forbidden|permission|denied|\b(401|403)\b/i.test(raw))
     return 'PERMISSION';

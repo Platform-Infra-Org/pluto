@@ -1,7 +1,4 @@
 import { useAiLanguage } from './language';
-import { DraftWorkspaceV302 } from './DraftWorkspaceV302';
-import { DraftFullForm } from './DraftFullForm';
-import './DraftWorkspaceV302.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   discoveryApiRef,
@@ -16,9 +13,9 @@ import {
 } from './PlatformEvidenceCardV260';
 import { ChatMessageContent, VerifiedSource } from './ChatMessageContent';
 import { FieldAskForm, formOnly } from './FieldAskForm';
+import { openCreateForm } from './createForm';
 import type {
   DraftTab,
-  DraftReview,
   FieldAsk,
   RequestDraft,
   SubmissionReceipt,
@@ -35,6 +32,8 @@ type ChatMessage = {
   tools?: string[];
 
   view?: PlatformCard;
+  /** The model did not finish it: its text says so and must be seen. */
+  degraded?: boolean;
   /** A submitted request whose live status shows at this point. */
   submitted?: SubmissionReceipt;
 };
@@ -53,18 +52,26 @@ const remember = (id?: string) => {
   }
 };
 /**
+ * The draft being finished on the creation page, in this tab: the task that
+ * page ends in is then this draft, submitted.
+ */
+const HANDOFF_KEY = 'platform-ai-handoff';
+const readHandoff = (): { sessionId: string; slot: number } | undefined => {
+  try {
+    const h = JSON.parse(sessionStorage.getItem(HANDOFF_KEY) ?? 'null');
+    return typeof h?.sessionId === 'string' && Number.isInteger(h.slot)
+      ? h
+      : undefined;
+  } catch {
+    return undefined;
+  }
+};
+/**
  * A form submission the assistant's server could not record. Kept in this
  * browser so a reload still shows it and the draft isn't submitted again.
  * Holds only the task id and template ref, never a value.
  */
 const unrecordedKey = (id: string) => `platform-ai-unrecorded:${id}`;
-const keepUnrecorded = (id: string, receipt: SubmissionReceipt) => {
-  try {
-    localStorage.setItem(unrecordedKey(id), JSON.stringify(receipt));
-  } catch {
-    /* storage blocked: shown until the page reloads */
-  }
-};
 const readUnrecorded = (id: string): SubmissionReceipt | null => {
   try {
     const r = JSON.parse(localStorage.getItem(unrecordedKey(id)) ?? 'null');
@@ -76,13 +83,13 @@ const readUnrecorded = (id: string): SubmissionReceipt | null => {
   }
 };
 type Reply = {
+  degraded?: boolean;
   ask?: FieldAsk;
   reply: string;
   sessionId: string;
   toolsUsed: string[];
   draft?: RequestDraft | null;
   drafts?: DraftTab[];
-  review?: DraftReview | null;
 
   view?: PlatformCard;
 };
@@ -203,24 +210,14 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
   );
   const [pendingQuestion, setPendingQuestion] = useState('');
   const currentContext = contextPrompt(locationPath, copy);
-  const [activePanel, setActivePanel] = useState<'chat' | 'draft' | 'history'>(
-    'chat',
-  );
+  const [activePanel, setActivePanel] = useState<'chat' | 'history'>('chat');
   // A saved conversation that ended in a submission attempt cannot take more
   // messages (the server refuses them); New chat starts the next one.
   const [closed, setClosed] = useState(false);
   const [requestDraft, setRequestDraft] = useState<RequestDraft | null>(null);
   // The assistant's question whose fields "Add to draft" has filled.
   const [answeredAsk, setAnsweredAsk] = useState<FieldAsk>();
-  const [review, setReview] = useState<DraftReview | null>(null);
-  const [submissionEnabled, setSubmissionEnabled] = useState(false);
   const [submission, setSubmission] = useState<SubmissionReceipt | null>(null);
-  const [formMode, setFormMode] = useState<'edit' | 'submit' | null>(null);
-  // Between prepare and record nothing else may change the draft: the chat
-  // and its controls wait while the form submits.
-  const formSubmitting = formMode === 'submit';
-  // A save or submit in flight in the form: no leaving it for another chat.
-  const [formBusy, setFormBusy] = useState(false);
   const [draftTabs, setDraftTabs] = useState<DraftTab[]>([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -254,29 +251,9 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
     const element = transcript.current;
     if (element) element.scrollTop = element.scrollHeight;
   }, [messages, busy, activePanel]);
-  useEffect(() => {
-    let active = true;
-    void (async () => {
-      try {
-        const endpoint = await discovery.getBaseUrl('ai-chat');
-        const response = await api.fetch(`${endpoint}/capabilities`);
-        if (response.ok) {
-          const json = (await response.json()) as {
-            submissionEnabled?: boolean;
-          };
-          if (active) setSubmissionEnabled(json.submissionEnabled === true);
-        }
-      } catch {
-        /* Fail closed. */
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [api, discovery]);
   // New chat keeps the current conversation: it is saved, under History.
   const reset = useCallback(() => {
-    if (busy || formBusy) return;
+    if (busy) return;
     session.current = undefined;
     noted.current = false;
     remember(undefined);
@@ -286,17 +263,15 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
     setError('');
     setRequestDraft(null);
     setDraftTabs([]);
-    setReview(null);
     setSubmission(null);
-    setFormMode(null);
     setClosed(false);
     composer.current?.focus();
-  }, [busy, formBusy]);
+  }, [busy]);
   // Show a saved conversation, half-finished draft included, and continue it.
   const open = useCallback(
     async (id: string, quiet = false) => {
       // A reply still on its way would land in the conversation opened now.
-      if (busy || formBusy) return;
+      if (busy) return;
       try {
         const base = await discovery.getBaseUrl('ai-chat');
         const r = await api.fetch(
@@ -328,6 +303,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
               content: m.content,
               tools: m.tools,
               view: m.view,
+              degraded: m.degraded,
               ask: m.ask,
               submitted: m.submitted,
             }),
@@ -335,9 +311,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
         );
         setRequestDraft(data.draft ?? null);
         setDraftTabs(Array.isArray(data.drafts) ? data.drafts : []);
-        setReview(data.review ?? null);
         setSubmission(data.submission ?? readUnrecorded(id));
-        setFormMode(null);
         setClosed(data.submitted === true);
         setError('');
         setActivePanel('chat');
@@ -348,7 +322,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
           );
       }
     },
-    [api, discovery, copy, busy, formBusy],
+    [api, discovery, copy, busy],
   );
   useEffect(() => {
     let stored: string | null = null;
@@ -363,7 +337,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
   }, []);
   const send = useCallback(async () => {
     const message = draft.trim();
-    if (!message || busy || formSubmitting || message.length > 2000) return;
+    if (!message || busy || message.length > 2000) return;
     // After a submit the chat goes on: the server closes that draft for good.
     const afterSubmit = !!submission || closed;
     // Once: a message sent again after a failure does not repeat it.
@@ -506,7 +480,6 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
       remember(payload.sessionId);
       setRequestDraft(payload.draft ?? null);
       setDraftTabs(Array.isArray(payload.drafts) ? payload.drafts : []);
-      setReview(payload.review ?? null);
       setMessages(prev => [
         ...prev,
         {
@@ -514,6 +487,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
           content: payload.reply,
           tools: Array.isArray(payload.toolsUsed) ? payload.toolsUsed : [],
           view: payload.view,
+          degraded: payload.degraded,
           ask: payload.ask,
         },
       ]);
@@ -527,58 +501,87 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
       setBusy(false);
       setPendingQuestion('');
     }
-  }, [
-    draft,
-    busy,
-    submission,
-    closed,
-    formSubmitting,
-    requestDraft,
-    discovery,
-    api,
-    copy,
-  ]);
+  }, [draft, busy, submission, closed, requestDraft, discovery, api, copy]);
   const chooseSuggestion = (value: string) => {
     setActivePanel('chat');
     setDraft(value);
     window.requestAnimationFrame(() => composer.current?.focus());
   };
-  // Another of the chat's drafts becomes the one shown and edited here.
-  const showDraft = async (slot: number) => {
-    if (busy || formBusy || !session.current) return;
+  // Another draft becomes the one filled in here: one of the chat's (its slot),
+  // or one for a template picked from a list.
+  const showDraft = async (
+    pick: { slot: number } | { templateRef: string },
+  ) => {
+    if (busy || !session.current) return;
     setBusy(true);
     try {
       const data = (await operationRequestV300('/draft/switch', {
         sessionId: session.current,
-        slot,
+        ...pick,
         // A draft submitted in the browser closes here too, even if its receipt was not recorded.
         ...(submission || closed ? { closeDraft: true } : {}),
       })) as { draft: RequestDraft | null; drafts: DraftTab[] };
       setRequestDraft(data.draft);
       setDraftTabs(Array.isArray(data.drafts) ? data.drafts : []);
-      setReview(null);
       setSubmission(null);
       setClosed(false);
-      setFormMode(null);
       setError('');
     } catch {
       setError(
-        copy('Could not open that draft.', 'לא ניתן לפתוח את הטיוטה הזאת.'),
+        copy(
+          'Could not open that request. A chat holds up to five at once.',
+          'לא ניתן לפתוח את הבקשה הזאת. אפשר לנהל עד חמש בקשות בשיחה אחת.',
+        ),
       );
     } finally {
       setBusy(false);
     }
   };
-  // ponytail: the real form always opens on its first page (the alpha
-  // Stepper takes no start page), so `path` is not used yet.
-  const openForm = (_path?: string, forReview?: boolean) => {
-    // A submit in flight must not be unmounted by a switch of form.
-    if (!requestDraft || !session.current || submission || formBusy) return;
-    setFormMode(
-      forReview && requestDraft.needsBrowserSubmit ? 'submit' : 'edit',
-    );
-    setActivePanel('draft');
+  const openForm = () => {
+    if (!requestDraft || submission || !session.current) return;
+    try {
+      sessionStorage.setItem(
+        HANDOFF_KEY,
+        JSON.stringify({
+          sessionId: session.current,
+          slot: draftTabs.find(t => t.active)?.slot ?? 1,
+        }),
+      );
+    } catch {
+      /* storage blocked: the chat will not see the submission */
+    }
+    openCreateForm(requestDraft);
   };
+  // The creation page ends on its task: that draft is submitted, so the chat
+  // closes it and follows the request instead.
+  useEffect(() => {
+    const taskId = /^\/create\/tasks\/([a-zA-Z0-9-]{8,100})$/.exec(
+      locationPath,
+    )?.[1];
+    const handoff = readHandoff();
+    if (!taskId || !handoff || busy) return;
+    const record = async () => {
+      try {
+        const data = (await operationRequestV300('/draft/submitted', {
+          ...handoff,
+          taskId,
+        })) as {
+          draft: RequestDraft | null;
+          drafts: DraftTab[];
+          submission: SubmissionReceipt | null;
+        };
+        sessionStorage.removeItem(HANDOFF_KEY);
+        if (session.current !== handoff.sessionId) return;
+        setRequestDraft(data.draft);
+        setDraftTabs(Array.isArray(data.drafts) ? data.drafts : []);
+        setSubmission(data.submission);
+        setActivePanel('chat');
+      } catch {
+        /* another task, or the server is busy: tried again on the next page */
+      }
+    };
+    void record();
+  }, [locationPath, busy, operationRequestV300]);
   const lastAsk = messages[messages.length - 1]?.ask;
   const activeAsk =
     requestDraft &&
@@ -588,72 +591,6 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
     lastAsk?.templateRef === requestDraft.templateRef
       ? lastAsk
       : undefined;
-  const draftPanel = () => {
-    if (!requestDraft)
-      return (
-        <div className="platform-ai-draft-empty">
-          <div className="platform-ai-draft-empty-icon" aria-hidden="true">
-            ▤
-          </div>
-          <strong>{copy('No draft yet', 'עדיין אין טיוטה')}</strong>
-          <p>
-            {copy(
-              'Request details appear here after choosing a template and verifying its fields.',
-              'פרטי הבקשה יופיעו לאחר בחירת תבנית ואימות השדות מול Backstage.',
-            )}
-          </p>
-          <button type="button" onClick={() => setActivePanel('chat')}>
-            {`${copy('Back to chat', 'חזור לשיחה')} `}
-          </button>
-        </div>
-      );
-    if (formMode && session.current && !submission)
-      return (
-        <DraftFullForm
-          key={`${session.current}:${formMode}`}
-          draft={requestDraft}
-          sessionId={session.current}
-          mode={formMode}
-          onDraft={next => {
-            setRequestDraft(next);
-            setReview(null);
-          }}
-          onClose={() => setFormMode(null)}
-          onBusy={setFormBusy}
-          onSubmitted={receipt => {
-            if (receipt.unrecorded && session.current)
-              keepUnrecorded(session.current, receipt);
-            setSubmission(receipt);
-            setFormMode(null);
-            setActivePanel('chat');
-          }}
-        />
-      );
-    return (
-      <>
-        <DraftWorkspaceV302
-          key={`${session.current ?? ''}:${requestDraft.templateRef}`}
-          draft={requestDraft}
-          review={review}
-          sessionId={session.current}
-          disabled={busy || !!submission}
-          onChange={(next, nextReview) => {
-            setRequestDraft(next);
-            setReview(nextReview);
-          }}
-          onSubmission={receipt => {
-            setSubmission(receipt);
-            setActivePanel('chat');
-          }}
-          onOpenForm={openForm}
-          request={operationRequestV300}
-          enabled={submissionEnabled}
-          receipt={submission}
-          onBusy={setBusy}
-        />
-      </>
-    );
-  };
   return (
     <div className={`platform-ai${compact ? ' platform-ai-compact' : ''}`}>
       <div
@@ -674,24 +611,8 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
           <button
             type="button"
             role="tab"
-            aria-selected={activePanel === 'draft'}
-            className={activePanel === 'draft' ? 'active' : ''}
-            onClick={() => setActivePanel('draft')}
-          >
-            <span>{copy('Draft', 'טיוטה')}</span>
-            {requestDraft && (
-              <span
-                className="platform-ai-tab-dot"
-                aria-label={copy('Draft available', 'קיימת טיוטה')}
-              />
-            )}
-          </button>
-          <button
-            type="button"
-            role="tab"
             aria-selected={activePanel === 'history'}
             className={activePanel === 'history' ? 'active' : ''}
-            disabled={formBusy}
             onClick={() => setActivePanel('history')}
           >
             <span>{copy('History', 'היסטוריה')}</span>
@@ -706,7 +627,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
             'שיחה חדשה (השיחה הנוכחית נשמרת בהיסטוריה)',
           )}
           onClick={reset}
-          disabled={busy || formBusy}
+          disabled={busy}
         >
           <svg
             width="16"
@@ -725,9 +646,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
         </button>
       </div>
       <div className="platform-ai-context-strip" role="note">
-        {submissionEnabled
-          ? copy('Human confirmation required', 'הגשה דרך אישור אנושי')
-          : copy('Submission unavailable', 'ללא הגשה')}
+        {copy('Human confirmation required', 'הגשה דרך אישור אנושי')}
       </div>
 
       {currentContext && (
@@ -814,10 +733,12 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
                     <PlatformEvidenceCard
                       operationRequest={operationRequestV300}
                       view={item.view}
+                      disabled={busy}
+                      onChooseTemplate={ref =>
+                        void showDraft({ templateRef: ref })
+                      }
                       onAction={
-                        index === messages.length - 1 &&
-                        !busy &&
-                        !formSubmitting
+                        index === messages.length - 1 && !busy
                           ? async (challengeId, values, cancel) => {
                               const sessionId = session.current;
                               if (!sessionId) throw Error('action_unavailable');
@@ -857,7 +778,12 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
                           : undefined
                       }
                     />
-                    {item.content.trim() && (
+                    {item.degraded && (
+                      <div className="platform-ai-bubble" role="status">
+                        <MessageBody text={item.content} />
+                      </div>
+                    )}
+                    {!item.degraded && item.content.trim() && (
                       <details className="platform-ai-prose-more">
                         <summary>
                           {copy('Show explanation', 'הצג הסבר נוסף')}
@@ -878,9 +804,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
                         operationRequest={operationRequestV300}
                         view={item.view}
                         onAction={
-                          index === messages.length - 1 &&
-                          !busy &&
-                          !formSubmitting
+                          index === messages.length - 1 && !busy
                             ? async (challengeId, values, cancel) => {
                                 const sessionId = session.current;
                                 if (!sessionId)
@@ -942,10 +866,9 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
                       ask={activeAsk}
                       sessionId={session.current}
                       draft={requestDraft!}
-                      disabled={busy || formSubmitting}
+                      disabled={busy}
                       onDraft={next => {
                         setRequestDraft(next);
-                        setReview(null);
                         // All asked fields done: hand over to the next missing one.
                         const asked = activeAsk.fields.filter(
                           f => !formOnly(f.kind),
@@ -987,6 +910,34 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
               />
             </section>
           )}
+          {!submission && !closed && draftTabs.length > 1 && (
+            <div
+              className="platform-ai-tab-list platform-ai-draft-tabs"
+              role="tablist"
+              aria-label={copy('Requests in this chat', 'הבקשות בשיחה')}
+            >
+              {draftTabs.map(tab => (
+                <button
+                  key={tab.slot}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab.active}
+                  className={tab.active ? 'active' : ''}
+                  disabled={busy}
+                  onClick={() => void showDraft({ slot: tab.slot })}
+                >
+                  <span>{`${tab.slot}. ${tab.title}`}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {activeAsk && !busy && (
+            <div className="platform-ai-guide-actions">
+              <button type="button" onClick={openForm}>
+                {copy('Continue in the full form', 'המשך בטופס המלא')}
+              </button>
+            </div>
+          )}
           {requestDraft &&
             session.current &&
             !submission &&
@@ -996,84 +947,19 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
               <GuidedNextStep
                 draft={requestDraft}
                 sessionId={session.current}
-                disabled={busy || formSubmitting}
-                onOpenDraft={() => setActivePanel('draft')}
+                disabled={busy}
                 onOpenForm={openForm}
                 onChange={next => {
                   setRequestDraft(next);
-                  setReview(null);
                 }}
               />
             )}
-        </section>
-        <section
-          className={`platform-ai-draft${
-            activePanel === 'draft' ? ' is-active' : ''
-          }`}
-          role="tabpanel"
-          aria-label={copy('Request draft', 'טיוטת בקשה')}
-          aria-live="polite"
-        >
-          <div className="platform-ai-draft-head">
-            <div>
-              <span className="platform-ai-draft-eyebrow">
-                {copy('Request details', 'פרטי הבקשה')}
-              </span>
-              <h2>{copy('Request draft', 'טיוטת הבקשה')}</h2>
-            </div>
-            <span
-              className={`platform-ai-draft-state${
-                requestDraft?.readyForReview ? ' ready' : ''
-              }`}
-            >
-              {requestDraft?.readyForReview
-                ? copy('Ready for review', 'מוכנה לסקירה')
-                : copy('In progress', 'בעבודה')}
-            </span>
-          </div>
-          {draftTabs.length > 1 && (
-            <div
-              className="platform-ai-tab-list platform-ai-draft-tabs"
-              role="tablist"
-              aria-label={copy('Drafts', 'טיוטות')}
-            >
-              {draftTabs.map(tab => (
-                <button
-                  key={tab.slot}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab.active}
-                  className={tab.active ? 'active' : ''}
-                  disabled={busy || formBusy}
-                  title={tab.title}
-                  onClick={() => void showDraft(tab.slot)}
-                >
-                  <span>{copy('Draft ', 'טיוטה ') + tab.slot}</span>
-                  {(tab.active
-                    ? !!requestDraft?.readyForReview
-                    : tab.ready) && (
-                    <span
-                      className="platform-ai-tab-dot"
-                      aria-label={copy('Ready for review', 'מוכנה לסקירה')}
-                    />
-                  )}
-                </button>
-              ))}
-            </div>
-          )}
-          {draftPanel()}
-          <div className="platform-ai-draft-privacy">
-            {`${copy(
-              'Submission requires human confirmation.',
-              'העוזר לא מגיש בקשות בעצמו. פעולות הגשה דורשות אישור שלך.',
-            )} `}
-          </div>
         </section>
         <ChatHistory
           active={activePanel === 'history'}
           currentId={session.current}
           onOpen={id => {
-            if (!formBusy) void open(id);
+            void open(id);
           }}
           onDeleted={id => {
             if (id === session.current) reset();
@@ -1118,7 +1004,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
               )}
               aria-label={copy('Write a message', 'כתוב הודעה')}
               value={draft}
-              disabled={busy || formSubmitting}
+              disabled={busy}
               onChange={e => setDraft(e.target.value)}
               onKeyDown={e => {
                 if (
@@ -1135,7 +1021,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
               type="submit"
               className="platform-ai-submit"
               aria-label={copy('Send message', 'שלח הודעה')}
-              disabled={busy || formSubmitting || !draft.trim()}
+              disabled={busy || !draft.trim()}
             >
               <svg
                 width="20"

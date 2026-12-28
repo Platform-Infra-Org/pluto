@@ -40,7 +40,14 @@
   font-family: inherit;
 }
 .platform-ai-widget button {
+  /* Cards let long text break anywhere; a label breaks only between words. */
+  overflow-wrap: normal;
+  word-break: normal;
   cursor: pointer;
+}
+/* And never shrinks below them. :where(), so any class can still say less. */
+:where(.platform-ai-widget) button:not([class*='platform-ai']) {
+  min-width: min-content;
 }
 .platform-ai-widget button:disabled {
   cursor: not-allowed;
@@ -109,6 +116,12 @@
   overflow: hidden;
   isolation: isolate;
   transition: transform 0.24s steps(4), visibility 0.24s;
+}
+/* Beside the page, not over it, wherever both fit. */
+@media (min-width: 1024px) {
+  :root.platform-ai-open {
+    --sc-side-panel-w: min(var(--ai-drawer-w, 472px), max(360px, 60vw));
+  }
 }
 .platform-ai-resize {
   position: absolute;
@@ -355,8 +368,7 @@
   overflow: hidden;
   background: var(--ai-bg);
 }
-.platform-ai-transcript,
-.platform-ai-draft {
+.platform-ai-transcript {
   position: absolute;
   inset: 0;
   padding: 24px 24px 24px;
@@ -367,8 +379,7 @@
   scrollbar-width: thin;
   display: none;
 }
-.platform-ai-transcript.is-active,
-.platform-ai-draft.is-active {
+.platform-ai-transcript.is-active {
   display: block;
 }
 .platform-ai-empty {
@@ -668,78 +679,6 @@
   line-height: 1.5;
   padding: 4px 16px 16px;
 }
-
-/* Draft panel — intentionally shares the same visual language as the transcript. */
-.platform-ai-draft-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 8px;
-  padding-bottom: 24px;
-  border-bottom: 1px solid var(--ai-border);
-}
-.platform-ai-draft-eyebrow {
-  font: 700 var(--sc-type-support-size) / var(--sc-type-support-line)
-    var(--sc-font-ui);
-  letter-spacing: normal;
-  color: var(--ai-primary);
-  display: block;
-  text-align: start;
-  margin-bottom: 8px;
-}
-.platform-ai-draft-head h2 {
-  margin: 0;
-  font-size: var(--sc-type-component-size);
-  line-height: var(--sc-type-component-line);
-  font-weight: var(--sc-font-weight-strong);
-  letter-spacing: normal;
-}
-.platform-ai-draft-state {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  border-radius: var(--sc-radius-sm);
-  border: 1px solid var(--ai-border);
-  padding: 4px 8px;
-  color: var(--ai-muted);
-  font-size: var(--sc-type-support-size);
-}
-.platform-ai-draft-state.ready {
-  color: var(--ai-ok);
-  border-color: currentColor;
-}
-.platform-ai-draft-empty {
-  min-height: 250px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  text-align: center;
-  gap: 8px;
-  color: var(--ai-muted);
-}
-.platform-ai-draft-empty-icon {
-  font-size: 38px;
-  font-weight: 300;
-  color: var(--ai-primary);
-}
-.platform-ai-draft-empty strong {
-  color: var(--ai-fg);
-  font-size: var(--sc-type-component-size);
-}
-.platform-ai-draft-empty p {
-  max-width: 280px;
-  line-height: 1.8;
-  font-size: var(--sc-type-support-size);
-  margin: 0;
-}
-.platform-ai-draft-empty button {
-  color: var(--ai-primary);
-  font-size: var(--sc-type-support-size);
-  border: 0;
-  background: transparent;
-  padding: 8px;
-}
 .platform-ai-template-summary {
   display: flex;
   flex-direction: column;
@@ -764,46 +703,6 @@
   font: var(--sc-type-support-size) / var(--sc-type-support-line)
     var(--sc-font-mono);
   color: var(--ai-muted);
-  text-align: start;
-  overflow-wrap: anywhere;
-}
-.platform-ai-draft-fields {
-  display: grid;
-  gap: 8px;
-}
-.platform-ai-draft-field {
-  border: 1px solid var(--ai-border);
-  background: var(--ai-surface);
-  border-radius: var(--sc-radius);
-  padding: 16px 16px;
-}
-.platform-ai-draft-field-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.platform-ai-draft-field-head strong {
-  font-size: var(--sc-type-support-size);
-  color: var(--ai-fg);
-}
-.platform-ai-draft-field-head span {
-  font-size: var(--sc-type-support-size);
-  color: var(--ai-muted);
-}
-.platform-ai-draft-value {
-  font-size: var(--sc-type-control-size);
-  font-weight: 680;
-  line-height: 1.5;
-  margin: 8px 0 4px;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-.platform-ai-draft-field small {
-  color: var(--ai-muted);
-  font: var(--sc-type-support-size) / var(--sc-type-support-line)
-    var(--sc-font-mono);
-  display: block;
   text-align: start;
   overflow-wrap: anywhere;
 }
@@ -862,28 +761,6 @@
   color: hsl(var(--sc-destructive));
   font-size: var(--sc-type-support-size);
   line-height: 1.5;
-}
-.platform-ai-draft-summary,
-.platform-ai-draft-warning {
-  padding: 16px 16px;
-  border: 1px solid var(--ai-border);
-  border-radius: var(--sc-radius-sm);
-  margin-top: 8px;
-  font-size: var(--sc-type-support-size);
-  line-height: 1.8;
-  color: var(--ai-muted);
-}
-.platform-ai-draft-summary b,
-.platform-ai-draft-warning b {
-  color: var(--ai-fg);
-}
-.platform-ai-draft-warning {
-  border-color: hsl(8 65% 58% / 0.5);
-}
-.platform-ai-draft-summary p,
-.platform-ai-draft-warning p {
-  margin: 4px 0 0;
-  overflow-wrap: anywhere;
 }
 .platform-ai-review-button {
   width: 100%;
@@ -954,14 +831,6 @@
   overflow-wrap: anywhere;
   margin-top: 8px;
 }
-.platform-ai-draft-privacy {
-  margin-top: 16px;
-  border-top: 1px solid var(--ai-border);
-  padding-top: 16px;
-  line-height: 1.8;
-  font-size: var(--sc-type-support-size);
-  color: var(--ai-muted);
-}
 @media (max-width: 520px) {
   .platform-ai-drawer {
     width: 100vw;
@@ -984,8 +853,7 @@
   .platform-ai-context-actions {
     padding: 8px 16px;
   }
-  .platform-ai-transcript,
-  .platform-ai-draft {
+  .platform-ai-transcript {
     padding: 16px 16px;
   }
   .platform-ai-composer {
@@ -1409,6 +1277,8 @@
   padding: 16px 0;
   border-block-start: 1px solid hsl(var(--sc-border));
   min-width: 0;
+  /* In a narrow drawer the badge or button goes under the text. */
+  flex-wrap: wrap;
 }
 .platform-ai-evidence-item-title {
   min-width: 0;
@@ -1416,12 +1286,17 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
+  flex: 1 1 200px;
 }
 .platform-ai-evidence-item-title small {
   font-size: var(--sc-type-support-size);
   opacity: 0.73;
   max-width: 100%;
   overflow-wrap: anywhere;
+}
+/* An English name in Hebrew still starts at the Hebrew edge. */
+:root[dir='rtl'] .platform-ai-evidence-item-title small {
+  text-align: right;
 }
 .platform-ai-evidence-request-id {
   font-weight: 650;

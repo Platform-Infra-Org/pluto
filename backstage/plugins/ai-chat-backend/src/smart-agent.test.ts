@@ -7,6 +7,7 @@ import {
   formWordsOf,
   listNouns,
   maskQuestion,
+  modelHistory,
   requestFacts,
   looksLikePassword,
   requestStatesLine,
@@ -57,6 +58,7 @@ async function turn(
     noDraft,
     copies,
     copyFrom,
+    submitted,
     tools = [],
   }: {
     values?: Record<string, unknown>;
@@ -68,6 +70,7 @@ async function turn(
     noDraft?: boolean;
     copies?: number[];
     copyFrom?: Record<string, string>;
+    submitted?: { title: string; taskId: string; requestId?: number }[];
     tools?: string[];
   } = {},
 ) {
@@ -84,6 +87,7 @@ async function turn(
     state: {
       messages: [],
       turns: 0,
+      submitted,
       ...(noDraft ? {} : { draft: { templateRef: LINUX, values } as any }),
       ...(history
         ? {
@@ -1618,4 +1622,61 @@ it('counts the requests it read by their recorded state', () => {
       'he',
     ),
   ).toBe('Pluto: הבקשות — 2 SUCCEEDED, 1 REJECTED (3 הראשונות מתוך 40).');
+});
+
+describe('a long chat', () => {
+  const said = (role: 'user' | 'assistant', content: string) => ({
+    role,
+    content,
+  });
+  const SCOPED =
+    'Scoped operator data was checked; re-read authorized data before answering follow-ups.';
+  const FAILED = 'No reply: the model or its provider failed.';
+
+  it('never shows the model an answered question as an open one', () => {
+    const seen = modelHistory([
+      said('user', 'status of my request?'),
+      said('assistant', SCOPED),
+      said('user', 'thanks'),
+      said('assistant', 'Sure.'),
+    ]);
+    expect(seen.map(m => m.role)).toEqual(['user', 'user', 'assistant']);
+    expect(seen[0].content).toContain('Already answered');
+  });
+
+  it('forgets failed replies, but keeps the last question for "try again"', () => {
+    const seen = modelHistory([
+      said('user', 'one'),
+      said('assistant', FAILED),
+      said('user', 'two'),
+      said('assistant', FAILED),
+    ]);
+    expect(seen).toEqual([said('user', 'two')]);
+  });
+
+  it('keeps the newest talk within the limit', () => {
+    const seen = modelHistory(
+      Array.from({ length: 24 }, (_, i) =>
+        said(i % 2 ? 'assistant' : 'user', `${i} ${'x'.repeat(1000)}`),
+      ),
+    );
+    expect(seen).toHaveLength(7);
+    expect(seen.at(-1)!.content).toMatch(/^23 /);
+  });
+
+  it('tells the model which request the last draft became', async () => {
+    const { sent } = await turn([], {
+      noDraft: true,
+      message: 'another one like the one we just created',
+      submitted: [
+        { title: 'Old one', taskId: 't-1', requestId: 41 },
+        { title: 'Linux machine', taskId: 't-2', requestId: 44 },
+      ],
+    });
+    const text = JSON.stringify(sent[0].messages);
+    expect(text).toContain('Already submitted from this chat');
+    expect(text).toMatch(/Linux machine\\?\\?\\?" is R\d/);
+    // Numbers stay out of what the provider gets.
+    expect(text).not.toContain('44');
+  });
 });

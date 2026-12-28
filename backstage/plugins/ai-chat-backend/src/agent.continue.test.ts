@@ -68,4 +68,24 @@ describe('continueAfterSubmission', () => {
     const next = continueAfterSubmission(submitted(), 'he');
     expect(next.transcript!.at(-1)!.content).toMatch(/[\u0590-\u05FF]/);
   });
+
+  it('remembers what was submitted, and frees its slot of the old copy flag', () => {
+    const state = {
+      ...submitted(),
+      draftSlot: 2,
+      platformAgentV2: {
+        copies: [1, 2],
+        copyFrom: { '1': '40', '2': '44' },
+      },
+    };
+    const next = continueAfterSubmission(state, 'en') as typeof state;
+    expect(next.submitted).toEqual([
+      { title: 'Linux machine', taskId: 'task-1' },
+    ]);
+    expect(next.platformAgentV2).toEqual({
+      copies: [1],
+      copyFrom: { '1': '40' },
+    });
+    expect(state.platformAgentV2.copies).toEqual([1, 2]);
+  });
 });

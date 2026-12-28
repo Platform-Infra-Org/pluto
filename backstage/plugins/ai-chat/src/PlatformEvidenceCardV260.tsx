@@ -1,7 +1,7 @@
 import { StateBadge, isRequestState } from './StateBadge';
 import { useAiLanguage } from './language';
 import { configApiRef, useApi } from '@backstage/core-plugin-api';
-import { isQuotaEnabled } from '@internal/plugin-platform-ui';
+import { Button, isQuotaEnabled } from '@internal/plugin-platform-ui';
 import { RequestTracker, steps, type OperationRequest } from './OperationsV300';
 import { RequestCheckpoints } from '@internal/plugin-platform-ui';
 import type { RequestState } from '@internal/plugin-platform-common';
@@ -153,6 +153,9 @@ export type PlatformCard =
       more?: boolean;
     };
 
+/** As the request pages name a team; only another namespace is shown. */
+const teamName = (ref: string) => ref.replace(/^group:(default\/)?/, '');
+
 const categories: Record<string, [string, string]> = {
   TIMEOUT: ['Timeout', 'חריגה מזמן'],
   PERMISSION: ['Permissions', 'הרשאות'],
@@ -247,7 +250,7 @@ function RequestDetails({ view }: { view: RequestMeta }) {
       return (
         <p>
           {`${copy('Approving team:', 'צוות אישור:')} `}
-          <bdi>{view.ownerGroup}</bdi>
+          <bdi>{teamName(view.ownerGroup)}</bdi>
           {` ${copy('or admin', 'או מנהל')}`}
         </p>
       );
@@ -641,9 +644,14 @@ export function PlatformEvidenceCard({
   view,
   onAction,
   operationRequest,
+  onChooseTemplate,
+  disabled,
 }: {
   view: PlatformCard;
   onAction?: ActionHandler;
+  /** Starts a request from a template in a list. */
+  onChooseTemplate?: (ref: string) => void;
+  disabled?: boolean;
   operationRequest?: OperationRequest;
 }) {
   const { copy } = useAiLanguage();
@@ -1014,7 +1022,7 @@ export function PlatformEvidenceCard({
                 {item.ownerGroup && (
                   <small>
                     {`${copy('Team:', 'צוות:')} `}
-                    <bdi>{item.ownerGroup}</bdi>
+                    <bdi>{teamName(item.ownerGroup)}</bdi>
                   </small>
                 )}
               </div>
@@ -1079,10 +1087,24 @@ export function PlatformEvidenceCard({
                 {item.owner && (
                   <small>
                     {`${copy('Service owner:', 'בעל השירות:')} `}
-                    <bdi>{item.owner}</bdi>
+                    <bdi>{teamName(item.owner)}</bdi>
                   </small>
                 )}
               </div>
+              {onChooseTemplate && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={disabled}
+                  aria-label={`${copy('Choose', 'בחירת')} ${templateCardTitle(
+                    item,
+                  )}`}
+                  onClick={() => onChooseTemplate(item.ref)}
+                >
+                  {copy('Choose', 'בחירה')}
+                </Button>
+              )}
             </li>
           ))}
         </ul>
@@ -1127,7 +1149,7 @@ export function PlatformEvidenceCard({
               {item.owner && (
                 <small>
                   {`${copy('Resource owner:', 'בעל המשאב:')} `}
-                  <bdi>{item.owner}</bdi>
+                  <bdi>{teamName(item.owner)}</bdi>
                 </small>
               )}
               {item.linkageAvailable &&
