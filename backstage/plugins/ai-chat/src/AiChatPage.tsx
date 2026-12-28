@@ -537,8 +537,8 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
       setBusy(false);
     }
   };
-  const openForm = () => {
-    if (!requestDraft || submission || !session.current) return;
+  const openForm = (_path?: string, latest = requestDraft) => {
+    if (!latest || submission || !session.current) return;
     try {
       sessionStorage.setItem(
         HANDOFF_KEY,
@@ -550,7 +550,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
     } catch {
       /* storage blocked: the chat will not see the submission */
     }
-    openCreateForm(requestDraft);
+    openCreateForm(latest);
   };
   // The creation page ends on its task: that draft is submitted, so the chat
   // closes it and follows the request instead.
@@ -933,7 +933,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
           )}
           {activeAsk && !busy && (
             <div className="platform-ai-guide-actions">
-              <button type="button" onClick={openForm}>
+              <button type="button" onClick={() => openForm()}>
                 {copy('Continue in the full form', 'המשך בטופס המלא')}
               </button>
             </div>
