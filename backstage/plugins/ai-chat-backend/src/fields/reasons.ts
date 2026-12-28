@@ -33,6 +33,22 @@ const REASONS = {
     he: 'אסור לחזור על אותו ערך',
   }),
   invalid: () => ({ en: 'is not a valid value', he: 'הערך אינו תקין' }),
+  // "Groups|platform-admins": filled because it was the only choice.
+  onlyChoice: p => {
+    const [field, label] = p.split('|');
+    return {
+      en: `${field}: set to the only choice, ${label}`,
+      he: `${field}: נבחרה האפשרות היחידה, ${label}`,
+    };
+  },
+  // "Machine 2|CPU cores": one item of a list still lacks a field.
+  itemNeeds: p => {
+    const [item, field] = p.split('|');
+    return {
+      en: `${item} still needs ${field}`,
+      he: `ל${item} עדיין חסר ${field}`,
+    };
+  },
   unchecked: () => ({
     en: 'cannot be checked here, use the form',
     he: 'אי אפשר לבדוק את הערך כאן, יש להשתמש בטופס',

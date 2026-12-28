@@ -1,4 +1,5 @@
 import type { ActionIO } from './action-intelligence';
+
 type ReadIO = Pick<ActionIO, 'get' | 'isAdmin'>;
 type Obj = Record<string, unknown>;
 const rec = (v: unknown): Obj =>
@@ -6,7 +7,8 @@ const rec = (v: unknown): Obj =>
 const arr = (v: unknown) => (Array.isArray(v) ? v : []);
 const safe = (v: unknown, n = 160) =>
   typeof v === 'string'
-    ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, n)
+    ? // eslint-disable-next-line no-control-regex -- control characters are matched on purpose
+      v.replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, n)
     : undefined;
 const date = (v: unknown) =>
   typeof v === 'string' && !isNaN(Date.parse(v))
@@ -33,22 +35,19 @@ async function rows(io: ReadIO) {
   return raw.map(rec).filter(r => int(r.id) && states.has(String(r.state)));
 }
 function entry(r: Obj) {
-  const state = String(r.state),
-    hasWorkflow = typeof r.workflowName === 'string' && !!r.workflowName;
+  const state = String(r.state);
+  const hasWorkflow = typeof r.workflowName === 'string' && !!r.workflowName;
+  let recovery: string | undefined;
+  if (state === 'FAILED')
+    recovery = hasWorkflow ? 'inspect_workflow' : 'inspect_submission';
+  else if (state === 'AWAITING_INPUT') recovery = 'inspect_gate';
   return {
     id: Number(r.id),
     state,
     createdAt: date(r.createdAt),
     updatedAt: date(r.updatedAt),
     hasWorkflow,
-    recovery:
-      state === 'FAILED'
-        ? hasWorkflow
-          ? 'inspect_workflow'
-          : 'inspect_submission'
-        : state === 'AWAITING_INPUT'
-        ? 'inspect_gate'
-        : undefined,
+    recovery,
   };
 }
 export async function overview(io: ReadIO, now = Date.now()) {
@@ -118,9 +117,9 @@ export async function overview(io: ReadIO, now = Date.now()) {
   };
 }
 export async function track(io: ReadIO, input: unknown) {
-  const body = rec(input),
-    ids = body.ids ?? [],
-    taskId = body.taskId;
+  const body = rec(input);
+  const ids = body.ids ?? [];
+  const taskId = body.taskId;
   if (
     Object.keys(body).some(k => !['ids', 'taskId'].includes(k)) ||
     !Array.isArray(ids) ||
@@ -130,12 +129,12 @@ export async function track(io: ReadIO, input: unknown) {
     (!ids.length && !taskId)
   )
     throw Error('invalid_tracking');
-  const data = await rows(io),
-    selected = data.filter(
-      r =>
-        ids.includes(Number(r.id)) ||
-        (taskId !== undefined && r.scaffolderTaskId === taskId),
-    );
+  const data = await rows(io);
+  const selected = data.filter(
+    r =>
+      ids.includes(Number(r.id)) ||
+      (taskId !== undefined && r.scaffolderTaskId === taskId),
+  );
   return {
     checkedAt: new Date().toISOString(),
     items: selected.slice(0, 20).map(entry),
@@ -164,7 +163,7 @@ export async function simulate(io: ReadIO, input: unknown) {
   )
     throw Error('invalid_simulation');
   const raw = rec(
-    await io.get('config', '/quotas?project=' + encodeURIComponent(b.project)),
+    await io.get('config', `/quotas?project=${encodeURIComponent(b.project)}`),
   );
   if (raw.project !== b.project || !Array.isArray(raw.quotas))
     throw Error('quota_unavailable');
@@ -172,10 +171,10 @@ export async function simulate(io: ReadIO, input: unknown) {
     .map(rec)
     .filter(r => r.location === b.location || r.label === b.location);
   if (matches.length !== 1) throw Error('select_location');
-  const r = matches[0],
-    key = String(b.metric),
-    before = rec(r.limits)[key],
-    u = rec(r.used)[key];
+  const r = matches[0];
+  const key = String(b.metric);
+  const before = rec(r.limits)[key];
+  const u = rec(r.used)[key];
   if (typeof before !== 'number' || !Number.isFinite(before))
     throw Error('quota_unavailable');
   const used = typeof u === 'number' && Number.isFinite(u) && u >= 0 ? u : null;
@@ -203,9 +202,9 @@ export async function decisionHistory(
   )
     throw Error('invalid_history');
   if (scope === 'admin' && !(await io.isAdmin())) throw Error('admin_required');
-  const data = await rows(io),
-    selected =
-      requestId === undefined ? data : data.filter(r => r.id === requestId);
+  const data = await rows(io);
+  const selected =
+    requestId === undefined ? data : data.filter(r => r.id === requestId);
   if (requestId !== undefined && !selected.length)
     throw Error('request_not_visible');
   const decisions = selected

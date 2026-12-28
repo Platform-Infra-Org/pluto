@@ -77,9 +77,18 @@ export function createActionsToolClientFactory(actions: ActionsService) {
           input: args as Parameters<ActionsService['invoke']>[0]['input'],
           credentials: opts.credentials,
         }));
-      } catch {
-        // Upstream detail can carry identifiers; the model gets a fixed message.
-        throw new Error('MCP tool failed');
+      } catch (e) {
+        // Upstream detail can carry identifiers; the model gets a fixed
+        // message, and only whether the thing exists for this user.
+        throw new Error(
+          // Over HTTP it arrives as a ResponseError whose cause is NotFoundError.
+          [
+            (e as { name?: unknown })?.name,
+            (e as { cause?: { name?: unknown } })?.cause?.name,
+          ].includes('NotFoundError')
+            ? 'MCP not found'
+            : 'MCP tool failed',
+        );
       }
       if (!isRecord(output)) throw new Error('Malformed MCP tool payload');
       return output;

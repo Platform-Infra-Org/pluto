@@ -8,6 +8,7 @@ spec:
   targets:
     - ./templates/coordinate-demo/template.yaml
     - ./templates/linux-machine-demo/template.yaml
+    - ./templates/windows-machine-demo/template.yaml
     - ./templates/demo-resource/template.yaml
     - ./templates/provision-database/template.yaml
     - ./templates/provision-postgres/template.yaml

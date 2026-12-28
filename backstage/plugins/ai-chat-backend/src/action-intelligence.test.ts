@@ -187,3 +187,213 @@ it('writes the confirmation card and its result in the chosen language', async (
       expect(HEBREW.test(text)).toBe(language === 'he');
   }
 });
+
+describe('retry is admin only', () => {
+  const failed = () => {
+    const { io } = fixture();
+    jest.mocked(io.get).mockImplementation(async (_plugin, path) =>
+      path.endsWith('/workflow')
+        ? { requestIdLabel: '3', phase: 'Failed' }
+        : [
+            {
+              id: 3,
+              state: 'FAILED',
+              updatedAt: 'x',
+              resourceName: 'vm',
+              workflowName: 'wf-3',
+            },
+          ],
+    );
+    return io;
+  };
+
+  it.each(['retry', 'bulk_retry'] as const)(
+    'refuses %s for a non-admin before any card is shown',
+    async action => {
+      const io = failed();
+      jest.mocked(io.isAdmin).mockResolvedValue(false);
+      const manager = new ActionManager(undefined, undefined, false);
+      await expect(
+        manager.prepare(io, { action, requestIds: [3] }),
+      ).rejects.toThrow('admin_required');
+      expect(io.write).not.toHaveBeenCalled();
+    },
+  );
+
+  it('still prepares a retry for an admin', async () => {
+    const io = failed();
+    const manager = new ActionManager(undefined, undefined, false);
+    const preview = await manager.prepare(io, {
+      action: 'retry',
+      requestIds: [3],
+    });
+    expect(preview.challengeId).toBeTruthy();
+    expect(io.write).not.toHaveBeenCalled();
+  });
+
+  it('says so when Argo no longer has the workflow', async () => {
+    const io = failed();
+    const get = jest.mocked(io.get).getMockImplementation()!;
+    jest
+      .mocked(io.get)
+      .mockImplementation(async (plugin, path) =>
+        path.endsWith('/workflow')
+          ? { phase: 'Error', nodes: [] }
+          : get(plugin, path),
+      );
+    const manager = new ActionManager(undefined, undefined, false);
+    await expect(
+      manager.prepare(io, { action: 'retry', requestIds: [3] }),
+    ).rejects.toThrow('workflow_no_longer_in_argo_submit_a_new_request');
+  });
+
+  it('refuses a confirm from someone who stopped being an admin', async () => {
+    const io = failed();
+    const manager = new ActionManager(undefined, undefined, false);
+    const preview = await manager.prepare(io, {
+      action: 'retry',
+      requestIds: [3],
+    });
+    jest.mocked(io.isAdmin).mockResolvedValue(false);
+    await expect(
+      manager.confirm(io, preview.challengeId, {}),
+    ).rejects.toThrow();
+    expect(io.write).not.toHaveBeenCalled();
+  });
+});
+
+describe('a form card on a step that waits for input', () => {
+  const waiting = () => {
+    const { io } = fixture();
+    const row = {
+      id: 7,
+      state: 'AWAITING_INPUT',
+      updatedAt: '2026-12-24T16:00:00.000Z',
+      resourceName: 'gate',
+      workflowName: 'wf-7',
+      ownerGroup: 'group:default/team',
+      suspendedNodes: [
+        {
+          id: 'wf-7-1',
+          name: 'approve',
+          suppliedOutputs: [
+            { name: 'decision', required: true, enum: ['apply', 'skip'] },
+          ],
+        },
+      ],
+    };
+    jest.mocked(io.get).mockImplementation(async () => [row]);
+    jest.mocked(io.write).mockResolvedValue({ resumed: true });
+    return { io, row };
+  };
+
+  it('still works after the 5-second poll moves updatedAt', async () => {
+    const { io, row } = waiting();
+    const manager = new ActionManager(undefined, undefined, false);
+    const card = await manager.prepare(io, {
+      action: 'complete_gate_inputs',
+      requestIds: [7],
+    });
+    row.updatedAt = '2026-12-24T16:00:35.000Z';
+    await expect(
+      manager.confirm(io, card.challengeId, { decision: 'apply' }),
+    ).resolves.toMatchObject({ outcomes: [{ status: 'completed' }] });
+  });
+
+  it('is refused when the step itself changed', async () => {
+    const { io, row } = waiting();
+    const manager = new ActionManager(undefined, undefined, false);
+    const card = await manager.prepare(io, {
+      action: 'complete_gate_inputs',
+      requestIds: [7],
+    });
+    row.suspendedNodes = [{ ...row.suspendedNodes[0], id: 'wf-7-2' }];
+    await expect(
+      manager.confirm(io, card.challengeId, { decision: 'apply' }),
+    ).rejects.toThrow('action_changed_reprepare');
+    expect(io.write).not.toHaveBeenCalled();
+  });
+});
+
+describe('a reject reason', () => {
+  it('may name a sensitive thing, but not give a secret', async () => {
+    const { io } = fixture();
+    const manager = new ActionManager(undefined, undefined, false);
+    await expect(
+      manager.prepare(io, {
+        action: 'reject',
+        requestIds: [1],
+        note: 'Rejected: certificate expired',
+      }),
+    ).resolves.toMatchObject({ kind: 'action-preview' });
+    await expect(
+      manager.prepare(io, {
+        action: 'reject',
+        requestIds: [1],
+        note: 'use password: hunter2',
+      }),
+    ).rejects.toThrow('invalid_note');
+  });
+
+  it.each(['db token for prod: s3cr3tvalue', 'password for root = hunter2'])(
+    'refuses a secret given a few words after its name: %s',
+    async note => {
+      const { io } = fixture();
+      const manager = new ActionManager(undefined, undefined, false);
+      await expect(
+        manager.prepare(io, { action: 'reject', requestIds: [1], note }),
+      ).rejects.toThrow('invalid_note');
+    },
+  );
+
+  it('accepts a note that only mentions a token', async () => {
+    const { io } = fixture();
+    const manager = new ActionManager(undefined, undefined, false);
+    await expect(
+      manager.prepare(io, {
+        action: 'reject',
+        requestIds: [1],
+        note: 'Reason: the token expired, please request a new one',
+      }),
+    ).resolves.toMatchObject({ kind: 'action-preview' });
+  });
+});
+
+it('keeps the card usable when reading the request fails before any write', async () => {
+  const { io } = fixture();
+  const manager = new ActionManager(undefined, undefined, false);
+  const preview = await manager.prepare(io, {
+    action: 'approve',
+    requestIds: [1],
+  });
+  (io.get as jest.Mock).mockRejectedValueOnce(new Error('timeout'));
+  await expect(manager.confirm(io, preview.challengeId, {})).rejects.toThrow();
+  expect(io.write).not.toHaveBeenCalled();
+  await expect(
+    manager.confirm(io, preview.challengeId, {}),
+  ).resolves.toMatchObject({ outcomes: [{ status: 'completed' }] });
+});
+
+it('two chats confirm cards for the same request at once: only one writes', async () => {
+  const { io } = fixture();
+  const other = { ...io, sessionId: 'other-tab' };
+  const manager = new ActionManager(undefined, undefined, false);
+  const approve = await manager.prepare(io, {
+    action: 'approve',
+    requestIds: [1],
+  });
+  const reject = await manager.prepare(other, {
+    action: 'reject',
+    requestIds: [1],
+    note: 'not needed',
+  });
+  const results = await Promise.allSettled([
+    manager.confirm(io, approve.challengeId, {}),
+    manager.confirm(other, reject.challengeId, {}),
+  ]);
+  expect(results.filter(r => r.status === 'fulfilled')).toHaveLength(1);
+  expect(
+    String((results.find(r => r.status === 'rejected') as any)?.reason),
+  ).toContain('action_busy');
+  expect(io.write).toHaveBeenCalledTimes(1);
+});

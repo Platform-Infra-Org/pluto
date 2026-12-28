@@ -114,7 +114,7 @@ Tool settings live under `aiChat.tools`.
 
 It drafts requests from a template's own form, with live choices and a per-field
 checklist; secrets and files are typed only in the embedded real form. It answers
-only platform topics (`aiChat.topicModel` can give that check a smaller model),
+only platform topics,
 in the language set in Pluto. See
 [Set up the AI assistant](docs/how-to/set-up-the-ai-assistant.md).
 

@@ -102,7 +102,8 @@ async function entities(spec: FieldSpec, ctx: FieldContext) {
       const body = await read(ctx, '/api/catalog/entities/by-query', {
         fields: FIELDS,
         limit: String(PAGE),
-        ...(cursor ? { cursor } : param ? { filter: param } : {}),
+        ...(cursor ? { cursor } : {}),
+        ...(!cursor && param ? { filter: param } : {}),
       });
       for (const entity of body.items as Json[]) {
         const value = stringifyEntityRef(entity as any);

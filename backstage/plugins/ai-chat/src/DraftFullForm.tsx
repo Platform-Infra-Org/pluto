@@ -153,10 +153,10 @@ class Fallback extends Component<
   { children: ReactNode; fallback: ReactNode },
   { failed: boolean }
 > {
-  state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
   }
+  state = { failed: false };
   render() {
     return this.state.failed ? this.props.fallback : this.props.children;
   }
@@ -402,8 +402,10 @@ export function DraftFullForm(props: Props) {
   );
   const fallback = (
     <p className="pa302-alert">
-      {copy('The form could not open here.', 'לא ניתן לפתוח כאן את הטופס.') +
-        ' '}
+      {`${copy(
+        'The form could not open here.',
+        'לא ניתן לפתוח כאן את הטופס.',
+      )} `}
       <a href={formLink(props.draft.templateRef)}>
         {copy('Open on the template page', 'פתיחה בדף התבנית')}
       </a>

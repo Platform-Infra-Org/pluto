@@ -92,23 +92,10 @@ for 30 seconds. The model names fields; it never supplies a URL.
 ## 5. Topic limit
 
 The assistant answers only about Pluto and practical questions about the kinds
-of resources it provisions. Before each turn a short model call classifies the
-message; out of scope gets one fixed line and no tools run.
-
-That call can use its own model. A small, fast one is recommended:
-
-```yaml
-aiChat:
-  topicModel:            # optional; unset keys come from aiChat.model
-    url: https://llm.acme.internal/v1/chat/completions
-    name: qwen3-4b
-    apiKey: ${AI_CHAT_TOPIC_API_KEY}
-```
-
-Without `topicModel` the main model does the check, and each turn may wait up to
-3 seconds for it. If the check fails or times out, the message is let through
-(the system prompt states the same rule) and the backend logs a warning, at most
-once a minute. It keeps the assistant focused; it is not a security boundary.
+of resources it provisions. Its instructions say so, and an out-of-scope message
+gets one fixed line. No separate classifier call runs before each turn: it
+doubled the model calls per message and often timed out on models that think
+before answering. It keeps the assistant focused; it is not a security boundary.
 
 ## 6. Storage limits
 

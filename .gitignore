@@ -21,3 +21,9 @@ specs/
 # they were overwritten, plus a hash manifest). Machine-local, never read.
 backstage/.ai-chat-upgrade-backups/
 *.bak
+
+# Local backups from AI chat upgrades: only the two newest are kept in the repo.
+backstage/.ai-chat-upgrade-backups/*
+!backstage/.ai-chat-upgrade-backups/provider-compat-v303-*/
+!backstage/.ai-chat-upgrade-backups/draft-experience-v302-*/
+*.bak

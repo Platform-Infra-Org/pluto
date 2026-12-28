@@ -4,6 +4,7 @@
  * never returned. The caller uses the SAME Backstage USER authorization for every GET.
  * No stored tokens, no durable chat, no global service credential.
  */
+import { NotFoundError } from '@backstage/errors';
 import type { JsonClient } from './backstageClient';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -438,10 +439,13 @@ export async function listMyRequests(
   client: JsonClient,
   query: RequestQuery = {},
 ) {
+  const all = await requests(client, { mine: true });
   return {
-    ...queryPage(await requests(client, { mine: true }), query),
+    ...queryPage(all, query),
+    // An empty filtered page is not "no requests at all".
+    totalBeforeFilters: all.length,
     scope: 'mine',
-    note: 'Only requests submitted by this authenticated user. Dates use UTC. Counts refer to the filtered collection. Workflow state is tracked by Pluto; no live Argo read.',
+    note: "Only requests submitted by this authenticated user. Dates use UTC. Counts refer to the filtered collection; totalBeforeFilters counts all of this user's requests. Workflow state is tracked by Pluto; no live Argo read.",
   };
 }
 export async function getMyRequestStatus(
@@ -452,7 +456,8 @@ export async function getMyRequestStatus(
     throw new Error('Invalid requestId');
   const all = await requests(client, { mine: true });
   const item = all.find(r => r?.id === requestId);
-  if (!item) throw new Error('Request not found among your own Requests');
+  if (!item)
+    throw new NotFoundError('Request not found among your own Requests');
   const status = safeRequest(item);
   if (!status) throw new Error('Request state unavailable');
   return {
@@ -479,8 +484,10 @@ export async function listVisibleRequests(
   if (scope !== 'visible' && scope !== 'admin')
     throw new Error('Invalid scope');
   if (scope === 'admin') await readAdminCleanup(client); // real admin-only endpoint; no client-provided role
+  const all = await requests(client, { visible: true });
   return {
-    ...queryPage(await requests(client, { visible: true }), filters),
+    ...queryPage(all, filters),
+    totalBeforeFilters: all.length,
     scope,
     note:
       scope === 'admin'
@@ -498,7 +505,7 @@ export async function getVisibleRequestStatus(
     r => r?.id === requestId,
   );
   const status = safeRequest(item);
-  if (!status) throw new Error('Request not available to this user');
+  if (!status) throw new NotFoundError('Request not available to this user');
   return {
     request: status,
     note: 'Authorized visible collection; no direct ID endpoint or raw errors.',
@@ -719,7 +726,7 @@ export async function getResourceSummary(
   );
   const resource = safeResource(entity);
   if (!resource || resource.ref !== resourceRef.toLowerCase())
-    throw new Error('Resource not visible to this user');
+    throw new NotFoundError('Resource not visible to this user');
   let linkedRequests: { id: number; state: string; createdAt?: string }[] = [];
   let linkageAvailable = false;
   try {

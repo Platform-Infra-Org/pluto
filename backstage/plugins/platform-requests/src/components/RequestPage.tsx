@@ -59,7 +59,7 @@ import { WorkflowGraph } from './WorkflowGraph';
 import { StopWorkflowButton } from './StopWorkflowButton';
 import { SuspendPanel } from './SuspendPanel';
 import { ExperienceBar } from './ExperienceBar';
-import { RequestCheckpoints } from './RequestCheckpoints';
+import { RequestCheckpoints } from '@internal/plugin-platform-ui';
 import { stateBadge, formatTs } from './RequestsPage';
 import { QuotaChange } from './quota/QuotaChange';
 
@@ -223,7 +223,8 @@ export function RequestPage() {
   }, [identity]);
 
   const decide = async (decision: 'approve' | 'reject') => {
-    const isCleanupApprove = decision === 'approve' && Boolean(request?.cleanupKey);
+    const isCleanupApprove =
+      decision === 'approve' && Boolean(request?.cleanupKey);
     setBusy(true);
     if (isCleanupApprove) setCleanupApprovalError(undefined);
     else setError(undefined);
@@ -540,8 +541,7 @@ export function RequestPage() {
           database, and this is what stops them rendering without a migration. */}
       {request.state === 'FAILED' && request.error && (
         <div className="sc-notice sc-notice-fail" style={{ marginBottom: 12 }}>
-          <strong>{t('Failed:')}</strong>{' '}
-          <bdi dir="auto">{request.error}</bdi>
+          <strong>{t('Failed:')}</strong> <bdi dir="auto">{request.error}</bdi>
         </div>
       )}
       {/* Rendered while failed, and afterwards for as long as there is an
@@ -812,14 +812,14 @@ export function RequestPage() {
                   these params, not `params` above. */}
               {request.internalAction &&
                 request.internalAction.name !== 'quota:set' && (
-                <>
-                  <dt>{t('Applied on approval')}</dt>
-                  <dd>
-                    <code dir="ltr">{request.internalAction.name}</code>
-                    <JsonTree data={request.internalAction.params} />
-                  </dd>
-                </>
-              )}
+                  <>
+                    <dt>{t('Applied on approval')}</dt>
+                    <dd>
+                      <code dir="ltr">{request.internalAction.name}</code>
+                      <JsonTree data={request.internalAction.params} />
+                    </dd>
+                  </>
+                )}
             </dl>
             {quotaEnabled && request.internalAction?.name === 'quota:set' && (
               <QuotaChange request={request} />
@@ -996,39 +996,37 @@ export function RequestPage() {
                   </p>
                 </div>
               )}
-            {pending &&
-              canApprove &&
-              !request.cleanupKey && (
-                <div style={{ marginTop: 14 }}>
-                  <Field label={t('Note (optional)')}>
-                    {({ id: fieldId }) => (
-                      <Textarea
-                        id={fieldId}
-                        rows={2}
-                        placeholder={t('Note (optional)')}
-                        value={note}
-                        onChange={e => setNote(e.target.value)}
-                      />
-                    )}
-                  </Field>
-                  <div className="sc-row" style={{ marginTop: 10 }}>
-                    <Button
-                      variant="primary"
-                      disabled={busy}
-                      onClick={() => decide('approve')}
-                    >
-                      {t('Approve')}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => decide('reject')}
-                    >
-                      {t('Reject')}
-                    </Button>
-                  </div>
+            {pending && canApprove && !request.cleanupKey && (
+              <div style={{ marginTop: 14 }}>
+                <Field label={t('Note (optional)')}>
+                  {({ id: fieldId }) => (
+                    <Textarea
+                      id={fieldId}
+                      rows={2}
+                      placeholder={t('Note (optional)')}
+                      value={note}
+                      onChange={e => setNote(e.target.value)}
+                    />
+                  )}
+                </Field>
+                <div className="sc-row" style={{ marginTop: 10 }}>
+                  <Button
+                    variant="primary"
+                    disabled={busy}
+                    onClick={() => decide('approve')}
+                  >
+                    {t('Approve')}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => decide('reject')}
+                  >
+                    {t('Reject')}
+                  </Button>
                 </div>
-              )}
+              </div>
+            )}
             {pending && canApproveCleanup && (
               <div style={{ marginTop: 14 }}>
                 <Field label={t('Note (optional)')}>
@@ -1307,7 +1305,9 @@ export function RequestPage() {
         }
       >
         <p style={{ marginTop: 0 }}>
-          {t('By pressing DELETE, you approve deletion of the resources below and start their DELETE workflows. Confirm that you reviewed each resource and its captured payload.')}
+          {t(
+            'By pressing DELETE, you approve deletion of the resources below and start their DELETE workflows. Confirm that you reviewed each resource and its captured payload.',
+          )}
         </p>
         {manualTarget?.argoSubmit.workflowTemplate && (
           <p>
@@ -1323,7 +1323,11 @@ export function RequestPage() {
                   <bdi dir="auto" translate="no">
                     {titleOf(target.resourceName, titles)}
                   </bdi>
-                  <span className="sc-muted"><bdi dir="auto" translate="no">{target.resourceType}</bdi></span>
+                  <span className="sc-muted">
+                    <bdi dir="auto" translate="no">
+                      {target.resourceType}
+                    </bdi>
+                  </span>
                 </div>
                 <Link
                   to={`#cleanup-target-${encodeURIComponent(

@@ -61,3 +61,29 @@ test('refuses unapproved tools and unreadable templates before invoking', async 
   ).rejects.toThrow('Template unavailable');
   expect(invoke).not.toHaveBeenCalled();
 });
+
+test('says only "not found" for a missing record, and hides every other upstream detail', async () => {
+  const { client, invoke } = setup(true);
+  invoke.mockRejectedValueOnce(
+    Object.assign(new Error('Request 9999 of user:default/x not found'), {
+      name: 'NotFoundError',
+    }),
+  );
+  await expect(client.callTool('list_my_requests', {})).rejects.toThrow(
+    /^MCP not found$/,
+  );
+  // Over HTTP: a ResponseError whose cause is NotFoundError.
+  invoke.mockRejectedValueOnce(
+    Object.assign(new Error('Request failed with 404 Not Found'), {
+      name: 'ResponseError',
+      cause: { name: 'NotFoundError' },
+    }),
+  );
+  await expect(client.callTool('list_my_requests', {})).rejects.toThrow(
+    /^MCP not found$/,
+  );
+  invoke.mockRejectedValueOnce(new Error('db at 10.0.0.5 refused'));
+  await expect(client.callTool('list_my_requests', {})).rejects.toThrow(
+    /^MCP tool failed$/,
+  );
+});

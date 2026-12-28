@@ -15,21 +15,13 @@ export interface Config {
        * @visibility secret
        */
       apiKey?: string;
-    };
-    /**
-     * The model that checks each chat message is about the platform. Unset
-     * fields are taken from `model`; its key is sent only to its own `url`.
-     */
-    topicModel?: {
-      /** Full chat-completions URL. */
-      url?: string;
-      /** Model id the endpoint expects. */
-      name?: string;
       /**
-       * Bearer token for the endpoint, if it needs one.
-       * @visibility secret
+       * Set false to turn off a reasoning model's hidden thinking (Qwen3 and
+       * others on vLLM): replies come several times faster. Sent as
+       * `chat_template_kwargs.enable_thinking`; leave unset for providers
+       * that do not accept it.
        */
-      apiKey?: string;
+      thinking?: boolean;
     };
     /** Saved conversations (the chat's History tab). */
     history?: {

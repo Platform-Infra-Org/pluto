@@ -34,6 +34,7 @@ const field = (out: any, path: string) =>
 const writes = (['acquire', 'save', 'finish'] as const).map(m =>
   jest.spyOn(Sessions.prototype, m),
 );
+// eslint-disable-next-line jest/no-standalone-expect -- checked after every test
 afterEach(() => writes.forEach(w => expect(w).not.toHaveBeenCalled()));
 
 it('registers the three actions', () => {

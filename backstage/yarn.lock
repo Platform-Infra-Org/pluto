@@ -5648,6 +5648,7 @@ __metadata:
     express: "npm:^4.14.0"
     knex: "npm:^3.0.0"
     supertest: "npm:^6.2.4"
+    zod: "npm:^3.25.76 || ^4.0.0"
   languageName: unknown
   linkType: soft
 
@@ -5733,6 +5734,7 @@ __metadata:
   resolution: "@internal/plugin-ai-chat@workspace:plugins/ai-chat"
   dependencies:
     "@backstage/cli": "npm:^0.36.4"
+    "@backstage/config": "npm:*"
     "@backstage/core-plugin-api": "npm:*"
     "@backstage/frontend-plugin-api": "npm:*"
     "@backstage/plugin-scaffolder-react": "npm:^2.0.2"
@@ -5740,9 +5742,11 @@ __metadata:
     "@internal/plugin-platform-common": "workspace:^"
     "@internal/plugin-platform-ui": "workspace:^"
     "@material-ui/icons": "npm:^4.9.1"
+    "@testing-library/jest-dom": "npm:*"
     "@testing-library/react": "npm:*"
-    react: "npm:^18.0.2"
   peerDependencies:
+    react: ^17 || ^18 || ^19
+    react-dom: ^17 || ^18 || ^19
     react-router-dom: ^6 || ^7
   languageName: unknown
   linkType: soft

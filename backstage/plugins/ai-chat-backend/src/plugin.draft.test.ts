@@ -6,9 +6,7 @@ import {
 } from '@backstage/backend-test-utils';
 import { catalogServiceMock } from '@backstage/plugin-catalog-node/testUtils';
 import request from 'supertest';
-import * as actionsClient from './actionsClient';
 import { aiChatPlugin } from './plugin';
-import { OFF_TOPIC_TEXT } from './topicCheck';
 import { Sessions } from './sessions';
 import {
   type Backend,
@@ -49,16 +47,17 @@ async function setup(
   backend: Backend = {},
   values: object = {},
   model?: (url: URL, init?: RequestInit) => Response,
-  topicModel?: object,
 ) {
   const knex = await databases.init('SQLITE_3');
-  const fake = { respond: linuxBackend(backend) };
+  const fake: { respond: ReturnType<typeof linuxBackend>; taskCode?: number } =
+    { respond: linuxBackend(backend) };
   const tasks: unknown[] = [];
   jest.spyOn(global, 'fetch').mockImplementation(async (input, init) => {
     const url = new URL(String(input));
     if (model && url.pathname.endsWith('/chat/completions'))
       return model(url, init);
     if (init?.method === 'POST' && url.pathname.endsWith('/v2/tasks')) {
+      if (fake.taskCode) return new Response('{}', { status: fake.taskCode });
       tasks.push(JSON.parse(String(init.body)));
       return new Response(JSON.stringify({ id: 'task-0001' }), { status: 201 });
     }
@@ -80,7 +79,6 @@ async function setup(
                   name: 'm',
                   apiKey: 'main-key',
                 },
-                topicModel,
               },
             }
           : {},
@@ -381,6 +379,60 @@ describe('draft endpoints', () => {
     ]);
   });
 
+  it('merges one extra machine into the list as it is now', async () => {
+    const schema = plainSchema();
+    (schema.steps[1].schema as any).properties.more = {
+      type: 'array',
+      items: { type: 'object', properties: { cpu: { type: 'integer' } } },
+    };
+    const { post, stored } = await setup(
+      { schema },
+      { more: [{ cpu: 2 }, {}] },
+    );
+    const res = await post('/draft/edit', {
+      values: {},
+      item: { path: 'more', index: 1, values: { cpu: 8 } },
+    });
+    expect(res.status).toBe(200);
+    expect((await stored()).draft?.values.more).toEqual([
+      { cpu: 2 },
+      { cpu: 8 },
+    ]);
+    expect(
+      (
+        await post('/draft/edit', {
+          values: {},
+          item: { path: 'more', index: 5, values: { cpu: 8 } },
+        })
+      ).body.error,
+    ).toBe('item_not_found');
+  });
+
+  it('refuses a form saved for another draft tab', async () => {
+    const { post } = await setup({ schema: plainSchema() });
+    const res = await post('/draft/edit', { values: { cpu: 4 }, draftSlot: 2 });
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: 'draft_switched', slot: 2 });
+  });
+
+  it('keeps a draft the Scaffolder clearly refused submittable', async () => {
+    const t = await setup({ schema: plainSchema() });
+    await t.post('/draft/edit', { values: filled });
+    await t.post('/draft/review', {});
+    t.fake.taskCode = 400;
+    let token = (await t.post('/draft/submit/prepare', {})).body
+      .confirmationToken;
+    const refused = await t.post('/draft/submit', { confirmationToken: token });
+    expect(refused.status).toBe(422);
+    expect(refused.body.code).toBe('submission_refused');
+    t.fake.taskCode = undefined;
+    await t.post('/draft/review', {});
+    token = (await t.post('/draft/submit/prepare', {})).body.confirmationToken;
+    expect(
+      (await t.post('/draft/submit', { confirmationToken: token })).status,
+    ).toBe(201);
+  });
+
   describe('when the template drops a field after review', () => {
     const NOTE = 'region was dropped: the template no longer has this field';
     async function reviewedThenChanged() {
@@ -437,7 +489,11 @@ describe('draft endpoints', () => {
     expect(res.status).toBe(200);
     expect(res.body.draft).toMatchObject({
       values: { space: 's1', cpu: 2 },
-      notes: ['zone was dropped: the template no longer has this field'],
+      notes: [
+        'zone was dropped: the template no longer has this field',
+        'Project: set to the only choice, team-a',
+        'subnet: set to the only choice, 10.0.1.0/24',
+      ],
     });
   });
 });
@@ -493,120 +549,31 @@ describe('the chosen language', () => {
   });
 });
 
-describe('the topic limit', () => {
-  /** A model that answers the classifier with `verdict`, else 'ok'. */
-  function topicModelStub(verdict: string) {
-    const calls: {
-      url: string;
-      model: string;
-      key: string;
-      system: string;
-    }[] = [];
-    const respond = (url: URL, init?: RequestInit) => {
-      const body = JSON.parse(String(init!.body));
-      const classify = body.messages[0].content.startsWith('Decide if');
-      calls.push({
-        url: url.href,
-        model: body.model,
-        system: body.messages[0].content,
-        key: new Headers(init!.headers).get('authorization') ?? '',
-      });
+describe('the turn limit', () => {
+  it('refuses a message at the turn limit without calling the model', async () => {
+    const calls: string[] = [];
+    const model = (url: URL) => {
+      calls.push(url.href);
       return new Response(
-        JSON.stringify({
-          choices: [{ message: { content: classify ? verdict : 'ok' } }],
-        }),
+        JSON.stringify({ choices: [{ message: { content: 'ok' } }] }),
       );
     };
-    return { calls, respond };
-  }
-
-  it.each([
-    ['/chat', 'en'],
-    ['/chat/stream', 'he'],
-  ] as const)(
-    'answers an off-topic message on %s with one line and no tools',
-    async (path, language) => {
-      const tool = jest.fn(async () => ({}));
-      const listTools = jest.fn(async () => []);
-      jest
-        .mocked(actionsClient.createActionsToolClientFactory)
-        .mockReturnValueOnce(() => ({ listTools, callTool: tool }));
-      const model = topicModelStub('OUT');
-      const { post, stored } = await setup({}, filled, model.respond);
-      const before = (await stored()).draft;
-      const res = await post(path, { message: 'write me a poem', language });
-      expect(res.status).toBe(200);
-      const payload =
-        path === '/chat'
-          ? res.body
-          : JSON.parse(res.text.trim().split('\n').at(-1)!).payload;
-      expect(payload.reply).toBe(OFF_TOPIC_TEXT[language]);
-      expect(payload.toolsUsed).toEqual([]);
-      // The draft stays on screen, shown in the current shape.
-      expect(payload.draft).toMatchObject({ templateRef: LINUX });
-      expect(payload.draft.pages).toBeDefined();
-      expect(model.calls).toHaveLength(1);
-      expect(listTools).not.toHaveBeenCalled();
-      expect(tool).not.toHaveBeenCalled();
-      const after = await stored();
-      expect(after.draft).toEqual(before);
-      expect(after.transcript!.slice(-2)).toMatchObject([
-        { role: 'user', content: 'write me a poem' },
-        { role: 'assistant', content: OFF_TOPIC_TEXT[language] },
-      ]);
-    },
-  );
-
-  it('checks with the main model when topicModel is unset', async () => {
-    const model = topicModelStub('IN');
-    const { post } = await setup({}, {}, model.respond);
-    const res = await post('/chat', { message: 'how do I mount a disk?' });
-    expect(res.body.reply).toBe('ok');
-    expect(model.calls[0]).toMatchObject({
-      url: 'http://localhost:9/v1/chat/completions',
-      model: 'm',
-      key: 'Bearer main-key',
-    });
+    const { post, stored, setTurns } = await setup({}, {}, model);
+    await setTurns(60);
+    const before = await stored();
+    const res = await post('/chat/stream', { message: 'write me a poem' });
+    expect(res.text).toContain('"type":"error"');
+    expect(calls).toHaveLength(0);
+    const after = await stored();
+    expect(after.transcript).toEqual(before.transcript);
+    expect(after.turns).toBe(60);
   });
+});
 
-  it('uses topicModel, and keeps the main key from another endpoint', async () => {
-    const model = topicModelStub('OUT');
-    const { post } = await setup({}, {}, model.respond, {
-      url: 'http://127.0.0.1:8/v1/chat/completions',
-      name: 'small',
-    });
-    await post('/chat', { message: 'write me a poem' });
-    expect(model.calls).toMatchObject([
-      {
-        url: 'http://127.0.0.1:8/v1/chat/completions',
-        model: 'small',
-        key: '',
-      },
-    ]);
-  });
-
-  it.each(['/chat', '/chat/stream'])(
-    'refuses an off-topic message on %s at the turn limit',
-    async path => {
-      const model = topicModelStub('OUT');
-      const { post, stored, setTurns } = await setup({}, {}, model.respond);
-      await setTurns(60);
-      const before = await stored();
-      const res = await post(path, { message: 'write me a poem' });
-      if (path === '/chat') expect(res.status).toBe(503);
-      else expect(res.text).toContain('"type":"error"');
-      expect(res.text).not.toContain(OFF_TOPIC_TEXT.en);
-      expect(model.calls).toHaveLength(0);
-      const after = await stored();
-      expect(after.transcript).toEqual(before.transcript);
-      expect(after.turns).toBe(60);
-    },
-  );
-
-  it('tells the check which form is being filled', async () => {
-    const model = topicModelStub('OUT');
-    const { post } = await setup({}, {}, model.respond);
-    await post('/chat', { message: 'team-data' });
-    expect(model.calls[0].system).toContain(`form for template ${LINUX}`);
+describe('draft answers', () => {
+  it('are never cached', async () => {
+    const { post } = await setup({ schema: plainSchema() });
+    const res = await post('/draft/submit/status', {});
+    expect(res.headers['cache-control']).toBe('no-store');
   });
 });

@@ -149,7 +149,20 @@ const validate: FieldHandler['validate'] = async (spec, value, ctx) => {
     const check = validator(schema);
     if (!check) return reason(ctx.language, 'unchecked');
     if (!check(value)) {
-      const { keyword, params } = check.errors![0];
+      const { keyword, params, instancePath } = check.errors![0];
+      // An item of a list missing a field: say which one and what it lacks.
+      const at = /^\/(\d+)$/.exec(instancePath ?? '');
+      if (keyword === 'required' && at) {
+        const items = (schema as { items?: Record<string, any> }).items;
+        const key = String(params.missingProperty);
+        return reason(
+          ctx.language,
+          'itemNeeds',
+          `${items?.title ?? 'Item'} ${Number(at[1]) + 1}|${
+            items?.properties?.[key]?.title ?? key
+          }`,
+        );
+      }
       return reason(
         ctx.language,
         keyword,

@@ -2,6 +2,7 @@ import type { ActionIO } from './action-intelligence';
 import type { Language } from './fields/types';
 import { type OperatorReport, say } from './request-intelligence';
 import { decisionHistory, simulate } from './operations';
+
 export type OperationalReadIO = Pick<ActionIO, 'get' | 'isAdmin'>;
 type Obj = Record<string, unknown>;
 const args = (properties: Obj, required: string[]) => ({
@@ -10,8 +11,8 @@ const args = (properties: Obj, required: string[]) => ({
   required,
   additionalProperties: false,
 });
-export const historyTool = 'read_approval_history',
-  simulationTool = 'simulate_quota_change';
+export const historyTool = 'read_approval_history';
+export const simulationTool = 'simulate_quota_change';
 export const conversationalOperations = [
   {
     type: 'function',
@@ -75,16 +76,14 @@ export async function historyReport(
       },
     ],
     rows: data.items.map(x => ({
-      label:
-        '#' +
-        x.id +
-        ' · ' +
-        (x.decision === 'approved'
+      label: `#${x.id} · ${
+        x.decision === 'approved'
           ? say(language, 'approved', 'אישור')
-          : say(language, 'rejected', 'דחייה')),
+          : say(language, 'rejected', 'דחייה')
+      }`,
       details: [
         ...(x.actor ? [x.actor] : []),
-        ...(x.at ? [x.at.replace('T', ' ').slice(0, 16) + ' UTC'] : []),
+        ...(x.at ? [`${x.at.replace('T', ' ').slice(0, 16)} UTC`] : []),
       ],
     })),
     note: say(
@@ -115,15 +114,12 @@ export async function simulationReport(
   language: Language,
 ): Promise<{ summary: Obj; card: OperatorReport }> {
   const data = await simulate(io, input);
-  const unit = input.metric === 'cpuCores' ? 'cores' : 'GiB',
-    format = (n: number | null) =>
-      n === null ? say(language, 'unknown', 'לא ידוע') : String(n) + ' ' + unit;
+  const unit = input.metric === 'cpuCores' ? 'cores' : 'GiB';
+  const format = (n: number | null) =>
+    n === null ? say(language, 'unknown', 'לא ידוע') : `${String(n)} ${unit}`;
   const metric =
-    input.metric === 'cpuCores'
-      ? 'CPU'
-      : input.metric === 'memoryGib'
-      ? 'Memory'
-      : 'Storage';
+    { cpuCores: 'CPU', memoryGib: 'Memory' }[input.metric as string] ??
+    'Storage';
   const card: OperatorReport = {
     kind: 'operator-report',
     source: 'Pluto',
@@ -144,7 +140,7 @@ export async function simulationReport(
     ],
     rows: [
       {
-        label: String(input.project) + ' · ' + String(input.location),
+        label: `${String(input.project)} · ${String(input.location)}`,
         details: [
           say(language, 'Recorded usage: ', 'ניצול שמור: ') + format(data.used),
           say(
@@ -154,7 +150,7 @@ export async function simulationReport(
           ) +
             (data.utilization === null
               ? say(language, 'unknown', 'לא ידוע')
-              : data.utilization + '%'),
+              : `${data.utilization}%`),
           ...(data.belowRecordedUsage
             ? [
                 say(

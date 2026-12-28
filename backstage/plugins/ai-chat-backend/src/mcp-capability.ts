@@ -1,11 +1,4 @@
-/** The AI demo is read-only and limited to these two templates.
- * Authentication uses each request's native Backstage USER token, not an
- * HMAC-scoped credential, shared secret, or service account token.
- */
-export const DEMO_TEMPLATE_REFS = [
-  'template:default/demo-resource',
-  'template:default/coordinate-demo',
-] as const;
+/** The read-only tools the chat may call, always as the signed-in user. */
 export const MCP_READ_TOOLS = [
   'discover_templates',
   'get_template_schema',

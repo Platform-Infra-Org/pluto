@@ -6,6 +6,8 @@ import { describeTemplate } from './fields/form';
 import { handlerFor } from './fields/handlers';
 import type { DraftReview } from './review';
 import type { SubmissionReceipt, SubmissionChallenge } from './submission';
+import { promoteNext } from './draftSet';
+
 export type Role = 'system' | 'user' | 'assistant' | 'tool';
 export type ToolDefinition = {
   name: string;
@@ -35,6 +37,8 @@ export type ModelConfig = {
   apiKey: string;
   model: string;
   allowHttpDev?: boolean;
+  /** false: ask the provider to skip hidden reasoning. */
+  thinking?: boolean;
 };
 /**
  * One line of the chat as the user saw it, for showing a saved conversation
@@ -49,6 +53,8 @@ export type TranscriptEntry = {
   view?: unknown;
   /** The reply's mini form, without its option lists. */
   ask?: unknown;
+  /** A submitted request whose live status the chat shows at this point. */
+  submitted?: SubmissionReceipt;
 };
 export type ConversationState = {
   messages: ModelMessage[];
@@ -56,23 +62,17 @@ export type ConversationState = {
   language?: 'en' | 'he';
   turns: number;
   transcript?: TranscriptEntry[];
+  /** The active draft; the draft routes work on this one. */
   draft?: RequestDraft;
+  /** Its slot (Draft 1–5); 1 when unset. */
+  draftSlot?: number;
+  /** The other open drafts, waiting (draftSet.ts). */
+  drafts?: { slot: number; draft: RequestDraft }[];
   review?: DraftReview;
   submission?: SubmissionReceipt;
   submissionAttempted?: boolean;
   submissionChallenge?: SubmissionChallenge;
 };
-export const APPROVED_TOOLS = [
-  'discover_templates',
-  'get_template_schema',
-  'describe_template_form',
-  'resolve_dynamic_options',
-] as const;
-// Deprecated compatibility export for older companion modules; not used by drafting.
-export const ALLOWED_DEMO_REFS = new Set([
-  'template:default/demo-resource',
-  'template:default/coordinate-demo',
-]);
 // platform-ai-v230-natural-draft
 const prompt = `Conversation style: Write fluent, concise Hebrew like a helpful colleague. Use consistent neutral phrasing, proofread spelling and grammar, and preserve English technical identifiers. Do not translate option labels literally or invent names. Address the current request and its relevant parts; don't revive unrelated topics from history. For forms, ask only for missing required fields and show relevant verified options; mention optional fields only when useful. Avoid repeating the form, narrating internals, or listing irrelevant limitations. Never claim a draft was saved or an operation completed without a verified result. Mention human submission at final review or when relevant, not in every reply. No credentials or sensitive values in chat. Never use canned answers.
 You are an internal Backstage self-service assistant. Reply in Hebrew.
@@ -229,6 +229,64 @@ const slimAsk = ({ templateRef, fields }: FieldAsk) => ({
     ...(choices ? { hasChoices: true } : {}),
   })),
 });
+
+/**
+ * The conversation goes on after a submission: the submitted draft is closed
+ * (dropped, so it can never be edited or sent again), the model is told, and
+ * the transcript gets the request's live status at this point. `closeDraft`
+ * is the client's say-so for a submit the server never recorded: it can only
+ * take a draft away, never give one back.
+ */
+export function continueAfterSubmission(
+  state: ConversationState,
+  language: 'en' | 'he',
+  closeDraft = false,
+  now = new Date(),
+): ConversationState {
+  const receipt = state.submission;
+  if (!receipt && !state.submissionAttempted && !(closeDraft && state.draft))
+    return state;
+  const title = state.draft?.title ?? receipt?.templateRef ?? 'the request';
+  const shown =
+    language === 'he'
+      ? `הבקשה "${title}" הוגשה. הטיוטה שלה נסגרה ולא ניתן לערוך או להגיש אותה שוב. מצב הבקשה מתעדכן כאן.`
+      : `"${title}" was submitted. Its draft is closed and cannot be edited or submitted again. Its status updates here.`;
+  const note = receipt
+    ? `The user submitted the request draft "${title}". That draft is closed: it cannot be edited or submitted again, and its live status is shown in the chat. Continue the conversation normally; any new request needs a new draft.`
+    : `The user submitted, or tried to submit, the request draft "${title}", and its outcome is not confirmed here. That draft is closed. Suggest checking My requests before asking for the same thing again; any new request needs a new draft.`;
+  const {
+    draft: _draft,
+    review: _review,
+    submission: _submission,
+    submissionAttempted: _attempted,
+    submissionChallenge: _challenge,
+    ...rest
+  } = state;
+  // The next waiting draft, if any, opens in its place.
+  const after = promoteNext<ConversationState>(rest);
+  const left = after.draft
+    ? ` The next draft, "${after.draft.title}" (Draft ${
+        after.draftSlot
+      }), is now open${
+        after.drafts?.length
+          ? `; ${after.drafts.length} more wait after it`
+          : ''
+      }.`
+    : '';
+  return {
+    ...after,
+    messages: [...state.messages, { role: 'assistant', content: note + left }],
+    transcript: [
+      ...(state.transcript ?? []),
+      {
+        role: 'assistant',
+        content: shown,
+        at: now.toISOString(),
+        ...(receipt ? { submitted: receipt } : {}),
+      },
+    ],
+  };
+}
 
 /**
  * The state to save after a chat turn: the agent's new state plus this turn

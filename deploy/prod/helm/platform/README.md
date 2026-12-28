@@ -2,7 +2,7 @@
 
 Helm chart for the internal developer platform.
 
-Deploys the portal only. Postgres, the directory (AD), SSO and Bitbucket Data
+Deploys the portal. Postgres, the directory (AD), SSO and Bitbucket Data
 Center are yours; the chart references them and never creates them.
 
 ```bash
@@ -34,3 +34,4 @@ Full guide, including the credential keys and the two production traps:
 
 Rendered config is a ConfigMap; the Deployment restarts on its checksum, so a
 config-only `helm upgrade` actually rolls the pods.
+

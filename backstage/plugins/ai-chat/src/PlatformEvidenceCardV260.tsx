@@ -2,7 +2,9 @@ import { StateBadge, isRequestState } from './StateBadge';
 import { useAiLanguage } from './language';
 import { configApiRef, useApi } from '@backstage/core-plugin-api';
 import { isQuotaEnabled } from '@internal/plugin-platform-ui';
-import { RequestTracker, type OperationRequest } from './OperationsV300';
+import { RequestTracker, steps, type OperationRequest } from './OperationsV300';
+import { RequestCheckpoints } from '@internal/plugin-platform-ui';
+import type { RequestState } from '@internal/plugin-platform-common';
 import { Fragment, useRef, useState } from 'react';
 import { cleanTemplateRefs, templateCardTitle } from './templateDisplay';
 
@@ -171,13 +173,14 @@ function State({ value }: { value: string }) {
   // Request states use Pluto's state badge; workflow phases keep the pill.
   if (isRequestState(value)) return <StateBadge state={value} />;
   const tone =
-    value === 'FAILED' || value === 'REJECTED'
-      ? 'is-failed'
-      : value === 'SUCCEEDED'
-      ? 'is-done'
-      : value === 'PENDING_APPROVAL'
-      ? 'is-pending'
-      : '';
+    (
+      {
+        FAILED: 'is-failed',
+        REJECTED: 'is-failed',
+        SUCCEEDED: 'is-done',
+        PENDING_APPROVAL: 'is-pending',
+      } as Record<string, string>
+    )[value] ?? '';
   return (
     <span className={`platform-ai-evidence-status ${tone}`}>
       <bdi dir="ltr">{value || 'UNKNOWN'}</bdi>
@@ -221,74 +224,82 @@ function DateValue({ value }: { value?: string }) {
 }
 function RequestDetails({ view }: { view: RequestMeta }) {
   const { copy } = useAiLanguage();
-  return (
-    <div className="platform-ai-card-meta">
-      <p>
-        {copy('Created:', 'נוצר:') + ' '}
-        <DateValue value={view.createdAt} />
-      </p>
-      <p>
-        {copy('Updated:', 'עודכן:') + ' '}
-        <DateValue value={view.updatedAt} />
-      </p>
-      {view.approvalScope === 'admin_only' ? (
+  const approvers = () => {
+    if (view.approvalScope === 'admin_only')
+      return (
         <p>
           {copy(
             'Initial approval: platform admins',
             'אישור התחלתי: מנהלי הפלטפורמה',
           )}
         </p>
-      ) : view.approvalScope === 'parent_cleanup' ? (
+      );
+    if (view.approvalScope === 'parent_cleanup')
+      return (
         <p>
           {copy(
             'Approval inherited from cleanup request',
             'אישור בירושה מבקשת Cleanup',
           )}
         </p>
-      ) : view.ownerGroup ? (
+      );
+    if (view.ownerGroup)
+      return (
         <p>
-          {copy('Approving team:', 'צוות אישור:') + ' '}
+          {`${copy('Approving team:', 'צוות אישור:')} `}
           <bdi>{view.ownerGroup}</bdi>
-          {' ' + copy('or admin', 'או מנהל')}
+          {` ${copy('or admin', 'או מנהל')}`}
         </p>
-      ) : (
-        <p>{copy('Approving team unavailable', 'צוות מאשר: לא הוחזר')}</p>
-      )}
+      );
+    return <p>{copy('Approving team unavailable', 'צוות מאשר: לא הוחזר')}</p>;
+  };
+  return (
+    <div className="platform-ai-card-meta">
+      <p>
+        {`${copy('Created:', 'נוצר:')} `}
+        <DateValue value={view.createdAt} />
+      </p>
+      <p>
+        {`${copy('Updated:', 'עודכן:')} `}
+        <DateValue value={view.updatedAt} />
+      </p>
+      {approvers()}
       {view.approval && (
         <p>
-          {copy('Approvals:', 'אישורים:') + ' '}
+          {`${copy('Approvals:', 'אישורים:')} `}
           <bdi>
             {view.approval.granted}/{view.approval.required}
           </bdi>{' '}
           <bdi>{view.approval.mode}</bdi>
-          {view.approval.remaining > 0 && !view.approval.rejected
-            ? copy(
+          {view.approval.rejected
+            ? copy('· Rejected', '· קיימת דחייה')
+            : view.approval.remaining > 0 &&
+              copy(
                 ` · ${view.approval.remaining} remaining`,
                 ` · חסרים ${view.approval.remaining}`,
-              )
-            : view.approval.rejected
-            ? copy('· Rejected', '· קיימת דחייה')
-            : ''}
+              )}
         </p>
       )}
       {view.workflowPhase ? (
         <p>
-          {copy('Recorded workflow status:', 'מצב Workflow מתועד:') + ' '}
+          {`${copy('Recorded workflow status:', 'מצב Workflow מתועד:')} `}
           <bdi>{view.workflowPhase}</bdi>
         </p>
-      ) : view.hasWorkflow === false ? (
-        <p>
-          {view.internalAction
-            ? copy(
-                'Internal operation without workflow',
-                'פעולה פנימית ללא Workflow',
-              )
-            : copy('No recorded workflow', 'אין Workflow מתועד')}
-        </p>
-      ) : null}
+      ) : (
+        view.hasWorkflow === false && (
+          <p>
+            {view.internalAction
+              ? copy(
+                  'Internal operation without workflow',
+                  'פעולה פנימית ללא Workflow',
+                )
+              : copy('No recorded workflow', 'אין Workflow מתועד')}
+          </p>
+        )
+      )}
       {view.gates && view.gates.count > 0 && (
         <div>
-          {copy('Waiting steps:', 'שלבים ממתינים:') + ' '}
+          {`${copy('Waiting steps:', 'שלבים ממתינים:')} `}
           {view.gates.count}
           <ul>
             {view.gates.steps.map((g, i) => (
@@ -494,14 +505,14 @@ function ActionConfirmation({
                   <small>{r.detail}</small>
                 </div>
                 <span
-                  className={
-                    'platform-ai-evidence-status ' +
-                    (r.status === 'completed'
-                      ? 'is-done'
-                      : r.status === 'rejected'
-                      ? 'is-failed'
-                      : 'is-pending')
-                  }
+                  className={`platform-ai-evidence-status ${
+                    (
+                      { completed: 'is-done', rejected: 'is-failed' } as Record<
+                        string,
+                        string
+                      >
+                    )[r.status] ?? 'is-pending'
+                  }`}
                 >
                   {status[r.status] ?? copy('Unknown', 'לא ידוע')}
                 </span>
@@ -617,11 +628,10 @@ function ActionConfirmation({
       <SourceLink
         href={
           // The title is in the language the card was prepared in.
-          /quota|מכסת/i.test(view.title)
-            ? '/quota'
-            : /maintenance|תחזוקה/i.test(view.title)
-            ? '/admin'
-            : '/requests'
+          [
+            [/quota|מכסת/i, '/quota'] as const,
+            [/maintenance|תחזוקה/i, '/admin'] as const,
+          ].find(([words]) => words.test(view.title))?.[1] ?? '/requests'
         }
       />
     </section>
@@ -742,16 +752,16 @@ export function PlatformEvidenceCard({
           {view.cleanup.enabled && (
             <>
               <p>
-                {copy('Pending:', 'ממתינים:') + ' '}
+                {`${copy('Pending:', 'ממתינים:')} `}
                 {view.cleanup.counts.pending ?? '—'}
-                {' ' + copy('· Tracking:', '· במעקב:') + ' '}
+                {` ${copy('· Tracking:', '· במעקב:')} `}
                 {view.cleanup.counts.tracked ?? '—'}
-                {' ' + copy('· Blocked:', '· חסומים:') + ' '}
+                {` ${copy('· Blocked:', '· חסומים:')} `}
                 {view.cleanup.counts.blocked ?? '—'}
               </p>
               {view.cleanup.lastSync && (
                 <p>
-                  {copy('Last sync:', 'סנכרון אחרון:') + ' '}
+                  {`${copy('Last sync:', 'סנכרון אחרון:')} `}
                   <DateValue value={view.cleanup.lastSync} />
                 </p>
               )}
@@ -772,7 +782,7 @@ export function PlatformEvidenceCard({
           )}
         </div>
         <footer className="platform-ai-evidence-footer">
-          <a href="/admin">{copy('Open Admin', 'למסך Admin') + ' '}</a>
+          <a href="/admin">{`${copy('Open Admin', 'למסך Admin')} `}</a>
           <a href="/requests">{copy('All requests', 'לכל הבקשות')}</a>
         </footer>
       </section>
@@ -792,7 +802,7 @@ export function PlatformEvidenceCard({
               !
             </span>
             <strong>
-              {copy('Request diagnosis', 'אבחון בקשה') + ' '}
+              {`${copy('Request diagnosis', 'אבחון בקשה')} `}
               <RequestLink id={view.requestId} />
             </strong>
           </div>
@@ -856,22 +866,27 @@ export function PlatformEvidenceCard({
               ? copy('Not checked', 'לא נבדק')
               : view.sources.scaffolder}{' '}
             · Argo:{' '}
-            {view.sources.argo === 'not_checked'
-              ? copy('Not checked', 'לא נבדק')
-              : view.sources.argo === 'tracked_via_pluto'
-              ? copy('Tracked through Pluto', 'מעקב דרך Pluto')
-              : view.sources.argo}
+            {(
+              {
+                not_checked: copy('Not checked', 'לא נבדק'),
+                tracked_via_pluto: copy(
+                  'Tracked through Pluto',
+                  'מעקב דרך Pluto',
+                ),
+              } as Record<string, string>
+            )[view.sources.argo] ?? view.sources.argo}
           </p>
         </details>
         <footer className="platform-ai-evidence-footer">
           <Source value="Pluto" />
           <span>
-            {copy('Confidence:', 'ודאות:') + ' '}
-            {view.confidence === 'low'
-              ? copy('Low', 'נמוכה')
-              : view.confidence === 'medium'
-              ? copy('Medium', 'בינונית')
-              : copy('High', 'גבוהה')}
+            {`${copy('Confidence:', 'ודאות:')} `}
+            {(
+              {
+                low: copy('Low', 'נמוכה'),
+                medium: copy('Medium', 'בינונית'),
+              } as Record<string, string>
+            )[view.confidence] ?? copy('High', 'גבוהה')}
           </span>
         </footer>
       </section>
@@ -891,7 +906,7 @@ export function PlatformEvidenceCard({
               #
             </span>
             <strong>
-              {copy('Request', 'בקשה') + ' '}
+              {`${copy('Request', 'בקשה')} `}
               <RequestLink id={view.requestId} />
             </strong>
           </div>
@@ -900,6 +915,9 @@ export function PlatformEvidenceCard({
         <p className="platform-ai-evidence-resource" dir="auto">
           {view.resource}
         </p>
+        {steps.has(view.state) && (
+          <RequestCheckpoints state={view.state as RequestState} />
+        )}
         <RequestDetails view={view} />
         <footer className="platform-ai-evidence-footer">
           <Source value="Pluto" />
@@ -924,13 +942,16 @@ export function PlatformEvidenceCard({
               ▤
             </span>
             <strong>
-              {view.scope === 'actionable'
-                ? copy('Actionable requests', 'בקשות הממתינות לפעולה')
-                : view.scope === 'admin'
-                ? copy('Platform requests', 'בקשות הפלטפורמה')
-                : view.scope === 'visible'
-                ? copy('Visible requests', 'בקשות גלויות')
-                : copy('My requests', 'הבקשות שלי')}
+              {(
+                {
+                  actionable: copy(
+                    'Actionable requests',
+                    'בקשות הממתינות לפעולה',
+                  ),
+                  admin: copy('Platform requests', 'בקשות הפלטפורמה'),
+                  visible: copy('Visible requests', 'בקשות גלויות'),
+                } as Record<string, string>
+              )[view.scope ?? ''] ?? copy('My requests', 'הבקשות שלי')}
             </strong>
           </div>
           <Source value="Pluto" />
@@ -939,11 +960,11 @@ export function PlatformEvidenceCard({
           <div>
             <strong>{view.matched ?? view.items.length}</strong>
             <span>
-              {view.countExact
-                ? copy('Total matches', 'סה״כ תואמות')
-                : view.matched !== undefined
-                ? copy('Matches (partial)', 'תואמות (חלקי)')
-                : copy('Shown', 'מוצגות')}
+              {view.countExact && copy('Total matches', 'סה״כ תואמות')}
+              {!view.countExact &&
+                (view.matched !== undefined
+                  ? copy('Matches (partial)', 'תואמות (חלקי)')
+                  : copy('Shown', 'מוצגות'))}
             </span>
           </div>
           <div>
@@ -965,9 +986,9 @@ export function PlatformEvidenceCard({
         </div>
         <p className="platform-ai-list-caption">
           {view.dateFilter && <bdi>{view.dateFilter} · </bdi>}
-          {copy('Shown', 'מוצגות') + ' '}
+          {`${copy('Shown', 'מוצגות')} `}
           {view.items.length}
-          {view.nextOffset != null
+          {view.nextOffset !== null && view.nextOffset !== undefined
             ? copy('· More results available', '· קיימות תוצאות נוספות')
             : ''}
         </p>
@@ -984,7 +1005,7 @@ export function PlatformEvidenceCard({
                 )}
                 {item.approval && (
                   <small>
-                    {copy('Approvals', 'אישורים') + ' '}
+                    {`${copy('Approvals', 'אישורים')} `}
                     <bdi>
                       {item.approval.granted}/{item.approval.required}
                     </bdi>
@@ -992,7 +1013,7 @@ export function PlatformEvidenceCard({
                 )}
                 {item.ownerGroup && (
                   <small>
-                    {copy('Team:', 'צוות:') + ' '}
+                    {`${copy('Team:', 'צוות:')} `}
                     <bdi>{item.ownerGroup}</bdi>
                   </small>
                 )}
@@ -1057,7 +1078,7 @@ export function PlatformEvidenceCard({
                 )}
                 {item.owner && (
                   <small>
-                    {copy('Service owner:', 'בעל השירות:') + ' '}
+                    {`${copy('Service owner:', 'בעל השירות:')} `}
                     <bdi>{item.owner}</bdi>
                   </small>
                 )}
@@ -1105,28 +1126,31 @@ export function PlatformEvidenceCard({
               </small>
               {item.owner && (
                 <small>
-                  {copy('Resource owner:', 'בעל המשאב:') + ' '}
+                  {`${copy('Resource owner:', 'בעל המשאב:')} `}
                   <bdi>{item.owner}</bdi>
                 </small>
               )}
-              {item.linkageAvailable && item.linkedRequests?.length ? (
-                <small>
-                  {copy('Linked CREATE requests:', 'בקשות CREATE מקושרות:') +
-                    ' '}
-                  {item.linkedRequests.map(r => (
-                    <Fragment key={r.id}>
-                      <RequestLink id={r.id} />{' '}
-                    </Fragment>
-                  ))}
-                </small>
-              ) : item.linkageAvailable ? (
-                <small>
-                  {copy(
-                    'No linked CREATE request in available data',
-                    'לא נמצאה בקשת CREATE מקושרת בנתונים הנגישים',
-                  )}
-                </small>
-              ) : null}
+              {item.linkageAvailable &&
+                (item.linkedRequests?.length ? (
+                  <small>
+                    {`${copy(
+                      'Linked CREATE requests:',
+                      'בקשות CREATE מקושרות:',
+                    )} `}
+                    {item.linkedRequests.map(r => (
+                      <Fragment key={r.id}>
+                        <RequestLink id={r.id} />{' '}
+                      </Fragment>
+                    ))}
+                  </small>
+                ) : (
+                  <small>
+                    {copy(
+                      'No linked CREATE request in available data',
+                      'לא נמצאה בקשת CREATE מקושרת בנתונים הנגישים',
+                    )}
+                  </small>
+                ))}
             </div>
           </li>
         ))}
