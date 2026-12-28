@@ -2011,7 +2011,7 @@ namespace. Resume the approval step in Pluto and open both failed resource
 tabs. Retry either child as a platform admin and compare its name and UID in
 Argo before and after. Each child deliberately fails on every attempt.</p>
 <h3 id="worked-examples-you-can-run">Worked examples you can run<a class="headerlink" href="#worked-examples-you-can-run" title="Permanent link">&para;</a></h3>
-<p>Four templates in <code>deploy/dev/</code> exist only to demonstrate a mechanism, and all
+<p>Five templates in <code>deploy/dev/</code> exist only to demonstrate a mechanism, and all
 are runnable against the dev stack:</p>
 <table>
 <thead>
@@ -2035,7 +2035,11 @@ are runnable against the dev stack:</p>
 </tr>
 <tr>
 <td><strong>Linux machine (demo)</strong> — <code>templates/linux-machine-demo</code> with <code>argo/param-echo.yaml</code></td>
-<td>The assistant's complex request: two pages it drafts from chat — a group from <code>MyGroupsPicker</code>, dependent <code>DynamicSelect</code> fields walking one tree, and a required <code>PlatformSecret</code> admin password the chat never sees, so the draft is submitted from the embedded form. Creates nothing. Needs <code>platform.demoOptions: true</code>. See <strong><a href="../set-up-the-ai-assistant/">Set up the AI assistant</a></strong>.</td>
+<td>The assistant's complex request: two pages it drafts from chat — a group from <code>MyGroupsPicker</code>, dependent <code>DynamicSelect</code> fields walking one tree, and a required <code>PlatformSecret</code> admin password the chat never sees, so the request is finished on the creation page. Creates nothing. Needs <code>platform.demoOptions: true</code>. See <strong><a href="../set-up-the-ai-assistant/">Set up the AI assistant</a></strong>.</td>
+</tr>
+<tr>
+<td><strong>Linux array</strong> — <code>templates/linux-array</code> with <code>argo/param-echo.yaml</code></td>
+<td>The same request with every machine in one required <code>machines</code> list instead of top-level fields. Creates nothing. Needs <code>platform.demoOptions: true</code>.</td>
 </tr>
 </tbody>
 </table>
