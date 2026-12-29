@@ -1,0 +1,21 @@
+# Laptop values. The real versions, capabilities and IP mode are each
+# environment's own.
+argo:
+  namespace: argo
+
+linux:
+  # The OS Template dropdown.
+  versions:
+    - ubuntu-24.04
+    - rhel-9
+    - debian-12
+  # The Capability dropdown. Must contain `none`, its default.
+  capability:
+    - none
+    - gpu
+    - high-memory
+  # How each VM gets its address:
+  #   switch         the user chooses, per VM
+  #   force-manual   always an IP address and gateway
+  #   force-dynamic  always a network segment
+  ipMode: switch

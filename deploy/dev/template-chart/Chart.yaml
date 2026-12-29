@@ -1,0 +1,5 @@
+apiVersion: v2
+name: software-templates
+description: Software templates whose choices come from values (see render.sh).
+type: application
+version: 0.1.0

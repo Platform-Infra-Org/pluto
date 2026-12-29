@@ -64,14 +64,20 @@ export type RequestDraft = {
    * Lists whose items have fields of their own ("Machines"), and what is still
    * open inside them at any depth, by indexed path (`machines[0].disks[1].size`).
    */
-  lists?: { path: string; item?: string; open: OpenField[] }[];
+  lists?: {
+    path: string;
+    item?: string;
+    /** What an item's fields are called, for the assistant. */
+    fields?: string[];
+    open: OpenField[];
+  }[];
 };
 
 /** What a secret or file entered in the embedded form is stored as. */
 export const SECRET_ENTERED = '__secret_entered__';
 const MAX_VALUE_BYTES = 16 * 1024;
 // ponytail: a schema whose defaults keep toggling its own branches stops here.
-const MAX_SETTLE_ROUNDS = 5;
+const MAX_SETTLE_ROUNDS = 8;
 /** Items with any of these can't be asked with the main form's own controls. */
 const CONDITIONAL = [
   'dependencies',
@@ -484,6 +490,41 @@ async function byName(
 
 /** Stands for the item among the main form's fields, so both can be named. */
 const ITEM = 'item_';
+const withItem = (schema: Json, items: Json): Json => ({
+  ...schema,
+  steps: [
+    { schema: { required: [ITEM], properties: { [ITEM]: items } } },
+    ...(schema.steps as unknown[]),
+  ],
+});
+
+/** Every field of a list's items, those of lists inside it included, as the assistant is to name them. */
+function itemFields(
+  schema: Json,
+  items: Json,
+  values: DraftValues,
+  depth = 0,
+): string[] {
+  if (depth > MAX_DEPTH) return [];
+  return describeTemplate('', withItem(schema, items), values)
+    .fields.filter(f => f.path.startsWith(`${ITEM}.`))
+    .flatMap(f => {
+      const name = f.path.slice(ITEM.length + 1);
+      const inner = itemSchema(f);
+      if (inner)
+        return itemFields(schema, inner, values, depth + 1).map(
+          n => `${name}[<index>].${n}`,
+        );
+      const type = f.declarations.map(d => d.type).find(Boolean);
+      const choices = f.declarations
+        .map(d => d.enum)
+        .find((e): e is unknown[] => Array.isArray(e));
+      return `${name} (${f.title}${type === 'array' ? ', a list' : ''}${
+        choices ? `: ${choices.slice(0, 20).join(' | ')}` : ''
+      })`;
+    })
+    .slice(0, 60);
+}
 
 /**
  * Every item of a list, at any depth, brought to what the real form would hold
@@ -502,13 +543,7 @@ async function settleItems(
   if (depth > MAX_DEPTH)
     throw new Error('Form is too complex for draft preview');
   const lang = ctx.language;
-  const one = {
-    ...schema,
-    steps: [
-      { schema: { required: [ITEM], properties: { [ITEM]: list.items } } },
-      ...(schema.steps as unknown[]),
-    ],
-  };
+  const one = withItem(schema, list.items);
   const views: DraftFieldView[] = [];
   const value: DraftValue[] = [];
   for (const [i, raw] of list.value.entries()) {
@@ -528,7 +563,23 @@ async function settleItems(
       byField({ [ITEM]: item }, declared, !strict);
     if (!extra) {
       // A key the template does not have: the chat hears of it, else it goes.
-      const known = own(!!from);
+      let known;
+      try {
+        known = own(!!from);
+      } catch (e) {
+        const [, key] =
+          /^Undeclared form field: item_\.(.+)$/.exec(
+            e instanceof Error ? e.message : '',
+          ) ?? [];
+        if (!key) throw e;
+        throw new Error(
+          `no_such_item_field: ${at}.${key}. The fields of ${
+            list.path
+          }[<index>] are: ${itemFields(schema, list.items, ctx.values).join(
+            ', ',
+          )}`,
+        );
+      }
       item = {};
       for (const [p, v] of known)
         if (v !== undefined && v !== null)
@@ -544,18 +595,20 @@ async function settleItems(
     for (let round = 0; round < MAX_SETTLE_ROUNDS; round++) {
       let moved = false;
       for (const f of now.fields) {
-        const present = has(now.values, f.path);
-        if (!f.active && present) {
-          setAt(item, place(f), undefined);
-          notes.push(reason(lang, 'inactive', `${at}.${place(f).join('.')}`));
-          moved = true;
-        } else if (f.active && !present) {
-          const preset = firstDefault(f);
-          if (preset === undefined) continue;
-          setAt(item, place(f), structuredClone(preset));
-          moved = true;
-        }
+        if (!f.active || has(now.values, f.path)) continue;
+        const preset = firstDefault(f);
+        if (preset === undefined) continue;
+        setAt(item, place(f), structuredClone(preset));
+        moved = true;
       }
+      // Only once the defaults are in: one of them may switch a branch on.
+      if (!moved)
+        for (const f of now.fields)
+          if (!f.active && has(now.values, f.path)) {
+            setAt(item, place(f), undefined);
+            notes.push(reason(lang, 'inactive', `${at}.${place(f).join('.')}`));
+            moved = true;
+          }
       if (!moved) break;
       now = read();
     }
@@ -754,19 +807,20 @@ export async function updateDraft({
   const settle = () => {
     let moved = false;
     for (const f of form.fields) {
-      const present = has(next, f.path);
-      if (!f.active && present) {
+      if (!f.active || has(next, f.path) || cleared.has(f.path)) continue;
+      const value = firstDefault(f);
+      if (value === undefined || isHidden(kindOf(f.path))) continue;
+      next[f.path] = value;
+      moved = true;
+    }
+    if (moved) return true;
+    // Only once the defaults are in: one of them may switch a branch on.
+    for (const f of form.fields)
+      if (!f.active && has(next, f.path)) {
         delete next[f.path];
         notes.push(reason(lang, 'inactive', f.path));
         moved = true;
-      } else if (f.active && !present && !cleared.has(f.path)) {
-        const value = firstDefault(f);
-        if (value !== undefined && !isHidden(kindOf(f.path))) {
-          next[f.path] = value;
-          moved = true;
-        }
       }
-    }
     return moved;
   };
   form = describe(next);
@@ -864,7 +918,11 @@ export async function updateDraft({
             : before[f.path] ?? [],
         ).catch(e => {
           // Too large or odd to split up: its own schema still checks it.
-          if (/too (?:complex|many)|schema/.test(String(e))) return undefined;
+          if (
+            /too (?:complex|many)|schema/.test(String(e)) &&
+            !/no_such_item_field/.test(String(e))
+          )
+            return undefined;
           throw e;
         })
       : undefined;
@@ -874,6 +932,7 @@ export async function updateDraft({
     lists.push({
       path: f.path,
       ...(typeof items.title === 'string' ? { item: items.title } : {}),
+      fields: itemFields(schema, items, next),
       open: views.filter(isOpen).map(({ path, title, state, reason: why }) => ({
         path,
         title,

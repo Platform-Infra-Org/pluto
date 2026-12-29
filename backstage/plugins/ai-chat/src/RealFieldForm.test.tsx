@@ -175,6 +175,23 @@ it('fills a machine with an extra disk in the real form, and saves it', async ()
   expect(Object.keys(saved[0].values)).toEqual(['machines']);
 });
 
+it('lays lists out flat, and duplicates and removes a machine', async () => {
+  await setup(draftOf([{ name: 'web' }]));
+  await screen.findByLabelText(/Name/);
+  // The page's cards and grids would narrow the fields at every level.
+  const form = document.querySelector('.platform-ai-real-form form')!;
+  expect(form.querySelector('.MuiPaper-root, .MuiGrid-container')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /copy/i }));
+  const names = () =>
+    screen.getAllByLabelText(/Name/).map(e => (e as HTMLInputElement).value);
+  expect(names()).toEqual(['web', 'web']);
+  fireEvent.change(screen.getAllByLabelText(/Name/)[1], {
+    target: { value: 'db' },
+  });
+  fireEvent.click(screen.getAllByRole('button', { name: /remove/i })[0]);
+  expect(names()).toEqual(['db']);
+});
+
 it('keeps an unfinished machine when the user leaves the form', async () => {
   const { saved, onDone, onOpenForm } = await setup(draftOf([{}], 'invalid'));
   const name = (await screen.findByLabelText(/Name/)) as HTMLInputElement;
