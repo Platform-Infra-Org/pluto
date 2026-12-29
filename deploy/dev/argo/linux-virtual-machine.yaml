@@ -1,0 +1,31 @@
+# Laptop stand-in for the workflow behind "Create Linux Virtual Machine": prints
+# what the request carried and creates nothing. A real environment has its own
+# WorkflowTemplate of this name.
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: linux-virtual-machine
+  namespace: argo
+spec:
+  entrypoint: create
+  arguments:
+    parameters:
+      - { name: project, value: "" }
+      - { name: space, value: "" }
+      - { name: network, value: "" }
+      - { name: region, value: "" }
+      - { name: island, value: "" }
+      - { name: environment, value: "" }
+      # The VMs, as JSON.
+      - { name: items, value: "[]" }
+  templates:
+    - name: create
+      container:
+        image: alpine:3.20
+        # Values arrive as environment variables, never as shell text.
+        env:
+          - { name: WHERE, value: "{{workflow.parameters.space}}/{{workflow.parameters.network}}/{{workflow.parameters.region}}/{{workflow.parameters.island}}/{{workflow.parameters.environment}}" }
+          - { name: PROJECT, value: "{{workflow.parameters.project}}" }
+          - { name: ITEMS, value: "{{workflow.parameters.items}}" }
+        command: [sh, -c]
+        args: ['printf "project=%s\nwhere=%s\nitems=%s\n" "$PROJECT" "$WHERE" "$ITEMS"']

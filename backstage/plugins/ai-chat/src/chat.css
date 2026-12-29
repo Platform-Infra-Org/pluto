@@ -1966,13 +1966,78 @@
   padding: 0;
 }
 /* One page: nothing to go back to. */
-.platform-ai-real-form button:disabled[class*='backButton'] {
+.platform-ai-real-form button:disabled:has(+ button[type='submit']) {
   display: none;
 }
-/* An item's move, duplicate and remove buttons in one row under it. */
-.platform-ai-real-form.sc-route-create
-  [class*='MuiStepper-root']
-  + div
-  .MuiGrid-item:has(> .MuiIconButton-root) {
-  flex-direction: row !important;
+/* The chat's own padding is enough: the page's insets would narrow the fields. */
+.platform-ai-real-form.sc-route-create [class*='MuiStepper-root'] + div {
+  margin: 0;
+  padding: 0 !important;
+}
+/* Groups and lists (flatTemplates.tsx): one column, no level takes width. */
+.platform-ai-form-group,
+.platform-ai-form-list,
+.platform-ai-form-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+  font-size: var(--sc-type-control-size);
+  line-height: var(--sc-type-control-line);
+}
+.platform-ai-form-item {
+  position: relative;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--ai-border);
+}
+.platform-ai-form-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.platform-ai-form-item-head > span {
+  display: flex;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+/* The item's heading is the label; screen readers still read the field's own. */
+.platform-ai-form-item.is-plain label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.platform-ai-form-item.is-plain {
+  gap: 8px;
+}
+/* The box around the input already shows the focus. */
+.platform-ai-real-form .MuiInputBase-root > .MuiInputBase-input:focus-visible {
+  outline: none;
+}
+/* MUI pulls a checkbox out by physical left, which indents it in Hebrew. */
+.platform-ai-real-form .MuiFormControlLabel-root {
+  margin-inline: -9px 0;
+}
+.platform-ai-real-form .MuiFormControlLabel-label {
+  font-size: inherit;
+}
+.platform-ai-form-required {
+  color: hsl(var(--sc-destructive));
+}
+.platform-ai-form-add {
+  justify-self: start;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--ai-border);
+  border-radius: var(--sc-radius-sm);
+  background: transparent;
+  color: var(--ai-fg);
+  font: inherit;
+  overflow-wrap: anywhere;
+  cursor: pointer;
 }

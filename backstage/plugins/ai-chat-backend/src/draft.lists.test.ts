@@ -50,7 +50,12 @@ const machine = {
   dependencies: {
     is_static: {
       oneOf: [
-        { properties: { is_static: { const: false } } },
+        {
+          properties: {
+            is_static: { const: false },
+            segment: { type: 'string', title: 'Segment' },
+          },
+        },
         {
           properties: {
             is_static: { const: true },
@@ -214,7 +219,7 @@ it('keeps what a list sent whole leaves out, and never shrinks it', async () => 
     wholeLists({ 'machines[0].__proto__': {} }, [], draft.values, schema),
   ).toThrow('Invalid field path');
   await expect(say(draft, { 'machines[0].nope': 1 })).rejects.toThrow(
-    'Undeclared form field: item_.nope',
+    'no_such_item_field: machines[0].nope. The fields of machines[<index>] are: name (Name), cpu (CPU)',
   );
 });
 
@@ -253,4 +258,50 @@ it('never hands out a list that holds a secret', async () => {
   };
   const draft = { templateRef: LINUX, values: {} };
   expect(fieldPage(secret, draft, 'machines')).toBeUndefined();
+});
+
+it('keeps a value of the branch its default switches on', async () => {
+  const { say } = setup();
+  const draft = await say(undefined, {
+    machines: [{ name: 'web', cpu: 4, os, segment: '10.0.0.0' }],
+  });
+  expect(draft.values.machines).toMatchObject([
+    { is_static: false, segment: '10.0.0.0' },
+  ]);
+});
+
+it('keeps such a value among the main fields too', async () => {
+  const { ctx } = context(
+    linuxBackend({
+      schema: {
+        title: 'One VM',
+        steps: [{ title: 'VM', schema: machine }],
+      } as never,
+    }),
+    { userEntityRef: USER, ownershipRefs: [USER] },
+  );
+  const draft = await updateDraft({
+    client: ctx.client,
+    ctx,
+    templateRef: LINUX,
+    values: { segment: '10.0.0.0' },
+  });
+  expect(draft.values).toMatchObject({
+    is_static: false,
+    segment: '10.0.0.0',
+  });
+});
+
+it('tells the assistant what an item is made of, before there is one', async () => {
+  const { edit } = setup();
+  const lists = draftSnapshot(await edit({ values: { project: 'p' } }))
+    .lists as { fields: string[] }[];
+  expect(lists[0].fields).toEqual(
+    expect.arrayContaining([
+      'name (Name)',
+      'ip (IP address)',
+      'os.family (family: server-2019 | server-2022)',
+      'disks[<index>].size (Size)',
+    ]),
+  );
 });

@@ -1945,6 +1945,13 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
   border-radius: var(--sc-radius-sm);
   padding: 4px var(--sc-field-x);
 }
+/* A dropdown is as tall as the inputs beside it: its own box brings the height. */
+.sc-route-create [class*="MuiInput-root"]:has(> .MuiSelect-select) {
+  padding: 0 !important;
+}
+.sc-route-create [class*="MuiInput-root"] > .MuiSelect-select.MuiInputBase-input {
+  height: calc(var(--sc-button-height) - 2px);
+}
 .sc-route-create [class*="MuiInput-root"].Mui-error {
   border-color: hsl(var(--sc-destructive));
 }
@@ -2147,6 +2154,7 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
 /* Stack array item action buttons vertically at the top-end edge so they claim
    ~32px instead of ~140px of horizontal space beside every item card. */
 .sc-route-create [class*="MuiStepper-root"] + div .MuiGrid-container:has(> .MuiGrid-item > .MuiBox-root > .MuiPaper-elevation2) {
+  display: flex !important;
   align-items: flex-start !important;
   flex-wrap: nowrap !important;
   gap: 6px;
@@ -2259,6 +2267,15 @@ a[class*="bui-ButtonLink"] [class*="bui-ButtonLinkContent"] {
   }
   .sc-route-create [class*="MuiStepper-root"] + div .MuiGrid-container.MuiGrid-spacing-xs-2 {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* No room beside an item: its buttons go in a row above it. */
+  .sc-route-create [class*="MuiStepper-root"] + div .MuiGrid-container:has(> .MuiGrid-item > .MuiBox-root > .MuiPaper-elevation2) {
+    flex-direction: column-reverse !important;
+    align-items: stretch !important;
+  }
+  .sc-route-create [class*="MuiStepper-root"] + div .MuiGrid-container:has(> .MuiGrid-item > .MuiBox-root > .MuiPaper-elevation2) > .MuiGrid-item:last-child:not(:first-child) {
+    flex-direction: row;
+    justify-content: flex-end;
   }
   .sc-route-create [class*="MuiStepper-root"] + div form > div:last-child {
     justify-content: stretch;
@@ -4643,6 +4660,15 @@ button.sc-coord-caret:focus-visible { outline: 2px solid hsl(var(--sc-ring)); ou
   .sc .sc-request-catalog-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .sc-route-create [class*="MuiStepper-root"] + div .MuiGrid-container.MuiGrid-spacing-xs-2 {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* No room beside an item: its buttons go in a row above it. */
+  .sc-route-create [class*="MuiStepper-root"] + div .MuiGrid-container:has(> .MuiGrid-item > .MuiBox-root > .MuiPaper-elevation2) {
+    flex-direction: column-reverse !important;
+    align-items: stretch !important;
+  }
+  .sc-route-create [class*="MuiStepper-root"] + div .MuiGrid-container:has(> .MuiGrid-item > .MuiBox-root > .MuiPaper-elevation2) > .MuiGrid-item:last-child:not(:first-child) {
+    flex-direction: row;
+    justify-content: flex-end;
   }
   #platform-page-content .sc-page {
     --sc-page-inset: 16px;

@@ -22,6 +22,7 @@ import {
   Stepper,
 } from '@backstage/plugin-scaffolder-react/alpha';
 import { nested } from './createForm';
+import { flatTemplates } from './flatTemplates';
 import { useAiLanguage } from './language';
 import type { DraftFieldView, RequestDraft } from './types';
 
@@ -200,7 +201,11 @@ export function RealFieldForm({
               ...schema,
               properties: {
                 ...(schema.properties as object),
-                [WATCH]: { type: 'null', 'ui:field': WATCH },
+                [WATCH]: {
+                  type: 'null',
+                  'ui:field': WATCH,
+                  'ui:widget': 'hidden',
+                },
               },
             } as Schema,
           },
@@ -280,10 +285,14 @@ export function RealFieldForm({
               extensions={watched}
               initialState={nested(start.values) as Values}
               onCreate={create}
-              formProps={{
-                // A duplicate button on every list item.
-                uiSchema: { 'ui:globalOptions': { copyable: true } },
-              }}
+              formProps={
+                {
+                  // A duplicate button on every list item.
+                  uiSchema: { 'ui:globalOptions': { copyable: true } },
+                  // Not in the Stepper's type; it hands them to the form.
+                  templates: flatTemplates,
+                } as StepperProps['formProps']
+              }
               components={{
                 ReviewStepComponent: SaveStep,
                 reviewButtonText: copy('Save', 'שמירה'),

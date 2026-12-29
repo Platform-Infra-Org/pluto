@@ -1,0 +1,222 @@
+{{- $modes := list "switch" "force-manual" "force-dynamic" }}
+{{- $ipMode := .Values.linux.ipMode }}
+{{- if not (has $ipMode $modes) }}
+{{- fail (printf "linux.ipMode must be one of %s, not %q" (join ", " $modes) $ipMode) }}
+{{- end }}
+{{- if not (has "none" .Values.linux.capability) }}
+{{- fail "linux.capability must contain none, the field's default" }}
+{{- end }}
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: linux-vm-create-template
+  title: Create Linux Virtual Machine
+  description: Provisions a Linux VM with custom configuration
+  tags:
+    - create
+    - vm
+    - linux
+  annotations:
+    platform.io/resource-type: linux-virtual-machine
+spec:
+  owner: group:default/platform
+  type: vm
+  parameters:
+    {{- include "softwareTemplates.metadata" . | nindent 4 }}
+    - title: Linux VM Information
+      required: [items]
+      properties:
+        items:
+          title: Linux VMs To Create
+          description: >-
+            Each VM is named
+            (Project Shortcut)-(Environment)-(Server Role)-(Server Number).(Network).(Region).(Suffix)
+          type: array
+          minItems: 1
+          # Drops the value of a network field that is no longer shown.
+          ui:field: PlatformDropHidden
+          ui:options:
+            copyable: true
+          items:
+            type: object
+            required:
+              - project_shortcut
+              - server_role
+              - server_number
+              - description
+              - template
+              - cpu
+              - memory
+              - disk_sizes
+              - netmask
+              {{- if eq $ipMode "force-manual" }}
+              - ip_address
+              - default_gateway
+              {{- else if eq $ipMode "force-dynamic" }}
+              - network_address
+              {{- end }}
+            ui:order:
+              - project_shortcut
+              - server_role
+              - server_number
+              - description
+              - template
+              - cpu
+              - memory
+              - disk_sizes
+              - netmask
+              - is_ip_static
+              - network_address
+              - ip_address
+              - default_gateway
+              - capability
+              - profile
+            properties:
+              project_shortcut:
+                type: string
+                title: Project Shortcut
+                maxLength: 4
+                pattern: '^[a-z]+$'
+                ui:autofocus: true
+                ui:placeholder: e.g. lnx, dba, ds
+                errorMessage:
+                  pattern: Only lower-case letters are allowed
+              server_role:
+                type: string
+                title: Server Role
+                maxLength: 4
+                pattern: '^[a-z]+$'
+                ui:placeholder: e.g. app, srv, lab
+                errorMessage:
+                  pattern: Only lower-case letters are allowed (no numbers)
+              server_number:
+                # A string, so 01 keeps its zero.
+                type: string
+                title: Server Number
+                pattern: '^[0-9]{1,2}$'
+                ui:placeholder: e.g. 01
+                errorMessage:
+                  pattern: One or two digits
+              description:
+                type: string
+                title: Description
+                description: Brief description of the VM's purpose
+                pattern: '^[^"]*$'
+                errorMessage:
+                  pattern: No double-quotes are allowed
+              template:
+                type: string
+                title: OS Template
+                enum: {{ .Values.linux.versions | toJson }}
+              cpu:
+                type: number
+                title: CPU Cores
+                minimum: 1
+                ui:placeholder: e.g. 2
+              memory:
+                type: number
+                title: Memory (GB)
+                minimum: 1
+                ui:placeholder: e.g. 4
+              disk_sizes:
+                type: array
+                title: Disk Sizes
+                description: Additional disks, each size in GB
+                items:
+                  type: number
+                  title: Disk size (GB)
+                  minimum: 1
+              netmask:
+                type: number
+                title: Netmask
+                description: Subnet mask
+                ui:placeholder: e.g. 16, 24, 32
+              is_ip_static:
+                type: boolean
+                title: Choose Manual IP
+                {{- if eq $ipMode "switch" }}
+                # Every VM then holds the key, so one branch below is always on.
+                default: false
+                {{- else }}
+                default: {{ eq $ipMode "force-manual" }}
+                const: {{ eq $ipMode "force-manual" }}
+                ui:widget: hidden
+                {{- end }}
+              {{- if eq $ipMode "force-manual" }}
+              {{- include "softwareTemplates.manualIp" . | nindent 14 }}
+              {{- else if eq $ipMode "force-dynamic" }}
+              {{- include "softwareTemplates.networkSegment" . | nindent 14 }}
+              {{- end }}
+              capability:
+                type: string
+                title: Capability
+                enum: {{ .Values.linux.capability | toJson }}
+                default: none
+              profile:
+                type: string
+                title: Profile
+                description: Custom project configuration
+                default: none
+            {{- if eq $ipMode "switch" }}
+            dependencies:
+              is_ip_static:
+                # A wrong address fails both branches; say so in plain words.
+                errorMessage: Check this VM's network fields
+                oneOf:
+                  - required: [network_address]
+                    properties:
+                      is_ip_static: { const: false, errorMessage: Check the network fields below }
+                      {{- include "softwareTemplates.networkSegment" . | nindent 22 }}
+                  - required: [ip_address, default_gateway]
+                    properties:
+                      is_ip_static: { const: true, errorMessage: Check the network fields below }
+                      {{- include "softwareTemplates.manualIp" . | nindent 22 }}
+            {{- end }}
+  steps:
+    - id: submit
+      name: Submit request
+      action: platform:request:submit
+      input:
+        resourceType: linux-virtual-machine
+        # The first VM's; the others are in `items`.
+        resourceName: ${{`{{ parameters.items[0].project_shortcut }}`}}-${{`{{ parameters.environment }}`}}-${{`{{ parameters.items[0].server_role }}`}}-${{`{{ parameters.items[0].server_number }}`}}
+        kind: CREATE
+        params:
+          {{- range list "project" "space" "network" "region" "island" "environment" "items" }}
+          {{ . }}: ${{ printf "{{ parameters.%s }}" . }}
+          {{- end }}
+        argoSubmit:
+          namespace: {{ .Values.argo.namespace }}
+          workflowTemplate: linux-virtual-machine
+          entrypoint: create
+          labels:
+            platform.io/requested-by: "<< requester >>"
+  output:
+    links:
+      - title: Open request
+        url: /requests/${{`{{ steps.submit.output.requestId }}`}}
+{{- define "softwareTemplates.networkSegment" -}}
+network_address:
+  type: string
+  title: Network Segment Address
+  format: ipv4
+  ui:placeholder: e.g. 10.0.0.0
+  errorMessage:
+    format: Must be a network address like 10.0.0.0
+{{- end }}
+{{- define "softwareTemplates.manualIp" -}}
+ip_address:
+  type: string
+  title: IP Address
+  format: ipv4
+  ui:placeholder: e.g. 10.0.0.10
+  errorMessage:
+    format: Must be an IPv4 address like 10.0.0.10
+default_gateway:
+  type: string
+  title: Default Gateway
+  format: ipv4
+  ui:placeholder: e.g. 10.0.0.1
+  errorMessage:
+    format: Must be an IPv4 address like 10.0.0.1
+{{- end }}

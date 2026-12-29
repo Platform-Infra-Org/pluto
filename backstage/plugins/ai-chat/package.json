@@ -19,7 +19,8 @@
     "@backstage/plugin-scaffolder-react": "^2.0.2",
     "@internal/plugin-platform-common": "workspace:^",
     "@internal/plugin-platform-ui": "workspace:^",
-    "@material-ui/icons": "^4.9.1"
+    "@material-ui/icons": "^4.9.1",
+    "@rjsf/utils": "5.24.13"
   },
   "peerDependencies": {
     "react": "^17 || ^18 || ^19",

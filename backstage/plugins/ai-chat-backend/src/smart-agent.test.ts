@@ -60,6 +60,7 @@ async function turn(
     copyFrom,
     submitted,
     tools = [],
+    toolData = { id: 1, state: 'FAILED' },
   }: {
     values?: Record<string, unknown>;
     language?: Language;
@@ -72,6 +73,7 @@ async function turn(
     copyFrom?: Record<string, string>;
     submitted?: { title: string; taskId: string; requestId?: number }[];
     tools?: string[];
+    toolData?: Record<string, unknown>;
   } = {},
 ) {
   const sent: any[] = [];
@@ -81,7 +83,7 @@ async function turn(
         { name: 'get_template_schema' },
         ...tools.map(name => ({ name })),
       ],
-      callTool: async () => ({ id: 1, state: 'FAILED' }),
+      callTool: async () => toolData,
     },
     config: { apiUrl: 'http://localhost:9/v1', model: 'm' } as any,
     state: {
@@ -1759,5 +1761,148 @@ describe('a list of objects with lists inside', () => {
     });
     expect(out.state.draft?.values.crews).toEqual([{}, {}, {}]);
     expect(out.state.drafts ?? []).toHaveLength(0);
+  });
+});
+
+describe('a list whose items have fields of their own', () => {
+  const schema = {
+    title: 'VMs',
+    steps: [
+      {
+        title: 'VMs',
+        schema: {
+          properties: {
+            vms: {
+              type: 'array',
+              title: 'VMs',
+              items: {
+                type: 'object',
+                properties: {
+                  ip: { type: 'string', title: 'IP', format: 'ipv4' },
+                  disks: { type: 'array', items: { type: 'number' } },
+                },
+              },
+            },
+          },
+        },
+      },
+    ],
+  } as never;
+  const values = {
+    vms: [{ ip: '10.0.0.1', disks: [100, 200] }, { ip: '10.0.0.2' }],
+  };
+  const toolReply = (sent: any[], round = 1) =>
+    sent[round].messages.filter((m: any) => m.role === 'tool').at(-1).content;
+
+  it('keeps an address from the model, and saves the real one', async () => {
+    const { out, sent } = await turn(
+      [
+        [
+          'update_request_draft',
+          { values: { 'vms[0].ip': 'USER_IP_1', 'vms[1].ip': 'USER_IP_2' } },
+        ],
+      ],
+      {
+        schema,
+        values,
+        message: 'first ip 10.9.8.70, second 10.9.8.7',
+        answer: 'Set to USER_IP_1.',
+      },
+    );
+    expect((out.state.draft!.values.vms as any[]).map(v => v.ip)).toEqual([
+      '10.9.8.70',
+      '10.9.8.7',
+    ]);
+    expect(JSON.stringify(sent)).not.toContain('10.9.8.7');
+    expect(out.reply).toBe('Set to 10.9.8.70.');
+  });
+
+  it('hides only whole addresses, never the start of a longer one', async () => {
+    const { sent } = await turn([['get_current_draft', {}]], {
+      schema,
+      values: { vms: [{ ip: '10.0.0.1' }, { ip: '10.0.0.15' }] },
+      message: 'is 10.0.0.1 used?',
+    });
+    expect(
+      JSON.parse(toolReply(sent)).draft.values.vms.map((v: any) => v.ip),
+    ).toEqual(['USER_IP_1', '10.0.0.15']);
+  });
+
+  it('opening a draft is not reported as a change that failed', async () => {
+    const { sent } = await turn([['update_request_draft', { draftSlot: 1 }]], {
+      schema,
+      values,
+    });
+    expect(JSON.parse(toolReply(sent))).toMatchObject({ saved: true });
+  });
+
+  it.each([
+    ['listItem', { listItem: { position: 2, remove: true } }],
+    ['addOne', { addOne: { ip: '10.0.0.3' } }],
+  ])('refuses %s, which is for another kind of list', async (_name, args) => {
+    const { out, sent } = await turn([['update_request_draft', args]], {
+      schema,
+      values,
+    });
+    expect(out.state.draft!.values.vms).toHaveLength(2);
+    expect(toolReply(sent)).toContain('nothing was changed');
+    expect(toolReply(sent)).toContain('vms[<index>]');
+  });
+
+  it('never calls an edit saved when nothing changed', async () => {
+    const { sent } = await turn(
+      [['update_request_draft', { values: { 'vms[0].disks[1]': 200 } }]],
+      { schema, values },
+    );
+    expect(JSON.parse(toolReply(sent))).toMatchObject({ saved: false });
+  });
+
+  it('changes a disk, and removes the first one, by index', async () => {
+    const { out } = await turn(
+      [
+        ['update_request_draft', { values: { 'vms[0].disks[1]': 250 } }],
+        ['update_request_draft', { clearFields: ['vms[1]'] }],
+      ],
+      { schema, values },
+    );
+    expect(out.state.draft!.values.vms).toEqual([
+      { ip: '10.0.0.1', disks: [100, 250] },
+    ]);
+  });
+});
+
+describe('templates offered in words, with no card asked for', () => {
+  const toolData = {
+    templates: ['linux-vm', 'linux-array'].map(n => ({
+      ref: `template:default/${n}`,
+      title: `Title of ${n}`,
+    })),
+  };
+  const offer = (answer: string) =>
+    turn([['discover_templates', { query: 'linux' }]], {
+      tools: ['discover_templates'],
+      toolData,
+      noDraft: true,
+      message: 'create a linux vm',
+      answer,
+    });
+
+  it.each([
+    'Which one? linux-vm or linux-array',
+    'Which one? Title of linux-vm or Title of linux-array',
+    'Which one? T1 or T2',
+  ])('still shows the list to choose from: "%s"', async answer => {
+    const { out } = await offer(answer);
+    expect(out.view).toMatchObject({
+      kind: 'template-list',
+      items: [
+        { ref: 'template:default/linux-vm' },
+        { ref: 'template:default/linux-array' },
+      ],
+    });
+  });
+
+  it('shows none when the reply offers no choice', async () => {
+    expect((await offer('What should it run?')).out.view).toBeUndefined();
   });
 });
