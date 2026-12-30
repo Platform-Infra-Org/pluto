@@ -4,7 +4,7 @@ import {
   fetchApiRef,
   useApi,
 } from '@backstage/core-plugin-api';
-import { useAiLanguage } from './language';
+import { localTimes, useAiLanguage } from './language';
 
 export type ConversationSummary = {
   id: string;
@@ -70,11 +70,7 @@ export function ChatHistory({
     }
   };
 
-  const when = (iso: string) =>
-    new Date(iso).toLocaleString(isHebrew ? 'he-IL' : 'en-GB', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    });
+  const when = (iso: string) => localTimes(iso, isHebrew);
 
   return (
     <section

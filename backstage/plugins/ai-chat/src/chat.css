@@ -1034,6 +1034,43 @@
   color: var(--ai-primary);
 }
 
+.platform-ai-guide-complete .platform-ai-guide-primary {
+  border-color: transparent;
+  background: var(--ai-primary);
+  color: var(--ai-primary-ink);
+}
+.platform-ai-submit-summary {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.platform-ai-submit-summary dl {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+.platform-ai-submit-summary dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 8px;
+}
+.platform-ai-submit-summary dl > .platform-ai-submit-group {
+  grid-template-columns: minmax(0, 1fr);
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--ai-border);
+}
+.platform-ai-submit-group > dt {
+  color: var(--ai-fg);
+  font-weight: 650;
+}
+.platform-ai-submit-summary dt {
+  color: var(--ai-muted);
+}
+.platform-ai-submit-summary dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 /* v1.5.0: responsive read-only evidence cards and context controls */
 .platform-ai-evidence {
   display: grid;

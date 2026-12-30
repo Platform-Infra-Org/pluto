@@ -764,6 +764,7 @@ export const aiChatPlugin = createBackendPlugin({
                 quotaEnabled,
                 drafts: ctx.drafts(language),
                 language,
+                timeZone: req.body?.timeZone,
                 operationalIO: actionIO(ctx, '', language),
                 admin: await actionIO(ctx, '', language)
                   .isAdmin()

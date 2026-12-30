@@ -83,7 +83,8 @@ export async function historyReport(
       }`,
       details: [
         ...(x.actor ? [x.actor] : []),
-        ...(x.at ? [`${x.at.replace('T', ' ').slice(0, 16)} UTC`] : []),
+        // The chat shows an ISO time as the reader's local one.
+        ...(x.at ? [x.at] : []),
       ],
     })),
     note: say(

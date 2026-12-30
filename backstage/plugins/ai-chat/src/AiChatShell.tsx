@@ -18,6 +18,7 @@ import {
   useApi,
 } from '@backstage/core-plugin-api';
 import { AiChatPage } from './AiChatPage';
+import { continueToReview } from './createForm';
 import { PlatformBrandTile } from './PlatformBrandTile';
 import './chat.css';
 
@@ -136,6 +137,7 @@ export function AiChatShell() {
       window.removeEventListener('platform-ai-availability-changed', onFocus);
     };
   }, [refresh]);
+  useEffect(() => continueToReview(), []);
   const drawer = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!open) return undefined;
