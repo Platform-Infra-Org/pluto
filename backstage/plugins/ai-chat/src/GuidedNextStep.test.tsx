@@ -134,7 +134,7 @@ it('reopens a complete list, and offers an optional one', () => {
     ],
     { values: { machines: [{}, {}] } },
   );
-  expect(screen.getByText('Review and submit')).toBeTruthy();
+  expect(screen.getByText('Review in the form')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Add Extras' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Edit Machines (2)' }));
   expect(realForm('Machines')).toBeTruthy();

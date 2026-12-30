@@ -89,7 +89,7 @@ afterEach(() => {
 it('has no Draft tab: the request is finished on the creation page', async () => {
   setup();
   fireEvent.click(await screen.findByRole('button', { name: 'open the form' }));
-  expect(openCreateForm).toHaveBeenCalledWith(secretDraft);
+  expect(openCreateForm).toHaveBeenCalledWith(secretDraft, false);
   expect(JSON.parse(sessionStorage.getItem('platform-ai-handoff')!)).toEqual({
     sessionId: 'c-1',
     slot: 1,

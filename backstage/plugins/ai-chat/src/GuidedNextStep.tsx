@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useAiLanguage } from './language';
 import { FieldAskForm, formOnly } from './FieldAskForm';
 import { RealFieldForm } from './RealFieldForm';
@@ -18,12 +18,15 @@ export function GuidedNextStep({
   disabled,
   onChange,
   onOpenForm,
+  submit,
 }: {
   draft: RequestDraft;
   sessionId: string;
   disabled: boolean;
   onChange: (next: RequestDraft) => void;
-  onOpenForm: (path?: string, draft?: RequestDraft) => void;
+  onOpenForm: (path?: string, draft?: RequestDraft, review?: boolean) => void;
+  /** Sends the finished draft from here. */
+  submit?: ReactNode;
 }) {
   const { copy } = useAiLanguage();
   const pages = draft.pages ?? [];
@@ -171,13 +174,19 @@ export function GuidedNextStep({
           {copy('All required fields are complete', 'כל שדות החובה מולאו')}
         </strong>
         <p>
-          {copy(
-            'Review and submit it in the form. Nothing has been submitted yet.',
-            'יש לבדוק ולהגיש בטופס. עדיין לא נשלחה בקשה.',
-          )}
+          {draft.needsBrowserSubmit
+            ? copy(
+                'A password or a file is typed only in the form, so submit it there. Nothing has been submitted yet.',
+                'סיסמה או קובץ מוזנים רק בטופס, ולכן יש להגיש שם. עדיין לא נשלחה בקשה.',
+              )
+            : copy('Nothing has been submitted yet.', 'עדיין לא נשלחה בקשה.')}
         </p>
-        <button type="button" onClick={() => onOpenForm()}>
-          {copy('Review and submit', 'לבדיקה ולהגשה')}
+        {!draft.needsBrowserSubmit && submit}
+        <button
+          type="button"
+          onClick={() => onOpenForm(undefined, undefined, true)}
+        >
+          {copy('Review in the form', 'לבדיקה בטופס')}
         </button>
         {draft.fields.filter(realOnly).map(f => (
           <button

@@ -22,6 +22,7 @@ import type {
 } from './types';
 import { GuidedNextStep } from './GuidedNextStep';
 import { RequestTracker } from './OperationsV300';
+import { SubmitDraft } from './SubmitDraft';
 import { PlatformBrandTile } from './PlatformBrandTile';
 import { ChatHistory } from './ChatHistory';
 
@@ -537,7 +538,7 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
       setBusy(false);
     }
   };
-  const openForm = (_path?: string, latest = requestDraft) => {
+  const openForm = (_path?: string, latest = requestDraft, review = false) => {
     if (!latest || submission || !session.current) return;
     try {
       sessionStorage.setItem(
@@ -550,7 +551,23 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
     } catch {
       /* storage blocked: the chat will not see the submission */
     }
-    openCreateForm(latest);
+    openCreateForm(latest, review);
+  };
+  // Another chat may be open by the time the answer comes.
+  const onSubmitted = (id: string) => (receipt: SubmissionReceipt) => {
+    sessionStorage.removeItem(HANDOFF_KEY);
+    window.dispatchEvent(new Event('pluto:platform-data-changed'));
+    if (session.current === id) setSubmission(receipt);
+  };
+  const onUncertain = (id: string) => () => {
+    if (session.current !== id) return;
+    setClosed(true);
+    setError(
+      copy(
+        'It is not certain the request was submitted. Check My requests before asking for it again.',
+        'לא ודאי שהבקשה הוגשה. יש לבדוק ב״בקשות״ לפני שמבקשים אותה שוב.',
+      ),
+    );
   };
   // The creation page ends on its task: that draft is submitted, so the chat
   // closes it and follows the request instead.
@@ -952,6 +969,17 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
                 onChange={next => {
                   setRequestDraft(next);
                 }}
+                submit={
+                  <SubmitDraft
+                    request={operationRequestV300}
+                    draft={requestDraft}
+                    sessionId={session.current}
+                    disabled={busy}
+                    onDraft={setRequestDraft}
+                    onSubmitted={onSubmitted(session.current)}
+                    onUncertain={onUncertain(session.current)}
+                  />
+                }
               />
             )}
         </section>

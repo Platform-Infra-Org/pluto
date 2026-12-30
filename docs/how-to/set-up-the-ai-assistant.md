@@ -41,7 +41,7 @@ The tour includes the assistant only while it is on.
   own and their teams' requests and resources, the templates they can use, and
   the platform's status.
 - **Request drafts.** The assistant fills in a template's form from the
-  conversation; the user reviews and submits it on the creation page. It then
+  conversation; the user reviews and submits it, there or on the creation page. It then
   goes through the normal approval. See [Request drafts](#4-request-drafts).
 - **Only platform topics.** Anything else gets one fixed line. See
   [Topic limit](#5-topic-limit).
@@ -83,10 +83,14 @@ template.
   of the second machine is 250"). Leaving the form saves what is there. Only a
   field that holds a password or a file, or conditions the assistant can't
   evaluate, still needs the full form; a list with a password inside counts.
-- **The creation page.** A request is submitted there, not from the chat.
-  **Continue in the full form** opens the template's normal creation page, prefilled, and the user
-  reviews and submits there. The chat stays open
-  beside it. Changes made there are not seen by the chat, but the submission is:
+- **Submitting from the chat.** A complete draft has a **Submit request**
+  button: the server checks the draft again and shows what will be sent, and
+  **Confirm and submit** sends it as the signed-in user, for the usual approval.
+  The model has no way to submit. It works for templates whose only step is
+  `platform:request:submit`; any other is submitted on its creation page.
+- **The creation page.** **Continue in the full form** opens the template's
+  normal creation page, prefilled. **Review in the form** opens it on its
+  summary, or on the first page that is not valid. The chat stays open beside it. Changes made there are not seen by the chat, but the submission is:
   the draft closes, its request is followed in the chat, and "the same again"
   copies that request.
 - **Secrets and files** are only ever typed on the creation page, never in the
