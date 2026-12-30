@@ -1620,7 +1620,7 @@ submitting. Saved conversations and requests already submitted are kept.</p>
   own and their teams' requests and resources, the templates they can use, and
   the platform's status.</li>
 <li><strong>Request drafts.</strong> The assistant fills in a template's form from the
-  conversation; the user reviews and submits it on the creation page. It then
+  conversation; the user reviews and submits it, there or on the creation page. It then
   goes through the normal approval. See <a href="#4-request-drafts">Request drafts</a>.</li>
 <li><strong>Only platform topics.</strong> Anything else gets one fixed line. See
   <a href="#5-topic-limit">Topic limit</a>.</li>
@@ -1661,10 +1661,14 @@ template.</p>
   of the second machine is 250"). Leaving the form saves what is there. Only a
   field that holds a password or a file, or conditions the assistant can't
   evaluate, still needs the full form; a list with a password inside counts.</li>
-<li><strong>The creation page.</strong> A request is submitted there, not from the chat.
-  <strong>Continue in the full form</strong> opens the template's normal creation page, prefilled, and the user
-  reviews and submits there. The chat stays open
-  beside it. Changes made there are not seen by the chat, but the submission is:
+<li><strong>Submitting from the chat.</strong> A complete draft has a <strong>Submit request</strong>
+  button: the server checks the draft again and shows what will be sent, and
+  <strong>Confirm and submit</strong> sends it as the signed-in user, for the usual approval.
+  The model has no way to submit. It works for templates whose only step is
+  <code>platform:request:submit</code>; any other is submitted on its creation page.</li>
+<li><strong>The creation page.</strong> <strong>Continue in the full form</strong> opens the template's
+  normal creation page, prefilled. <strong>Review in the form</strong> opens it on its
+  summary, or on the first page that is not valid. The chat stays open beside it. Changes made there are not seen by the chat, but the submission is:
   the draft closes, its request is followed in the chat, and "the same again"
   copies that request.</li>
 <li><strong>Secrets and files</strong> are only ever typed on the creation page, never in the
