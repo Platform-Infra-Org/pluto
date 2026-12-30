@@ -392,6 +392,8 @@ export function AiChatPage({ compact = false }: { compact?: boolean } = {}) {
             message,
             sessionId: session.current,
             language: copy('en', 'he'),
+            // So the times in the answer are the user's.
+            timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
             ...(afterSubmit ? { closeDraft: true } : {}),
           }),
         },

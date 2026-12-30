@@ -1,5 +1,5 @@
 import { StateBadge, isRequestState } from './StateBadge';
-import { useAiLanguage } from './language';
+import { localTimes, useAiLanguage } from './language';
 import { configApiRef, useApi } from '@backstage/core-plugin-api';
 import { Button, isQuotaEnabled } from '@internal/plugin-platform-ui';
 import { RequestTracker, steps, type OperationRequest } from './OperationsV300';
@@ -211,19 +211,15 @@ function CatalogRef({ value }: { value: string }) {
   );
 }
 function DateValue({ value }: { value?: string }) {
-  const { copy } = useAiLanguage();
+  const { copy, isHebrew } = useAiLanguage();
   if (!value || !Number.isFinite(Date.parse(value)))
     return <span>{copy('Unknown', 'לא ידוע')}</span>;
-  return (
-    <bdi dir="ltr">
-      {new Intl.DateTimeFormat('en-GB', {
-        timeZone: 'UTC',
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      }).format(new Date(value))}{' '}
-      UTC
-    </bdi>
-  );
+  return <bdi dir="auto">{localTimes(value, isHebrew)}</bdi>;
+}
+/** A line the server wrote; its times are the reader's. */
+function Line({ text }: { text: string }) {
+  const { isHebrew } = useAiLanguage();
+  return <>{localTimes(text, isHebrew)}</>;
 }
 function RequestDetails({ view }: { view: RequestMeta }) {
   const { copy } = useAiLanguage();
@@ -534,7 +530,9 @@ function ActionConfirmation({
           <ul className="platform-ai-evidence-items">
             {view.details.map((line, i) => (
               <li key={i}>
-                <span dir="auto">{line}</span>
+                <span dir="auto">
+                  <Line text={line} />
+                </span>
               </li>
             ))}
           </ul>
@@ -693,7 +691,7 @@ export function PlatformEvidenceCard({
                   <strong dir="auto">{r.label}</strong>
                   {r.details.map((d, j) => (
                     <small key={j} dir="auto">
-                      {d}
+                      <Line text={d} />
                     </small>
                   ))}
                 </div>

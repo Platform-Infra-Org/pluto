@@ -6,6 +6,7 @@ import {
   draftJob,
   formWordsOf,
   listNouns,
+  localTimes,
   maskQuestion,
   modelHistory,
   requestFacts,
@@ -1905,4 +1906,28 @@ describe('templates offered in words, with no card asked for', () => {
   it('shows none when the reply offers no choice', async () => {
     expect((await offer('What should it run?')).out.view).toBeUndefined();
   });
+});
+
+describe('localTimes', () => {
+  const at = { createdAt: '2026-12-30T22:15:00.000Z', id: 7 };
+  // Node may put a narrow space before AM/PM.
+  const text = (v: unknown) => JSON.stringify(v).replace(/\u202f/g, ' ');
+
+  it('gives the model the time the request pages show', () => {
+    expect(text(localTimes(at, 'en', 'Asia/Jerusalem'))).toBe(
+      '{"createdAt":"Dec 31, 2026, 12:15 AM","id":7}',
+    );
+    expect(text(localTimes(at, 'he', 'Asia/Jerusalem'))).toContain('2026');
+    expect(text(localTimes(at, 'he', 'Asia/Jerusalem'))).toMatch(/0?0:15/);
+  });
+
+  it.each([undefined, '', 'Not/AZone', 5, 'x'.repeat(100)])(
+    'leaves them as they are for the zone %p',
+    zone => expect(localTimes(at, 'en', zone)).toEqual(at),
+  );
+
+  it('leaves a plain date alone', () =>
+    expect(localTimes('from 2026-12-30', 'en', 'Asia/Jerusalem')).toBe(
+      'from 2026-12-30',
+    ));
 });

@@ -169,8 +169,8 @@ function dateFilterText(f: Record<string, unknown>, language: Language) {
   if (count(f.lastDays))
     return say(
       language,
-      `Last ${f.lastDays} days (UTC)`,
-      `אחרונים: ${f.lastDays} ימים (UTC)`,
+      `Last ${f.lastDays} days`,
+      `אחרונים: ${f.lastDays} ימים`,
     );
   if (day(f.from) || day(f.to))
     return `${day(f.from) ?? '…'} — ${day(f.to) ?? '…'} (UTC)`;
@@ -380,10 +380,8 @@ function quotaDetails(
   const out = [modes[String(row.freshness)] ?? modes.unknown];
   const date = requestMetadata({ createdAt: row.syncedAt }).createdAt;
   if (date)
-    out.push(
-      say(language, 'Synced: ', 'סנכרון: ') +
-        date.replace('T', ' ').replace('Z', ' UTC'),
-    );
+    // The chat shows an ISO time as the reader's local one.
+    out.push(say(language, 'Synced: ', 'סנכרון: ') + date);
   if (row.orphanLocation === true)
     out.push(
       say(
