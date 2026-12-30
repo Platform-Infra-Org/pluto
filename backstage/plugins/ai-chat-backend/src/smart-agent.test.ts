@@ -62,6 +62,7 @@ async function turn(
     submitted,
     tools = [],
     toolData = { id: 1, state: 'FAILED' },
+    callTool = async () => toolData,
   }: {
     values?: Record<string, unknown>;
     language?: Language;
@@ -75,6 +76,7 @@ async function turn(
     submitted?: { title: string; taskId: string; requestId?: number }[];
     tools?: string[];
     toolData?: Record<string, unknown>;
+    callTool?: (name: string, args: any) => Promise<Record<string, unknown>>;
   } = {},
 ) {
   const sent: any[] = [];
@@ -84,7 +86,7 @@ async function turn(
         { name: 'get_template_schema' },
         ...tools.map(name => ({ name })),
       ],
-      callTool: async () => toolData,
+      callTool,
     },
     config: { apiUrl: 'http://localhost:9/v1', model: 'm' } as any,
     state: {
@@ -1930,4 +1932,54 @@ describe('localTimes', () => {
     expect(localTimes('from 2026-12-30', 'en', 'Asia/Jerusalem')).toBe(
       'from 2026-12-30',
     ));
+});
+
+describe('requests', () => {
+  const list = (ids: number[], state = 'PENDING_APPROVAL') => ({
+    requests: ids.map(id => ({ id, state, kind: 'CREATE' })),
+    matched: ids.length,
+  });
+  const read = (
+    answer: string,
+    args: Record<string, unknown> = {},
+    toolData = list([55, 54]),
+  ) =>
+    turn([['list_my_requests', args]], {
+      tools: ['list_my_requests'],
+      toolData,
+      noDraft: true,
+      message: 'give me the status of all of them',
+      answer,
+    });
+
+  it('shows the list when the reply only names them', async () => {
+    const { out } = await read('R1 and R2 are PENDING_APPROVAL.');
+    expect(out.view).toMatchObject({
+      kind: 'request-list',
+      items: [{ id: 55 }, { id: 54 }],
+    });
+  });
+
+  it.each([{ state: 'APPROVED' }, { states: ['APPROVED'] }])(
+    'counts the ones that went on as approved: %p',
+    async args => {
+      const callTool = jest.fn(async () => list([55], 'SUCCEEDED'));
+      await turn([['list_my_requests', args]], {
+        tools: ['list_my_requests'],
+        callTool,
+        noDraft: true,
+        message: 'my approved requests',
+      });
+      expect(callTool).toHaveBeenCalledWith(
+        'list_my_requests',
+        expect.objectContaining({
+          states: expect.arrayContaining(['APPROVED', 'SUCCEEDED']),
+        }),
+      );
+      expect(callTool).not.toHaveBeenCalledWith(
+        'list_my_requests',
+        expect.objectContaining({ state: 'APPROVED' }),
+      );
+    },
+  );
 });
